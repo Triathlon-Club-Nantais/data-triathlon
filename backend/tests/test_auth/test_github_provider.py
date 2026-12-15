@@ -10,6 +10,7 @@ from urllib.parse import parse_qs, urlparse
 
 import httpx
 import pytest
+from authlib.integrations.httpx_client import OAuth2Client
 
 from app.services.auth.errors import LoginError
 from app.services.auth.idp.github import GithubIdentityProvider
@@ -161,6 +162,11 @@ def test_l_echange_de_jeton_ne_suit_aucune_redirection():
 
     assert refus.value.code == "provider_error"
     assert not any("ailleurs.exemple" in url for url in vues)
+
+
+def test_authlib_s_appuie_sur_httpx_et_non_httpx2():
+    # authlib bascule sur httpx2 dès qu'il est installé : nos `except httpx.*` et le transport gardé ne s'appliqueraient plus.
+    assert issubclass(OAuth2Client, httpx.Client)
 
 
 def test_un_fournisseur_injoignable_rend_provider_unavailable():
