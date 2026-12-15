@@ -56,11 +56,12 @@ def test_parse_url_rejette_une_page_hors_classement():
         chronoplace._parse_url("https://www.chronoplace.fr/recherche?module=classement")
 
 
-def test_epreuve_path_force_le_classement_complet():
-    """`perPage=all` est ce qui fait passer de 50 lignes au classement entier."""
+def test_epreuve_path_demande_une_page_de_100_lignes():
+    """`perPage=all` est plafonné à 100 lignes par le site (#1842) : on pagine."""
     assert chronoplace._race_path("spaycific-races-2025", "494") == (
-        "/classement/spaycific-races-2025/epreuve/494?perPage=all"
+        "/classement/spaycific-races-2025/epreuve/494?perPage=100&page=1"
     )
+    assert chronoplace._race_path("spaycific-races-2025", "494", 3).endswith("perPage=100&page=3")
 
 
 def test_parse_snapshot_deballe_les_tableaux_livewire():
@@ -774,10 +775,30 @@ def test_scrape_event_all_importe_toutes_les_epreuves_de_levenement(monkeypatch)
     assert len(resultats) == 6  # 3 lignes de fixture par épreuve
     assert {r.event_type for r in resultats} == {"triathlon-s", "swimrun"}
     assert client.calls == [
-        "https://www.chronoplace.fr/classement/spaycific-races-2025/epreuve/494?perPage=all",
+        "https://www.chronoplace.fr/classement/spaycific-races-2025/epreuve/494?perPage=100&page=1",
         "https://www.chronoplace.fr/recherche?module=classement&annee=2025&categorie=12",
-        "https://www.chronoplace.fr/classement/spaycific-races-2025/epreuve/566?perPage=all",
+        "https://www.chronoplace.fr/classement/spaycific-races-2025/epreuve/566?perPage=100&page=1",
     ]
+
+
+def test_scrape_event_all_pagine_tant_que_la_page_est_pleine(monkeypatch):
+    """Une page pleine appelle la suivante ; une page courte (ou vide) arrête."""
+    monkeypatch.setattr(chronoplace, "_PAGE_SIZE", 3)  # la fixture 494 porte 3 lignes
+    client = _client_factice(
+        monkeypatch,
+        {
+            "page=2": EPREUVE_494,
+            "page=3": "<html></html>",
+            "/epreuve/494": EPREUVE_494,
+            "/recherche": RECHERCHE_2025,
+        },
+    )
+
+    resultats = chronoplace.scrape_event_all(URL_494)
+
+    assert len(resultats) == 6
+    pages = [c for c in client.calls if "/epreuve/494" in c]
+    assert [c.rsplit("page=", 1)[1] for c in pages] == ["1", "2", "3"]
 
 
 def test_scrape_event_all_date_cherchee_une_seule_fois(monkeypatch):
@@ -806,7 +827,7 @@ def test_scrape_event_all_source_url_est_canonique_par_epreuve(monkeypatch):
 
 
 def test_scrape_event_all_url_sans_epreuve_resout_lid_dabord(monkeypatch):
-    """La redirection du site perd la query string : `?perPage=all` serait ignoré."""
+    """La redirection du site perd la query string : `?perPage=100` serait ignoré."""
     client = _client_factice(monkeypatch)
 
     resultats = chronoplace.scrape_event_all(
@@ -816,7 +837,7 @@ def test_scrape_event_all_url_sans_epreuve_resout_lid_dabord(monkeypatch):
     assert len(resultats) == 6
     assert client.calls[0] == "https://www.chronoplace.fr/classement/spaycific-races-2025"
     assert client.calls[1] == (
-        "https://www.chronoplace.fr/classement/spaycific-races-2025/epreuve/494?perPage=all"
+        "https://www.chronoplace.fr/classement/spaycific-races-2025/epreuve/494?perPage=100&page=1"
     )
 
 

@@ -6,14 +6,14 @@ URL de classement :
 
 Le composant Livewire `classement-table` synchronise ses paramètres avec l'URL
 (son `wire:effects` déclare `search`, `sortField`, `perPage`, `page`) : un simple
-`GET ?perPage=all` rend le classement complet (219 lignes sur l'épreuve sondée,
-contre 50 par défaut). D'où ni POST `/livewire/update` — dont le snapshot et le
+`GET ?perPage=100&page=N` rend 100 lignes par page (`perPage=all` est plafonné
+à 100 depuis décembre 2026 ; 219 lignes sur l'épreuve sondée, soit 3 pages). D'où ni POST `/livewire/update` — dont le snapshot et le
 checksum seraient à re-signer à chaque déploiement du site — ni parsing du PDF
 de classement.
 
 Flux (cf. docs/superpowers/specs/2026-07-25-chronoplace-scraper-design.md) :
   1. `_parse_url`        → (slug, race_id)
-  2. `_fetch`            → GET de l'épreuve avec `?perPage=all`
+  2. `_fetch`            → GET de l'épreuve, page par page (`?perPage=100&page=N`)
   3. `_parse_snapshot`   → isTeam + analyticsContext (année, type, nom d'épreuve)
   4. `_parse_table`      → une ligne = {clé de colonne → cellule}, lues **par clé**
                            (`sortBy('...')` du `<th>`), jamais par position
@@ -24,7 +24,7 @@ Flux (cf. docs/superpowers/specs/2026-07-25-chronoplace-scraper-design.md) :
 import json
 import logging
 import re
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from datetime import date
 from urllib.parse import urlparse
 
@@ -95,9 +95,15 @@ def _parse_url(url: str) -> tuple[str, str]:
     return m.group("slug"), m.group("id") or ""
 
 
-def _race_path(slug: str, race_id: str) -> str:
-    """Chemin du classement **complet** d'une épreuve."""
-    return f"/classement/{slug}/epreuve/{race_id}?perPage=all"
+# `perPage=all` est plafonné à 100 lignes par le site (constaté le 2026-12-15,
+# #1842) : le classement complet se lit page par page.
+_PAGE_SIZE = 100
+_MAX_PAGES = 50
+
+
+def _race_path(slug: str, race_id: str, page: int = 1) -> str:
+    """Chemin d'une page de 100 lignes du classement d'une épreuve."""
+    return f"/classement/{slug}/epreuve/{race_id}?perPage={_PAGE_SIZE}&page={page}"
 
 
 def _race_source_url(slug: str, race_id: str) -> str:
@@ -107,7 +113,17 @@ def _race_source_url(slug: str, race_id: str) -> str:
     une graphie et la `Course` en persisterait une autre, le cache ne pourrait
     pas raccrocher au ré-import (patron fan-out #195).
     """
-    return f"{BASE_URL}{_race_path(slug, race_id)}"
+    return f"{BASE_URL}/classement/{slug}/epreuve/{race_id}?perPage=all"
+
+
+def _more_pages(client: httpx.Client, slug: str, race_id: str, first_page: str) -> list[str]:
+    """Pages 2..n du classement, tant que la précédente est pleine."""
+    pages: list[str] = []
+    last = first_page
+    while len(pages) + 1 < _MAX_PAGES and len(_parse_table(last)) >= _PAGE_SIZE:
+        last = _fetch(client, _race_path(slug, race_id, len(pages) + 2))
+        pages.append(last)
+    return pages
 
 
 def _unwrap(value):
@@ -543,15 +559,15 @@ def _lap_count(result: ScrapedResult) -> int | None:
 
 
 def _race_results(
-    html: str, url: str, slug: str, event_date: date | None
+    html: str, url: str, slug: str, event_date: date | None, extra_pages: Sequence[str] = ()
 ) -> list[ScrapedResult]:
-    """HTML d'une page de classement → participants. Pur : aucune requête."""
+    """HTML d'une page de classement (+ pages suivantes) → participants. Pur : aucune requête."""
     snapshot = _parse_snapshot(html)
     analytics = snapshot.get("analyticsContext") or {}
     event_name = _event_name(html, slug, analytics.get("epreuve_name") or "")
     event_type = _event_type(analytics, event_name)
     is_team = bool(snapshot.get("isTeam"))
-    rows = _parse_table(html)
+    rows = [row for page in (html, *extra_pages) for row in _parse_table(page)]
     _log_unknown_time_rejections(rows, slug)
     results = [
         _build_result(
@@ -667,7 +683,9 @@ def scrape_event_fanout(
                 else:
                     page = _fetch(client, _race_path(slug, sub_id))
                 all_results.extend(
-                    _race_results(page, sub_url, slug, event_date)
+                    _race_results(
+                        page, sub_url, slug, event_date, _more_pages(client, slug, sub_id, page)
+                    )
                 )
             except Exception as exc:
                 # Isolation d'échec par épreuve : les autres continuent.
