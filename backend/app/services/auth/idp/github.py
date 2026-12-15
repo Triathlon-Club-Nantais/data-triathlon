@@ -133,6 +133,12 @@ class GithubIdentityProvider:
                 grant_type="authorization_code",
                 headers={"Accept": "application/json"},
             )
+        except httpx.HTTPStatusError as failure:
+            # Authlib 1.9 lève sur toute réponse non JSON : un 3xx/4xx est une réponse
+            # inexploitable (provider_error), seul un 5xx marque un fournisseur en panne.
+            logger.warning("GitHub token exchange failed: %s", type(failure).__name__)
+            status = failure.response.status_code
+            raise LoginError("provider_unavailable" if status >= 500 else "provider_error") from failure
         except httpx.HTTPError as failure:
             # Une redirection 307 non suivie ressort ici : `follow_redirects=False`
             # laisse Authlib échouer sur une réponse sans jeton plutôt que de
