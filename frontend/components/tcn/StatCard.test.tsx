@@ -36,7 +36,7 @@ describe("StatCard", () => {
     for (const texte of ["Dossards", "120", "12 athlètes"]) {
       expect(screen.getByText(texte)).toHaveStyle({ color: "#fff" });
     }
-    expect(screen.getByText("12 athlètes")).toHaveStyle({ background: "rgba(0,0,0,.12)" });
+    expect(screen.getByText("12 athlètes")).toHaveStyle({ backgroundColor: "rgba(0,0,0,.12)" });
   });
 
   it("répartit le contenu de la variante hero en colonne flex quand la carte est étirée (#688)", () => {
