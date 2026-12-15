@@ -1,5 +1,5 @@
 /** Valeurs de `sort` acceptées par `GET /courses/events` (`Literal` côté backend, #711). */
-const EVENT_SORT_VALUES = ["date_desc", "date_asc", "name", "imported_desc"] as const;
+const EVENT_SORT_VALUES = ["date_desc", "date_asc", "name", "imported_desc", "tcn_desc"] as const;
 
 export type EventSort = (typeof EVENT_SORT_VALUES)[number];
 

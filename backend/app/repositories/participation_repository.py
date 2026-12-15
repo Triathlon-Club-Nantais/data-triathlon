@@ -3,7 +3,7 @@ from collections.abc import Iterable, Sequence
 from datetime import date, datetime
 from typing import Literal, NamedTuple
 
-from sqlalchemy import and_, case, exists, func, literal, or_, select, union_all
+from sqlalchemy import and_, case, exists, func, literal, literal_column, or_, select, union_all
 from sqlalchemy import update as sql_update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, aliased, contains_eager, joinedload
@@ -1765,6 +1765,15 @@ def _events_order(db: Session, sort: str, event_name: str | None):
         order = (Course.event_date.asc().nullslast(), Course.name, Course.id)
     elif sort == "name":
         order = (Course.name.asc(), Course.event_date.desc().nullslast(), Course.id)
+    elif sort == "tcn_desc":
+        # Trie sur l'alias `tcn_count`, que les deux requêtes de base exposent
+        # (compteur dénormalisé ou agrégat filtré) : même nombre que la colonne rendue.
+        order = (
+            literal_column("tcn_count").desc(),
+            Course.event_date.desc().nullslast(),
+            Course.name,
+            Course.id,
+        )
     elif sort == "imported_desc":
         # « Derniers résultats enregistrés » de /ajouter (#201) : trier par date
         # d'entrée en base, pas par date d'épreuve — une épreuve ancienne qu'on

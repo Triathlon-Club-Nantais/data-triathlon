@@ -714,3 +714,9 @@ def test_get_course_gender_filters_pending_rows(client, db_session, mixed_course
 
 def test_get_course_rejects_unknown_gender(client, epreuve):
     assert client.get(f"/api/v1/courses/{epreuve.id}?gender=X").status_code == 422
+
+
+def test_events_accepte_le_tri_tcn_desc(client):
+    reponse = client.get("/api/v1/courses/events", params={"sort": "tcn_desc"})
+    assert reponse.status_code == 200
+    assert client.get("/api/v1/courses/events", params={"sort": "nope"}).status_code == 422

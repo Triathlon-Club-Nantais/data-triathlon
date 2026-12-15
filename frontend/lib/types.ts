@@ -1047,7 +1047,7 @@ export interface ParticipationFilters {
   date_to?: string;
   seasons?: number[];
   course_id?: number;
-  sort?: string; // "date_desc" | "date_asc" | "name" (épreuves)
+  sort?: string; // "date_desc" | "date_asc" | "name" | "imported_desc" | "tcn_desc" (épreuves)
   page?: number;
   page_size?: number;
   gender?: Gender;

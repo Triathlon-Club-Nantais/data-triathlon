@@ -18,7 +18,7 @@ from sqlalchemy.orm import Session
 
 from app.repositories.participation_repository import _events_order
 
-_SORTS = ["date_desc", "date_asc", "name", "imported_desc"]
+_SORTS = ["date_desc", "date_asc", "name", "imported_desc", "tcn_desc"]
 
 
 @pytest.fixture
@@ -66,6 +66,7 @@ def test_course_id_derniere_cle_postgres(pg_session, sort):
         ("date_asc", ["courses.event_date ASC NULLS LAST", "courses.name", "courses.id"]),
         ("name", ["courses.name ASC", "courses.event_date DESC NULLS LAST", "courses.id"]),
         ("imported_desc", ["courses.created_at DESC", "courses.name", "courses.id"]),
+        ("tcn_desc", ["tcn_count DESC", "courses.event_date DESC NULLS LAST", "courses.name", "courses.id"]),
     ],
 )
 def test_sqlite_sans_recherche(db_session, sort, expected):
@@ -96,6 +97,7 @@ def test_sqlite_avec_recherche_ignore_la_similarite(db_session, sort, expected):
         ("date_asc", ["courses.event_date ASC NULLS LAST", "courses.name", "courses.id"]),
         ("name", ["courses.name ASC", "courses.event_date DESC NULLS LAST", "courses.id"]),
         ("imported_desc", ["courses.created_at DESC", "courses.name", "courses.id"]),
+        ("tcn_desc", ["tcn_count DESC", "courses.event_date DESC NULLS LAST", "courses.name", "courses.id"]),
     ],
 )
 def test_postgres_sans_recherche(pg_session, sort, expected):
@@ -111,6 +113,7 @@ def test_postgres_sans_recherche(pg_session, sort, expected):
         ("date_asc", ["courses.event_date ASC NULLS LAST", "courses.name"]),
         ("name", ["courses.name ASC", "courses.event_date DESC NULLS LAST"]),
         ("imported_desc", ["courses.created_at DESC", "courses.name"]),
+        ("tcn_desc", ["tcn_count DESC", "courses.event_date DESC NULLS LAST", "courses.name"]),
     ],
 )
 def test_postgres_avec_recherche_complete_le_tri_demande(pg_session, sort, expected_tail):
