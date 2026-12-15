@@ -14,7 +14,7 @@
   },
   "dependencies": {
     "@base-ui/react": "^1.8.0",
-    "@hookform/resolvers": "^5.9.1",
+    "@hookform/resolvers": "^6.0.2",
     "@tanstack/react-query": "^5.104.0",
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",
@@ -22,7 +22,7 @@
     "d3-shape": "^3.2.0",
     "leaflet": "^1.9.4",
     "lucide-react": "^1.48.0",
-    "next": "16.4.3",
+    "next": "16.4.5",
     "posthog-js": "^1.434.16",
     "react": "19.3.0",
     "react-dom": "19.3.0",
@@ -34,7 +34,7 @@
     "zod": "^4.6.7"
   },
   "devDependencies": {
-    "@next/env": "16.4.3",
+    "@next/env": "16.4.5",
     "@stryker-mutator/core": "10.0.0",
     "@stryker-mutator/vitest-runner": "10.0.0",
     "@tailwindcss/postcss": "^4",
@@ -50,7 +50,7 @@
     "@vitejs/plugin-react": "^6.1.1",
     "@vitest/coverage-v8": "5.0.5",
     "eslint": "^9",
-    "eslint-config-next": "16.4.3",
+    "eslint-config-next": "16.4.5",
     "jsdom": "^30.1.1",
     "shadcn": "^4.22.1",
     "tailwindcss": "^4",
@@ -66,6 +66,7 @@
     "brace-expansion@>=5.0.0 <5.0.12": "5.0.12",
     "postcss": "^8.5.23",
     "@hono/node-server": "^2.0.5",
-    "qs@<6.15.4": "6.16.1"
+    "qs@<6.15.4": "6.16.1",
+    "minimatch@>=10.0.0 <11.0.8": "11.0.13"
   }
 }
