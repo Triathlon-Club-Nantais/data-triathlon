@@ -363,6 +363,21 @@ def test_a_token_endpoint_5xx_without_json_is_provider_unavailable():
     assert _refused(_provider(handler)) == "provider_unavailable"
 
 
+@pytest.mark.parametrize("status", [307, 429])
+def test_a_token_endpoint_non_json_3xx_4xx_is_provider_error_and_never_followed(status):
+    fake = FakeEntra()
+    seen: list[str] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        seen.append(str(request.url))
+        if request.url.path.endswith("/oauth2/v2.0/token"):
+            return httpx.Response(status, headers={"Location": "https://elsewhere.example/token"})
+        return fake(request)
+
+    assert _refused(_provider(handler)) == "provider_error"
+    assert not any("elsewhere.example" in url for url in seen)
+
+
 def test_an_unreachable_jwks_is_provider_unavailable():
     fake = FakeEntra()
 
