@@ -27,7 +27,7 @@ const SORT_OPTIONS = [
   { value: "date_desc", label: "Date (récent)" },
   { value: "date_asc", label: "Date (ancien)" },
   { value: "name", label: "Nom" },
-  { value: "tcn_desc", label: "Membres TCN" },
+  { value: "tcn_desc", label: "Nombre de membres TCN" },
 ];
 
 // #577 : pendant une recherche d'épreuve, le backend classe toujours par
@@ -207,7 +207,7 @@ export function EventList({
             Trier par
           </span>
           <Select value={currentSort} onValueChange={(v) => setSort(v as string)}>
-            <SelectTrigger aria-labelledby="libelle-tri-epreuves" className="tcn-cible-tactile h-9 w-44">
+            <SelectTrigger aria-labelledby="libelle-tri-epreuves" className="tcn-cible-tactile h-9 w-52">
               <SelectValue>
                 {(v) => sortOptions.find((o) => o.value === v)?.label ?? "Trier"}
               </SelectValue>

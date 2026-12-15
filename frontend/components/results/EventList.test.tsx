@@ -820,15 +820,15 @@ describe("EventList — entrée « Pertinence » pendant une recherche d'épreuv
 
     await userEvent.click(screen.getByRole("combobox"));
     const options = (await screen.findAllByRole("option")).map((o) => o.textContent);
-    expect(options).toEqual(["Date (récent)", "Date (ancien)", "Nom", "Membres TCN"]);
+    expect(options).toEqual(["Date (récent)", "Date (ancien)", "Nom", "Nombre de membres TCN"]);
   });
 
-  it("choisir « Membres TCN » pose sort=tcn_desc dans l'URL", async () => {
+  it("choisir « Nombre de membres TCN » pose sort=tcn_desc dans l'URL", async () => {
     setUnEvenement();
     renderList();
 
     await userEvent.click(screen.getByRole("combobox"));
-    await userEvent.click(await screen.findByRole("option", { name: "Membres TCN" }));
+    await userEvent.click(await screen.findByRole("option", { name: "Nombre de membres TCN" }));
 
     expect(push).toHaveBeenCalledWith(expect.stringContaining("sort=tcn_desc"));
   });
@@ -842,7 +842,7 @@ describe("EventList — entrée « Pertinence » pendant une recherche d'épreuv
 
     await userEvent.click(screen.getByRole("combobox"));
     const options = (await screen.findAllByRole("option")).map((o) => o.textContent);
-    expect(options).toEqual(["Pertinence", "Date (récent)", "Date (ancien)", "Nom", "Membres TCN"]);
+    expect(options).toEqual(["Pertinence", "Date (récent)", "Date (ancien)", "Nom", "Nombre de membres TCN"]);
   });
 
   it("garde le tri choisi affiché quand il a été explicitement posé pendant une recherche", () => {
