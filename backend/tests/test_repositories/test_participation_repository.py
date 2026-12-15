@@ -1847,3 +1847,45 @@ def test_course_catalogue_name_filter_ignores_accents(db_session):
 
     assert [c.id for c in course_repository.list_all(db_session, name="nozeen", hide_pending_only=False)] == [course.id]
     assert course_repository.list_all(db_session, name="_", hide_pending_only=False) == []
+
+
+def _tcn_fixture(db_session):
+    """Trois épreuves à 2, 1 et 1 membres TCN (la dernière plus ancienne), plus un hors club."""
+    tcn = [
+        athlete_repository.get_or_create(db_session, nom=f"M{i}", prenom="X", club="TCN")
+        for i in range(2)
+    ]
+    other = athlete_repository.get_or_create(db_session, nom="Z", prenom="Z", club="Autre")
+    spec = [("Beta", date(2026, 5, 1), tcn), ("Alpha", date(2026, 6, 1), tcn[:1]), ("Old", date(2025, 6, 1), tcn[:1])]
+    for name, day, members in spec:
+        course = course_repository.get_or_create(
+            db_session, name=name, event_date=day, event_type="triathlon-s"
+        )
+        for i, a in enumerate(members):
+            participation_repository.create(
+                db_session, athlete_id=a.id, course_id=course.id, bib_number=str(i), club="TCN"
+            )
+        participation_repository.create(
+            db_session, athlete_id=other.id, course_id=course.id, bib_number="99", club="Autre"
+        )
+        course.participation_count, course.tcn_count = len(members) + 1, len(members)
+    db_session.flush()
+
+
+@pytest.mark.parametrize("club_only", [False, True])
+def test_events_page_sort_tcn_desc_depart_date_puis_nom_et_pagination(db_session, club_only):
+    """Les deux chemins (rapide, groupé via club_only) classent par compte TCN décroissant,
+    départagent par date récente, et paginent sans doublon."""
+    _tcn_fixture(db_session)
+    full = participation_repository.events_page(
+        db_session, sort="tcn_desc", club_only=club_only
+    )
+    assert [r.event_name for r in full["items"]] == ["Beta", "Alpha", "Old"]
+    assert [r.tcn_count for r in full["items"]] == [2, 1, 1]
+    pages = [
+        participation_repository.events_page(
+            db_session, sort="tcn_desc", club_only=club_only, page=p, page_size=2
+        )["items"]
+        for p in (1, 2)
+    ]
+    assert [r.event_name for page in pages for r in page] == ["Beta", "Alpha", "Old"]

@@ -27,6 +27,7 @@ const SORT_OPTIONS = [
   { value: "date_desc", label: "Date (récent)" },
   { value: "date_asc", label: "Date (ancien)" },
   { value: "name", label: "Nom" },
+  { value: "tcn_desc", label: "Membres TCN" },
 ];
 
 // #577 : pendant une recherche d'épreuve, le backend classe toujours par
