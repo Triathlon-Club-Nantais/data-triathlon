@@ -203,7 +203,7 @@ describe("ProchainPalier", () => {
     afficher(<ProchainPalier palier={{ type: "epreuves", reste: 2, cible: 12 }} />);
     expect(screen.getByText(/Encore 2 épreuves pour égaler votre meilleure saison/)).toBeInTheDocument();
     expect(screen.getByRole("progressbar")).toHaveAttribute("aria-valuenow", "10");
-    expect(screen.getByRole("progressbar")).toHaveStyle({ background: "var(--tcn-grey-300)" });
+    expect(screen.getByRole("progressbar").getAttribute("style")).toContain("background: var(--tcn-grey-300)");
   });
 
   it("uses the singular and podiums", () => {
