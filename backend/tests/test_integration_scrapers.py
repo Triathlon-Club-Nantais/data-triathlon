@@ -488,7 +488,9 @@ def test_chronoplace_importe_les_epreuves_soeurs():
     """Un seul lien couvre le triathlon et le swimrun de Spay'cific Races 2025."""
     results, _trace = registry.scrape_event_all(LIVE_URLS["chronoplace"])
 
-    assert len(results) > 200, "le classement complet (perPage=all) n'a pas été rendu"
+    assert len(results) > 200, "le classement complet n'a pas été rendu (pagination)"
+    bibs = [(r.source_url, r.bib_number) for r in results if r.bib_number]
+    assert len(bibs) == len(set(bibs)), "dossards en double : pages du classement répétées"
     assert {"triathlon-s", "swimrun"} <= {r.event_type for r in results}
     # Assertion volontairement stricte : le scraper avale l'échec de l'annuaire
     # (`_fetch_event_date` → None), donc c'est le seul garde-fou sur la date face

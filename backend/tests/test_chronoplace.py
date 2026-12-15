@@ -781,24 +781,59 @@ def test_scrape_event_all_importe_toutes_les_epreuves_de_levenement(monkeypatch)
     ]
 
 
+def _page_n(n: int) -> str:
+    """La fixture 494 telle que le site la sert pour `page=n` (snapshot `paginators`)."""
+    return EPREUVE_494.replace("&quot;page&quot;:1", f"&quot;page&quot;:{n}")
+
+
+def _pages_paginees(page_2, page_3="<html></html>"):
+    return {
+        "494?perPage=3&page=2": page_2,
+        "494?perPage=3&page=3": page_3,
+        "566?perPage=3&page=2": "<html></html>",
+        "/epreuve/494": EPREUVE_494,
+        "/epreuve/566": EPREUVE_566,
+        "/recherche": RECHERCHE_2025,
+    }
+
+
 def test_scrape_event_all_pagine_tant_que_la_page_est_pleine(monkeypatch):
     """Une page pleine appelle la suivante ; une page courte (ou vide) arrête."""
-    monkeypatch.setattr(chronoplace, "_PAGE_SIZE", 3)  # la fixture 494 porte 3 lignes
-    client = _client_factice(
-        monkeypatch,
-        {
-            "page=2": EPREUVE_494,
-            "page=3": "<html></html>",
-            "/epreuve/494": EPREUVE_494,
-            "/recherche": RECHERCHE_2025,
-        },
-    )
+    monkeypatch.setattr(chronoplace, "_PAGE_SIZE", 3)  # les fixtures portent 3 lignes
+    client = _client_factice(monkeypatch, _pages_paginees(_page_n(2)))
 
-    resultats = chronoplace.scrape_event_all(URL_494)
+    resultats, trace = chronoplace.scrape_event_fanout(URL_494)
 
-    assert len(resultats) == 6
+    assert trace.failures == []
+    assert len(resultats) == 9  # 494 : pages 1 et 2 ; 566 : page 1
     pages = [c for c in client.calls if "/epreuve/494" in c]
     assert [c.rsplit("page=", 1)[1] for c in pages] == ["1", "2", "3"]
+
+
+def test_pagination_s_arrete_quand_le_site_sert_une_autre_page(monkeypatch, caplog):
+    """`page` ignoré : le site rend toujours la page 1, on n'empile pas les doublons."""
+    monkeypatch.setattr(chronoplace, "_PAGE_SIZE", 3)
+    client = _client_factice(monkeypatch, _pages_paginees(EPREUVE_494))
+
+    with caplog.at_level(logging.WARNING, logger=chronoplace.logger.name):
+        resultats, trace = chronoplace.scrape_event_fanout(URL_494)
+
+    assert trace.failures == []
+    assert len(resultats) == 6
+    assert len([c for c in client.calls if "/epreuve/494" in c]) == 2
+    assert "page 1 au lieu de la page 2" in caplog.text
+
+
+def test_pagination_journalise_le_plafond_de_pages(monkeypatch, caplog):
+    monkeypatch.setattr(chronoplace, "_PAGE_SIZE", 3)
+    monkeypatch.setattr(chronoplace, "_MAX_PAGES", 2)
+    _client_factice(monkeypatch, _pages_paginees(_page_n(2)))
+
+    with caplog.at_level(logging.WARNING, logger=chronoplace.logger.name):
+        resultats, _ = chronoplace.scrape_event_fanout(URL_494)
+
+    assert len(resultats) == 9
+    assert "plafond de 2 pages" in caplog.text
 
 
 def test_scrape_event_all_date_cherchee_une_seule_fois(monkeypatch):

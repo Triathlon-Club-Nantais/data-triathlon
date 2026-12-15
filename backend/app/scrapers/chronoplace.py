@@ -117,11 +117,29 @@ def _race_source_url(slug: str, race_id: str) -> str:
 
 
 def _more_pages(client: httpx.Client, slug: str, race_id: str, first_page: str) -> list[str]:
-    """Pages 2..n du classement, tant que la précédente est pleine."""
+    """Pages 2..n du classement, tant que la précédente est pleine.
+
+    Le snapshot Livewire porte la page réellement servie (`paginators.page`) :
+    un site qui ignore `page` rendrait la page 1 en boucle, soit des doublons.
+    """
     pages: list[str] = []
     last = first_page
-    while len(pages) + 1 < _MAX_PAGES and len(_parse_table(last)) >= _PAGE_SIZE:
-        last = _fetch(client, _race_path(slug, race_id, len(pages) + 2))
+    while len(_parse_table(last)) >= _PAGE_SIZE:
+        number = len(pages) + 2
+        if number > _MAX_PAGES:
+            logger.warning(
+                "Épreuve chronoplace %s/%s : plafond de %d pages atteint, classement tronqué.",
+                slug, race_id, _MAX_PAGES,
+            )
+            break
+        last = _fetch(client, _race_path(slug, race_id, number))
+        served = (_parse_snapshot(last).get("paginators") or {}).get("page")
+        if served is not None and served != number:
+            logger.warning(
+                "Épreuve chronoplace %s/%s : page %s au lieu de la page %d, pagination arrêtée.",
+                slug, race_id, served, number,
+            )
+            break
         pages.append(last)
     return pages
 
