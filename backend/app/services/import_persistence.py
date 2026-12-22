@@ -1274,6 +1274,15 @@ def _flag_fallback(db: Session, course: Course, rows: list[Participation]) -> No
     course_repository.set_event_type_origin(db, course, origin)
 
 
+def _date_corrected(db: Session, course: Course) -> bool:
+    return any(
+        entry.action == "course.update"
+        and (entry.payload or {}).get("before", {}).get("event_date")
+        != (entry.payload or {}).get("after", {}).get("event_date")
+        for entry in admin_action_log_repository.list_for_entity(db, entity_type="course", entity_id=course.id)
+    )
+
+
 def _redate_heats(db: Session, results: list[ScrapedResult]) -> None:
     """Redate l'épreuve rapprochée par la règle R sur la date lue pour son heat (#972).
 
@@ -1283,7 +1292,8 @@ def _redate_heats(db: Session, results: list[ScrapedResult]) -> None:
     l'événement. Seule une date marquée `heat_dated` fait foi. Le repli sur la
     date d'événement (`--single-heat`, heat absent de l'index) ne réécrit rien,
     sans quoi il défairait la correction ; les deux façades Breizh Chrono, qui
-    divergent sur la date (#289), n'y touchent pas non plus.
+    divergent sur la date (#289), n'y touchent pas non plus. Une date corrigée par
+    un admin (`course.update`) est gardée (#1896).
 
     Posée **avant** `_reclassify_heats` et `_renumber_relay_split_ranks`, qui
     cherchent l'épreuve à la date scrapée.
@@ -1297,7 +1307,7 @@ def _redate_heats(db: Session, results: list[ScrapedResult]) -> None:
         course = course_reconciliation.find_reconcilable_course(
             db, provider=provider, source_url=url
         )
-        if course is not None:
+        if course is not None and not _date_corrected(db, course):
             course_repository.redate(db, course, event_date)
 
 
