@@ -20,6 +20,9 @@ Trois espaces de clés :
 se vérifie sur PostgreSQL (`tests/test_repositories/test_lock_repository.py`,
 job CI `backend-postgres`).
 """
+import contextlib
+from collections.abc import Iterator
+
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
@@ -39,6 +42,17 @@ def bound_lock_waits(db: Session, timeout: str) -> None:
         db.execute(select(func.set_config("lock_timeout", timeout, True)))
 
 
+@contextlib.contextmanager
+def _without_statement_timeout(db: Session) -> Iterator[None]:
+    """Une attente de verrou consultatif dure ce que dure le geste qui le tient,
+    un import de plusieurs minutes compris : elle échappe au `statement_timeout`."""
+    previous = db.scalar(select(func.current_setting("statement_timeout")))
+    db.execute(select(func.set_config("statement_timeout", "0", True)))
+    yield
+    # Pas de `finally` : après une erreur, le rollback rétablit la valeur.
+    db.execute(select(func.set_config("statement_timeout", previous, True)))
+
+
 def try_lock_course(db: Session, course_id: int) -> bool:
     """Verrouille une épreuve sans attendre. `False` si un autre la tient."""
     if not is_postgres(db):
@@ -53,8 +67,9 @@ def lock_course(db: Session, course_id: int) -> None:
     """Verrouille une épreuve, en attendant qu'elle se libère."""
     if not is_postgres(db):
         return
-    db.execute(select(func.pg_advisory_xact_lock_shared(_ALL_COURSES, 0)))
-    db.execute(select(func.pg_advisory_xact_lock(_COURSE, course_id)))
+    with _without_statement_timeout(db):
+        db.execute(select(func.pg_advisory_xact_lock_shared(_ALL_COURSES, 0)))
+        db.execute(select(func.pg_advisory_xact_lock(_COURSE, course_id)))
 
 
 def try_lock_all_courses(db: Session) -> bool:
@@ -68,4 +83,5 @@ def lock_import_url(db: Session, url: str) -> None:
     """Sérialise les imports d'une même URL, entre processus (#1024)."""
     if not is_postgres(db):
         return
-    db.execute(select(func.pg_advisory_xact_lock(_IMPORT_URL, func.hashtext(url))))
+    with _without_statement_timeout(db):
+        db.execute(select(func.pg_advisory_xact_lock(_IMPORT_URL, func.hashtext(url))))

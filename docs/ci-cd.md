@@ -1253,6 +1253,25 @@ Quoi faire :
    WHERE xact_start IS NOT NULL ORDER BY xact_start;
    ```
 
+## Délais PostgreSQL (#1889)
+
+| Qui | Connexion | Instruction | Verrou |
+|---|---|---|---|
+| API (web, imports compris) | 5 s | 60 s | défaut du serveur, borné par endroits dans le code |
+| CLI de batch, scripts | 5 s | défaut du serveur | défaut du serveur |
+| Migrations | 5 s | aucune | 5 s |
+
+Valeurs dans `app/core/database.py` et `alembic/env.py`. La limite d'instruction
+porte sur **chaque requête SQL**, pas sur la durée d'une requête HTTP ni d'un
+import. L'attente d'un verrou consultatif (un import qui attend le précédent sur
+la même URL) y échappe. Elle est posée par un `SET` après connexion, pas par le
+paramètre de démarrage `options` qu'un pooler peut refuser ; elle suppose le
+pooler Supabase en mode *session*, déjà imposé (#1136).
+
+Vérification sur la preview, après déploiement : le service démarre, une page de
+résultats se charge et un import aboutit. Une instruction interrompue laisse
+`canceling statement due to statement timeout` dans le journal Render.
+
 ## Vérification
 
 1. Ouvrir une PR → `changes`, puis les jobs de l'application touchée

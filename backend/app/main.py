@@ -10,6 +10,7 @@ import anyio.to_thread
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
+from app.core import database
 from app.core.analytics import init_posthog, shutdown_posthog
 from app.core.config import Settings, get_settings
 from app.core.exceptions import register_exception_handlers
@@ -203,4 +204,6 @@ def create_app() -> FastAPI:
     return app
 
 
+# L'API seule borne ses requêtes : la CLI de batch ne passe pas par ce module.
+database.bound_statement_duration(database.engine)
 app = create_app()
