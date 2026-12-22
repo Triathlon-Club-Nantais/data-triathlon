@@ -9,6 +9,11 @@ pas la source. C'est pourquoi la fixture prend le module en argument — recopi�
 from contextlib import contextmanager
 
 import pytest
+from sqlalchemy import create_engine, event
+from sqlalchemy.orm import sessionmaker
+
+import app.models  # noqa: F401 (enregistre toutes les tables sur Base.metadata)
+from app.core.database import Base
 
 
 @pytest.fixture
@@ -23,3 +28,23 @@ def brancher_session(monkeypatch, db_session):
         monkeypatch.setattr(module, "session_scope", _session)
 
     return _brancher
+
+
+@pytest.fixture
+def base_fichier(monkeypatch, tmp_path):
+    """Une vraie base et une session neuve par `session_scope` : ce que la commande
+    n'a pas commité, une autre session ne le voit pas."""
+    engine = create_engine(f"sqlite:///{tmp_path}/cli.db")
+    # Sans ce contournement pysqlite, un SAVEPOINT relâché commiterait de
+    # lui-même, ce que PostgreSQL ne fait pas.
+    event.listen(engine, "connect", lambda connection, _: setattr(connection, "isolation_level", None))
+    event.listen(engine, "begin", lambda connection: connection.exec_driver_sql("BEGIN"))
+    Base.metadata.create_all(engine)
+    factory = sessionmaker(bind=engine)
+
+    def _brancher(module) -> sessionmaker:
+        monkeypatch.setattr(module, "session_scope", factory)
+        return factory
+
+    yield _brancher
+    engine.dispose()

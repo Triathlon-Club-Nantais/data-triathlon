@@ -46,17 +46,20 @@ def test_without_yes_it_lists_and_writes_nothing(brancher_session, db_session):
     assert db_session.get(Course, challenge.id) is not None
 
 
-def test_with_yes_it_converts(brancher_session, db_session):
-    brancher_session(cmd)
-    challenge = _seed(db_session)
-    challenge_id = challenge.id
+def test_with_yes_it_converts(base_fichier):
+    """#1971 : relu depuis une autre session, pour voir ce qui est commité."""
+    sessions = base_fichier(cmd)
+    with sessions() as db:
+        challenge_id = _seed(db).id
+        db.commit()
 
     result = runner.invoke(app, ["requalify-challenges", "--yes", "--by-email", "admin@exemple.fr"])
 
     assert result.exit_code == 0
     assert "1 épreuve(s) requalifiée(s)." in result.stdout
-    assert db_session.get(Course, challenge_id) is None
-    assert db_session.query(Challenge).count() == 1
+    with sessions() as db:
+        assert db.get(Course, challenge_id) is None
+        assert db.query(Challenge).count() == 1
 
 
 def test_yes_without_a_known_account_is_a_usage_error(brancher_session, db_session):

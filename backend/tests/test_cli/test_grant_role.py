@@ -56,6 +56,19 @@ def test_attribuer_un_role_sort_en_0_et_le_dit(brancher_session, db_session):
     assert len(user_role_repository.list_for_user(db_session, user.id)) == 1
 
 
+def test_l_attribution_est_commitee(base_fichier):
+    sessions = base_fichier(cmd)
+    with sessions() as db:
+        _installation(db)
+        user_id = _utilisateur(db).id
+        db.commit()
+
+    assert _lancer("--email", "contributeur@exemple.fr", "--role", "admin").exit_code == 0
+
+    with sessions() as db:
+        assert len(user_role_repository.list_for_user(db, user_id)) == 1
+
+
 def test_reattribuer_est_un_succes_qui_ne_fait_rien(brancher_session, db_session):
     """FR-029 — « rien à faire » et **0**, jamais une erreur.
 
