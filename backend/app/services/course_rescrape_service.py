@@ -25,6 +25,7 @@ from app.repositories import (
 from app.schemas.course import CourseSourceOut
 from app.services import (
     admin_actions,
+    course_corrections,
     import_dispatch,
     import_persistence,
     not_found,
@@ -195,6 +196,7 @@ def _stream_switch_course_source(
                 ),
                 emit,
             )
+            course_corrections.apply(db, source_url, results)
             _adopt_manual_event_type(db, course_id, results)
             _require_same_event(results, expected)
             for attempt in deadlock_retries(db, label=f"bascule de source de l'épreuve {course_id}"):
@@ -417,6 +419,7 @@ def _stream_rescrape(
                 ),
                 emit,
             )
+            course_corrections.apply(db, source_url, results)
             _adopt_manual_event_type(db, course_id, results)
             _require_same_event(results, expected)
             for attempt in deadlock_retries(db, label=f"re-scrape de l'épreuve {course_id}"):

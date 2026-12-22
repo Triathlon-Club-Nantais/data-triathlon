@@ -32,6 +32,13 @@ Renvoyé depuis `backend/app/models/AGENTS.md`.
   avant le `delete`, comme `move_to`). `course_repository.delete_all` la vide
   avant `courses`.
 
+  La même table retient, sous une URL préfixée `renamed:`, l'identité **publiée**
+  d'une épreuve corrigée par un admin (#1898). `course_corrections.apply` la
+  remplace par l'identité corrigée avant tout appariement : le rescrape met à
+  jour la même épreuve. Elle survit à la purge du journal `course.update`, d'où
+  elle est reprise pour les corrections antérieures. Une fusion de l'épreuve
+  corrigée la transforme en identité absorbée.
+
 - **`Course.format_label`** (#270) — précision libre du format quand il n'entre
   dans aucune taille normalisée (« Autre » du formulaire de saisie manuelle). Le
   format normalisé, lui, reste encodé **dans** `event_type` (`triathlon-m`) —

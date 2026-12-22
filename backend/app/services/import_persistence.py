@@ -1,8 +1,8 @@
 """Persistance d'un import : des résultats déjà scrapés vers la base (#914, #1186).
 
 Seul point d'entrée : `persist_steps`, et `persist_results` qui l'épuise. Les
-rattrapages de lot (datation #972, classification #294, réidentification,
-renumérotations #757, #785 et #672) passent avant la première ligne écrite.
+rattrapages de lot (corrections d'admin #1898, datation #972, classification #294,
+réidentification, renumérotations #757, #785 et #672) passent avant la première ligne écrite.
 Ne clôt jamais la transaction : l'appelant commite ou annule.
 """
 import logging
@@ -53,6 +53,7 @@ from app.scrapers.classify import is_fallback_type
 from app.scrapers.utils import heat_is_challenge, is_masked_name, split_relay_teammates, to_seconds
 from app.services import (
     challenge_service,
+    course_corrections,
     course_reconciliation,
     mapping,
     opposition_service,
@@ -1272,15 +1273,6 @@ def _flag_fallback(db: Session, course: Course, rows: list[Participation]) -> No
     course_repository.set_event_type_origin(db, course, origin)
 
 
-def _date_corrected(db: Session, course: Course) -> bool:
-    return any(
-        entry.action == "course.update"
-        and (entry.payload or {}).get("before", {}).get("event_date")
-        != (entry.payload or {}).get("after", {}).get("event_date")
-        for entry in admin_action_log_repository.list_for_entity(db, entity_type="course", entity_id=course.id)
-    )
-
-
 def _redate_heats(db: Session, results: list[ScrapedResult]) -> None:
     """Redate l'épreuve rapprochée par la règle R sur la date lue pour son heat (#972).
 
@@ -1305,7 +1297,7 @@ def _redate_heats(db: Session, results: list[ScrapedResult]) -> None:
         course = course_reconciliation.find_reconcilable_course(
             db, provider=provider, source_url=url
         )
-        if course is not None and not _date_corrected(db, course):
+        if course is not None and not course_corrections.date_was_corrected(db, course):
             course_repository.redate(db, course, event_date)
 
 
@@ -1712,6 +1704,7 @@ def _drop_course_twin(db: Session, name: str, event_date, urls: set[str]) -> Non
 
 def _prepare_batch(db: Session, url: str, results: list[ScrapedResult]) -> None:
     """Les rattrapages de lot, dans leur ordre, avant la première ligne écrite."""
+    course_corrections.apply(db, url, results)
     _redate_heats(db, results)
     _relay_heats(db, results)
     _reclassify_heats(db, url, results)

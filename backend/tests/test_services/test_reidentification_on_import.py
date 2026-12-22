@@ -12,13 +12,17 @@ une URL publie légitimement plusieurs heats. Ici ce sont les **dossards** qui
 tranchent : l'épreuve en place sous cette URL, absente de ce scrape, dont les
 dossards sont repris par l'identité neuve, est la même épreuve.
 """
-from datetime import date
+from datetime import date, timedelta
+
+import pytest
 
 from app.core.config import Settings
+from app.core.time import utcnow
 from app.models.course import Course
 from app.models.course_source import CourseSource
+from app.repositories import admin_action_log_repository, course_repository, user_repository
 from app.scrapers.base import ScrapedResult
-from app.services import import_service
+from app.services import admin_actions, course_merge, course_rescrape_service, import_service
 
 WICLAX = "https://www.chronosmetron.com/717-triathlon-de-vertou-2025"
 JOUR = date(2025, 5, 3)
@@ -106,23 +110,118 @@ def test_a_new_heat_with_other_bibs_is_a_new_course(db_session, patch_scraper):
     assert noms == {ANCIEN: {"1", "2"}, NOUVEAU: {"8", "9"}}
 
 
-def test_an_admin_identity_correction_is_kept(db_session, patch_scraper):
-    """Un nom corrigé à la main (`course.update`, FR-020) ne revient pas au nom publié."""
-    from app.repositories import admin_action_log_repository, user_repository
+CORRIGE = "Triathlon de Vertou 2025 - S"
 
+
+def _admin(db) -> int:
+    return user_repository.create(db, email="admin@exemple.fr", display_name="Admin").id
+
+
+def _imported_then_corrected(db, patch_scraper, **fields) -> tuple[Course, int]:
+    _importer(db, patch_scraper, [_result(b, name=ANCIEN) for b in "12"])
+    (course,) = db.query(Course).all()
+    admin = _admin(db)
+    admin_actions.update_course(db, course_id=course.id, fields=fields, user_id=admin)
+    db.commit()
+    return course, admin
+
+
+def _assert_single(db, course: Course, *, name: str, event_date: date = JOUR) -> None:
+    (only,) = db.query(Course).all()
+    assert (only.id, only.name, only.event_date) == (course.id, name, event_date)
+    assert _bibs(only) == {"1", "2", "3"}
+
+
+@pytest.mark.parametrize(
+    "fields",
+    [{"name": CORRIGE}, {"event_date": date(2025, 5, 4)}, {"event_type": "duathlon-s"}],
+)
+def test_an_admin_identity_correction_is_kept(db_session, patch_scraper, fields):
+    """#1898 : le rescrape met à jour l'épreuve corrigée, sans la dupliquer."""
+    course, _ = _imported_then_corrected(db_session, patch_scraper, **fields)
+
+    _importer(db_session, patch_scraper, [_result(b, name=ANCIEN) for b in "123"])
+
+    expected = {"name": ANCIEN, "event_date": JOUR} | {k: v for k, v in fields.items() if k != "event_type"}
+    _assert_single(db_session, course, **expected)
+
+
+def test_a_course_corrected_twice_still_follows_its_published_identity(db_session, patch_scraper):
+    course, admin = _imported_then_corrected(db_session, patch_scraper, name=CORRIGE)
+    admin_actions.update_course(db_session, course_id=course.id, fields={"name": NOUVEAU}, user_id=admin)
+    db_session.commit()
+
+    _importer(db_session, patch_scraper, [_result(b, name=ANCIEN) for b in "123"])
+
+    _assert_single(db_session, course, name=NOUVEAU)
+
+
+def test_a_correction_outlives_the_admin_log_retention(db_session, patch_scraper):
+    course, _ = _imported_then_corrected(db_session, patch_scraper, name=CORRIGE)
+    admin_action_log_repository.delete_created_before(db_session, utcnow() + timedelta(days=1))
+    db_session.commit()
+
+    _importer(db_session, patch_scraper, [_result(b, name=ANCIEN) for b in "123"])
+
+    _assert_single(db_session, course, name=CORRIGE)
+
+
+def test_a_correction_known_only_from_the_log_is_followed_and_remembered(db_session, patch_scraper):
+    """Corrections antérieures à #1898 : seul le journal porte l'identité publiée."""
     _importer(db_session, patch_scraper, [_result(b, name=ANCIEN) for b in "12"])
-    (epreuve,) = db_session.query(Course).all()
-    admin = user_repository.create(db_session, email="admin@exemple.fr", display_name="Admin")
-    epreuve.name = "Triathlon de Vertou 2025 - S"
+    (course,) = db_session.query(Course).all()
+    before = admin_actions.snapshot(course, admin_actions.COURSE_FIELDS)
+    course.name = CORRIGE
     admin_action_log_repository.create(
-        db_session, user_id=admin.id, action="course.update", entity_type="course",
-        entity_id=epreuve.id, payload={},
+        db_session, user_id=_admin(db_session), action="course.update", entity_type="course",
+        entity_id=course.id, payload={"before": before, "after": {**before, "name": CORRIGE}},
     )
     db_session.commit()
 
-    _importer(db_session, patch_scraper, [_result(b, name=NOUVEAU) for b in "12"])
+    _importer(db_session, patch_scraper, [_result(b, name=ANCIEN) for b in "123"])
 
-    assert db_session.get(Course, epreuve.id).name == "Triathlon de Vertou 2025 - S"
+    _assert_single(db_session, course, name=CORRIGE)
+    assert [row.name for row in course.absorbed] == [ANCIEN]
+
+
+def test_the_admin_rescrape_accepts_a_renamed_course(db_session, patch_scraper):
+    course, admin = _imported_then_corrected(db_session, patch_scraper, name=CORRIGE)
+    patch_scraper([_result(b, name=ANCIEN) for b in "123"])
+
+    events = list(course_rescrape_service.iter_rescrape_course(
+        db_session, course_id=course.id, user_id=admin, settings=_settings()
+    ))
+
+    assert events[-1]["phase"] == "done", events[-1]
+    _assert_single(db_session, course, name=CORRIGE)
+
+
+def test_a_renamed_course_merged_away_is_not_recreated(db_session, patch_scraper):
+    """La fusion absorbe aussi l'identité publiée d'une épreuve corrigée (#983)."""
+    course, admin = _imported_then_corrected(db_session, patch_scraper, name=CORRIGE)
+    target = course_repository.get_or_create(
+        db_session, name="Triathlon de Vertou", event_date=JOUR, event_type="triathlon-s",
+    )
+    course_merge.merge_courses(db_session, course_id=target.id, absorbed_id=course.id, user_id=admin)
+    db_session.commit()
+
+    _importer(db_session, patch_scraper, [_result(b, name=ANCIEN) for b in "12"])
+
+    assert [c.id for c in db_session.query(Course).all()] == [target.id]
+
+
+def test_merging_back_into_the_published_identity_keeps_it_updated(db_session, patch_scraper):
+    course, admin = _imported_then_corrected(db_session, patch_scraper, name=CORRIGE)
+    target = course_repository.get_or_create(
+        db_session, name=ANCIEN, event_date=JOUR, event_type="triathlon-s",
+        source_url=WICLAX, provider="wiclax",
+    )
+    course_merge.merge_courses(db_session, course_id=target.id, absorbed_id=course.id, user_id=admin)
+    db_session.commit()
+
+    _importer(db_session, patch_scraper, [_result(b, name=ANCIEN) for b in "123"])
+
+    _assert_single(db_session, target, name=ANCIEN)
 
 
 def test_a_passive_source_never_renames_the_course(db_session, patch_scraper):

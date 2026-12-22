@@ -46,6 +46,7 @@ from app.repositories import (
 from app.scrapers.base import STATUS_FINISHER
 from app.scrapers.utils import MAX_RELAY_TEAMMATES, MIN_RELAY_TEAMMATES
 from app.services import (
+    course_corrections,
     opposition_service,
     scrape_service,
 )
@@ -798,6 +799,7 @@ def update_course(db: Session, *, course_id: int, fields: dict, user_id: int) ->
         entity_id=course_id,
         payload={"before": before, "after": after},
     )
+    course_corrections.remember_published_identity(db, course)
     logger.info("Admin %s updated course %s", user_id, course_id)
     return course
 
