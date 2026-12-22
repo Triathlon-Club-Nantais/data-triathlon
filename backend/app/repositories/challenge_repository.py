@@ -2,7 +2,7 @@
 from collections.abc import Sequence
 from datetime import date, timedelta
 
-from sqlalchemy import func, update
+from sqlalchemy import delete, func, select, update
 from sqlalchemy.orm import Session, selectinload
 
 from app.core.time import utcnow
@@ -66,6 +66,18 @@ def replace_links(db: Session, challenge: Challenge, course_ids: Sequence[int]) 
         for course_id in sorted(set(course_ids))
     )
     db.flush()
+
+
+def move_course_links(db: Session, *, from_course_id: int, to_course_id: int) -> None:
+    """Reporte sur l'épreuve conservée les Challenges d'une épreuve absorbée (#1979)."""
+    already_linked = select(ChallengeCourse.challenge_id).where(ChallengeCourse.course_id == to_course_id)
+    db.execute(
+        update(ChallengeCourse)
+        .where(ChallengeCourse.course_id == from_course_id, ChallengeCourse.challenge_id.not_in(already_linked))
+        .values(course_id=to_course_id)
+    )
+    # Restent les doublons : retirés ici, SQLite n'appliquant pas la cascade.
+    db.execute(delete(ChallengeCourse).where(ChallengeCourse.course_id == from_course_id))
 
 
 def upsert_result(db: Session, challenge: Challenge, **fields) -> ChallengeResult:

@@ -14,6 +14,7 @@ from sqlalchemy import event
 from app.repositories import (
     admin_action_log_repository,
     athlete_repository,
+    challenge_repository,
     course_repository,
     participation_repository,
     user_repository,
@@ -114,3 +115,22 @@ def test_the_merge_flushes_but_never_commits(db_session):
         )
         == []
     )
+
+
+def test_the_challenge_links_of_the_absorbed_course_move_to_the_kept_one(db_session_fk):
+    """#1979 : FK actives, sinon la cascade sur `challenge_courses` ne se voit pas."""
+    db = db_session_fk
+    target, absorbed = _two_courses(db, results=1, marker="challenge")
+    admin = user_repository.create(db, email="admin@exemple.fr")
+    only_absorbed, both = (
+        challenge_repository.upsert(db, name=name, event_date=target.event_date, source_url="")
+        for name in ("Challenge A", "Challenge B")
+    )
+    challenge_repository.replace_links(db, only_absorbed, [absorbed.id])
+    challenge_repository.replace_links(db, both, [target.id, absorbed.id])
+
+    course_merge.merge_courses(db, course_id=target.id, absorbed_id=absorbed.id, user_id=admin.id)
+
+    assert [c.name for c in challenge_repository.list_for_course(db, target.id)] == [
+        "Challenge A", "Challenge B",
+    ]

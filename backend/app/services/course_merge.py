@@ -22,6 +22,7 @@ from app.repositories import (
     absorbed_course_repository,
     admin_action_log_repository,
     athlete_repository,
+    challenge_repository,
     course_repository,
     course_source_repository,
     participation_repository,
@@ -184,6 +185,7 @@ def merge_courses(db: Session, *, course_id: int, absorbed_id: int, user_id: int
     # au lieu de la recréer. Avant `move_to`, qui lui retire son URL active.
     absorbed_course_repository.record(db, absorbed=absorbed, target=target)
     absorbed_course_repository.repoint(db, source=absorbed, target=target)
+    challenge_repository.move_course_links(db, from_course_id=absorbed.id, to_course_id=target.id)
     if to_move is not None:
         course_source_repository.move_to(db, source=to_move, course=target)
     course_repository.delete(db, absorbed)
