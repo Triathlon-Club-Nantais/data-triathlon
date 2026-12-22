@@ -182,5 +182,5 @@ Cinq points à ne pas défaire :
   rien, et n'insère alors aucune ligne.
 
 L'amorçage d'une base neuve passe par `python -m app.cli allow-email` suivi de
-`grant-role` (`app/cli/AGENTS.md`) : depuis #1322 n'importe qui se connecte,
+`grant-role` (`docs/cli/comptes-et-acces.md`) : depuis #1322 n'importe qui se connecte,
 mais sans rôle personne n'ouvre l'écran qui inscrirait la première adresse.
