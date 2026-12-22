@@ -213,6 +213,8 @@ ce qui **survit** : l'épreuve `{id}` garde son identité, son classement et sa
 source active. Rend les mêmes chiffres que l'aperçu annonçait, plus la liste des
 sources de la cible dans la forme de `GET /courses/{id}/sources` (#284).
 
+Les liens Challenge de l'absorbée passent à la cible, sans doublon (#1979).
+
 Sept choses à ne pas défaire :
 
 - **La fusion ne re-scrape rien**, et c'est la décision qui la définit. La cible
