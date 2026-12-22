@@ -104,12 +104,12 @@ describe("ResultClaimsTable, relais (#1739)", () => {
 
     const ligne = (await screen.findByText("lea@exemple.fr")).closest("tr") as HTMLElement;
     expect(ligne).toHaveTextContent("Équipe : Les Dauphins");
-    expect(ligne).toHaveTextContent("Fiche actuelle : Les Dauphins (n'aura plus aucun résultat, elle sera supprimée)");
+    expect(ligne).toHaveTextContent("Fiche actuelle : Les Dauphins (n'aura plus aucun résultat, supprimée si rien d'autre ne la retient)");
     expect(ligne).not.toHaveTextContent("vidée par le déplacement");
     await userEvent.click(within(ligne).getByRole("button", { name: "Ajouter à l'équipe la fiche de Léa M." }));
 
     const confirmation = await screen.findByRole("dialog");
-    expect(confirmation).toHaveTextContent("La fiche « Les Dauphins » sera supprimée, elle n'a plus d'autre résultat.");
+    expect(confirmation).toHaveTextContent("La fiche « Les Dauphins » n'a plus d'autre résultat : elle sera supprimée si rien d'autre ne la retient.");
     expect(approveResultClaim).not.toHaveBeenCalled();
     await userEvent.click(within(confirmation).getByRole("button", { name: "Ajouter à l'équipe" }));
     await waitFor(() => expect(approveResultClaim).toHaveBeenCalledWith(4));

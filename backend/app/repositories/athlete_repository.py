@@ -117,7 +117,11 @@ def get(db: Session, athlete_id: int, *, hide_pending_only: bool = False) -> Ath
 
 
 def pending_only(athlete_id) -> ColumnElement[bool]:
-    """Une fiche que seules des saisies en attente ou refusées font exister (#1615) :
+    """Une fiche masquée au public. D'abord celle que seuls les liens de
+    `_held_by_links` retiennent, sans aucun résultat ni autre référence (#1970) :
+    elle aurait disparu avec son dernier résultat.
+
+    Ensuite celle que seules des saisies en attente ou refusées font exister (#1615) :
     porteuse ou équipière de relais, sans aucun résultat validé ni autre référence.
 
     Masquée au public : sinon elle trahit qu'une saisie a été gardée, là où celle
@@ -132,10 +136,16 @@ def pending_only(athlete_id) -> ColumnElement[bool]:
             ParticipationTeammate.athlete_id == athlete_id,
         ),
     ]
-    return and_(
+    only_links = and_(
+        _held_by_links(athlete_id),
+        *(~exists().where(*path) for path in paths),
+        ~referenced_outside_results(athlete_id),
+    )
+    only_pending = and_(
         pending_only_clause(paths, Participation.is_pending_validation),
         ~referenced_outside_results(athlete_id, volunteering="validee"),
     )
+    return or_(only_links, only_pending)
 
 
 IdentityKey = tuple[str | None, str | None]
@@ -595,7 +605,7 @@ def credits():
     return union_all(without_teammates, teammates).subquery("credits")
 
 
-def referenced_outside_results(athlete_id, *, volunteering: str | None = None):
+def referenced_outside_results(athlete_id, *, volunteering: str | None = None, challenges: bool = True):
     """Vrai si la fiche `athlete_id` est référencée hors des résultats (#901).
 
     Bénévolats, validations de saison et comptes liés pointent vers
@@ -606,6 +616,7 @@ def referenced_outside_results(athlete_id, *, volunteering: str | None = None):
     désigne la fiche (FK `RESTRICT`).
 
     `volunteering` ne compte que les bénévolats de ce statut (#1615).
+    `challenges=False` pour les purges totales, qui les vident avant les fiches.
     """
     volunteer = [VolunteerAction.athlete_id == athlete_id]
     if volunteering:
@@ -614,26 +625,33 @@ def referenced_outside_results(athlete_id, *, volunteering: str | None = None):
         exists().where(*volunteer),
         exists().where(SeasonValidation.athlete_id == athlete_id),
         exists().where(User.athlete_id == athlete_id),
-        exists().where(ChallengeResult.athlete_id == athlete_id),
+        *([exists().where(ChallengeResult.athlete_id == athlete_id)] if challenges else []),
     )
 
 
-def kept_without_results(athlete_id):
-    """Vrai si la fiche `athlete_id` se conserve une fois sans résultat (#1970).
-
-    S'ajoutent à `referenced_outside_results` la variante issue d'une fusion, la
-    demande de rattachement, le club confirmé et le licencié rattaché : les trois
-    premiers partiraient en cascade, le dernier serait vidé. `pending_only` ne les
-    compte pas, ils ne rendent pas publique une fiche. Une paire ou un cas jugé
-    (`ignored_athlete_pairs`, `ignored_identity_cases`) ne retient pas la fiche :
-    au pire, un humain revoit la question.
-    """
+def _held_by_links(athlete_id):
+    """Variante, demande de rattachement, club confirmé ou licencié rattaché (#1970)."""
     return or_(
-        referenced_outside_results(athlete_id),
         exists().where(AthleteAlias.athlete_id == athlete_id),
         exists().where(AthleteClaim.athlete_id == athlete_id),
         exists().where(AthleteKnownClub.athlete_id == athlete_id),
         exists().where(ClubMember.athlete_id == athlete_id),
+    )
+
+
+def kept_without_results(athlete_id, *, challenges: bool = True):
+    """Vrai si la fiche `athlete_id` se conserve une fois sans résultat (#1970).
+
+    S'ajoutent à `referenced_outside_results` la variante issue d'une fusion, la
+    demande de rattachement, le club confirmé et le licencié rattaché : les trois
+    premiers partiraient en cascade, le dernier serait vidé. Ils conservent la
+    fiche sans la rendre publique (`pending_only`). Une paire ou un cas jugé
+    (`ignored_athlete_pairs`, `ignored_identity_cases`) ne retient pas la fiche :
+    au pire, un humain revoit la question.
+    """
+    return or_(
+        referenced_outside_results(athlete_id, challenges=challenges),
+        _held_by_links(athlete_id),
     )
 
 
@@ -777,11 +795,11 @@ def count_unreferenced(db: Session) -> int:
     """Nombre de fiches que `delete_unreferenced` purgerait une fois `participations` vidée.
 
     Sert à chiffrer l'impact d'une purge totale **avant** de la commettre : même
-    prédicat que la purge, pour que l'annonce et l'acte ne divergent pas.
+    prédicat que la purge, qui a vidé les Challenges quand elle l'applique.
     """
     return (
         db.query(func.count(Athlete.id))
-        .filter(~kept_without_results(Athlete.id))
+        .filter(~kept_without_results(Athlete.id, challenges=False))
         .scalar()
         or 0
     )
@@ -1358,6 +1376,12 @@ def review_details(db: Session, athlete_ids: Sequence[int]) -> tuple[dict[int, A
         .order_by(Course.event_date.asc().nullsfirst(), Participation.id)
     ).all()
     return athletes, results
+
+
+def with_results(db: Session, athlete_ids: Collection[int]) -> set[int]:
+    """Parmi ces fiches, celles qui portent un résultat, seules ou en équipe."""
+    credited = credits().c.athlete_id
+    return set(db.scalars(select(credited).where(credited.in_(set(athlete_ids))).distinct()))
 
 
 def member_record_ids(db: Session, athlete_ids: Collection[int] | None = None) -> set[int]:
