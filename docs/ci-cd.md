@@ -1272,6 +1272,87 @@ Vérification sur la preview, après déploiement : le service démarre, une pag
 résultats se charge et un import aboutit. Une instruction interrompue laisse
 `canceling statement due to statement timeout` dans le journal Render.
 
+## Retour arrière après une migration (#1930)
+
+La voie normale reste un **correctif en avant** : tant qu'une nouvelle version ne
+démarre pas, l'ancienne instance continue de servir.
+
+### Migrations en deux temps
+
+Une version **ajoute** (colonne nullable ou avec défaut serveur, table, index) ;
+la suppression ou le renommage de ce que le code précédent lit encore part dans
+la **version suivante**. L'ancienne instance sert pendant que la nouvelle migre,
+et les batches tournent sur `main`.
+
+### Ce qui ne suffit pas
+
+Le démarrage enchaîne `alembic upgrade head` puis `uvicorn`. Une version
+antérieure à la migration ne connaît pas la révision inscrite en base : Alembic
+s'arrête et le service ne démarre pas. Il en va de même du
+[Rollback du dashboard Render](https://render.com/docs/rollbacks), qui rejoue la
+commande de démarrage (et coupe l'Auto-Deploy ; sur le plan gratuit, l'artefact
+d'une ancienne version expire après 7 jours).
+
+Si la version fautive **n'a pas de migration**, sauter l'étape 2.
+
+### Procédure
+
+1. **Suspendre les écritures** : ne lancer aucun batch. Le passage planifié du
+   lundi 3 h UTC tourne sur `main` : désactiver *Batch* dans Actions s'il risque
+   de tomber pendant l'opération, et le réactiver ensuite.
+2. **Redescendre le schéma depuis le code récent**, seul à connaître la
+   migration. Relire d'abord les `downgrade` concernés : une colonne ou une table
+   supprimée emporte ses données, et une migration de données dont le
+   `downgrade` est vide ne les rétablit pas.
+
+   ```bash
+   # Révision cible : la tête de la version à remettre en ligne.
+   git switch --detach <tag-précédent> && cd backend && uv run alembic heads
+   # Puis, depuis la version fautive, avec l'URL de la base visée
+   # (dashboard Render ; jamais celle restée dans backend/.env) :
+   cd .. && git switch --detach <tag-fautif> && cd backend
+   DATABASE_URL='<url de la base visée>' uv run alembic downgrade <révision>
+   ```
+
+   La base Azure n'accepte que les IP autorisées : ajouter la sienne au pare-feu
+   le temps de l'opération, puis la retirer (`docs/infra-azure.md`). La descente
+   a le même `lock_timeout` que la montée ; la relancer si elle échoue. Jusqu'à
+   la fin de l'étape 3, la version fautive sert un schéma qu'elle ne connaît
+   plus : enchaîner sans attendre.
+
+3. **Redéployer backend et frontend** : **Actions** → *Deploy* → le run du tag
+   précédent → **Re-run all jobs**. Il repart du même commit, pousse son
+   `APP_VERSION`, appelle le deploy hook avec ce SHA puis publie le front, et
+   repasse par la validation de l'environment `production`. GitHub n'autorise la
+   relance que
+   [30 jours](https://docs.github.com/en/actions/how-tos/manage-workflow-runs/re-run-workflows-and-jobs) ;
+   au-delà, poser un nouveau tag `v*` sur le commit précédent de `main`.
+   En preview : *Run workflow* sur la branche ou le tag voulu.
+4. **Annuler le commit fautif sur `main`** avant le tag suivant et avant de
+   relancer un batch, qui s'exécute avec le code de `main`.
+
+Panne du front seul : [Instant Rollback](https://vercel.com/docs/instant-rollback)
+dans Vercel (plan Hobby : la version immédiatement précédente). Il coupe
+l'attribution automatique du domaine de production : après le correctif,
+promouvoir le nouveau déploiement.
+
+### Dernier recours : restaurer la base Azure
+
+Quand la descente est impossible ou que des données sont détruites. La
+[restauration à un instant donné](https://learn.microsoft.com/en-us/azure/postgresql/backup-restore/concepts-backup-restore)
+(21 jours) crée un **nouveau serveur**, sans écraser l'ancien ; tout ce qui a été
+écrit après l'instant choisi y manque, et il coûte tant que les deux existent. Il
+faut ensuite :
+
+- recopier les règles de pare-feu et les paramètres du serveur, qui ne suivent pas ;
+- changer `DATABASE_URL` sur le service Render et dans l'environment GitHub
+  `batch-production` ;
+- pointer `AZURE_POSTGRES_SERVER` sur le nouveau serveur et lui redonner le rôle
+  `PG Firewall Rule Writer`, scopé à l'ancien (`docs/infra-azure.md`) ;
+- refaire l'alerte de stockage, puis redéployer (étape 3).
+
+La preview (Supabase) se répare par la descente, ou en repartant d'une base vide.
+
 ## Vérification
 
 1. Ouvrir une PR → `changes`, puis les jobs de l'application touchée
