@@ -4,7 +4,7 @@ description: "Onboarding guidé du dépôt data-triathlon : vérification des pr
 argument-hint: "Optionnel — profil à privilégier (fullstack / backend / frontend)"
 compatibility: "data-triathlon uniquement — dépend de Taskfile.yml, AGENTS.md, .specify/memory/constitution.md"
 user-invocable: true
-disable-model-invocation: false
+disable-model-invocation: true
 metadata:
   issue: "https://github.com/Triathlon-Club-Nantais/data-triathlon/issues/82"
   state_schema: ".claude/skills/onboard/state-schema.json"
