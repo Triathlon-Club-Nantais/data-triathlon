@@ -35,6 +35,7 @@ def requalify_challenges(
                 typer.echo("--yes exige --by-email, l'adresse d'un compte existant.", err=True)
                 raise typer.Exit(USAGE)
             found = challenge_requalification.requalify(db, user_id=accounts[0].id)
+            db.commit()
 
     rows = [
         {"course_id": r.course_id, "name": r.name, "linked_course_ids": r.linked_course_ids,

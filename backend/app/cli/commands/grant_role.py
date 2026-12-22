@@ -106,6 +106,7 @@ def grant_role(
         _, created = user_role_repository.grant(
             db, user_id=user.id, role_id=target.id, organisation_id=club.id
         )
+        db.commit()
         if not created:
             typer.echo(
                 f"Rien à faire : {user.display_name or user.email} (id={user.id}) "
