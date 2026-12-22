@@ -1,5 +1,4 @@
 """Athlete claims over HTTP (#1325): contracts/auth-me-athlete-claim.md and admin-athlete-claims.md."""
-
 import pytest
 
 from app.core.season import current_season
@@ -87,48 +86,27 @@ def test_user_routes_require_a_session(client):
 def test_the_queue_lists_then_approves(client, db_session, athlete):
     user = _member(client, db_session)
     client.post(MY_CLAIM, json={"athlete_id": athlete.id})
-    reviewer = _session_etroite(
-        client, db_session, "athlete_claims:review", email="rev@exemple.fr", slug="rev"
-    )
+    reviewer = _session_etroite(client, db_session, "athlete_claims:review", email="rev@exemple.fr", slug="rev")
 
     listed = client.get(QUEUE)
     assert listed.status_code == 200
     (item,) = listed.json()
     assert item["user"] == {"id": user.id, "display_name": "", "email": "lea@exemple.fr"}
     assert item["athlete"]["club"] == "TRIATHLON CLUB NANTAIS"
-    assert (item["licensee"], item["email_on_member_list"], item["linked_accounts"]) == (
-        None,
-        True,
-        0,
-    )
+    assert (item["licensee"], item["email_on_member_list"], item["linked_accounts"]) == (None, True, 0)
 
-    assert (
-        client.post(
-            f"{QUEUE}/{item['id']}/approve", json={"created_at": item["created_at"]}
-        ).status_code
-        == 204
-    )
-    assert (
-        client.post(
-            f"{QUEUE}/{item['id']}/approve", json={"created_at": item["created_at"]}
-        ).status_code
-        == 404
-    )
+    assert client.post(f"{QUEUE}/{item['id']}/approve", json={"created_at": item["created_at"]}).status_code == 204
+    assert client.post(f"{QUEUE}/{item['id']}/approve", json={"created_at": item["created_at"]}).status_code == 404
     db_session.expire_all()
     assert db_session.get(User, user.id).athlete_id == athlete.id
-    assert (
-        db_session.query(AdminActionLog).filter_by(action="athlete_claim.approve").one().user_id
-        == reviewer.id
-    )
+    assert db_session.query(AdminActionLog).filter_by(action="athlete_claim.approve").one().user_id == reviewer.id
     assert client.get("/api/v1/admin/badge-counts").json()["claims"] == 0
 
 
 def test_the_queue_rejects(client, db_session, athlete):
     _member(client, db_session)
     claim = client.post(MY_CLAIM, json={"athlete_id": athlete.id}).json()
-    _session_etroite(
-        client, db_session, "athlete_claims:review", email="rev@exemple.fr", slug="rev"
-    )
+    _session_etroite(client, db_session, "athlete_claims:review", email="rev@exemple.fr", slug="rev")
     assert client.get("/api/v1/admin/badge-counts").json()["claims"] == 1
 
     assert client.post(f"{QUEUE}/{claim['id']}/reject", json={"created_at": claim["created_at"]}).status_code == 204
@@ -142,10 +120,7 @@ def test_the_queue_requires_the_permission(client, db_session):
     _session_etroite(client, db_session, "member_emails:manage")
 
     assert client.get(QUEUE).status_code == 403
-    assert (
-        client.post(f"{QUEUE}/1/approve", json={"created_at": "2026-10-17T10:00:00Z"}).status_code
-        == 403
-    )
+    assert client.post(f"{QUEUE}/1/approve", json={"created_at": "2026-10-17T10:00:00Z"}).status_code == 403
     assert client.post(f"{QUEUE}/1/reject", json={"created_at": "2026-10-17T10:00:00Z"}).status_code == 403
     assert "claims" not in client.get("/api/v1/admin/badge-counts").json()
 
@@ -158,19 +133,12 @@ def test_the_club_lists_and_detaches_linked_accounts(client, db_session, athlete
     user = _member(client, db_session)
     db_session.get(User, user.id).athlete_id = athlete.id
     db_session.commit()
-    _session_etroite(
-        client, db_session, "athlete_claims:review", email="rev@exemple.fr", slug="rev"
-    )
+    _session_etroite(client, db_session, "athlete_claims:review", email="rev@exemple.fr", slug="rev")
 
     (link,) = client.get(LINKS).json()
     assert link == {
         "user": {"id": user.id, "display_name": "", "email": "lea@exemple.fr"},
-        "athlete": {
-            "id": athlete.id,
-            "prenom": "Léa",
-            "nom": "Martin",
-            "club": "TRIATHLON CLUB NANTAIS",
-        },
+        "athlete": {"id": athlete.id, "prenom": "Léa", "nom": "Martin", "club": "TRIATHLON CLUB NANTAIS"},
         "licensed_this_season": False,
     }
     assert client.delete(f"{LINKS}/{user.id}").status_code == 204
@@ -208,28 +176,18 @@ def test_a_pending_claim_of_a_non_member_can_still_be_approved(client, db_sessio
     user = _account(client, db_session)
     db_session.add(AthleteClaim(user_id=user.id, athlete_id=athlete.id, status=STATUS_PENDING))
     db_session.commit()
-    _session_etroite(
-        client, db_session, "athlete_claims:review", email="rev@exemple.fr", slug="rev"
-    )
+    _session_etroite(client, db_session, "athlete_claims:review", email="rev@exemple.fr", slug="rev")
     (item,) = client.get(QUEUE).json()
 
     assert item["email_on_member_list"] is False
-    assert (
-        client.post(
-            f"{QUEUE}/{item['id']}/approve", json={"created_at": item["created_at"]}
-        ).status_code
-        == 204
-    )
+    assert client.post(f"{QUEUE}/{item['id']}/approve", json={"created_at": item["created_at"]}).status_code == 204
 
 
 def test_the_queue_requires_a_session(client):
     client.cookies.clear()
 
     assert client.get(QUEUE).status_code == 401
-    assert (
-        client.post(f"{QUEUE}/1/approve", json={"created_at": "2026-10-17T10:00:00Z"}).status_code
-        == 401
-    )
+    assert client.post(f"{QUEUE}/1/approve", json={"created_at": "2026-10-17T10:00:00Z"}).status_code == 401
 
 
 @pytest.mark.parametrize("decision", ["approve", "reject"])
@@ -239,9 +197,7 @@ def test_a_claim_replaced_since_it_was_read_is_not_decided(client, db_session, a
     user = _member(client, db_session)
     athlete_claim_repository.replace_pending(db_session, user_id=user.id, athlete_id=athlete.id)
     db_session.commit()
-    _session_etroite(
-        client, db_session, "athlete_claims:review", email="rev@exemple.fr", slug="rev"
-    )
+    _session_etroite(client, db_session, "athlete_claims:review", email="rev@exemple.fr", slug="rev")
     (seen,) = client.get(QUEUE).json()
     athlete_claim_repository.replace_pending(db_session, user_id=user.id, athlete_id=other.id)
     db_session.commit()

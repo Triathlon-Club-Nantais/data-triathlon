@@ -13,12 +13,8 @@ def _settings() -> Settings:
 
 def _course(db, nom: str, url: str, jour: int = 1) -> None:
     course_repository.get_or_create(
-        db,
-        name=nom,
-        event_date=date(2026, 1, jour),
-        event_type="triathlon-m",
-        source_url=url,
-        provider="klikego",
+        db, name=nom, event_date=date(2026, 1, jour),
+        event_type="triathlon-m", source_url=url, provider="klikego",
     )
     db.flush()
 
@@ -29,14 +25,7 @@ def test_run_rescrape_force_et_compte(db_session, monkeypatch):
 
     def _iter(db, url, settings, force=False, persist=True, **kwargs):
         vus.append((url, force))
-        yield {
-            "phase": "done",
-            "imported": 3,
-            "skipped": 0,
-            "reconciled": 0,
-            "reassignments": [],
-            "total": 3,
-        }
+        yield {"phase": "done", "imported": 3, "skipped": 0, "reconciled": 0, "reassignments": [], "total": 3}
 
     monkeypatch.setattr(import_service, "iter_import_event", _iter)
 
@@ -55,19 +44,13 @@ def test_run_rescrape_dry_run_liste_les_urls_et_ne_persiste_pas(db_session, monk
 
     def _iter(db, url, settings, force=False, persist=True, **kwargs):
         persist_vus.append(persist)
-        yield {
-            "phase": "done",
-            "imported": 0,
-            "skipped": 0,
-            "reconciled": 0,
-            "reassignments": [],
-            "total": 0,
-        }
+        yield {"phase": "done", "imported": 0, "skipped": 0, "reconciled": 0,
+               "reassignments": [], "total": 0}
 
     monkeypatch.setattr(import_service, "iter_import_event", _iter)
 
     out = rescrape_service.run_rescrape_db(db_session, _settings(), dry_run=True, delay=0.0)
-    assert persist_vus == [False]  # scrapé, mais sans persister
+    assert persist_vus == [False]        # scrapé, mais sans persister
     assert out.dry_run_urls == ["https://k/1"]
     assert out.total == 1
 
@@ -78,14 +61,7 @@ def test_run_rescrape_hors_dry_run_n_embarque_pas_les_urls(db_session, monkeypat
     _course(db_session, "A", "https://k/1")
 
     def _iter(db, url, settings, force=False, persist=True, **kwargs):
-        yield {
-            "phase": "done",
-            "imported": 1,
-            "skipped": 0,
-            "reconciled": 0,
-            "reassignments": [],
-            "total": 1,
-        }
+        yield {"phase": "done", "imported": 1, "skipped": 0, "reconciled": 0, "reassignments": [], "total": 1}
 
     monkeypatch.setattr(import_service, "iter_import_event", _iter)
 
@@ -100,14 +76,7 @@ def test_run_rescrape_ignore_les_courses_sans_url(db_session, monkeypatch):
 
     def _iter(db, url, settings, force=False, persist=True, **kwargs):
         vus.append(url)
-        yield {
-            "phase": "done",
-            "imported": 0,
-            "skipped": 0,
-            "reconciled": 0,
-            "reassignments": [],
-            "total": 0,
-        }
+        yield {"phase": "done", "imported": 0, "skipped": 0, "reconciled": 0, "reassignments": [], "total": 0}
 
     monkeypatch.setattr(import_service, "iter_import_event", _iter)
 
@@ -124,14 +93,7 @@ def test_run_rescrape_un_echec_n_interrompt_pas_le_batch(db_session, monkeypatch
         if "boom" in url:
             yield {"phase": "error", "message": "échec"}
             return
-        yield {
-            "phase": "done",
-            "imported": 1,
-            "skipped": 0,
-            "reconciled": 0,
-            "reassignments": [],
-            "total": 1,
-        }
+        yield {"phase": "done", "imported": 1, "skipped": 0, "reconciled": 0, "reassignments": [], "total": 1}
 
     monkeypatch.setattr(import_service, "iter_import_event", _iter)
 
@@ -154,14 +116,7 @@ def test_run_rescrape_dedoublonne_les_courses_partageant_une_url(db_session, mon
 
     def _iter(db, url, settings, force=False, persist=True, **kwargs):
         vus.append(url)
-        yield {
-            "phase": "done",
-            "imported": 2,
-            "skipped": 1,
-            "reconciled": 0,
-            "reassignments": [],
-            "total": 3,
-        }
+        yield {"phase": "done", "imported": 2, "skipped": 1, "reconciled": 0, "reassignments": [], "total": 3}
 
     monkeypatch.setattr(import_service, "iter_import_event", _iter)
 
@@ -180,14 +135,8 @@ def test_run_rescrape_dry_run_liste_les_urls_uniques(db_session, monkeypatch):
     _course(db_session, "Autre", "https://k/2", jour=3)
 
     def _iter(db, url, settings, force=False, persist=True, **kwargs):
-        yield {
-            "phase": "done",
-            "imported": 0,
-            "skipped": 0,
-            "reconciled": 0,
-            "reassignments": [],
-            "total": 0,
-        }
+        yield {"phase": "done", "imported": 0, "skipped": 0, "reconciled": 0,
+               "reassignments": [], "total": 0}
 
     monkeypatch.setattr(import_service, "iter_import_event", _iter)
 
@@ -211,14 +160,7 @@ def test_run_rescrape_limit_borne_les_epreuves_pas_les_courses(db_session, monke
 
     def _iter(db, url, settings, force=False, persist=True, **kwargs):
         vus.append(url)
-        yield {
-            "phase": "done",
-            "imported": 1,
-            "skipped": 0,
-            "reconciled": 0,
-            "reassignments": [],
-            "total": 1,
-        }
+        yield {"phase": "done", "imported": 1, "skipped": 0, "reconciled": 0, "reassignments": [], "total": 1}
 
     monkeypatch.setattr(import_service, "iter_import_event", _iter)
 
@@ -244,15 +186,10 @@ def _scraped(bib: str, nom: str) -> ScrapedResult:
 
 def _scraped_nomme(bib: str, nom: str, prenom: str) -> ScrapedResult:
     return ScrapedResult(
-        source_url="http://detail",
-        provider="klikego",
-        athlete_name=nom,
-        athlete_firstname=prenom,
-        bib_number=bib,
-        event_name="Triathlon de Nantes",
-        event_date=date(2026, 5, 16),
-        event_type="triathlon-m",
-        total_time="01:59:00",
+        source_url="http://detail", provider="klikego",
+        athlete_name=nom, athlete_firstname=prenom, bib_number=bib,
+        event_name="Triathlon de Nantes", event_date=date(2026, 5, 16),
+        event_type="triathlon-m", total_time="01:59:00",
     )
 
 
@@ -266,17 +203,12 @@ def test_a_failed_orphan_purge_is_reported_instead_of_losing_the_batch_outcome(
     monkeypatch.setattr(
         import_dispatch,
         "registry_scrape_event_all",
-        lambda _u, **kwargs: (
-            [_scraped_nomme("1", "DUPONT", "Jean")],
-            FanoutTrace(heats_enumerated=1),
-        ),
+        lambda _u, **kwargs: ([_scraped_nomme("1", "DUPONT", "Jean")], FanoutTrace(heats_enumerated=1)),
     )
     import_service.import_event(db_session, url, _settings())
 
     def _purge_en_conflit(db):
-        raise IntegrityError(
-            "DELETE FROM athletes", {}, Exception("participations_athlete_id_fkey")
-        )
+        raise IntegrityError("DELETE FROM athletes", {}, Exception("participations_athlete_id_fkey"))
 
     monkeypatch.setattr(rescrape_service.athlete_repository, "delete_orphans", _purge_en_conflit)
 
@@ -292,8 +224,7 @@ def test_rescrape_reconcilie_et_supprime_les_orphelins(db_session, monkeypatch):
 
     def _scraper(resultats):
         monkeypatch.setattr(
-            import_dispatch,
-            "registry_scrape_event_all",
+            import_dispatch, "registry_scrape_event_all",
             lambda _u, **kwargs: (resultats, FanoutTrace(heats_enumerated=1)),
         )
 
@@ -307,7 +238,7 @@ def test_rescrape_reconcilie_et_supprime_les_orphelins(db_session, monkeypatch):
 
     assert out.reconciled == 1
     assert out.orphans_removed == 1  # l'ancienne fiche, vidée
-    assert out.merged == 0  # cible créée : renommage, pas fusion
+    assert out.merged == 0           # cible créée : renommage, pas fusion
     # Le bilan part dans des journaux publics : aucun nom d'athlète.
     assert "BERRE" not in str(asdict(out))
 
@@ -317,8 +248,7 @@ def test_rescrape_dry_run_scrape_mais_ne_persiste_rien(db_session, monkeypatch):
 
     def _scraper(resultats):
         monkeypatch.setattr(
-            import_dispatch,
-            "registry_scrape_event_all",
+            import_dispatch, "registry_scrape_event_all",
             lambda _u, **kwargs: (resultats, FanoutTrace(heats_enumerated=1)),
         )
 
@@ -328,9 +258,9 @@ def test_rescrape_dry_run_scrape_mais_ne_persiste_rien(db_session, monkeypatch):
     _scraper([_scraped_nomme("1", "LE BERRE", "Audrey")])
     out = rescrape_service.run_rescrape_db(db_session, _settings(), dry_run=True, delay=0.0)
 
-    assert out.reconciled == 1  # calculé
-    assert out.orphans_removed == 0  # rien créé, rien à nettoyer
-    assert out.is_total_failure is False  # un dry-run ne peut jamais échouer
+    assert out.reconciled == 1          # calculé
+    assert out.orphans_removed == 0     # rien créé, rien à nettoyer
+    assert out.is_total_failure is False     # un dry-run ne peut jamais échouer
     # Rien persisté : la participation pointe toujours sur l'ancienne identité.
     db_session.expire_all()
     parts = participation_repository.list_participations(db_session, page_size=100)
@@ -349,8 +279,7 @@ def test_run_rescrape_traverse_le_vrai_generateur_et_bypasse_le_cache(db_session
 
     def _scraper(resultats: list[ScrapedResult]) -> None:
         monkeypatch.setattr(
-            import_dispatch,
-            "registry_scrape_event_all",
+            import_dispatch, "registry_scrape_event_all",
             lambda _u, **kwargs: (resultats, FanoutTrace(heats_enumerated=1)),
         )
 
@@ -372,14 +301,7 @@ def test_run_rescrape_libelle_avec_le_nom_de_course(db_session, monkeypatch, fak
     _course(db_session, "Triathlon de Nantes", "https://k/1")
 
     def _iter(db, url, settings, force=False, persist=True, **kwargs):
-        yield {
-            "phase": "done",
-            "imported": 1,
-            "skipped": 0,
-            "reconciled": 0,
-            "reassignments": [],
-            "total": 1,
-        }
+        yield {"phase": "done", "imported": 1, "skipped": 0, "reconciled": 0, "reassignments": [], "total": 1}
 
     monkeypatch.setattr(import_service, "iter_import_event", _iter)
 
@@ -427,14 +349,7 @@ def test_mode_urls_n_interroge_pas_iter_all(db_session, monkeypatch):
 
     def _iter(db, url, settings, force=False, persist=True, **kwargs):
         appels.append(url)
-        yield {
-            "phase": "done",
-            "imported": 1,
-            "skipped": 0,
-            "reconciled": 0,
-            "reassignments": [],
-            "total": 1,
-        }
+        yield {"phase": "done", "imported": 1, "skipped": 0, "reconciled": 0, "reassignments": [], "total": 1}
 
     monkeypatch.setattr(course_repository, "iter_all", _iter_all_interdit)
     monkeypatch.setattr(import_service, "iter_import_event", _iter)
@@ -472,21 +387,12 @@ def test_mode_urls_libelle_depuis_la_base_sinon_l_url(db_session, monkeypatch):
             pass
 
     def _iter(db, url, settings, force=False, persist=True, **kwargs):
-        yield {
-            "phase": "done",
-            "imported": 0,
-            "skipped": 0,
-            "reconciled": 0,
-            "reassignments": [],
-            "total": 0,
-        }
+        yield {"phase": "done", "imported": 0, "skipped": 0, "reconciled": 0, "reassignments": [], "total": 0}
 
     monkeypatch.setattr(import_service, "iter_import_event", _iter)
 
     rescrape_service.run_rescrape_db(
-        db_session,
-        _settings(),
-        delay=0.0,
+        db_session, _settings(), delay=0.0,
         urls=["https://k/en-base", "https://k/inconnue"],
         reporter=_Reporter(),
     )
@@ -500,21 +406,12 @@ def test_mode_urls_dedoublonne_les_formes_equivalentes(db_session, monkeypatch):
 
     def _iter(db, url, settings, force=False, persist=True, **kwargs):
         vus.append(url)
-        yield {
-            "phase": "done",
-            "imported": 0,
-            "skipped": 0,
-            "reconciled": 0,
-            "reassignments": [],
-            "total": 0,
-        }
+        yield {"phase": "done", "imported": 0, "skipped": 0, "reconciled": 0, "reassignments": [], "total": 0}
 
     monkeypatch.setattr(import_service, "iter_import_event", _iter)
 
     out = rescrape_service.run_rescrape_db(
-        db_session,
-        _settings(),
-        delay=0.0,
+        db_session, _settings(), delay=0.0,
         urls=["https://Klikego.com/e/1", "https://klikego.com/e/1/"],
     )
 
@@ -527,14 +424,8 @@ def test_mode_urls_dry_run_scrape_sans_persister(db_session, monkeypatch):
 
     def _iter(db, url, settings, force=False, persist=True, **kwargs):
         persist_vus.append(persist)
-        yield {
-            "phase": "done",
-            "imported": 0,
-            "skipped": 0,
-            "reconciled": 0,
-            "reassignments": [],
-            "total": 0,
-        }
+        yield {"phase": "done", "imported": 0, "skipped": 0, "reconciled": 0,
+               "reassignments": [], "total": 0}
 
     monkeypatch.setattr(import_service, "iter_import_event", _iter)
 
@@ -548,7 +439,6 @@ def test_mode_urls_dry_run_scrape_sans_persister(db_session, monkeypatch):
 
 def test_mode_urls_vide_cible_zero_epreuve(db_session, monkeypatch):
     """Liste d'échecs vide en fin de boucle de rejeu : rien à faire, pas la base."""
-
     def _iter_all_interdit(*args, **kwargs):
         raise AssertionError("iter_all ne doit pas être appelé en mode urls")
 
@@ -565,16 +455,12 @@ def test_rescrape_outcome_porte_updated(db_session, monkeypatch):
     from app.services.batch import BatchTotals
 
     monkeypatch.setattr(
-        rescrape_service,
-        "run_batch",
+        rescrape_service, "run_batch",
         lambda *a, **k: BatchTotals(imported=1, updated=3, skipped=5, processed=1),
     )
     # Une épreuve ciblée explicitement (court-circuite la base).
     out = rescrape_service.run_rescrape_db(
-        db_session,
-        _settings(),
-        urls=["http://a"],
-        delay=0,
+        db_session, _settings(), urls=["http://a"], delay=0,
     )
     assert out.updated == 3
 
@@ -584,22 +470,12 @@ def test_mode_urls_respecte_limit(db_session, monkeypatch):
 
     def _iter(db, url, settings, force=False, persist=True, **kwargs):
         vus.append(url)
-        yield {
-            "phase": "done",
-            "imported": 0,
-            "skipped": 0,
-            "reconciled": 0,
-            "reassignments": [],
-            "total": 0,
-        }
+        yield {"phase": "done", "imported": 0, "skipped": 0, "reconciled": 0, "reassignments": [], "total": 0}
 
     monkeypatch.setattr(import_service, "iter_import_event", _iter)
 
     out = rescrape_service.run_rescrape_db(
-        db_session,
-        _settings(),
-        delay=0.0,
-        limit=1,
+        db_session, _settings(), delay=0.0, limit=1,
         urls=["https://k/1", "https://k/2"],
     )
 

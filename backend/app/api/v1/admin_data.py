@@ -12,7 +12,6 @@ en HTTP. La transaction se clôt ici — le service `flush`, la route `commit` �
 ce qui rend l'action et sa trace indissociables (FR-015) : un refus lève avant
 le commit, et rien n'est écrit, ni la donnée ni le journal.
 """
-
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, Path, Query
@@ -53,9 +52,7 @@ from app.services.auth import authorization
 router = APIRouter(tags=["admin"])
 
 
-def _athlete_record(
-    athlete, participations: int, *, show_birth_date: bool = True
-) -> AdminAthleteRead:
+def _athlete_record(athlete, participations: int, *, show_birth_date: bool = True) -> AdminAthleteRead:
     """Une fiche coureur prête à servir. Trois routes la construisent.
 
     Le compte est **fourni**, jamais déduit d'`athlete.participations` : lire la
@@ -121,7 +118,9 @@ def get_athlete(
     return _athlete_record(athlete, participation_repository.count_for_athlete(db, athlete_id))
 
 
-@router.post("/admin/participations/{participation_id}/reassign", response_model=ParticipationOut)
+@router.post(
+    "/admin/participations/{participation_id}/reassign", response_model=ParticipationOut
+)
 def reassign_participation(
     participation_id: DbId,
     body: ParticipationReassign,
@@ -146,7 +145,9 @@ def reassign_participation(
     return participation
 
 
-@router.put("/admin/participations/{participation_id}/teammates", response_model=ParticipationOut)
+@router.put(
+    "/admin/participations/{participation_id}/teammates", response_model=ParticipationOut
+)
 def set_participation_teammates(
     participation_id: DbId,
     body: TeammatesUpdate,
@@ -322,17 +323,13 @@ def merge_athlete(
     user: User = Depends(require_permission(P.ATHLETES_WRITE)),
 ):
     """Absorbe `absorbed_id` dans cette fiche (#908) ; 409 si la fusion est refusée."""
-    athlete = athlete_merge.merge_athletes(
-        db, kept_id=athlete_id, absorbed_id=body.absorbed_id, user_id=user.id
-    )
+    athlete = athlete_merge.merge_athletes(db, kept_id=athlete_id, absorbed_id=body.absorbed_id, user_id=user.id)
     db.commit()
     capture_event("athletes_merged", distinct_id=str(user.id), properties={})
     return _written_athlete(db, athlete, user)
 
 
-@router.post(
-    "/admin/athletes/{athlete_id}/detach", response_model=AdminAthleteRead, status_code=201
-)
+@router.post("/admin/athletes/{athlete_id}/detach", response_model=AdminAthleteRead, status_code=201)
 def detach_athlete_results(
     athlete_id: DbId,
     body: AthleteDetachRequest,
@@ -348,11 +345,7 @@ def detach_athlete_results(
         db, athlete_id=athlete_id, participation_ids=body.participation_ids, user_id=user.id
     )
     db.commit()
-    capture_event(
-        "athlete_detached",
-        distinct_id=str(user.id),
-        properties={"results": len(body.participation_ids)},
-    )
+    capture_event("athlete_detached", distinct_id=str(user.id), properties={"results": len(body.participation_ids)})
     return _athlete_record(created, participation_repository.count_for_athlete(db, created.id))
 
 

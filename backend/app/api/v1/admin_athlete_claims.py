@@ -3,7 +3,6 @@
 Routeur fin : délégation au service, qui journalise ; le routeur commite. Chaque
 route porte sa garde.
 """
-
 from fastapi import APIRouter, Depends, Response
 from sqlalchemy.orm import Session
 
@@ -64,8 +63,7 @@ def list_result_claims(
                 course_id=review.participation.course_id,
                 course_name=review.participation.course.name,
                 event_date=review.participation.course.event_date.isoformat()
-                if review.participation.course.event_date
-                else None,
+                if review.participation.course.event_date else None,
                 event_type=review.participation.course.event_type,
                 bib_number=review.participation.bib_number,
                 total_time=review.participation.total_time,
@@ -73,18 +71,13 @@ def list_result_claims(
                 category=review.participation.category,
                 is_relay=review.participation.counts_as_relay,
                 team_name=review.participation.team_name,
-                teammates=[
-                    ClaimedAthleteRead.model_validate(a) for a in review.participation.teammates
-                ],
+                teammates=[ClaimedAthleteRead.model_validate(a) for a in review.participation.teammates],
             ),
             current_athlete=ReviewedAthleteRead.model_validate(review.current_athlete),
             current_athlete_results=review.current_athlete_results,
             claimant_athlete=ReviewedAthleteRead.model_validate(review.claimant_athlete)
-            if review.claimant_athlete
-            else None,
-            licensee=LicenseeRead.model_validate(review.claimant_licensee)
-            if review.claimant_licensee
-            else None,
+            if review.claimant_athlete else None,
+            licensee=LicenseeRead.model_validate(review.claimant_licensee) if review.claimant_licensee else None,
         )
         for review in result_claims.list_pending_with_hints(db, utcnow().date())
     ]
@@ -118,10 +111,7 @@ def list_athlete_links(
     _: User = Depends(require_permission(P.ATHLETE_CLAIMS_REVIEW)),
 ):
     """Comptes rattachés, et si leur fiche est licenciée au club cette saison (#1633)."""
-    return [
-        AthleteLinkRead.model_validate(link)
-        for link in athlete_claims.list_links(db, utcnow().date())
-    ]
+    return [AthleteLinkRead.model_validate(link) for link in athlete_claims.list_links(db, utcnow().date())]
 
 
 @router.delete("/admin/athlete-links/{user_id}", status_code=204)

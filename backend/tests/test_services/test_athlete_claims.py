@@ -1,5 +1,4 @@
 """Claiming one's athlete record (#1325): never automatic, always reviewed."""
-
 from datetime import date
 
 import pytest
@@ -94,10 +93,7 @@ def test_approve_links_the_account_removes_the_claim_and_logs(db_session, lea, r
     assert db_session.query(AthleteClaim).count() == 0
     log = db_session.query(AdminActionLog).one()
     assert (log.user_id, log.action, log.entity_type, log.entity_id) == (
-        reviewer.id,
-        "athlete_claim.approve",
-        "user",
-        lea.id,
+        reviewer.id, "athlete_claim.approve", "user", lea.id,
     )
     assert log.payload == {"athlete_id": athlete.id, "claim_id": claim.id}
 
@@ -113,9 +109,7 @@ def test_reject_links_nothing_and_logs(db_session, lea, reviewer):
     assert db_session.query(AdminActionLog).one().action == "athlete_claim.reject"
 
 
-@pytest.mark.parametrize(
-    "decide", [athlete_claims.approve, athlete_claims.reject]
-)
+@pytest.mark.parametrize("decide", [athlete_claims.approve, athlete_claims.reject])
 def test_a_claim_no_longer_pending_cannot_be_decided(db_session, lea, reviewer, decide):
     claim = athlete_claims.request_claim(db_session, lea, _athlete(db_session).id)
     athlete_claims.reject(db_session, claim.id, seen_at=claim.created_at, actor_id=reviewer.id)
@@ -140,16 +134,8 @@ def test_detach_unlinks_and_is_idempotent(db_session, lea):
 
 def test_detaching_drops_the_membership_it_gave(db_session, lea):
     athlete = _athlete(db_session)
-    db_session.add(
-        ClubMember(
-            season=current_season(),
-            nom="MARTIN",
-            prenom="Léa",
-            athlete_id=athlete.id,
-            link_status=LINK_AUTO,
-            source=SOURCE_FFTRI,
-        )
-    )
+    db_session.add(ClubMember(season=current_season(), nom="MARTIN", prenom="Léa", athlete_id=athlete.id,
+                              link_status=LINK_AUTO, source=SOURCE_FFTRI))
     lea.athlete_id = athlete.id
     db_session.flush()
     assert membership.is_member(db_session, lea, date.today())
@@ -162,16 +148,8 @@ def test_detaching_drops_the_membership_it_gave(db_session, lea):
 def test_the_club_lists_linked_accounts_with_their_membership_this_season(db_session, lea):
     """#1633: the queue page also lists who is linked, and whether that still counts."""
     licensed, lapsed = _athlete(db_session), _athlete(db_session, "Durand")
-    db_session.add(
-        ClubMember(
-            season=current_season(),
-            nom="MARTIN",
-            prenom="Léa",
-            athlete_id=licensed.id,
-            link_status=LINK_AUTO,
-            source=SOURCE_FFTRI,
-        )
-    )
+    db_session.add(ClubMember(season=current_season(), nom="MARTIN", prenom="Léa", athlete_id=licensed.id,
+                              link_status=LINK_AUTO, source=SOURCE_FFTRI))
     lea.athlete_id = licensed.id
     other = user_repository.create(db_session, email="ancien@exemple.fr", display_name="Ancien")
     other.athlete_id = lapsed.id
@@ -180,8 +158,7 @@ def test_the_club_lists_linked_accounts_with_their_membership_this_season(db_ses
     links = athlete_claims.list_links(db_session, date.today())
 
     assert [(link.user.id, link.athlete.id, link.licensed_this_season) for link in links] == [
-        (other.id, lapsed.id, False),
-        (lea.id, licensed.id, True),
+        (other.id, lapsed.id, False), (lea.id, licensed.id, True),
     ]
 
 
@@ -194,11 +171,7 @@ def test_the_club_detaches_an_account_and_logs_it(db_session, lea, reviewer):
 
     assert lea.athlete_id is None
     log = db_session.query(AdminActionLog).one()
-    assert (log.action, log.entity_id, log.payload) == (
-        "athlete_claim.detach",
-        lea.id,
-        {"athlete_id": athlete.id},
-    )
+    assert (log.action, log.entity_id, log.payload) == ("athlete_claim.detach", lea.id, {"athlete_id": athlete.id})
     with pytest.raises(NotFoundError):
         athlete_claims.admin_detach(db_session, lea.id, actor_id=reviewer.id)
 
@@ -206,19 +179,11 @@ def test_the_club_detaches_an_account_and_logs_it(db_session, lea, reviewer):
 def test_the_review_list_carries_its_hints(db_session, lea, reviewer):
     season = current_season()
     athlete = _athlete(db_session)
-    db_session.add_all(
-        [
-            MemberEmail(email=lea.email, season=season, source=SOURCE_IMPORT),
-            ClubMember(
-                season=season,
-                nom="MARTIN",
-                prenom="Léa",
-                athlete_id=athlete.id,
-                link_status=LINK_AUTO,
-                source=SOURCE_FFTRI,
-            ),
-        ]
-    )
+    db_session.add_all([
+        MemberEmail(email=lea.email, season=season, source=SOURCE_IMPORT),
+        ClubMember(season=season, nom="MARTIN", prenom="Léa", athlete_id=athlete.id,
+                   link_status=LINK_AUTO, source=SOURCE_FFTRI),
+    ])
     already = user_repository.create(db_session, email="autre@exemple.fr", display_name="")
     already.athlete_id = athlete.id
     bare = user_repository.create(db_session, email="bare@exemple.fr", display_name="")
@@ -231,8 +196,4 @@ def test_the_review_list_carries_its_hints(db_session, lea, reviewer):
     assert (first.licensee.nom, first.licensee.season) == ("MARTIN", season)
     assert first.email_on_member_list is True
     assert first.linked_accounts == 1
-    assert (second.licensee, second.email_on_member_list, second.linked_accounts) == (
-        None,
-        False,
-        0,
-    )
+    assert (second.licensee, second.email_on_member_list, second.linked_accounts) == (None, False, 0)

@@ -1,5 +1,4 @@
 """Schémas Pydantic pour Participation (sortie imbriquée et création manuelle)."""
-
 import re
 from datetime import date, datetime
 from typing import Annotated, Literal
@@ -211,16 +210,17 @@ class ParticipationCreate(BaseModel):
     run_time: Duration = ""
     # Chemin générique optionnel : liste ordonnée de (label, temps). Si renseigné,
     # prime sur les champs ci-dessus (déplafonné, étiquettes libres).
-    segments: (
-        list[Annotated[tuple[SegmentLabel, str], AfterValidator(_check_segment_duration)]] | None
-    ) = Field(None, max_length=50)
+    segments: list[Annotated[tuple[SegmentLabel, str], AfterValidator(_check_segment_duration)]] | None = Field(
+        None, max_length=50
+    )
 
     @field_validator("event_type")
     @classmethod
     def _known_slug(cls, value: str) -> str:
         if value not in CANONICAL_TYPES:
             raise ValueError(
-                f"Type d'épreuve inconnu. Valeurs acceptées : {', '.join(sorted(CANONICAL_TYPES))}."
+                f"Type d'épreuve inconnu. Valeurs acceptées : "
+                f"{', '.join(sorted(CANONICAL_TYPES))}."
             )
         return value
 

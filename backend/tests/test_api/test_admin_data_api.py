@@ -7,7 +7,6 @@ du `conftest` local. Les tests de refus ouvrent leur propre session, plus
 Les trois issues de chaque ressource — 401 anonyme, 403 connecté sans le
 pouvoir, succès avec — suivent le patron de `test_course_reliability_api.py`.
 """
-
 from datetime import date
 
 import pytest
@@ -53,20 +52,12 @@ def _session_etroite(client, db_session, *codes, email="etroit@exemple.fr", slug
 def epreuve(db_session):
     """Une épreuve, deux résultats : un coureur exclusif, un coureur présent ailleurs."""
     cible = course_repository.get_or_create(
-        db_session,
-        name="Triathlon de Nantes",
-        event_date=date(2026, 5, 17),
-        event_type="triathlon-m",
-        source_url="https://k/nantes",
-        provider="klikego",
+        db_session, name="Triathlon de Nantes", event_date=date(2026, 5, 17),
+        event_type="triathlon-m", source_url="https://k/nantes", provider="klikego",
     )
     autre = course_repository.get_or_create(
-        db_session,
-        name="Autre épreuve",
-        event_date=date(2026, 6, 1),
-        event_type="triathlon-m",
-        source_url="https://k/autre",
-        provider="klikego",
+        db_session, name="Autre épreuve", event_date=date(2026, 6, 1),
+        event_type="triathlon-m", source_url="https://k/autre", provider="klikego",
     )
     db_session.flush()
     exclusif = athlete_repository.get_or_create(db_session, nom="EXCLUSIF", prenom="Eva")
@@ -139,8 +130,10 @@ def test_supprimer_une_epreuve_rend_204_et_emporte_ses_resultats(client, db_sess
 
 
 def test_supprimer_une_epreuve_purge_les_fiches_devenues_vides(client, db_session, epreuve):
-    exclusif = athlete_repository.get_by_identity_keys(db_session, "EXCLUSIF", "Eva")
-    partage = athlete_repository.get_by_identity_keys(db_session, "PARTAGE", "Paul")
+    exclusif = athlete_repository.get_by_identity_keys(
+        db_session, "EXCLUSIF", "Eva")
+    partage = athlete_repository.get_by_identity_keys(
+        db_session, "PARTAGE", "Paul")
     exclusif_id, partage_id = exclusif.id, partage.id
 
     client.delete(f"/api/v1/admin/courses/{epreuve.id}")
@@ -241,20 +234,12 @@ def test_le_pouvoir_de_purge_des_epreuves_est_offert_a_la_composition_des_roles(
 def base_avec_resultats(db_session):
     """Deux épreuves, chacune un résultat — pour chiffrer et purger la base entière."""
     a = course_repository.get_or_create(
-        db_session,
-        name="Tri A",
-        event_date=date(2026, 5, 1),
-        event_type="triathlon-m",
-        source_url="https://k/a",
-        provider="klikego",
+        db_session, name="Tri A", event_date=date(2026, 5, 1),
+        event_type="triathlon-m", source_url="https://k/a", provider="klikego",
     )
     b = course_repository.get_or_create(
-        db_session,
-        name="Tri B",
-        event_date=date(2026, 5, 2),
-        event_type="triathlon-m",
-        source_url="https://k/b",
-        provider="klikego",
+        db_session, name="Tri B", event_date=date(2026, 5, 2),
+        event_type="triathlon-m", source_url="https://k/b", provider="klikego",
     )
     db_session.flush()
     jean = athlete_repository.get_or_create(db_session, nom="COUREUR", prenom="Jean")
@@ -498,12 +483,8 @@ def test_un_refus_de_pouvoir_ne_purge_pas_les_epreuves(client, db_session, base_
 def rattachement(db_session):
     """Un résultat sur un coureur « source », un coureur « cible » libre."""
     course = course_repository.get_or_create(
-        db_session,
-        name="Course rattachement",
-        event_date=date(2026, 4, 5),
-        event_type="triathlon-m",
-        source_url="https://k/rat",
-        provider="klikego",
+        db_session, name="Course rattachement", event_date=date(2026, 4, 5),
+        event_type="triathlon-m", source_url="https://k/rat", provider="klikego",
     )
     db_session.flush()
     source = athlete_repository.get_or_create(db_session, nom="SOURCE", prenom="Sam")
@@ -663,24 +644,22 @@ def coureur(db_session):
 
 
 def test_corriger_un_coureur_rend_sa_fiche_complete(client, coureur):
-    reponse = client.patch(f"/api/v1/admin/athletes/{coureur.id}", json={"nom": "DUPONT"})
+    reponse = client.patch(
+        f"/api/v1/admin/athletes/{coureur.id}", json={"nom": "DUPONT"}
+    )
 
     assert reponse.status_code == 200
     assert reponse.json()["nom"] == "DUPONT"
     assert reponse.json()["birth_date"] == "1988-03-02"
 
 
-def test_athlete_writes_hide_the_birth_date_without_the_read_permission(
-    client, db_session, coureur
-):
+def test_athlete_writes_hide_the_birth_date_without_the_read_permission(client, db_session, coureur):
     duplicate = athlete_repository.get_or_create(db_session, nom="DUPOND", prenom="Jean-Paul")
     db_session.commit()
     _session_etroite(client, db_session, "athletes:write")
 
     patched = client.patch(f"/api/v1/admin/athletes/{coureur.id}", json={"nom": "DUPONT"})
-    merged = client.post(
-        f"/api/v1/admin/athletes/{coureur.id}/merge", json={"absorbed_id": duplicate.id}
-    )
+    merged = client.post(f"/api/v1/admin/athletes/{coureur.id}/merge", json={"absorbed_id": duplicate.id})
 
     assert (patched.status_code, merged.status_code) == (200, 200), merged.text
     assert patched.json()["birth_date"] is None
@@ -693,7 +672,9 @@ def test_corriger_un_coureur_vers_une_identite_prise_rend_409(client, db_session
     )
     db_session.commit()
 
-    reponse = client.patch(f"/api/v1/admin/athletes/{coureur.id}", json={"nom": "DUPONT"})
+    reponse = client.patch(
+        f"/api/v1/admin/athletes/{coureur.id}", json={"nom": "DUPONT"}
+    )
 
     assert reponse.status_code == 409
     assert "identité" in reponse.json()["detail"]
@@ -821,7 +802,9 @@ def test_un_type_d_epreuve_hors_nomenclature_rend_422(client, epreuve):
 
 
 def test_un_type_d_epreuve_de_la_nomenclature_est_accepte(client, epreuve):
-    reponse = client.patch(f"/api/v1/admin/courses/{epreuve.id}", json={"event_type": "duathlon-s"})
+    reponse = client.patch(
+        f"/api/v1/admin/courses/{epreuve.id}", json={"event_type": "duathlon-s"}
+    )
 
     assert reponse.status_code == 200
     assert reponse.json()["event_type"] == "duathlon-s"
@@ -849,20 +832,22 @@ def test_corriger_un_coureur_inconnu_rend_404(client):
 def test_corriger_un_coureur_sans_session_rend_401(client, coureur):
     client.cookies.clear()
 
-    assert (
-        client.patch(f"/api/v1/admin/athletes/{coureur.id}", json={"nom": "X"}).status_code == 401
-    )
+    assert client.patch(
+        f"/api/v1/admin/athletes/{coureur.id}", json={"nom": "X"}
+    ).status_code == 401
 
 
 def test_corriger_un_coureur_sans_le_pouvoir_rend_403(client, db_session, coureur):
     _session_etroite(client, db_session)
 
-    assert (
-        client.patch(f"/api/v1/admin/athletes/{coureur.id}", json={"nom": "X"}).status_code == 403
-    )
+    assert client.patch(
+        f"/api/v1/admin/athletes/{coureur.id}", json={"nom": "X"}
+    ).status_code == 403
 
 
-def test_un_refus_de_correction_ne_change_ni_la_donnee_ni_le_journal(client, db_session, coureur):
+def test_un_refus_de_correction_ne_change_ni_la_donnee_ni_le_journal(
+    client, db_session, coureur
+):
     """#439, FR-009 — même exigence que sur le rattachement : rien n'est écrit,
     ni dans la fiche, ni dans le journal."""
     coureur_id = coureur.id
@@ -905,7 +890,9 @@ def test_corriger_une_epreuve_vers_une_identite_prise_rend_409(client, db_sessio
 
 def test_corriger_une_epreuve_accepte_une_date_mise_a_null(client, epreuve):
     """`event_date: null` est une valeur, pas une absence — et le PATCH la distingue."""
-    reponse = client.patch(f"/api/v1/admin/courses/{epreuve.id}", json={"event_date": None})
+    reponse = client.patch(
+        f"/api/v1/admin/courses/{epreuve.id}", json={"event_date": None}
+    )
 
     assert reponse.status_code == 200
     assert reponse.json()["event_date"] is None
@@ -922,17 +909,17 @@ def test_corriger_une_epreuve_inconnue_rend_404(client):
 def test_corriger_une_epreuve_sans_session_rend_401(client, epreuve):
     client.cookies.clear()
 
-    assert (
-        client.patch(f"/api/v1/admin/courses/{epreuve.id}", json={"name": "X"}).status_code == 401
-    )
+    assert client.patch(
+        f"/api/v1/admin/courses/{epreuve.id}", json={"name": "X"}
+    ).status_code == 401
 
 
 def test_corriger_une_epreuve_sans_le_pouvoir_rend_403(client, db_session, epreuve):
     _session_etroite(client, db_session)
 
-    assert (
-        client.patch(f"/api/v1/admin/courses/{epreuve.id}", json={"name": "X"}).status_code == 403
-    )
+    assert client.patch(
+        f"/api/v1/admin/courses/{epreuve.id}", json={"name": "X"}
+    ).status_code == 403
 
 
 def test_les_pouvoirs_de_correction_sont_offerts_a_la_composition_des_roles(client):
@@ -977,7 +964,9 @@ def test_valider_une_saison_rend_201(client, db_session, coureur):
 
 def test_valider_une_saison_deja_validee_rend_409(client, db_session, coureur):
     _session_etroite(client, db_session, P.ATHLETES_SEASON_VALIDATE)
-    client.post(f"/api/v1/admin/athletes/{coureur.id}/season-validations", json={"season": 2025})
+    client.post(
+        f"/api/v1/admin/athletes/{coureur.id}/season-validations", json={"season": 2025}
+    )
 
     reponse = client.post(
         f"/api/v1/admin/athletes/{coureur.id}/season-validations", json={"season": 2025}
@@ -998,7 +987,9 @@ def test_valider_une_saison_sans_le_pouvoir_rend_403(client, db_session, coureur
 
 def test_devalider_une_saison_rend_204(client, db_session, coureur):
     _session_etroite(client, db_session, P.ATHLETES_SEASON_VALIDATE)
-    client.post(f"/api/v1/admin/athletes/{coureur.id}/season-validations", json={"season": 2025})
+    client.post(
+        f"/api/v1/admin/athletes/{coureur.id}/season-validations", json={"season": 2025}
+    )
 
     reponse = client.delete(f"/api/v1/admin/athletes/{coureur.id}/season-validations/2025")
 
@@ -1060,15 +1051,10 @@ def test_lire_le_quota_de_saison_sans_le_pouvoir_rend_403(client, db_session, co
 def relais(db_session):
     """Un relais porté par une fiche au nom de l'équipe, deux coureurs réels."""
     course = course_repository.get_or_create(
-        db_session,
-        name="Relais API",
-        event_date=date(2026, 6, 1),
-        event_type="triathlon-s",
-        is_relay=True,
+        db_session, name="Relais API", event_date=date(2026, 6, 1),
+        event_type="triathlon-s", is_relay=True,
     )
-    equipe = athlete_repository.get_or_create(
-        db_session, nom="DUPONT Jean / MARTIN Paul", prenom=""
-    )
+    equipe = athlete_repository.get_or_create(db_session, nom="DUPONT Jean / MARTIN Paul", prenom="")
     jean = athlete_repository.get_or_create(db_session, nom="DUPONT", prenom="Jean")
     paul = athlete_repository.get_or_create(db_session, nom="MARTIN", prenom="Paul")
     db_session.flush()
@@ -1162,18 +1148,15 @@ def test_attribuer_sans_session_rend_401(client, relais):
 def test_attribuer_a_un_equipier_saisi_par_son_nom(client, relais):
     reponse = client.put(
         f"/api/v1/admin/participations/{relais['participation'].id}/teammates",
-        json={
-            "teammates": [
-                {"athlete_id": relais["jean"].id},
-                {"athlete_name": "DURAND", "athlete_firstname": "Marie"},
-            ]
-        },
+        json={"teammates": [
+            {"athlete_id": relais["jean"].id},
+            {"athlete_name": "DURAND", "athlete_firstname": "Marie"},
+        ]},
     )
 
     assert reponse.status_code == 200
     assert [(a["nom"], a["prenom"]) for a in reponse.json()["teammates"]] == [
-        ("DUPONT", "Jean"),
-        ("DURAND", "Marie"),
+        ("DUPONT", "Jean"), ("DURAND", "Marie"),
     ]
 
 
@@ -1207,6 +1190,7 @@ def test_attribuer_sans_le_pouvoir_rend_403(client, db_session, relais):
     assert reponse.status_code == 403
 
 
+
 # --- Bornes des paramètres entiers (#1054) -----------------------------------
 
 
@@ -1237,12 +1221,9 @@ def test_validating_an_absurd_season_is_refused_and_nothing_is_stored(client, db
     )
 
     assert reponse.status_code == 422
-    assert (
-        season_validation_repository.get_for_athlete_season(
-            db_session, athlete_id=coureur.id, season=99999
-        )
-        is None
-    )
+    assert season_validation_repository.get_for_athlete_season(
+        db_session, athlete_id=coureur.id, season=99999
+    ) is None
 
 
 def test_unvalidating_an_absurd_season_is_refused(client, db_session, coureur):

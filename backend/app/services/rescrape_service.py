@@ -15,7 +15,6 @@ concurrents. Contrepartie assumée : une source passive vieillit indéfiniment �
 elle ne sert qu'à documenter l'autre publication et à permettre la bascule
 (#285), qui re-scrape sur son point de bascule.
 """
-
 import logging
 from collections import defaultdict
 from dataclasses import dataclass, field
@@ -85,7 +84,6 @@ def _items_from_urls(db: Session, urls: list[str]) -> list[BatchItem]:
 
 logger = logging.getLogger(__name__)
 
-
 @dataclass(frozen=True)
 class PassiveTarget:
     """Une URL ciblée qui n'est qu'une source **passive** : à rediriger (#282).
@@ -99,7 +97,6 @@ class PassiveTarget:
     (#283) produit exactement une passive orpheline. Il n'y a alors rien vers
     quoi rediriger, et c'est la passive elle-même qui est scrapée.
     """
-
     #: L'URL telle que l'opérateur l'a écrite — c'est celle-là qu'il doit retrouver.
     url: str
     course_name: str
@@ -165,7 +162,6 @@ class RescrapeOutcome:
     `updated` et `skipped`, des **participants**. Le rapport texte nomme ces
     unités.
     """
-
     total: int = 0
     imported: int = 0
     updated: int = 0
@@ -246,10 +242,15 @@ def run_rescrape_db(
     else:
         # Pas de second filtre sur `source_url` : `iter_all` joint la source
         # active, donc chaque course rendue en a une par construction (#282).
-        courses = course_repository.iter_all(db, provider=provider, older_than_days=older_than)
+        courses = course_repository.iter_all(
+            db, provider=provider, older_than_days=older_than
+        )
         events = _dedupe_by_url(courses)
         # Le nom de la course vient de la DB : on peut libeller proprement.
-        items = [BatchItem(url=c.source_url, label=f"{c.provider} · {c.name}") for c in events]
+        items = [
+            BatchItem(url=c.source_url, label=f"{c.provider} · {c.name}")
+            for c in events
+        ]
     if limit is not None:
         items = items[:limit]
 
@@ -260,15 +261,8 @@ def run_rescrape_db(
         outcome.dry_run_urls = [item.url for item in items]
 
     totals = run_batch(
-        db,
-        items,
-        settings,
-        force=True,
-        persist=not dry_run,
-        delay=delay,
-        reporter=reporter,
-        single_heat=single_heat,
-        max_concurrent_hosts=max_concurrent_hosts,
+        db, items, settings, force=True, persist=not dry_run, delay=delay, reporter=reporter,
+        single_heat=single_heat, max_concurrent_hosts=max_concurrent_hosts,
     )
 
     copy_totals(outcome, totals)

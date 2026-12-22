@@ -54,13 +54,7 @@ def test_approve_member_request_returns_204_and_makes_a_member(client, db_sessio
     request = _pending(db_session)
     requester_id = request.user_id
 
-    assert (
-        client.post(
-            f"{QUEUE}/{request.id}/approve",
-            json={"created_at": f"{request.created_at.isoformat()}Z"},
-        ).status_code
-        == 204
-    )
+    assert client.post(f"{QUEUE}/{request.id}/approve", json={"created_at": f"{request.created_at.isoformat()}Z"}).status_code == 204
 
     assert client.get(QUEUE).json() == []
     assert membership.is_member(db_session, db_session.get(User, requester_id), utcnow().date())
@@ -74,12 +68,7 @@ def test_reject_member_request_returns_204(client, db_session):
 
 
 def test_approve_unknown_request_returns_404(client):
-    assert (
-        client.post(
-            f"{QUEUE}/999999/approve", json={"created_at": "2026-10-17T10:00:00Z"}
-        ).status_code
-        == 404
-    )
+    assert client.post(f"{QUEUE}/999999/approve", json={"created_at": "2026-10-17T10:00:00Z"}).status_code == 404
     assert client.post(f"{QUEUE}/999999/reject", json={"created_at": "2026-10-17T10:00:00Z"}).status_code == 404
 
 
@@ -95,13 +84,8 @@ def test_a_request_replaced_since_it_was_read_is_not_decided(client, db_session,
     request = _pending(db_session)
     (seen,) = client.get(QUEUE).json()
     member_request_repository.upsert_pending(
-        db_session,
-        user_id=request.user_id,
-        organisation_id=request.organisation_id,
-        first_name="Autre",
-        last_name="Personne",
-        birth_date=None,
-        phone="06 05 06 07 08",
+        db_session, user_id=request.user_id, organisation_id=request.organisation_id,
+        first_name="Autre", last_name="Personne", birth_date=None, phone="06 05 06 07 08",
     )
     db_session.commit()
 

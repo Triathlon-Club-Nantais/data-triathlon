@@ -1,5 +1,4 @@
 """Dépendances FastAPI partagées."""
-
 import logging
 import time
 from collections import deque
@@ -59,9 +58,7 @@ class NotMemberError(DomainError):
     """Compte connecté mais pas adhérent : la demande de rattachement lui est fermée (#1785)."""
 
     status_code = 403
-    message = (
-        "Réservé aux adhérents du club : demandez d'abord à rejoindre le club depuis Mon compte."
-    )
+    message = "Réservé aux adhérents du club : demandez d'abord à rejoindre le club depuis Mon compte."
 
 
 def current_user(
