@@ -20,7 +20,7 @@ Collez une URL de résultat — le backend scrape et stocke les données automat
 ## Prérequis
 
 - **[uv](https://docs.astral.sh/uv/)** — gère les dépendances *et* l'interpréteur Python (3.13, téléchargé au besoin)
-- **Node.js 20+** (avec npm)
+- **Node.js 24** (avec npm), la version de `frontend/.nvmrc` (`nvm use`)
 - **PostgreSQL** : Azure Database for PostgreSQL en production (voir [`docs/infra-azure.md`](docs/infra-azure.md)), [Supabase](https://supabase.com) (gratuit) pour la preview ou une installation neuve, ou SQLite en local
 
 ---
