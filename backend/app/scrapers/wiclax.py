@@ -7,6 +7,7 @@ URL example:
 The .clax file is an XML file containing all results.
 We fetch it and find the competitor by bib number (B param).
 """
+
 import logging
 import re
 import xml.etree.ElementTree as ET  # annotations de type seulement
@@ -47,7 +48,6 @@ from .utils import (
 )
 
 logger = logging.getLogger(__name__)
-
 
 
 HEADERS = {**DEFAULT_HEADERS}
@@ -118,12 +118,8 @@ def _parse_competitor(comp, url: str, event_name: str, event_type: str) -> Scrap
     # E/R le rang N'EST PAS stocké (l'attribut `v` est le dossard réel, pas le
     # rang) → il est calculé au tri par scrape_event_all (_compute_er_ranks).
     result.rank_overall = normalize_rank(comp.get("Rank") or comp.get("rank"))
-    result.rank_category = normalize_rank(
-        comp.get("CategoryRank") or comp.get("categoryrank")
-    )
-    result.rank_gender = normalize_rank(
-        comp.get("GenderRank") or comp.get("genderrank")
-    )
+    result.rank_category = normalize_rank(comp.get("CategoryRank") or comp.get("categoryrank"))
+    result.rank_gender = normalize_rank(comp.get("GenderRank") or comp.get("genderrank"))
     result.total_time = normalize_time(comp.get("Time") or comp.get("time") or "")
 
     stages = comp.findall(".//SplitTime") + comp.findall(".//Stage")
@@ -165,6 +161,12 @@ _MAX_RESOLVE_HOPS = 3
 _RESULTS_HOST = "wiclax-results.com"
 
 
+def _is_results_host(host: str) -> bool:
+    """Domaine exact ou vrai sous-domaine : un suffixe brut suivrait aussi un
+    host sosie du type `evilwiclax-results.com`."""
+    return host == _RESULTS_HOST or host.endswith(f".{_RESULTS_HOST}")
+
+
 def _find_glive_url(html: str, page_url: str) -> str | None:
     """URL absolue du moteur G-Live référencé par une <iframe> de la page.
 
@@ -198,15 +200,11 @@ def _find_wiclax_link(html: str, page_url: str) -> str | None:
         target = urljoin(page_url, a["href"])
         parsed = urlparse(target)
         target_host = parsed.netloc.lower()
-        # Domaine exact ou vrai sous-domaine : un suffixe brut suivrait aussi un
-        # host sosie du type `evilwiclax-results.com`.
-        if target_host == _RESULTS_HOST or target_host.endswith(f".{_RESULTS_HOST}"):
+        if _is_results_host(target_host):
             # Les espaces du nom d'épreuve vivent tels quels dans le href.
             quoted_path = quote(parsed.path, safe="/%+").rstrip("/") + "/"
             return parsed._replace(path=quoted_path).geturl()
-        if parsed.netloc.lower() == host and re.fullmatch(
-            r"/resultats/[^/]+/?", parsed.path
-        ):
+        if parsed.netloc.lower() == host and re.fullmatch(r"/resultats/[^/]+/?", parsed.path):
             return target
     return None
 
@@ -218,9 +216,7 @@ def _resolve_to_wiclax_url(url: str, client: httpx.Client, _hops: int = 0) -> st
     G-Live. Une page portant directement l'iframe court-circuite les sauts.
     """
     if _hops >= _MAX_RESOLVE_HOPS:
-        raise ValueError(
-            f"Trop de sauts en cherchant le moteur G-Live depuis : {url}"
-        )
+        raise ValueError(f"Trop de sauts en cherchant le moteur G-Live depuis : {url}")
 
     resp = client.get(url, headers=HEADERS)
     resp.raise_for_status()
@@ -265,11 +261,21 @@ def _clax_url(glive_url: str) -> str:
     `/G-Live/` codé en dur. Ça couvre les deux familles connues : moteur sous
     `/G-Live/` avec un `f=` relatif (ChronoSmetron), et moteur sous
     `/wp-content/glive/` avec un `f=` racine-absolu (ChronoWest).
+
+    Le fichier doit vivre sur le host du moteur ou sous `wiclax-results.com`.
     """
     f_param = parse_qs(urlparse(glive_url).query).get("f", [""])[0]
     if not f_param:
         raise ValueError(f"Paramètre f= absent de l'URL G-Live : {glive_url}")
-    return urljoin(glive_url, f_param)
+    clax_url = urljoin(glive_url, f_param)
+    # `httpx.URL` et non `urlparse` : c'est lui qui choisit le host contacté.
+    try:
+        clax_host, glive_host = httpx.URL(clax_url).host, httpx.URL(glive_url).host
+    except httpx.InvalidURL as exc:
+        raise ValueError(f"Paramètre f= illisible dans l'URL G-Live : {glive_url}") from exc
+    if clax_host != glive_host and not _is_results_host(clax_host):
+        raise ValueError(f"Fichier de résultats hébergé hors du chronométreur : {glive_url}")
+    return clax_url
 
 
 def _fetch_clax(url: str) -> tuple[ET.Element, str, str, str, object]:
@@ -325,8 +331,7 @@ def _get_competitor_bib(comp) -> str:
     En ChronoSmetron, `d` est l'identifiant interne (numéroté par vague, ex.
     5176) qui relie le <E> à son <R> — c'est la clé de jointure, PAS le dossard
     affiché (cf. _display_bib)."""
-    return (comp.get("Bib") or comp.get("bib") or
-            comp.get("d") or comp.get("D") or "")
+    return comp.get("Bib") or comp.get("bib") or comp.get("d") or comp.get("D") or ""
 
 
 def _display_bib(comp) -> str:
@@ -336,9 +341,15 @@ def _display_bib(comp) -> str:
     porte le *dossard réel* (« NumVoitureOuDosRéel », ex. 176) ; `d` n'est qu'un
     id interne préfixé par vague (ex. 5176). On préfère donc `v`, repli sur `d`.
     """
-    return (comp.get("Bib") or comp.get("bib") or
-            comp.get("v") or comp.get("V") or
-            comp.get("d") or comp.get("D") or "")
+    return (
+        comp.get("Bib")
+        or comp.get("bib")
+        or comp.get("v")
+        or comp.get("V")
+        or comp.get("d")
+        or comp.get("D")
+        or ""
+    )
 
 
 def _compute_er_ranks(
@@ -362,8 +373,11 @@ def _compute_er_ranks(
         if result_elem is None:
             continue
         raw_t = result_elem.get("t", "")
-        status = (_competitor_status(comp) or _competitor_status(result_elem)
-                  or derive_status_from_label(raw_t))
+        status = (
+            _competitor_status(comp)
+            or _competitor_status(result_elem)
+            or derive_status_from_label(raw_t)
+        )
         if status in (STATUS_DNF, STATUS_DNS, STATUS_DSQ):
             continue
         secs = to_seconds(normalize_time(raw_t))
@@ -434,9 +448,7 @@ def _segment_chain(segments: list[ET.Element], heat: str) -> list[tuple[int, str
     return []
 
 
-def _heat_split_map(
-    segments: list[ET.Element], heat: str
-) -> tuple[dict[str, int], str | None]:
+def _heat_split_map(segments: list[ET.Element], heat: str) -> tuple[dict[str, int], str | None]:
     """(mapping {slot ScrapedResult → index sN}, surcharge event_type | None).
 
     La discipline est déduite de la séquence des segments du parcours :
@@ -481,23 +493,24 @@ def _fill_er_splits(
     split_idx: dict[str, int],
 ) -> None:
     """Fill split times on r from a ChronoSmetron R element using split_idx."""
+
     def get(key: str) -> str:
         n = split_idx.get(key)
         return normalize_time(result_elem.get(f"s{n}", "")) if n is not None else ""
 
     if split_idx:
         r.swim_time = get("swim")
-        r.t1_time   = get("t1")
+        r.t1_time = get("t1")
         r.bike_time = get("bike")
-        r.t2_time   = get("t2")
-        r.run_time  = get("run")
+        r.t2_time = get("t2")
+        r.run_time = get("run")
     else:
         # Fallback when no <Segments> definition found (older events)
         r.swim_time = normalize_time(result_elem.get("s2", ""))
-        r.t1_time   = normalize_time(result_elem.get("s3", ""))
+        r.t1_time = normalize_time(result_elem.get("s3", ""))
         r.bike_time = normalize_time(result_elem.get("s4", ""))
-        r.t2_time   = normalize_time(result_elem.get("s5", ""))
-        r.run_time  = normalize_time(result_elem.get("s10", ""))
+        r.t2_time = normalize_time(result_elem.get("s5", ""))
+        r.run_time = normalize_time(result_elem.get("s10", ""))
 
 
 def _heat_label_slug(heat: str) -> str:
@@ -580,7 +593,9 @@ def _sub_source_url(url: str, heat: str) -> str:
 
 
 def _drop_orphans(
-    by_heat: dict[str, list[ScrapedResult]], order: list[str], url: str,
+    by_heat: dict[str, list[ScrapedResult]],
+    order: list[str],
+    url: str,
 ) -> None:
     """Écarte les résultats sans attribut `p=` d'un événement multi-parcours.
 
@@ -600,13 +615,18 @@ def _drop_orphans(
     order.remove("")
     logger.warning(
         "Wiclax %s : %d participant(s) orphelin(s) sans parcours écartés",
-        url, len(orphans),
+        url,
+        len(orphans),
     )
 
 
 def _iter_heat_results(
-    root: ET.Element, base_url: str, event_name: str, event_type: str,
-    event_date: object, segments: list[ET.Element],
+    root: ET.Element,
+    base_url: str,
+    event_name: str,
+    event_type: str,
+    event_date: object,
+    segments: list[ET.Element],
 ) -> tuple[dict[str, list[ScrapedResult]], list[str]]:
     """Construit les `ScrapedResult` groupés par parcours.
 
@@ -641,9 +661,7 @@ def _iter_heat_results(
     # Format 2: ChronoSmetron E/R elements (E = competitor, R = timing keyed by d=bib)
     split_cache: dict[str, tuple[dict[str, int], str | None]] = {}
     r_by_bib: dict[str, ET.Element] = {
-        elem.get("d", ""): elem
-        for elem in root.iter("R")
-        if elem.get("d")
+        elem.get("d", ""): elem for elem in root.iter("R") if elem.get("d")
     }
     ranks_by_d = _compute_er_ranks(root, r_by_bib)
     for comp in root.iter("E"):
@@ -773,7 +791,12 @@ def scrape_event_all(url: str) -> list[ScrapedResult]:
     segments = list(segs_elem) if segs_elem is not None else []
     base_url = _strip_athlete_param(url)
     by_heat, order = _iter_heat_results(
-        root, base_url, event_name, event_type, event_date, segments,
+        root,
+        base_url,
+        event_name,
+        event_type,
+        event_date,
+        segments,
     )
     results: list[ScrapedResult] = []
     for heat in order:
@@ -783,7 +806,8 @@ def scrape_event_all(url: str) -> list[ScrapedResult]:
 
 def scrape_event_fanout(
     url: str,
-    *, cache_probe: Callable[[str], bool] | None = None,
+    *,
+    cache_probe: Callable[[str], bool] | None = None,
     on_heat_start: Callable[[str, str, int, int], None] | None = None,
 ) -> tuple[list[ScrapedResult], FanoutTrace]:
     """Fan-out par parcours d'un événement Wiclax (issue #195).
@@ -821,7 +845,12 @@ def scrape_event_fanout(
     base_url = _strip_athlete_param(url)
 
     by_heat, order = _iter_heat_results(
-        root, base_url, event_name, event_type, event_date, segments,
+        root,
+        base_url,
+        event_name,
+        event_type,
+        event_date,
+        segments,
     )
     _drop_orphans(by_heat, order, url)
     trace.heats_enumerated = len(order)
@@ -847,7 +876,10 @@ def scrape_event_fanout(
             all_results.extend(_finalize_heat(by_heat, heat, sub_url))
         except Exception as exc:
             logger.warning(
-                "Parcours %s de %s en échec : %s", heat or "(sans nom)", url, exc,
+                "Parcours %s de %s en échec : %s",
+                heat or "(sans nom)",
+                url,
+                exc,
             )
             trace.failures.append({"heat_slug": slug, "reason": str(exc)})
 
@@ -855,7 +887,9 @@ def scrape_event_fanout(
 
 
 def _finalize_heat(
-    by_heat: dict[str, list[ScrapedResult]], heat: str, sub_url: str,
+    by_heat: dict[str, list[ScrapedResult]],
+    heat: str,
+    sub_url: str,
 ) -> list[ScrapedResult]:
     """Finalise les résultats d'un parcours pour le fan-out.
 
@@ -877,5 +911,3 @@ def _strip_athlete_param(url: str) -> str:
     parsed = urlparse(url)
     params = {k: v[0] for k, v in parse_qs(parsed.query).items() if k.upper() != "B"}
     return urlunparse(parsed._replace(query=urlencode(params)))
-
-

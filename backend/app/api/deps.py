@@ -1,4 +1,5 @@
 """Dépendances FastAPI partagées."""
+
 import logging
 import time
 from collections import deque
@@ -58,7 +59,9 @@ class NotMemberError(DomainError):
     """Compte connecté mais pas adhérent : la demande de rattachement lui est fermée (#1785)."""
 
     status_code = 403
-    message = "Réservé aux adhérents du club : demandez d'abord à rejoindre le club depuis Mon compte."
+    message = (
+        "Réservé aux adhérents du club : demandez d'abord à rejoindre le club depuis Mon compte."
+    )
 
 
 def current_user(
@@ -367,6 +370,20 @@ def authorize_rate_limit(request: Request) -> None:
     _enforce_rate_limit(
         request,
         "authorize",
+        max_per_window=AUTHORIZE_RATE_LIMIT_MAX_PER_WINDOW,
+        window_seconds=AUTHORIZE_RATE_LIMIT_WINDOW_SECONDS,
+    )
+
+
+def callback_rate_limit(request: Request) -> None:
+    """Plafond de `GET /auth/{provider}/callback`, qui appelle le fournisseur.
+
+    Seau à part de `authorize`, mêmes bornes : un parcours légitime passe une
+    fois par chacun.
+    """
+    _enforce_rate_limit(
+        request,
+        "callback",
         max_per_window=AUTHORIZE_RATE_LIMIT_MAX_PER_WINDOW,
         window_seconds=AUTHORIZE_RATE_LIMIT_WINDOW_SECONDS,
     )

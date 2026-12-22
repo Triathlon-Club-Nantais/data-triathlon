@@ -1,10 +1,26 @@
 """DTO du rattachement d'un compte à sa fiche athlète (#1325)."""
-from typing import Literal
 
-from pydantic import BaseModel, ConfigDict
+from datetime import UTC, datetime
+from typing import Annotated, Literal
+
+from pydantic import AfterValidator, BaseModel, ConfigDict
 
 from app.schemas.ids import DbId
 from app.schemas.utc_datetime import UtcDatetime
+
+
+def _naive_utc(value: datetime) -> datetime:
+    return value.astimezone(UTC).replace(tzinfo=None) if value.tzinfo else value
+
+
+class PendingDecision(BaseModel):
+    """La version de la demande que le responsable a lue, son `created_at`.
+
+    Une nouvelle demande du même compte garde l'identifiant de la précédente :
+    sans cette preuve, on déciderait d'un contenu changé depuis la lecture.
+    """
+
+    created_at: Annotated[datetime, AfterValidator(_naive_utc)]
 
 
 class ClaimedAthleteRead(BaseModel):

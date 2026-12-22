@@ -194,8 +194,9 @@ function forwardToPosthog(request: NextRequest): NextResponse {
  * politique pour la majorité des visiteurs.
  */
 export function proxy(request: NextRequest) {
-  if (request.nextUrl.pathname.startsWith("/api/")) return forwardToBackend(request);
-  const { pathname } = request.nextUrl;
+  // Les rewrites de Next ignorent la casse : `/API/…` atteint aussi le backend.
+  const pathname = request.nextUrl.pathname.toLowerCase();
+  if (pathname.startsWith("/api/")) return forwardToBackend(request);
   if (pathname === "/ingest" || pathname.startsWith("/ingest/")) return forwardToPosthog(request);
 
   const nonce = Buffer.from(crypto.randomUUID()).toString("base64");

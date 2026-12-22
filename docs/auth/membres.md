@@ -125,6 +125,9 @@ demandes en attente. Aucun e-mail n'est envoyé, ni à la validation ni au refus
 Depuis cette demande, créer une réclamation de fiche d'athlète est réservé aux
 adhérents.
 
+- Chaque décision (valider, refuser) envoie le `created_at` de la demande affichée : une demande
+  remplacée entre-temps rend un 409 et la file se recharge. Même règle pour les
+  demandes de rattachement (`/admin/athlete-claims`).
 - **Valider** ajoute l'adresse du compte à la liste de la saison en cours (comme
   `POST /admin/member-emails`) puis supprime la demande ; si l'adresse est déjà
   listée entre-temps, la validation réussit quand même.

@@ -10,6 +10,7 @@ tandis que la CLI doit impérativement router ses logs sur **stderr** — stdout
 réservé au rapport et à la ligne `--json`, qui doivent rester parsables (`| jq`).
 """
 import logging
+import re
 import sys
 from dataclasses import dataclass
 from typing import TextIO
@@ -35,6 +36,16 @@ class _State:
 _state = _State()
 
 
+#: Le `DETAIL` de PostgreSQL recopie les valeurs de la ligne refusée, noms
+#: compris. Celui d'un interblocage (`Process … waits for`) n'en porte pas.
+_ROW_DETAIL = re.compile(r"^DETAIL:(?!\s*Process ).*$", re.MULTILINE)
+
+
+class _RedactingFormatter(logging.Formatter):
+    def formatException(self, ei) -> str:  # noqa: N802, nom imposé par logging
+        return _ROW_DETAIL.sub("DETAIL: [masqué]", super().formatException(ei))
+
+
 def setup_logging(stream: TextIO | None = None) -> None:
     """Configure le root logger selon les réglages (niveau, format).
 
@@ -55,7 +66,7 @@ def setup_logging(stream: TextIO | None = None) -> None:
         )
     else:
         fmt = "%(asctime)s | %(levelname)-7s | %(name)s | %(message)s"
-    handler.setFormatter(logging.Formatter(fmt))
+    handler.setFormatter(_RedactingFormatter(fmt))
 
     root = logging.getLogger()
     root.handlers.clear()
