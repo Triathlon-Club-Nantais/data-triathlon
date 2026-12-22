@@ -4,6 +4,7 @@ from datetime import date
 import pytest
 
 from app.core.exceptions import DomainError, DuplicateError, NotFoundError
+from app.core.identity import identity_hashes
 from app.models.admin_action_log import AdminActionLog
 from app.models.athlete import Athlete
 from app.models.course import Course
@@ -290,7 +291,7 @@ def test_the_approve_log_forgets_a_carrier_who_opposes(db_session, lea, reviewer
     result_claims.approve(db_session, claim.id, actor_id=reviewer.id)
     assert str(_approve_log(db_session)).lower().count("durand") == 2
 
-    opposition_service._redact_log(db_session, "Durand", "Paul")
+    opposition_service._redact_log(db_session, identity_hashes("Durand", "Paul"))
 
     assert "durand" not in str(_approve_log(db_session)).lower()
 

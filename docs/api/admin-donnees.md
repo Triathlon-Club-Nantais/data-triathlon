@@ -307,6 +307,11 @@ homonymes compris, sans rien écrire. `POST /admin/oppositions` applique
 L'identité est une fiche (`athlete_id`) **ou** un nom et un prénom, jamais les
 deux (`422`). Contrat : `specs/20261001-181344-athlete-opposition/contracts/`.
 
+Les graphies absorbées par des fusions suivent la personne (#1905) : la fiche qui
+porte la graphie saisie en variante est visée, et l'empreinte de chaque variante
+est gardée avant que la fiche disparaisse. Les noms consignés au journal sous ces
+graphies sont masqués.
+
 Libre-service (#1673) : `POST /auth/me/opposition/preview` et
 `POST /auth/me/opposition` (`204`) visent la seule fiche rattachée au compte
 (`403` sans rattachement, aucun corps lu, hors code du site), via

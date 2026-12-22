@@ -1,25 +1,45 @@
 """Accès données pour AthleteOpposition (#334). Ne commite jamais."""
 from datetime import date
 
-from sqlalchemy import select
+from sqlalchemy import select, union_all
 from sqlalchemy.orm import Session, joinedload
 
 from app.models.athlete_opposition import AthleteOpposition
+from app.models.athlete_opposition_variant import AthleteOppositionVariant
 
 
-def get_by_hash(db: Session, identity_hash: str) -> AthleteOpposition | None:
-    return db.scalar(select(AthleteOpposition).where(AthleteOpposition.identity_hash == identity_hash))
+def _known_hashes():
+    """Empreintes de saisie et de variantes (#1905), avec l'opposition de chacune."""
+    return union_all(
+        select(AthleteOpposition.identity_hash, AthleteOpposition.id.label("opposition_id")),
+        select(AthleteOppositionVariant.identity_hash, AthleteOppositionVariant.opposition_id),
+    ).subquery()
+
+
+def find_by_hashes(db: Session, identity_hashes: set[str]) -> AthleteOpposition | None:
+    known = _known_hashes()
+    return db.scalar(
+        select(AthleteOpposition)
+        .join(known, known.c.opposition_id == AthleteOpposition.id)
+        .where(known.c.identity_hash.in_(identity_hashes))
+        .order_by(AthleteOpposition.id)
+        .limit(1)
+    )
 
 
 def any_hash(db: Session, identity_hashes: set[str]) -> bool:
-    return db.scalar(
-        select(AthleteOpposition.id).where(AthleteOpposition.identity_hash.in_(identity_hashes)).limit(1)
-    ) is not None
+    return find_by_hashes(db, identity_hashes) is not None
 
 
 def all_hashes(db: Session) -> set[str]:
     """Chargées une fois par import : le filtre teste ensuite chaque ligne en mémoire."""
-    return set(db.scalars(select(AthleteOpposition.identity_hash)))
+    return set(db.scalars(select(_known_hashes().c.identity_hash)))
+
+
+def add_variants(db: Session, opposition_id: int, identity_hashes: set[str]) -> None:
+    for digest in sorted(identity_hashes - all_hashes(db)):
+        db.add(AthleteOppositionVariant(identity_hash=digest, opposition_id=opposition_id))
+    db.flush()
 
 
 def create(

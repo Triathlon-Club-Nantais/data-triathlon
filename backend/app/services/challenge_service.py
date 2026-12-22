@@ -19,7 +19,7 @@ from sqlalchemy.orm import Session
 
 from app.core.athlete_identity import athlete_identity_keys
 from app.core.gender import gender_places
-from app.core.identity import identity_hash
+from app.core.identity import identity_hashes
 from app.models.challenge import Challenge
 from app.models.participation import Participation
 from app.repositories import challenge_repository, opposition_repository
@@ -140,7 +140,7 @@ def save(
     kept: list[int] = []
     for index, athlete_id in found.athlete_ids.items():
         row = rows[index]
-        if opposed and identity_hash(row.nom, row.prenom) in opposed:
+        if opposed and not opposed.isdisjoint(identity_hashes(row.nom, row.prenom)):
             continue
         kept.append(challenge_repository.upsert_result(
             db, challenge, athlete_id=athlete_id, bib_number=row.bib_number,
