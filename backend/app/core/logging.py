@@ -41,9 +41,20 @@ _state = _State()
 _ROW_DETAIL = re.compile(r"^DETAIL:(?!\s*Process ).*$", re.MULTILINE)
 
 
+def redact(text: str) -> str:
+    """Texte d'une erreur SQL sans la ligne que PostgreSQL y recopie."""
+    return _ROW_DETAIL.sub("DETAIL: [masqué]", text)
+
+
 class _RedactingFormatter(logging.Formatter):
-    def formatException(self, ei) -> str:  # noqa: N802, nom imposé par logging
-        return _ROW_DETAIL.sub("DETAIL: [masqué]", super().formatException(ei))
+    """Passe la sortie entière (message et trace) par `redact` ; `inner` garde le format d'un autre."""
+
+    def __init__(self, fmt: str | None = None, inner: logging.Formatter | None = None) -> None:
+        super().__init__(fmt)
+        self._inner = inner
+
+    def format(self, record: logging.LogRecord) -> str:
+        return redact(self._inner.format(record) if self._inner else super().format(record))
 
 
 def setup_logging(stream: TextIO | None = None) -> None:
@@ -72,5 +83,9 @@ def setup_logging(stream: TextIO | None = None) -> None:
     root.handlers.clear()
     root.addHandler(handler)
     root.setLevel(level)
+
+    # Uvicorn a son propre handler et ne propage pas : une erreur 500 y passe seule.
+    for uvicorn_handler in logging.getLogger("uvicorn").handlers:
+        uvicorn_handler.setFormatter(_RedactingFormatter(inner=uvicorn_handler.formatter))
 
     _state.configured = True

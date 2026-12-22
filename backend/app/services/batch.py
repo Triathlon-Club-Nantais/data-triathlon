@@ -18,6 +18,7 @@ from urllib.parse import urlparse
 from sqlalchemy.orm import Session, sessionmaker
 
 from app.core.config import Settings
+from app.core.logging import redact
 from app.core.sql_observability import measure_queries
 from app.scrapers.registry import detect_provider
 from app.services import import_service
@@ -296,7 +297,7 @@ def run_batch(
                 )
             except Exception as exc:  # filet : un bug ne doit pas tuer le batch
                 logger.warning("Échec import %s : %s", item.url, exc)
-                result = _ItemResult(error=str(exc) or exc.__class__.__name__)
+                result = _ItemResult(error=redact(str(exc)) or exc.__class__.__name__)
 
         with lock:
             if result.error:
@@ -323,7 +324,7 @@ def run_batch(
             group_db = session_factory()
         except Exception as exc:  # filet : l'échec d'un groupe ne doit pas perdre le bilan du batch
             logger.warning("Échec d'ouverture de session pour l'hôte %s : %s", host, exc)
-            message = str(exc) or exc.__class__.__name__
+            message = redact(str(exc)) or exc.__class__.__name__
             with lock:
                 for item in host_items:
                     totals.errors += 1
