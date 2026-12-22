@@ -111,6 +111,13 @@ pas déployer ce commit hors de `main`, l'attente échoue au bout du délai : le
 job le dit, au lieu de publier un front devant le backend de `main`. Côté Render, c'est **Auto-Deploy = No dans les réglages du
 service** qui empêche tout déploiement automatique hors hook.
 
+**Les déploiements de production passent un à un** (#1933), par le groupe fixe
+`deploy-production` avec
+[`queue: max`](https://docs.github.com/en/actions/how-tos/write-workflows/choose-when-workflows-run/control-workflow-concurrency) :
+aucun run en cours n'est interrompu, aucun run en attente n'est annulé. Un tag
+resté sans approbation peut retenir les suivants : le refuser ou annuler son run.
+Relancer le run d'un ancien tag le redéploie, à dessein.
+
 > **`render.yaml` n'est appliqué par personne.** Les deux services ont été créés
 > à la main, pas depuis un Blueprint : Render ne lit jamais ce fichier, et la
 > configuration qui fait foi est celle du dashboard. Le fichier est maintenu à
