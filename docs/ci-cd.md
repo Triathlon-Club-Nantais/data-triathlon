@@ -111,6 +111,13 @@ pas déployer ce commit hors de `main`, l'attente échoue au bout du délai : le
 job le dit, au lieu de publier un front devant le backend de `main`. Côté Render, c'est **Auto-Deploy = No dans les réglages du
 service** qui empêche tout déploiement automatique hors hook.
 
+**Le front est construit avant la bascule du backend** (#1931), en preview comme
+en production : `vercel pull` et `vercel build` précèdent tout appel à Render, et
+il ne reste que `vercel deploy --prebuilt` une fois le backend en ligne. Un build
+en échec laisse l'ancien backend et l'ancien front en place. Une publication
+refusée par Vercel (quota, #1452) laisse encore le nouveau backend derrière
+l'ancien front : relancer le job.
+
 **Les déploiements de production passent un à un** (#1933), par le groupe fixe
 `deploy-production` avec
 [`queue: max`](https://docs.github.com/en/actions/how-tos/write-workflows/choose-when-workflows-run/control-workflow-concurrency) :
