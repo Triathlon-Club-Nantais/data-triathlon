@@ -53,7 +53,7 @@ def test_an_address_on_the_member_list_is_not_validated_automatically(db_session
 def test_a_new_request_replaces_the_previous_one(db_session, lea, reviewer):
     first, second = _athlete(db_session), _athlete(db_session, "Durand")
     claim = athlete_claims.request_claim(db_session, lea, first.id)
-    athlete_claims.reject(db_session, claim.id, actor_id=reviewer.id)
+    athlete_claims.reject(db_session, claim.id, seen_at=claim.created_at, actor_id=reviewer.id)
 
     athlete_claims.request_claim(db_session, lea, second.id)
 
@@ -87,7 +87,7 @@ def test_approve_links_the_account_removes_the_claim_and_logs(db_session, lea, r
     athlete = _athlete(db_session)
     claim = athlete_claims.request_claim(db_session, lea, athlete.id)
 
-    athlete_claims.approve(db_session, claim.id, actor_id=reviewer.id)
+    athlete_claims.approve(db_session, claim.id, seen_at=claim.created_at, actor_id=reviewer.id)
 
     assert lea.athlete_id == athlete.id
     assert db_session.query(AthleteClaim).count() == 0
@@ -101,7 +101,7 @@ def test_approve_links_the_account_removes_the_claim_and_logs(db_session, lea, r
 def test_reject_links_nothing_and_logs(db_session, lea, reviewer):
     claim = athlete_claims.request_claim(db_session, lea, _athlete(db_session).id)
 
-    athlete_claims.reject(db_session, claim.id, actor_id=reviewer.id)
+    athlete_claims.reject(db_session, claim.id, seen_at=claim.created_at, actor_id=reviewer.id)
 
     assert lea.athlete_id is None
     assert claim.status == STATUS_REJECTED
@@ -112,12 +112,12 @@ def test_reject_links_nothing_and_logs(db_session, lea, reviewer):
 @pytest.mark.parametrize("decide", [athlete_claims.approve, athlete_claims.reject])
 def test_a_claim_no_longer_pending_cannot_be_decided(db_session, lea, reviewer, decide):
     claim = athlete_claims.request_claim(db_session, lea, _athlete(db_session).id)
-    athlete_claims.reject(db_session, claim.id, actor_id=reviewer.id)
+    athlete_claims.reject(db_session, claim.id, seen_at=claim.created_at, actor_id=reviewer.id)
 
     with pytest.raises(NotFoundError):
-        decide(db_session, claim.id, actor_id=reviewer.id)
+        decide(db_session, claim.id, seen_at=claim.created_at, actor_id=reviewer.id)
     with pytest.raises(NotFoundError):
-        decide(db_session, 999_999, actor_id=reviewer.id)
+        decide(db_session, 999_999, seen_at=claim.created_at, actor_id=reviewer.id)
 
 
 def test_detach_unlinks_and_is_idempotent(db_session, lea):

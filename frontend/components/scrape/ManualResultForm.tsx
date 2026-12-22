@@ -41,6 +41,7 @@ const MESSAGE_SERVEUR: Record<string, string> = {
   date_parsing: "Date invalide.",
   date_type: "Date invalide.",
   string_too_short: "Champ requis.",
+  string_too_long: "Texte trop long.",
   missing: "Champ requis.",
   greater_than_equal: MESSAGE_PLACE,
   literal_error: "Valeur hors de la liste proposée.",

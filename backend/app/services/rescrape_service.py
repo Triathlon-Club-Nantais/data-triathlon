@@ -16,7 +16,7 @@ elle ne sert qu'à documenter l'autre publication et à permettre la bascule
 (#285), qui re-scrape sur son point de bascule.
 """
 import logging
-from collections import Counter, defaultdict
+from collections import defaultdict
 from dataclasses import dataclass, field
 
 from sqlalchemy.exc import IntegrityError
@@ -154,19 +154,6 @@ def find_passive_targets(db: Session, urls: list[str]) -> list[PassiveTarget]:
     return passive_targets
 
 
-@dataclass(frozen=True)
-class ReconciledIdentity:
-    """Une identité corrigée et son volume : « ancien -> nouveau (N participations) ».
-
-    Agrégée par paire (ancien, nouveau) : bornée aux seules réconciliations,
-    donc légère — comme `failures`. Reprise telle quelle dans `--json` via
-    `asdict()`.
-    """
-    ancien: str
-    nouveau: str
-    participations: int
-
-
 @dataclass
 class RescrapeOutcome:
     """Bilan d'un rescrape-db. `total` = nombre d'**épreuves** (URLs uniques).
@@ -198,8 +185,6 @@ class RescrapeOutcome:
     orphan_purge_failed: bool = False
     #: Dry-run : le batch a scrapé sans persister. Neutralise `is_total_failure`.
     dry_run: bool = False
-    #: Détail des identités réconciliées (ancien -> nouveau, volume).
-    reconciliations: list[ReconciledIdentity] = field(default_factory=list)
     #: URLs enregistrées en sources passives d'une épreuve déjà connue (#283).
     #: Rare ici — le mode base re-scrape des URLs déjà actives — mais pas
     #: impossible : un fan-out peut publier une URL de heat déjà connue ailleurs.
@@ -284,11 +269,6 @@ def run_rescrape_db(
 
     outcome.reconciled = totals.reconciled
     outcome.merged = len({r.ancien for r in totals.reassignments if r.fusion})
-    counts = Counter((r.ancien, r.nouveau) for r in totals.reassignments)
-    outcome.reconciliations = [
-        ReconciledIdentity(ancien=old_name, nouveau=new_name, participations=n)
-        for (old_name, new_name), n in counts.items()
-    ]
 
     # Nettoyage des orphelins : une seule fois, après tout le batch, et jamais en
     # dry-run (rien n'a été persisté, donc aucune fiche n'a été vidée).

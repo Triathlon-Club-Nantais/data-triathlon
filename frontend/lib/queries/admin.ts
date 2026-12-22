@@ -1711,13 +1711,15 @@ export function useMemberRequests() {
 export function useDecideMemberRequest() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: ({ id, decision }: { id: number; decision: "approve" | "reject" }) =>
-      decision === "approve" ? apiClient.approveMemberRequest(id) : apiClient.rejectMemberRequest(id),
+    mutationFn: ({ id, createdAt, decision }: { id: number; createdAt: string; decision: "approve" | "reject" }) =>
+      decision === "approve" ? apiClient.approveMemberRequest(id, createdAt) : apiClient.rejectMemberRequest(id, createdAt),
     onSuccess: () => {
       // Une validation ajoute l'adresse du compte à la liste des adhérents.
       void qc.invalidateQueries({ queryKey: MEMBER_EMAILS });
       return qc.invalidateQueries({ queryKey: queryKeys.memberRequests() });
     },
+    // Une demande changée depuis l'affichage est refusée : montrer sa version actuelle.
+    onError: () => qc.invalidateQueries({ queryKey: queryKeys.memberRequests() }),
   });
 }
 
@@ -1736,13 +1738,15 @@ export function useAthleteClaims() {
 export function useDecideAthleteClaim() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: ({ id, decision }: { id: number; decision: "approve" | "reject" }) =>
-      decision === "approve" ? apiClient.approveAthleteClaim(id) : apiClient.rejectAthleteClaim(id),
+    mutationFn: ({ id, createdAt, decision }: { id: number; createdAt: string; decision: "approve" | "reject" }) =>
+      decision === "approve" ? apiClient.approveAthleteClaim(id, createdAt) : apiClient.rejectAthleteClaim(id, createdAt),
     onSuccess: () => {
       void qc.invalidateQueries({ queryKey: queryKeys.athleteClaims() });
       // Une validation ajoute un compte à la liste des rattachés (#1633).
       return qc.invalidateQueries({ queryKey: queryKeys.athleteLinks() });
     },
+    // Une demande changée depuis l'affichage est refusée : montrer sa version actuelle.
+    onError: () => qc.invalidateQueries({ queryKey: queryKeys.athleteClaims() }),
   });
 }
 

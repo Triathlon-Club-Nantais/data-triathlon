@@ -1,3 +1,4 @@
+from dataclasses import asdict
 from datetime import date
 
 from app.core.config import Settings
@@ -238,11 +239,8 @@ def test_rescrape_reconcilie_et_supprime_les_orphelins(db_session, monkeypatch):
     assert out.reconciled == 1
     assert out.orphans_removed == 1  # l'ancienne fiche, vidée
     assert out.merged == 0           # cible créée : renommage, pas fusion
-    assert out.reconciliations == [
-        rescrape_service.ReconciledIdentity(
-            ancien="BERRE | Audrey LE", nouveau="LE BERRE | Audrey", participations=1
-        )
-    ]
+    # Le bilan part dans des journaux publics : aucun nom d'athlète.
+    assert "BERRE" not in str(asdict(out))
 
 
 def test_rescrape_dry_run_scrape_mais_ne_persiste_rien(db_session, monkeypatch):
@@ -261,7 +259,6 @@ def test_rescrape_dry_run_scrape_mais_ne_persiste_rien(db_session, monkeypatch):
     out = rescrape_service.run_rescrape_db(db_session, _settings(), dry_run=True, delay=0.0)
 
     assert out.reconciled == 1          # calculé
-    assert out.reconciliations          # détail non vide
     assert out.orphans_removed == 0     # rien créé, rien à nettoyer
     assert out.is_total_failure is False     # un dry-run ne peut jamais échouer
     # Rien persisté : la participation pointe toujours sur l'ancienne identité.

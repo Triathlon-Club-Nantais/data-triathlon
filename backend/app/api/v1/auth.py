@@ -18,6 +18,7 @@ from sqlalchemy.orm import Session
 from app.api.deps import (
     InsufficientPermissionError,
     authorize_rate_limit,
+    callback_rate_limit,
     current_user,
     require_member,
     require_site_access,
@@ -27,7 +28,7 @@ from app.core import permissions
 from app.core.analytics import capture_event, set_person_properties
 from app.core.config import Settings, get_settings
 from app.core.database import get_db
-from app.core.exceptions import AuthUnavailableError, NotFoundError
+from app.core.exceptions import AuthUnavailableError, NotFoundError, TooManyRequestsError
 from app.core.season import SEASON_MAX, SEASON_MIN, current_season, parse_seasons
 from app.core.time import utcnow
 from app.models.result_claim import ResultClaim
@@ -254,6 +255,14 @@ def callback(
     """
     if registry.get(provider) is None:
         raise _not_found()
+
+    # Dans le corps et non en dépendance : un plafond atteint redirige lui aussi (FR-027).
+    try:
+        callback_rate_limit(request)
+    except TooManyRequestsError:
+        response = _failure_redirect("provider_unavailable", settings)
+        _clear_auth_cookie(response, name=state_cookie_name(settings), settings=settings)
+        return response
 
     state_token = request.cookies.get(state_cookie_name(settings))
     try:

@@ -2,7 +2,7 @@
 
 Renvoyé depuis `backend/app/api/AGENTS.md`.
 
-Dix routes sont plafonnées par IP, **route par route** comme les
+Onze routes sont plafonnées par IP, **route par route** comme les
 gardes de pouvoir — `api/deps.scrape_rate_limit` sur `POST /scrape/event` et
 `POST /scrape/event/stream`, `api/deps.authorize_rate_limit` sur
 `GET /auth/{provider}/authorize`, `api/deps.public_write_rate_limit` sur
@@ -11,7 +11,10 @@ gardes de pouvoir — `api/deps.scrape_rate_limit` sur `POST /scrape/event` et
 `api/deps.volunteer_login_rate_limit` sur `POST /benevoles/session` (#917),
 `api/deps.csp_report_rate_limit` sur `POST /csp-reports` (#1168), et
 `api/deps.volunteer_action_rate_limit` sur `POST /volunteer-actions` (#1397),
-et `api/deps.team_search_rate_limit` sur `GET /auth/me/team-results` (#1773, seau dédié `team_search`, 120/h).
+`api/deps.team_search_rate_limit` sur `GET /auth/me/team-results` (#1773, seau dédié `team_search`, 120/h),
+et `api/deps.callback_rate_limit` sur `GET /auth/{provider}/callback` (seau dédié `callback`, bornes de
+`authorize`). Ce dernier est appelé dans le corps de la route : un plafond atteint y redirige vers la page
+de connexion au lieu de rendre un 429.
 
 **Depuis #509**, les cinq premières restent anonymes **côté RBAC** — aucune
 session, aucun pouvoir — mais exigent désormais le mot de passe partagé du

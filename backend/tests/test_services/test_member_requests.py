@@ -104,7 +104,7 @@ def test_approve_adds_the_address_for_the_current_season_and_deletes_the_request
 ):
     request = member_requests.request_membership(db_session, ana, _data(), now=utcnow())
 
-    member_requests.approve(db_session, request.id, actor_id=reviewer.id)
+    member_requests.approve(db_session, request.id, seen_at=request.created_at, actor_id=reviewer.id)
 
     assert member_email_repository.counts(db_session, ana.email, utcnow().date())
     assert member_requests.current_for(db_session, ana) is None
@@ -117,23 +117,23 @@ def test_approve_succeeds_when_the_address_is_already_listed(db_session, ana, re
     request = member_requests.request_membership(db_session, ana, _data(), now=utcnow())
     member_email_repository.add_manual(db_session, ana.email, current_season())
 
-    member_requests.approve(db_session, request.id, actor_id=reviewer.id)
+    member_requests.approve(db_session, request.id, seen_at=request.created_at, actor_id=reviewer.id)
 
     assert member_requests.current_for(db_session, ana) is None
 
 
 def test_approve_then_reject_the_same_request_raises_not_found(db_session, ana, reviewer):
     request = member_requests.request_membership(db_session, ana, _data(), now=utcnow())
-    member_requests.approve(db_session, request.id, actor_id=reviewer.id)
+    member_requests.approve(db_session, request.id, seen_at=request.created_at, actor_id=reviewer.id)
 
     with pytest.raises(NotFoundError, match="plus en attente"):
-        member_requests.reject(db_session, request.id, actor_id=reviewer.id)
+        member_requests.reject(db_session, request.id, seen_at=request.created_at, actor_id=reviewer.id)
 
 
 def test_reject_sets_status_and_decided_at(db_session, ana, reviewer):
     request = member_requests.request_membership(db_session, ana, _data(), now=utcnow())
 
-    member_requests.reject(db_session, request.id, actor_id=reviewer.id)
+    member_requests.reject(db_session, request.id, seen_at=request.created_at, actor_id=reviewer.id)
 
     rejected = member_requests.current_for(db_session, ana)
     assert (rejected.status, rejected.decided_at is not None) == (STATUS_REJECTED, True)

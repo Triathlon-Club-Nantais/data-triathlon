@@ -78,9 +78,9 @@ describe("AthleteClaimsTable (#1325)", () => {
     afficher();
 
     await userEvent.click(await screen.findByRole("button", { name: "Rattacher la fiche demandée par Léa M." }));
-    await waitFor(() => expect(approveAthleteClaim).toHaveBeenCalledWith(7));
+    await waitFor(() => expect(approveAthleteClaim).toHaveBeenCalledWith(7, DEMANDE.created_at));
     await userEvent.click(screen.getByRole("button", { name: "Refuser la demande de Léa M." }));
-    await waitFor(() => expect(rejectAthleteClaim).toHaveBeenCalledWith(7));
+    await waitFor(() => expect(rejectAthleteClaim).toHaveBeenCalledWith(7, DEMANDE.created_at));
   });
 
   it("says the queue is empty", async () => {

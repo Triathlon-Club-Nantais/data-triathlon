@@ -933,6 +933,23 @@ def test_clax_url_chronowest_f_racine_absolu():
     ) == "https://chronowest.fr/wp-content/glive-results/locorrida-2026/LOC'orrida 2026.clax"
 
 
+@pytest.mark.parametrize("target", [
+    "https://exemple.org/a.clax",
+    "//exemple.org/a.clax",
+    "https://evilwiclax-results.com/a.clax",
+    "https://chronowest.fr@exemple.org/a.clax",
+])
+def test_clax_url_refuses_a_file_outside_the_timekeeper(target):
+    with pytest.raises(ValueError, match="hors du chronométreur"):
+        _clax_url(f"https://chronowest.fr/wp-content/glive/g-live.html?f={target}")
+
+
+def test_clax_url_accepts_a_file_on_wiclax_results():
+    target = "https://chronosmetron.wiclax-results.com/a.clax"
+
+    assert _clax_url(f"https://chronowest.fr/wp-content/glive/g-live.html?f={target}") == target
+
+
 def test_clax_url_sans_f_leve_valueerror():
     with pytest.raises(ValueError, match="f="):
         _clax_url("https://chronowest.fr/wp-content/glive/g-live.html")

@@ -106,21 +106,16 @@ def _reconciliation_lines(outcome: RescrapeOutcome) -> list[str]:
     """Le bilan de réconciliation d'identité (issue #66), borné aux réassignations.
 
     Unités nommées : on compte des **participations** et des **athlètes**, jamais
-    des « lignes ». Masqué quand rien n'a été réconcilié.
+    des « lignes ». Masqué quand rien n'a été réconcilié. Aucun nom : ce rapport
+    part dans les journaux publics du workflow de batch.
     """
     if not outcome.reconciled:
         return []
-    lines = [
+    return [
         _line("Participations réconciliées", outcome.reconciled),
         _line("Athlètes fusionnés", outcome.merged),
         _line("Athlètes orphelins supprimés", outcome.orphans_removed),
-        "Identités réconciliées (détail) :",
     ]
-    lines.extend(
-        f"  - {r.ancien}  ->  {r.nouveau}   ({r.participations} participations)"
-        for r in outcome.reconciliations
-    )
-    return lines
 
 
 def render_sheet_report(outcome: SheetOutcome, *, dry_run: bool) -> str:

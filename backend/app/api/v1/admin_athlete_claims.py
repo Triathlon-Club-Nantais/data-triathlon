@@ -18,6 +18,7 @@ from app.schemas.athlete_claim import (
     ClaimedAthleteRead,
     ClaimedResultRead,
     LicenseeRead,
+    PendingDecision,
     ResultClaimReviewRead,
     ReviewedAthleteRead,
 )
@@ -127,10 +128,11 @@ def detach_athlete_link(
 @router.post("/admin/athlete-claims/{claim_id}/approve", status_code=204)
 def approve_athlete_claim(
     claim_id: DbId,
+    body: PendingDecision,
     db: Session = Depends(get_db),
     actor: User = Depends(require_permission(P.ATHLETE_CLAIMS_REVIEW)),
 ):
-    athlete_claims.approve(db, claim_id, actor_id=actor.id)
+    athlete_claims.approve(db, claim_id, seen_at=body.created_at, actor_id=actor.id)
     db.commit()
     return Response(status_code=204)
 
@@ -138,9 +140,10 @@ def approve_athlete_claim(
 @router.post("/admin/athlete-claims/{claim_id}/reject", status_code=204)
 def reject_athlete_claim(
     claim_id: DbId,
+    body: PendingDecision,
     db: Session = Depends(get_db),
     actor: User = Depends(require_permission(P.ATHLETE_CLAIMS_REVIEW)),
 ):
-    athlete_claims.reject(db, claim_id, actor_id=actor.id)
+    athlete_claims.reject(db, claim_id, seen_at=body.created_at, actor_id=actor.id)
     db.commit()
     return Response(status_code=204)

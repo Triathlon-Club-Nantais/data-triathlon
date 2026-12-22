@@ -38,7 +38,7 @@ export function AthleteClaimsTable() {
 
   async function decide(demande: AthleteClaimReview, decision: "approve" | "reject") {
     try {
-      await decider.mutateAsync({ id: demande.id, decision });
+      await decider.mutateAsync({ id: demande.id, createdAt: demande.created_at, decision });
       toast.success(decision === "approve" ? "Fiche rattachée." : "Demande refusée.");
     } catch (e) {
       toast.error((e as Error).message);

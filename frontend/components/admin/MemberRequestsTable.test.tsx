@@ -66,7 +66,7 @@ describe("MemberRequestsTable (#1785)", () => {
     approveMemberRequest.mockResolvedValue(null);
     afficher();
     await userEvent.click(await screen.findByRole("button", { name: /Valider/ }));
-    expect(approveMemberRequest).toHaveBeenCalledWith(7);
+    expect(approveMemberRequest).toHaveBeenCalledWith(7, "2026-10-17T10:00:00Z");
   });
 
   it("rejects a request", async () => {
@@ -74,7 +74,7 @@ describe("MemberRequestsTable (#1785)", () => {
     rejectMemberRequest.mockResolvedValue(null);
     afficher();
     await userEvent.click(await screen.findByRole("button", { name: /Refuser/ }));
-    expect(rejectMemberRequest).toHaveBeenCalledWith(7);
+    expect(rejectMemberRequest).toHaveBeenCalledWith(7, "2026-10-17T10:00:00Z");
   });
 
   it("says when there is no request", async () => {

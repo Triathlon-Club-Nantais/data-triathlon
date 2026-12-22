@@ -266,6 +266,14 @@ describe("proxy, appels /api/* du rewrite (#1533)", () => {
     expect(reponse.headers.get(CSP)).toBeNull();
   });
 
+  it("reconnaît un appel de l'API quelle que soit la casse, comme le rewrite", () => {
+    vi.stubEnv("FRONTEND_PROXY_SECRET", "s3cret");
+
+    const reponse = proxy(new NextRequest("https://exemple.fr/API/v1/feedback"));
+
+    expect(reponse.headers.get(SECRET_TRANSMIS)).toBe("s3cret");
+  });
+
   it("ne transmet jamais un secret envoyé par le visiteur", () => {
     vi.stubEnv("FRONTEND_PROXY_SECRET", "");
     const requete = new NextRequest("https://exemple.fr/api/v1/feedback", {
@@ -293,7 +301,7 @@ describe("proxy, relais PostHog /ingest/* (#1604)", () => {
   const COOKIES = "__Host-tcn_session=JETON; tcn_site_access=SITE; tcn_volunteer_access=BENEVOLE";
 
   it("ne transmet aucun cookie à PostHog, ingestion comme assets", () => {
-    for (const url of ["https://exemple.fr/ingest", "https://exemple.fr/ingest/e/", "https://exemple.fr/ingest/static/array.js"]) {
+    for (const url of ["https://exemple.fr/ingest", "https://exemple.fr/ingest/e/", "https://exemple.fr/INGEST/e/", "https://exemple.fr/ingest/static/array.js"]) {
       const reponse = proxy(new NextRequest(url, { headers: { cookie: COOKIES } }));
 
       expect(reponse.headers.get("x-middleware-override-headers")?.split(",")).not.toContain("cookie");

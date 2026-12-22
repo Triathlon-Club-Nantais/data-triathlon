@@ -47,11 +47,12 @@ from app.schemas.course import CourseBrief
 from app.schemas.ids import DbId
 from app.schemas.participation import ParticipationOut
 from app.services import admin_actions, athlete_detach, athlete_merge
+from app.services.auth import authorization
 
 router = APIRouter(tags=["admin"])
 
 
-def _athlete_record(athlete, participations: int) -> AdminAthleteRead:
+def _athlete_record(athlete, participations: int, *, show_birth_date: bool = True) -> AdminAthleteRead:
     """Une fiche coureur prête à servir. Trois routes la construisent.
 
     Le compte est **fourni**, jamais déduit d'`athlete.participations` : lire la
@@ -62,7 +63,7 @@ def _athlete_record(athlete, participations: int) -> AdminAthleteRead:
         id=athlete.id,
         nom=athlete.nom,
         prenom=athlete.prenom,
-        birth_date=athlete.birth_date,
+        birth_date=athlete.birth_date if show_birth_date else None,
         gender=athlete.gender,
         club=athlete.club,
         participations=participations,
@@ -89,6 +90,16 @@ def search_athletes(
             db, search=search, page=page, page_size=page_size
         )
     ]
+
+
+def _written_athlete(db: Session, athlete, user: User) -> AdminAthleteRead:
+    """La fiche rendue par une écriture : `athletes:write` seul ne lit pas la
+    date de naissance, qui ne sort que derrière `athletes:read` (FR-025)."""
+    return _athlete_record(
+        athlete,
+        participation_repository.count_for_athlete(db, athlete.id),
+        show_birth_date=authorization.has_permission(db, user, P.ATHLETES_READ),
+    )
 
 
 @router.get("/admin/athletes/{athlete_id}", response_model=AdminAthleteRead)
@@ -286,7 +297,7 @@ def update_athlete(
         distinct_id=str(user.id),
         properties={"fields_changed": list(changed_fields.keys())},
     )
-    return _athlete_record(athlete, participation_repository.count_for_athlete(db, athlete_id))
+    return _written_athlete(db, athlete, user)
 
 
 @router.get("/admin/athletes/{athlete_id}/merge-impact", response_model=AthleteMergeImpact)
@@ -315,7 +326,7 @@ def merge_athlete(
     athlete = athlete_merge.merge_athletes(db, kept_id=athlete_id, absorbed_id=body.absorbed_id, user_id=user.id)
     db.commit()
     capture_event("athletes_merged", distinct_id=str(user.id), properties={})
-    return _athlete_record(athlete, participation_repository.count_for_athlete(db, athlete_id))
+    return _written_athlete(db, athlete, user)
 
 
 @router.post("/admin/athletes/{athlete_id}/detach", response_model=AdminAthleteRead, status_code=201)

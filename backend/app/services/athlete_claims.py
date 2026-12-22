@@ -8,7 +8,7 @@ Le rattachement validé vit sur `users.athlete_id` ; il rend le compte adhérent
 """
 import logging
 from dataclasses import dataclass
-from datetime import date
+from datetime import date, datetime
 
 from sqlalchemy.orm import Session
 
@@ -37,6 +37,11 @@ _ENTITY = "user"
 class AlreadyLinkedError(DomainError):
     status_code = 409
     message = "Votre compte est déjà rattaché à une fiche : détachez-vous d'abord."
+
+
+class ClaimChangedError(DomainError):
+    status_code = 409
+    message = "Cette demande a changé depuis son affichage : relisez-la avant de décider."
 
 
 def _claim_not_pending() -> NotFoundError:
@@ -73,10 +78,12 @@ def detach(db: Session, user: User) -> None:
     result_claim_repository.delete_for_user(db, user.id)
 
 
-def approve(db: Session, claim_id: int, *, actor_id: int) -> None:
+def approve(db: Session, claim_id: int, *, seen_at: datetime, actor_id: int) -> None:
     claim = athlete_claim_repository.get_pending(db, claim_id)
     if claim is None:
         raise _claim_not_pending()
+    if claim.created_at != seen_at:
+        raise ClaimChangedError()
     user, athlete_id = claim.user, claim.athlete_id
     user_repository.set_athlete(db, user, athlete_id)
     result_claim_repository.delete_for_user(db, user.id)
@@ -87,10 +94,12 @@ def approve(db: Session, claim_id: int, *, actor_id: int) -> None:
     )
 
 
-def reject(db: Session, claim_id: int, *, actor_id: int) -> None:
+def reject(db: Session, claim_id: int, *, seen_at: datetime, actor_id: int) -> None:
     claim = athlete_claim_repository.get_pending(db, claim_id)
     if claim is None:
         raise _claim_not_pending()
+    if claim.created_at != seen_at:
+        raise ClaimChangedError()
     athlete_claim_repository.reject(db, claim, now=utcnow())
     audit.record(
         db, actor_id, action="athlete_claim.reject", entity_type=_ENTITY, entity_id=claim.user_id,

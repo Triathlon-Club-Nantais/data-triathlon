@@ -16,6 +16,8 @@ import pytest
 from app.api import deps
 from app.core.config import get_settings
 from app.scrapers.base import FanoutTrace, ScrapedResult
+from app.services.auth import flow
+from app.services.auth.errors import LoginError
 
 _SCRAPE = "/api/v1/scrape/event"
 
@@ -122,6 +124,26 @@ def test_l_ouverture_de_parcours_est_plafonnee(client, monkeypatch):
 
     assert client.get("/api/v1/auth/github/authorize").status_code != 429
     assert client.get("/api/v1/auth/github/authorize").status_code == 429
+
+
+def test_callback_over_the_limit_redirects_without_calling_the_provider(client, monkeypatch):
+    monkeypatch.setattr(deps, "AUTHORIZE_RATE_LIMIT_MAX_PER_WINDOW", 1)
+    calls = []
+
+    def complete_login(*args, **kwargs):
+        calls.append(1)
+        raise LoginError("state_mismatch")
+
+    monkeypatch.setattr(flow, "complete_login", complete_login)
+    url = "/api/v1/auth/github/callback?code=c&state=s"
+
+    first = client.get(url, follow_redirects=False)
+    second = client.get(url, follow_redirects=False)
+
+    assert "state_mismatch" in first.headers["location"]
+    assert second.is_redirect
+    assert "provider_unavailable" in second.headers["location"]
+    assert len(calls) == 1
 
 
 def test_le_sse_trace_qui_l_appelle(client, caplog, monkeypatch):

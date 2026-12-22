@@ -165,6 +165,12 @@ _MAX_RESOLVE_HOPS = 3
 _RESULTS_HOST = "wiclax-results.com"
 
 
+def _is_results_host(host: str) -> bool:
+    """Domaine exact ou vrai sous-domaine : un suffixe brut suivrait aussi un
+    host sosie du type `evilwiclax-results.com`."""
+    return host == _RESULTS_HOST or host.endswith(f".{_RESULTS_HOST}")
+
+
 def _find_glive_url(html: str, page_url: str) -> str | None:
     """URL absolue du moteur G-Live référencé par une <iframe> de la page.
 
@@ -198,9 +204,7 @@ def _find_wiclax_link(html: str, page_url: str) -> str | None:
         target = urljoin(page_url, a["href"])
         parsed = urlparse(target)
         target_host = parsed.netloc.lower()
-        # Domaine exact ou vrai sous-domaine : un suffixe brut suivrait aussi un
-        # host sosie du type `evilwiclax-results.com`.
-        if target_host == _RESULTS_HOST or target_host.endswith(f".{_RESULTS_HOST}"):
+        if _is_results_host(target_host):
             # Les espaces du nom d'épreuve vivent tels quels dans le href.
             quoted_path = quote(parsed.path, safe="/%+").rstrip("/") + "/"
             return parsed._replace(path=quoted_path).geturl()
@@ -265,11 +269,21 @@ def _clax_url(glive_url: str) -> str:
     `/G-Live/` codé en dur. Ça couvre les deux familles connues : moteur sous
     `/G-Live/` avec un `f=` relatif (ChronoSmetron), et moteur sous
     `/wp-content/glive/` avec un `f=` racine-absolu (ChronoWest).
+
+    Le fichier doit vivre sur le host du moteur ou sous `wiclax-results.com`.
     """
     f_param = parse_qs(urlparse(glive_url).query).get("f", [""])[0]
     if not f_param:
         raise ValueError(f"Paramètre f= absent de l'URL G-Live : {glive_url}")
-    return urljoin(glive_url, f_param)
+    clax_url = urljoin(glive_url, f_param)
+    # `httpx.URL` et non `urlparse` : c'est lui qui choisit le host contacté.
+    try:
+        clax_host, glive_host = httpx.URL(clax_url).host, httpx.URL(glive_url).host
+    except httpx.InvalidURL as exc:
+        raise ValueError(f"Paramètre f= illisible dans l'URL G-Live : {glive_url}") from exc
+    if clax_host != glive_host and not _is_results_host(clax_host):
+        raise ValueError(f"Fichier de résultats hébergé hors du chronométreur : {glive_url}")
+    return clax_url
 
 
 def _fetch_clax(url: str) -> tuple[ET.Element, str, str, str, object]:

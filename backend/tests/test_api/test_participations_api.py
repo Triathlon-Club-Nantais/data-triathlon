@@ -555,3 +555,15 @@ def test_a_manual_youth_result_of_a_tcn_member_is_accepted_like_the_import_keeps
     payload["category"] = "MIH"
 
     assert client.post("/api/v1/participations", json=payload).status_code == 201
+
+
+@pytest.mark.parametrize("field", [
+    "athlete_firstname", "gender", "club", "format_label", "bib_number", "category", "team_name", "evidence_url",
+])
+def test_create_participation_refuses_an_oversized_text(client, field):
+    assert client.post("/api/v1/participations", json=_payload() | {field: "a" * 2001}).status_code == 422
+
+
+@pytest.mark.parametrize("segments", [[["s", "00:01:00"]] * 51, [["s" * 101, "00:01:00"]]])
+def test_create_participation_refuses_oversized_segments(client, segments):
+    assert client.post("/api/v1/participations", json=_payload() | {"segments": segments}).status_code == 422

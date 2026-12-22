@@ -28,6 +28,8 @@ _DURATION_PATTERN = r"^(\d{1,3}:[0-5]\d:[0-5]\d)?$"
 #: Une durée `H:MM:SS`, ou vide (#1019).
 Duration = Annotated[str, Field(pattern=_DURATION_PATTERN)]
 
+SegmentLabel = Annotated[str, Field(max_length=100)]
+
 
 def _check_segment_duration(segment: tuple[str, str]) -> tuple[str, str]:
     if not re.fullmatch(_DURATION_PATTERN, segment[1]):
@@ -174,9 +176,9 @@ class ParticipationCreate(BaseModel):
     source_url: str = ""
     # Athlète
     athlete_name: str = Field(min_length=1, max_length=200)
-    athlete_firstname: str = ""
-    gender: str = ""
-    club: str = ""
+    athlete_firstname: str = Field("", max_length=200)
+    gender: str = Field("", max_length=20)
+    club: str = Field("", max_length=200)
     # Épreuve
     event_name: str = Field(min_length=1, max_length=300)
     event_date: date | None = None
@@ -184,12 +186,12 @@ class ParticipationCreate(BaseModel):
     is_relay: bool = False
     # Format libre quand l'épreuve n'entre dans aucune taille normalisée
     # (« Autre » du formulaire, #270). Propriété de l'épreuve.
-    format_label: str = ""
+    format_label: str = Field("", max_length=100)
     # Distance totale pour les disciplines sans format normalisé (#270).
     distance_km: float | None = None
     # Participation
-    bib_number: str = ""
-    category: str = ""
+    bib_number: str = Field("", max_length=50)
+    category: str = Field("", max_length=100)
     rank_overall: Rank | None = None
     rank_category: Rank | None = None
     rank_gender: Rank | None = None
@@ -197,8 +199,8 @@ class ParticipationCreate(BaseModel):
     status: Literal["", STATUS_FINISHER, STATUS_DNF, STATUS_DNS, STATUS_DSQ] = ""
     # Nom de l'équipe si `is_relay` est vrai, lien vers les résultats publiés
     # comme pièce de vérification — jamais une source de scraping (#270).
-    team_name: str = ""
-    evidence_url: str = ""
+    team_name: str = Field("", max_length=200)
+    evidence_url: str = Field("", max_length=2000)
     # Segments — commodité de saisie triathlon (mappés vers splits, ré-étiquetés
     # par sport). Pour les autres sports, préférer `segments` (chemin générique).
     swim_time: Duration = ""
@@ -208,7 +210,9 @@ class ParticipationCreate(BaseModel):
     run_time: Duration = ""
     # Chemin générique optionnel : liste ordonnée de (label, temps). Si renseigné,
     # prime sur les champs ci-dessus (déplafonné, étiquettes libres).
-    segments: list[Annotated[tuple[str, str], AfterValidator(_check_segment_duration)]] | None = None
+    segments: list[Annotated[tuple[SegmentLabel, str], AfterValidator(_check_segment_duration)]] | None = Field(
+        None, max_length=50
+    )
 
     @field_validator("event_type")
     @classmethod

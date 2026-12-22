@@ -653,6 +653,19 @@ def test_corriger_un_coureur_rend_sa_fiche_complete(client, coureur):
     assert reponse.json()["birth_date"] == "1988-03-02"
 
 
+def test_athlete_writes_hide_the_birth_date_without_the_read_permission(client, db_session, coureur):
+    duplicate = athlete_repository.get_or_create(db_session, nom="DUPOND", prenom="Jean-Paul")
+    db_session.commit()
+    _session_etroite(client, db_session, "athletes:write")
+
+    patched = client.patch(f"/api/v1/admin/athletes/{coureur.id}", json={"nom": "DUPONT"})
+    merged = client.post(f"/api/v1/admin/athletes/{coureur.id}/merge", json={"absorbed_id": duplicate.id})
+
+    assert (patched.status_code, merged.status_code) == (200, 200), merged.text
+    assert patched.json()["birth_date"] is None
+    assert merged.json()["birth_date"] is None
+
+
 def test_corriger_un_coureur_vers_une_identite_prise_rend_409(client, db_session, coureur):
     athlete_repository.get_or_create(
         db_session, nom="DUPONT", prenom="Jean", birth_date=date(1988, 3, 2)

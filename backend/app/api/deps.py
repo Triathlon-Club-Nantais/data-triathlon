@@ -372,6 +372,20 @@ def authorize_rate_limit(request: Request) -> None:
     )
 
 
+def callback_rate_limit(request: Request) -> None:
+    """Plafond de `GET /auth/{provider}/callback`, qui appelle le fournisseur.
+
+    Seau à part de `authorize`, mêmes bornes : un parcours légitime passe une
+    fois par chacun.
+    """
+    _enforce_rate_limit(
+        request,
+        "callback",
+        max_per_window=AUTHORIZE_RATE_LIMIT_MAX_PER_WINDOW,
+        window_seconds=AUTHORIZE_RATE_LIMIT_WINDOW_SECONDS,
+    )
+
+
 def public_write_rate_limit(request: Request) -> None:
     """Plafond des deux écritures publiques non bornées (A04-3, #398).
 
