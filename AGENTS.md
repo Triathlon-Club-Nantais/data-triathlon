@@ -103,7 +103,7 @@ uv run pytest -m "not integration"                 # tests unitaires (sans rése
 uv run pytest -m integration -n 0                  # tests réseau réel (scrapers) ; -n 0 pour ne pas quadrupler le débit sortant
 uv run ruff check .                                # lint
 
-# CLI de batch (depuis backend/) — les invocations : backend/app/cli/AGENTS.md
+# CLI de batch (depuis backend/) — les invocations : docs/cli/invocations.md
 uv run python -m app.cli --help                    # batches, inventaires, nettoyages et les 4 d'amorçage
 
 # Frontend (depuis frontend/)

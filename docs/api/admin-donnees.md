@@ -27,7 +27,7 @@ d'ordonnanceur une base réelle en est pleine. Trois points :
   d'un geste dans le vide appartient au compte rendu, pas au code de statut.
 
 Le jumeau hors ligne est `python -m app.cli revoke-sessions`, et la redondance
-est le but — voir `app/cli/AGENTS.md`.
+est le but — voir `docs/cli/comptes-et-acces.md`.
 
 ## Administration des données (#117)
 
