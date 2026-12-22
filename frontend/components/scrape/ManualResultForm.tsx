@@ -313,7 +313,7 @@ export function ManualResultForm({
           </select>
         </Field>
 
-        <Field label="Dossard" htmlFor="mrf-bib" optional>
+        <Field label="Dossard" htmlFor="mrf-bib" optional error={errors.bib_number?.message}>
           <Input id="mrf-bib" {...register("bib_number")} />
         </Field>
         <Field label="Place générale" htmlFor="mrf-rank" optional error={errors.rank_overall?.message}>
@@ -324,6 +324,7 @@ export function ManualResultForm({
           label="Lien vers la page de résultats, si vous en avez un"
           htmlFor="mrf-evidence-url"
           optional
+          error={errors.evidence_url?.message}
         >
           <Input id="mrf-evidence-url" {...register("evidence_url")} />
         </Field>
