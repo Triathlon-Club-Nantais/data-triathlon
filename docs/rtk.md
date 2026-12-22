@@ -58,7 +58,9 @@ rtk --version                   # rtk 0.45.0
 rtk gain                        # doit afficher le tableau d'économies
 ```
 
-Le `.claude/settings.json` du dépôt autorise déjà `Bash(rtk*)`, et il **refuse**
+Le `.claude/settings.json` du dépôt n'autorise pas `rtk` en bloc (cela couvrirait
+n'importe quelle commande préfixée) : attendez-vous à une demande de permission,
+ou ajoutez vos règles dans `.claude/settings.local.json`. Il **refuse** aussi
 `Bash(curl * | sh*)` : télécharger le script puis le lancer n'est pas une
 coquetterie, c'est la seule forme permise — et elle laisse le script relisible
 avant exécution.
