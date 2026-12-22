@@ -8,7 +8,7 @@ import { apiClient } from "@/lib/api/client";
  * Retire le cookie d'accès au site de cet appareil (#1057). Le cookie est
  * `httponly` et vit 90 jours : sans ce geste, un poste partagé reste ouvert.
  * « Se déconnecter » (SSO) n'y touche pas, choix consigné dans
- * `backend/app/api/AGENTS.md`. Après l'effacement, la page se rejoue **sur
+ * `docs/api/benevoles-et-acces-site.md`. Après l'effacement, la page se rejoue **sur
  * place** : la garde du groupe y rend le formulaire du code sans perdre l'URL
  * (règle de #513), là où une redirection vers `/acces` perdait la destination.
  */
