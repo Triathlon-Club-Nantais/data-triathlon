@@ -75,7 +75,7 @@ au premier déploiement le 2026-10-15), consentement ou pas.
    ./infra/entra-external-id/configure-tenant.sh <tid>
    ```
    Le retour vise l'**interface**, jamais le backend (même règle que GitHub,
-   `backend/app/services/auth/AGENTS.md`). Relancé, le script ne crée rien de
+   `docs/auth/sessions-et-connexion.md`). Relancé, le script ne crée rien de
    plus ; il remet seulement l'application à jour (URI de retour, claims
    optionnels `email` et `xms_edov`, permissions `openid profile email`) et la
    portée du consentement. Le secret client n'est créé que s'il n'en existe

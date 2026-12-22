@@ -201,7 +201,7 @@ intact et `GET /api/v1/auth/methods` rend `[]`. Mise en route locale complète
 
 - **Course** = `UNIQUE(name, event_date, event_type, is_relay)` : un relais est
   une épreuve distincte du solo. `source_url` ne fait plus partie de l'identité,
-  elle reste la clé du cache TTL. Détail (dont `CourseSource`) : `app/models/AGENTS.md`.
+  elle reste la clé du cache TTL. Détail (dont `CourseSource`) : `docs/models/sources-epreuve.md`.
 - **Participation** unique par (course, dossard) → plus de doublons à l'import.
 - **splits** (JSON) remplace les colonnes figées swim/t1/bike/t2/run → couvre tous
   les sports (duathlon course1/course2, swimrun…). Les temps restent des strings.

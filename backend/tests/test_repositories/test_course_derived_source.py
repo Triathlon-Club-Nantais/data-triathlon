@@ -7,7 +7,7 @@ Deux propriétés, plus deux colonnes. `hybrid_property` **sans** `@expression`
 depuis sans en créer aucun — confirmé par une recherche sur tout le dépôt, pas
 supposé. La garder sans appelant aurait contredit « pas d'indirection
 spéculative ». Ce fichier ne teste donc plus que la moitié Python ; le raisonnement
-complet vit dans `app/models/AGENTS.md`.
+complet vit dans `docs/models/sources-epreuve.md`.
 """
 from datetime import date
 
