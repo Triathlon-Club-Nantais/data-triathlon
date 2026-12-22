@@ -1,13 +1,18 @@
 """`course_repository.quality_by_provider`: reliability per provider (#1366)."""
+from itertools import count
+
 from sqlalchemy import event
 
 from app.models.course import Course
 from app.models.course_source import CourseSource
 from app.repositories import course_repository
 
+# Two undated courses cannot share a name (#1981).
+_serial = count()
+
 
 def _course(db_session, provider: str | None, *, active: bool = True, **columns) -> Course:
-    course = Course(name=columns.pop("name", f"Course {provider}"), **columns)
+    course = Course(name=columns.pop("name", f"Course {provider} {next(_serial)}"), **columns)
     db_session.add(course)
     db_session.flush()
     if provider is not None:
