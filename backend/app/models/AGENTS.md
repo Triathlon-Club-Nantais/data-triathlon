@@ -43,12 +43,18 @@ page de la ligne concernée **avant** de toucher à ce qu'elle nomme.
   `users.athlete_id` (la liaison des équipiers mise à part, ci-dessous ; les
   variantes et paires écartées, en cascade, plus bas). Une
   fiche sans résultat mais référencée par l'une d'elles n'est **pas
-  orpheline** : la purge d'orphelins (`delete_orphans_among`) comme la purge
-  totale (`delete_unreferenced`, #994) la conservent via
-  `referenced_outside_results` (#901), sans quoi PostgreSQL lève
+  orpheline** (`referenced_outside_results`, #901) : sans quoi PostgreSQL lève
   une `ForeignKeyViolation` que SQLite, FK inertes, ne montre pas. Les tests
   qui l'éprouvent passent par la fixture `db_session_fk`
   (`PRAGMA foreign_keys=ON`).
+- **Fiche conservée sans résultat** (`kept_without_results`, #1970) : en plus des
+  références ci-dessus, une variante, une demande de rattachement, un club
+  confirmé ou un licencié rattaché la retiennent. Suppression d'épreuve, purges,
+  fusion d'épreuves, balayage et nombres annoncés passent par ce seul prédicat.
+  **Une paire jugée distincte ou un cas d'identité écarté ne suffit pas** : il
+  part avec la fiche, au pire le doublon est proposé de nouveau à un humain. Une
+  nouvelle table qui pointe vers `athletes.id` doit dire ici si elle retient la
+  fiche. L'opposition supprime la fiche quoi qu'elle porte.
 - **AthleteAlias** (#908) — une graphie absorbée par une fusion admin,
   `UNIQUE(last_name_key, first_name_key)`, `athlete_id` en `ON DELETE CASCADE`.
   L'import la résout comme l'identité de sa fiche, après l'identité directe et
@@ -64,7 +70,8 @@ page de la ligne concernée **avant** de toucher à ce qu'elle nomme.
   `athlete_aliases`, `athlete_known_clubs`, `ignored_athlete_pairs`,
   `ignored_identity_cases` et `athlete_claims` (l'opposition supprime aussi
   celle-ci explicitement) : la suppression d'une fiche
-  (purge d'orphelins, opposition, fusion) les emporte en PostgreSQL, mais
+  les emporte en PostgreSQL (une purge d'orphelins ne supprime qu'une fiche sans
+  variante, demande ni club confirmé, cf. plus haut), mais
   **pas en SQLite**, où `database.py` n'émet aucun `PRAGMA foreign_keys=ON`.
   Les tests qui en dépendent passent par `db_session_fk`.
 

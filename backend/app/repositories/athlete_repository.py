@@ -33,6 +33,8 @@ from app.core.text import deaccent
 from app.core.validation import pending_only_clause, validated_clause
 from app.models.athlete import Athlete
 from app.models.athlete_alias import AthleteAlias
+from app.models.athlete_claim import AthleteClaim
+from app.models.athlete_known_club import AthleteKnownClub
 from app.models.challenge import ChallengeResult
 from app.models.club_member import LINKED, ClubMember
 from app.models.course import Course
@@ -616,12 +618,31 @@ def referenced_outside_results(athlete_id, *, volunteering: str | None = None):
     )
 
 
+def kept_without_results(athlete_id):
+    """Vrai si la fiche `athlete_id` se conserve une fois sans résultat (#1970).
+
+    S'ajoutent à `referenced_outside_results` la variante issue d'une fusion, la
+    demande de rattachement, le club confirmé et le licencié rattaché : les trois
+    premiers partiraient en cascade, le dernier serait vidé. `pending_only` ne les
+    compte pas, ils ne rendent pas publique une fiche. Une paire ou un cas jugé
+    (`ignored_athlete_pairs`, `ignored_identity_cases`) ne retient pas la fiche :
+    au pire, un humain revoit la question.
+    """
+    return or_(
+        referenced_outside_results(athlete_id),
+        exists().where(AthleteAlias.athlete_id == athlete_id),
+        exists().where(AthleteClaim.athlete_id == athlete_id),
+        exists().where(AthleteKnownClub.athlete_id == athlete_id),
+        exists().where(ClubMember.athlete_id == athlete_id),
+    )
+
+
 def only_on_course(db: Session, course_id: int) -> list[int]:
     """Les athlètes dont **toutes** les participations sont sur cette épreuve (#117).
 
     Autrement dit : ceux que sa suppression laisserait sans aucun résultat, et
-    que la purge de FR-022 emportera (une fiche référencée ailleurs, cf.
-    `referenced_outside_results`, n'en est donc pas). Un coureur présent aussi ailleurs n'est pas
+    que la purge de FR-022 emportera (une fiche conservée sans résultat, cf.
+    `kept_without_results`, n'en est donc pas). Un coureur présent aussi ailleurs n'est pas
     de la liste — « inscrit à cette épreuve » et « n'a que cette épreuve » sont
     deux ensembles différents, et c'est le second que la modale annonce.
 
@@ -655,7 +676,7 @@ def only_on_course(db: Session, course_id: int) -> list[int]:
     )
     query = (
         select(athlete_id)
-        .where(~credited_elsewhere, ~referenced_outside_results(athlete_id))
+        .where(~credited_elsewhere, ~kept_without_results(athlete_id))
         .order_by(athlete_id)
     )
     return list(db.scalars(query))
@@ -669,9 +690,8 @@ def _has_teammates(participation_id):
 def delete_orphans_among(db: Session, athlete_ids: list[int] | None = None) -> list[int]:
     """Supprime les athlètes sans participation, **parmi** `athlete_ids`. Rend les ids supprimés.
 
-    Une fiche encore référencée hors des résultats (bénévolat, validation de
-    saison, compte lié : `referenced_outside_results`) est **conservée** (#901) :
-    elle n'est pas orpheline, et sa suppression violerait une FK en PostgreSQL.
+    Une fiche que `kept_without_results` retient (#901, #1970) est **conservée** :
+    elle n'est pas orpheline.
 
     **`None` et `[]` ne veulent pas dire la même chose**, et la nuance porte tout
     l'intérêt de la fonction : `None` ne restreint rien (le balayage complet
@@ -689,7 +709,7 @@ def delete_orphans_among(db: Session, athlete_ids: list[int] | None = None) -> l
         .outerjoin(Participation, Participation.athlete_id == Athlete.id)
         .filter(Participation.id.is_(None))
         .filter(~exists().where(ParticipationTeammate.athlete_id == Athlete.id))
-        .filter(~referenced_outside_results(Athlete.id))
+        .filter(~kept_without_results(Athlete.id))
     )
     if athlete_ids is not None:
         query = query.filter(Athlete.id.in_(athlete_ids))
@@ -733,16 +753,15 @@ def delete_unreferenced(db: Session) -> int:
 
     Appelée par `wipe_all_participations` et `wipe_all_courses`, toujours
     **après** avoir vidé `participations` : chaque athlète est alors sans
-    résultat, et seules restent les fiches encore référencées par un bénévolat,
-    une validation de saison ou un compte (`referenced_outside_results`), que
-    PostgreSQL refuserait de supprimer. `DELETE` ensembliste à `NOT EXISTS`
+    résultat, et seules restent les fiches que `kept_without_results` retient.
+    `DELETE` ensembliste à `NOT EXISTS`
     corrélés, sans liste d'ids : il ne bute pas sur le plafond PostgreSQL de
     65535 paramètres liés que franchirait `delete_orphans_among` sur une base de
     cette taille.
     """
     deleted = (
         db.query(Athlete)
-        .filter(~referenced_outside_results(Athlete.id))
+        .filter(~kept_without_results(Athlete.id))
         .delete(synchronize_session=False)
     )
     db.flush()
@@ -762,7 +781,7 @@ def count_unreferenced(db: Session) -> int:
     """
     return (
         db.query(func.count(Athlete.id))
-        .filter(~referenced_outside_results(Athlete.id))
+        .filter(~kept_without_results(Athlete.id))
         .scalar()
         or 0
     )
