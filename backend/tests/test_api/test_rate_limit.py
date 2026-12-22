@@ -9,6 +9,7 @@ Le plafond n'a de sens que parce que la chaîne d'IP est fixée (#393, #1533) :
 c'est l'entrée de `X-Forwarded-For` posée par Cloudflare, la troisième en
 partant de la droite, qui fait foi, et non celle que l'appelant choisit.
 """
+
 from datetime import date
 
 import pytest
@@ -16,6 +17,8 @@ import pytest
 from app.api import deps
 from app.core.config import get_settings
 from app.scrapers.base import FanoutTrace, ScrapedResult
+from app.services.auth import flow
+from app.services.auth.errors import LoginError
 
 _SCRAPE = "/api/v1/scrape/event"
 
@@ -23,6 +26,8 @@ _SCRAPE = "/api/v1/scrape/event"
 def _via_platform(ip: str) -> dict[str, str]:
     """`X-Forwarded-For` tel que Cloudflare puis Render le livrent (#1533)."""
     return {"X-Forwarded-For": f"{ip}, 172.71.119.62, 10.28.198.73"}
+
+
 _STREAM = "/api/v1/scrape/event/stream"
 _URL = {"url": "https://www.klikego.com/x"}
 
@@ -35,19 +40,22 @@ def scraper_muet(monkeypatch):
     monkeypatch.setattr(
         import_dispatch,
         "registry_scrape_event_all",
-        lambda url, **kwargs: ([
-            ScrapedResult(
-                source_url="http://detail",
-                provider="klikego",
-                athlete_name="DUPONT",
-                athlete_firstname="Jean",
-                bib_number="1",
-                event_name="Triathlon de Nantes",
-                event_date=date(2026, 5, 16),
-                event_type="triathlon-m",
-                total_time="01:59:00",
-            )
-        ], FanoutTrace(heats_enumerated=1)),
+        lambda url, **kwargs: (
+            [
+                ScrapedResult(
+                    source_url="http://detail",
+                    provider="klikego",
+                    athlete_name="DUPONT",
+                    athlete_firstname="Jean",
+                    bib_number="1",
+                    event_name="Triathlon de Nantes",
+                    event_date=date(2026, 5, 16),
+                    event_type="triathlon-m",
+                    total_time="01:59:00",
+                )
+            ],
+            FanoutTrace(heats_enumerated=1),
+        ),
     )
 
 
@@ -86,7 +94,9 @@ def test_le_plafond_est_par_ip(client, monkeypatch, scraper_muet):
     assert envoi("203.0.113.7").status_code == 429
 
 
-def test_une_rotation_dans_un_meme_64_ne_contourne_pas_le_plafond(client, monkeypatch, scraper_muet):
+def test_une_rotation_dans_un_meme_64_ne_contourne_pas_le_plafond(
+    client, monkeypatch, scraper_muet
+):
     """#1552 : un /64 change d'adresse source à chaque requête, il compte pour un."""
     monkeypatch.setattr(get_settings(), "scrape_rate_limit_max_per_window", 1)
 
@@ -103,9 +113,7 @@ def test_l_ip_usurpee_ne_contourne_pas_le_plafond(client, monkeypatch, scraper_m
     monkeypatch.setattr(get_settings(), "scrape_rate_limit_max_per_window", 1)
 
     def envoi(usurpee: str):
-        return client.post(
-            _SCRAPE, json=_URL, headers=_via_platform(f"{usurpee},203.0.113.7")
-        )
+        return client.post(_SCRAPE, json=_URL, headers=_via_platform(f"{usurpee},203.0.113.7"))
 
     assert envoi("198.51.100.1").status_code == 200
     assert envoi("198.51.100.2").status_code == 429
@@ -122,6 +130,26 @@ def test_l_ouverture_de_parcours_est_plafonnee(client, monkeypatch):
 
     assert client.get("/api/v1/auth/github/authorize").status_code != 429
     assert client.get("/api/v1/auth/github/authorize").status_code == 429
+
+
+def test_callback_over_the_limit_redirects_without_calling_the_provider(client, monkeypatch):
+    monkeypatch.setattr(deps, "AUTHORIZE_RATE_LIMIT_MAX_PER_WINDOW", 1)
+    calls = []
+
+    def complete_login(*args, **kwargs):
+        calls.append(1)
+        raise LoginError("state_mismatch")
+
+    monkeypatch.setattr(flow, "complete_login", complete_login)
+    url = "/api/v1/auth/github/callback?code=c&state=s"
+
+    first = client.get(url, follow_redirects=False)
+    second = client.get(url, follow_redirects=False)
+
+    assert "state_mismatch" in first.headers["location"]
+    assert second.is_redirect
+    assert "provider_unavailable" in second.headers["location"]
+    assert len(calls) == 1
 
 
 def test_le_sse_trace_qui_l_appelle(client, caplog, monkeypatch):
@@ -330,7 +358,9 @@ def test_la_purge_des_seaux_n_efface_pas_le_quota_d_une_autre_fenetre(monkeypatc
     long_seau = ("long", "203.0.113.7")
     deps._enforce_rate_limit(
         SimpleNamespace(client=SimpleNamespace(host="203.0.113.7")),
-        "long", max_per_window=10, window_seconds=3600,
+        "long",
+        max_per_window=10,
+        window_seconds=3600,
     )
     # Dernier passage il y a 10 s : hors de la fenêtre courte, dans la longue.
     deps._hits[long_seau] = deque([time.monotonic() - 10])
@@ -338,7 +368,9 @@ def test_la_purge_des_seaux_n_efface_pas_le_quota_d_une_autre_fenetre(monkeypatc
 
     deps._enforce_rate_limit(
         SimpleNamespace(client=SimpleNamespace(host="203.0.113.9")),
-        "court", max_per_window=10, window_seconds=1,
+        "court",
+        max_per_window=10,
+        window_seconds=1,
     )
 
     assert long_seau in deps._hits

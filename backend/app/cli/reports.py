@@ -1,4 +1,5 @@
 """Rendu et émission des bilans de batch. Aucune logique métier : de la mise en forme."""
+
 import json
 import os
 import sys
@@ -22,8 +23,7 @@ EXIT_INTERRUPTED = 130
 EXIT_TOTAL_FAILURE = 1
 
 _TOTAL_FAILURE_LINE = (
-    "Échec total : aucune des épreuves ciblées n'a abouti (code de sortie "
-    f"{EXIT_TOTAL_FAILURE})."
+    f"Échec total : aucune des épreuves ciblées n'a abouti (code de sortie {EXIT_TOTAL_FAILURE})."
 )
 
 
@@ -106,21 +106,16 @@ def _reconciliation_lines(outcome: RescrapeOutcome) -> list[str]:
     """Le bilan de réconciliation d'identité (issue #66), borné aux réassignations.
 
     Unités nommées : on compte des **participations** et des **athlètes**, jamais
-    des « lignes ». Masqué quand rien n'a été réconcilié.
+    des « lignes ». Masqué quand rien n'a été réconcilié. Aucun nom : ce rapport
+    part dans les journaux publics du workflow de batch.
     """
     if not outcome.reconciled:
         return []
-    lines = [
+    return [
         _line("Participations réconciliées", outcome.reconciled),
         _line("Athlètes fusionnés", outcome.merged),
         _line("Athlètes orphelins supprimés", outcome.orphans_removed),
-        "Identités réconciliées (détail) :",
     ]
-    lines.extend(
-        f"  - {r.ancien}  ->  {r.nouveau}   ({r.participations} participations)"
-        for r in outcome.reconciliations
-    )
-    return lines
 
 
 def render_sheet_report(outcome: SheetOutcome, *, dry_run: bool) -> str:
@@ -207,29 +202,33 @@ def render_weather_report(outcome: WeatherOutcome, *, dry_run: bool) -> str:
 def render_retention_report(outcome: RetentionOutcome) -> str:
     """Purge de rétention (#1158) : ce qui a été supprimé, ou le serait en dry-run."""
     verb = "à supprimer" if outcome.dry_run else "supprimés"
-    return "\n".join([
-        _title("PURGE DE RÉTENTION", dry_run=outcome.dry_run, interrupted=False),
-        _line(f"Signalements {verb}", outcome.feedback),
-        _line(f"Entrées du journal {verb}", outcome.admin_log),
-        _line(f"Profils jeunes {verb}", outcome.profiles),
-        _line(f"Licenciés de saisons anciennes {verb}", outcome.club_members),
-        _line(
-            f"Adresses d'adhérents de saisons anciennes {'à supprimer' if outcome.dry_run else 'supprimées'}",
-            outcome.member_emails,
-        ),
-        _line(f"Demandes d'adhésion refusées {verb}", outcome.member_requests_rejected),
-        _line(f"Demandes d'adhésion sans décision {verb}", outcome.member_requests_pending),
-        _line(f"Comptes inactifs depuis 5 ans {verb}", outcome.accounts_deleted),
-        _line("Comptes inactifs conservés (cités par le club)", outcome.accounts_skipped),
-    ])
+    return "\n".join(
+        [
+            _title("PURGE DE RÉTENTION", dry_run=outcome.dry_run, interrupted=False),
+            _line(f"Signalements {verb}", outcome.feedback),
+            _line(f"Entrées du journal {verb}", outcome.admin_log),
+            _line(f"Profils jeunes {verb}", outcome.profiles),
+            _line(f"Licenciés de saisons anciennes {verb}", outcome.club_members),
+            _line(
+                f"Adresses d'adhérents de saisons anciennes {'à supprimer' if outcome.dry_run else 'supprimées'}",
+                outcome.member_emails,
+            ),
+            _line(f"Demandes d'adhésion refusées {verb}", outcome.member_requests_rejected),
+            _line(f"Demandes d'adhésion sans décision {verb}", outcome.member_requests_pending),
+            _line(f"Comptes inactifs depuis 5 ans {verb}", outcome.accounts_deleted),
+            _line("Comptes inactifs conservés (cités par le club)", outcome.accounts_skipped),
+        ]
+    )
 
 
 def render_orphans_report(removed: int) -> str:
     """Balayage des athlètes orphelins (#1271)."""
-    return "\n".join([
-        _title("ATHLÈTES ORPHELINS", dry_run=False, interrupted=False),
-        _line("Athlètes orphelins supprimés", removed),
-    ])
+    return "\n".join(
+        [
+            _title("ATHLÈTES ORPHELINS", dry_run=False, interrupted=False),
+            _line("Athlètes orphelins supprimés", removed),
+        ]
+    )
 
 
 def render_timepulse_duplicates_report(rows: list[dict], *, deleted: bool) -> str:
@@ -242,7 +241,8 @@ def render_timepulse_duplicates_report(rows: list[dict], *, deleted: bool) -> st
         replacements = ", ".join(str(i) for i in row["covered_by"])
         lines.append(f"{row['course_id']}  {row['name']}  →  {replacements}")
     lines.append(
-        f"{len(rows)} épreuve(s) supprimée(s)." if deleted
+        f"{len(rows)} épreuve(s) supprimée(s)."
+        if deleted
         else f"{len(rows)} épreuve(s) à supprimer : relancer avec --yes --by-email <adresse>."
     )
     return "\n".join(lines)
@@ -252,7 +252,9 @@ def render_gender_backfill_report(rows: list[dict], *, applied: bool) -> str:
     """Fiches dont le sexe vide est rattrapé (#1201)."""
     women = sum(1 for row in rows if row["gender"] == "F")
     lines = ["=== SEXE DES FICHES ATHLÈTES ===" + ("" if applied else " (simulation)")]
-    lines.append(f"{len(rows)} fiche(s) {'remplie(s)' if applied else 'à remplir'} : {len(rows) - women} M, {women} F.")
+    lines.append(
+        f"{len(rows)} fiche(s) {'remplie(s)' if applied else 'à remplir'} : {len(rows) - women} M, {women} F."
+    )
     if not applied and rows:
         lines.append("Relancer avec --yes pour écrire.")
     return "\n".join(lines)
@@ -267,7 +269,8 @@ def render_relay_twins_report(rows: list[dict], *, deleted: bool) -> str:
     for row in rows:
         lines.append(f"{row['course_id']}  {row['name']}  →  {row['covered_by']}")
     lines.append(
-        f"{len(rows)} épreuve(s) supprimée(s)." if deleted
+        f"{len(rows)} épreuve(s) supprimée(s)."
+        if deleted
         else f"{len(rows)} épreuve(s) à supprimer : relancer avec --yes --by-email <adresse>."
     )
     return "\n".join(lines)
@@ -291,7 +294,8 @@ def render_reconciliation_report(report: dict) -> str:
         lines.append(
             f"{len(operations)} opération(s) prévue(s) : appliquer ce plan avec "
             "--yes --by-email <adresse> --plan-from <cette simulation en --json>."
-            if operations else "Rien à faire."
+            if operations
+            else "Rien à faire."
         )
     lines.append(f"{len(report.get('review', []))} cas laissé(s) en revue (/admin/identites).")
     return "\n".join(lines)
@@ -307,7 +311,8 @@ def render_challenge_requalification_report(rows: list[dict], *, converted: bool
         linked = ", ".join(str(i) for i in row["linked_course_ids"])
         lines.append(f"{row['course_id']}  {row['name']}  ({row['rows']} lignes)  →  {linked}")
     lines.append(
-        f"{len(rows)} épreuve(s) requalifiée(s)." if converted
+        f"{len(rows)} épreuve(s) requalifiée(s)."
+        if converted
         else f"{len(rows)} épreuve(s) à requalifier : relancer avec --yes --by-email <adresse>."
     )
     return "\n".join(lines)
@@ -447,23 +452,27 @@ def emit_report(report: str, payload: dict, *, json_output: bool) -> None:
 
 def render_members_sync_report(report: MembersSyncReport) -> str:
     """Synchro des licenciés FFTri (#1202)."""
-    return "\n".join([
-        "=== LICENCIÉS DU CLUB ===",
-        f"Saison {report.season}",
-        _line("Licenciés lus", report.total),
-        _line("Rattachés à une fiche", report.linked),
-        _line("Sans fiche", report.unlinked),
-        _line("Plusieurs fiches possibles", report.ambiguous),
-    ])
+    return "\n".join(
+        [
+            "=== LICENCIÉS DU CLUB ===",
+            f"Saison {report.season}",
+            _line("Licenciés lus", report.total),
+            _line("Rattachés à une fiche", report.linked),
+            _line("Sans fiche", report.unlinked),
+            _line("Plusieurs fiches possibles", report.ambiguous),
+        ]
+    )
 
 
 def render_member_emails_import_report(report: MemberEmailsImportReport) -> str:
     """Import de l'export AssoConnect (#1334)."""
-    return "\n".join([
-        "=== ADRESSES D'ADHÉRENTS ===",
-        f"Saison {report.season}",
-        _line("Adresses ajoutées", report.added),
-        _line("Adresses retirées", report.removed),
-        _line("Adresses inchangées", report.unchanged),
-        _line("Lignes ignorées", report.ignored),
-    ])
+    return "\n".join(
+        [
+            "=== ADRESSES D'ADHÉRENTS ===",
+            f"Saison {report.season}",
+            _line("Adresses ajoutées", report.added),
+            _line("Adresses retirées", report.removed),
+            _line("Adresses inchangées", report.unchanged),
+            _line("Lignes ignorées", report.ignored),
+        ]
+    )

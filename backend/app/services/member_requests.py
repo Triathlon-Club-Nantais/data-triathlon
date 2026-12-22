@@ -41,6 +41,11 @@ class RejectedRecentlyError(DomainError):
         )
 
 
+class RequestChangedError(DomainError):
+    status_code = 409
+    message = "Cette demande a changé depuis son affichage : relisez-la avant de décider."
+
+
 def _not_pending() -> NotFoundError:
     return NotFoundError("Cette demande n'est plus en attente.")
 
@@ -94,10 +99,12 @@ def count_pending(db: Session) -> int:
     return member_request_repository.count_pending(db, _organisation_id(db))
 
 
-def approve(db: Session, request_id: int, *, actor_id: int) -> None:
+def approve(db: Session, request_id: int, *, seen_at: datetime, actor_id: int) -> None:
     request = member_request_repository.get_pending(db, request_id)
     if request is None:
         raise _not_pending()
+    if request.created_at != seen_at:
+        raise RequestChangedError()
     user_id = request.user_id
     try:
         member_emails_service.add(
@@ -116,10 +123,12 @@ def approve(db: Session, request_id: int, *, actor_id: int) -> None:
     )
 
 
-def reject(db: Session, request_id: int, *, actor_id: int) -> None:
+def reject(db: Session, request_id: int, *, seen_at: datetime, actor_id: int) -> None:
     request = member_request_repository.get_pending(db, request_id)
     if request is None:
         raise _not_pending()
+    if request.created_at != seen_at:
+        raise RequestChangedError()
     member_request_repository.reject(db, request, now=utcnow())
     audit.record(
         db,

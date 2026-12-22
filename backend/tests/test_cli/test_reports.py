@@ -17,7 +17,11 @@ def test_rapport_sheet_dry_run_masque_les_compteurs_d_import():
 
 def test_rapport_sheet_liste_les_ignores_par_host():
     out = SheetOutcome(
-        imported=5, skipped=1, errors=1, unique_supported=2, processed=2,
+        imported=5,
+        skipped=1,
+        errors=1,
+        unique_supported=2,
+        processed=2,
         ignored_by_host={"inconnu.example": 3},
     )
     texte = render_sheet_report(out, dry_run=False)
@@ -30,7 +34,10 @@ def test_rapport_sheet_liste_les_ignores_par_host():
 def test_rapport_sheet_liste_le_detail_des_epreuves_en_erreur():
     """Le compteur dit *combien* ; le détail dit *lesquelles* et *pourquoi*."""
     out = SheetOutcome(
-        imported=5, errors=2, unique_supported=7, processed=7,
+        imported=5,
+        errors=2,
+        unique_supported=7,
+        processed=7,
         failures=[
             BatchFailure(url="https://k/boom", label="klikego · A", message="timeout scrape"),
             BatchFailure(url="https://t/nope", label="timepulse · B", message="404"),
@@ -90,7 +97,9 @@ def test_rescrape_report_liste_les_echecs():
     """« Épreuves en erreur : 2 » dit *combien*, pas *lesquelles*. Sans le
     détail, une troisième tentative suppose de relire le terminal à la main."""
     outcome = RescrapeOutcome(
-        total=3, errors=2, imported=10,
+        total=3,
+        errors=2,
+        imported=10,
         failures=[
             BatchFailure(url="https://k/1", label="klikego · A", message="503"),
             BatchFailure(url="https://k/2", label="klikego · B", message="timeout"),
@@ -111,24 +120,21 @@ def test_rescrape_report_sans_echec_n_affiche_pas_le_bloc():
 
 
 def test_rapport_rescrape_affiche_le_bloc_de_reconciliation():
-    from app.services.rescrape_service import ReconciledIdentity
-
     out = RescrapeOutcome(
-        total=1, imported=0, skipped=3, processed=1,
-        reconciled=12, merged=1, orphans_removed=5,
-        reconciliations=[
-            ReconciledIdentity(
-                ancien="BERRE | Audrey LE", nouveau="LE BERRE | Audrey", participations=12
-            )
-        ],
+        total=1,
+        imported=0,
+        skipped=3,
+        processed=1,
+        reconciled=12,
+        merged=1,
+        orphans_removed=5,
     )
     texte = render_rescrape_report(out, dry_run=False)
 
     assert "Participations réconciliées" in texte
     assert "Athlètes fusionnés" in texte
     assert "Athlètes orphelins supprimés" in texte
-    assert "Identités réconciliées (détail) :" in texte
-    assert "  - BERRE | Audrey LE  ->  LE BERRE | Audrey   (12 participations)" in texte
+    assert "détail" not in texte
 
 
 def test_rapport_rescrape_sans_reconciliation_masque_le_bloc():
@@ -162,9 +168,7 @@ def test_rapport_rescrape_nomme_l_unite_de_chaque_compteur():
 
 def test_rapport_rescrape_interrompu_dit_combien_d_epreuves_ont_ete_traitees():
     """« 7 des 42 » situe le Ctrl-C ; sans ça, le bilan partiel est illisible."""
-    out = RescrapeOutcome(
-        total=42, processed=7, imported=0, skipped=5820, interrupted=True
-    )
+    out = RescrapeOutcome(total=42, processed=7, imported=0, skipped=5820, interrupted=True)
     texte = render_rescrape_report(out, dry_run=False)
 
     assert "Épreuves traitées         : 7" in texte
@@ -211,7 +215,10 @@ def test_the_sheet_report_lists_the_registered_passive_sources():
     passe pour un import ordinaire.
     """
     out = SheetOutcome(
-        unique_supported=2, processed=2, imported=0, skipped=42,
+        unique_supported=2,
+        processed=2,
+        imported=0,
+        skipped=42,
         passive_sources=[
             PassiveSource(
                 url="https://resultats.breizhchrono.com/r/1",
@@ -246,7 +253,10 @@ def test_the_rescrape_report_lists_them_too():
     sans raison.
     """
     out = RescrapeOutcome(
-        total=1, processed=1, imported=0, skipped=7,
+        total=1,
+        processed=1,
+        imported=0,
+        skipped=7,
         passive_sources=[
             PassiveSource(
                 url="https://www.klikego.com/r/9",

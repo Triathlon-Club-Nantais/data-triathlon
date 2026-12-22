@@ -970,10 +970,16 @@ export const apiClient = {
     request<MemberRequest>("/auth/me/member-request", { method: "POST", body: JSON.stringify(body) }),
   cancelMembershipRequest: () => request<null>("/auth/me/member-request", { method: "DELETE" }),
   getMemberRequests: () => request<MemberRequestReview[]>("/admin/member-requests"),
-  approveMemberRequest: (id: number) =>
-    request<null>(`/admin/member-requests/${id}/approve`, { method: "POST" }),
-  rejectMemberRequest: (id: number) =>
-    request<null>(`/admin/member-requests/${id}/reject`, { method: "POST" }),
+  approveMemberRequest: (id: number, createdAt: string) =>
+    request<null>(`/admin/member-requests/${id}/approve`, {
+      method: "POST",
+      body: JSON.stringify({ created_at: createdAt }),
+    }),
+  rejectMemberRequest: (id: number, createdAt: string) =>
+    request<null>(`/admin/member-requests/${id}/reject`, {
+      method: "POST",
+      body: JSON.stringify({ created_at: createdAt }),
+    }),
   detachAthlete: () => request<null>("/auth/me/athlete", { method: "DELETE" }),
   // Droit d'opposition exercé par le membre rattaché lui-même (#1673).
   previewMyOpposition: () => request<OppositionPreview>("/auth/me/opposition/preview", { method: "POST" }),
@@ -1009,10 +1015,16 @@ export const apiClient = {
   rejectResultClaim: (id: number) => request<null>(`/admin/result-claims/${id}/reject`, { method: "POST" }),
   detachAthleteLink: (userId: number) =>
     request<null>(`/admin/athlete-links/${userId}`, { method: "DELETE" }),
-  approveAthleteClaim: (id: number) =>
-    request<null>(`/admin/athlete-claims/${id}/approve`, { method: "POST" }),
-  rejectAthleteClaim: (id: number) =>
-    request<null>(`/admin/athlete-claims/${id}/reject`, { method: "POST" }),
+  approveAthleteClaim: (id: number, createdAt: string) =>
+    request<null>(`/admin/athlete-claims/${id}/approve`, {
+      method: "POST",
+      body: JSON.stringify({ created_at: createdAt }),
+    }),
+  rejectAthleteClaim: (id: number, createdAt: string) =>
+    request<null>(`/admin/athlete-claims/${id}/reject`, {
+      method: "POST",
+      body: JSON.stringify({ created_at: createdAt }),
+    }),
 
   // ── Retours utilisateurs (#267) ────────────────────────────────────────────
   // Route publique, et son chemin le dit : `/feedback`, hors de `/admin` où

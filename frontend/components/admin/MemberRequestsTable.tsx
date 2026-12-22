@@ -25,7 +25,7 @@ export function MemberRequestsTable() {
 
   async function decide(demande: MemberRequestReview, decision: "approve" | "reject") {
     try {
-      await decider.mutateAsync({ id: demande.id, decision });
+      await decider.mutateAsync({ id: demande.id, createdAt: demande.created_at, decision });
       toast.success(decision === "approve" ? "Adhésion validée." : "Demande refusée.");
     } catch (e) {
       toast.error((e as Error).message);

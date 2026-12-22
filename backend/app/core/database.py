@@ -71,6 +71,8 @@ def _create_engine(settings) -> Engine:
     return create_engine(
         url,
         connect_args={"check_same_thread": False} if settings.is_sqlite else {},
+        # Les valeurs liées portent des noms d'athlètes : jamais dans un journal.
+        hide_parameters=True,
         pool_pre_ping=True,
         pool_size=settings.db_pool_size,
         max_overflow=settings.db_max_overflow,
