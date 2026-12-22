@@ -268,6 +268,11 @@ def _rename(db: Session, operation: dict, user_id: int) -> None:
 
 
 def _merge(db: Session, operation: dict, user_id: int) -> None:
+    # Relue ici : le plan peut venir d'une simulation antérieure à la mise à l'écart.
+    if ignored_athlete_pair_repository.exists(
+        db, athlete_id_a=operation["kept_id"], athlete_id_b=operation["absorbed_id"]
+    ):
+        raise DomainError("Paire écartée depuis la simulation : les deux fiches ne sont pas fusionnées.")
     athlete_merge.merge_athletes(
         db, kept_id=operation["kept_id"], absorbed_id=operation["absorbed_id"], user_id=user_id
     )

@@ -21,6 +21,8 @@ Chaque fusion se juge sur la fiche telle que les fusions précédentes du plan
 l'auront faite (`athlete_repository.identity_facts`, lus en lot) : toute fusion
 que `athlete_merge.blocking_reason` refuserait part en revue (`/admin/identites`),
 jamais en force, comme toute paire qu'un admin a déclarée distincte (`ignored`).
+Chaque fusion relit les paires écartées juste avant de s'exécuter : une paire
+écartée depuis la simulation est consignée en erreur, sans fusion (#1973).
 Partent aussi en revue les noms virgulés sans découpage sûr (`unparsed`) et les
 homonymes sans fiche principale (`no_principal`) ; les fiches factices et les
 équipes (relais seulement, ou `&`) sont laissées. La progression sort sur stderr
