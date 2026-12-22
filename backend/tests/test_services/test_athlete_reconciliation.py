@@ -415,3 +415,17 @@ def test_a_pair_set_aside_still_holds_once_one_side_is_absorbed(db_session, admi
 
     assert _actions(plan) == [("same_key", "merge", principal.id, homonym.id, None)]
     assert plan["review"] == [{"family": "swapped", "athlete_ids": [principal.id, swapped.id], "reason": "ignored"}]
+
+
+def test_a_pair_set_aside_after_the_simulation_is_not_merged(db_session, admin):
+    principal = _athlete(db_session, "LETORT", "Léo")
+    homonym = _athlete(db_session, "LETORT", "Leo", homonym_rank=1)
+    db_session.commit()
+    simulated = athlete_reconciliation.plan(db_session)
+    _ignore(db_session, principal, homonym, admin)
+
+    report = athlete_reconciliation.apply(db_session, simulated, user_id=admin.id)
+
+    assert report["done"] == 0
+    assert [error["operation"] for error in report["errors"]] == simulated["operations"]
+    assert db_session.get(Athlete, homonym.id) is not None
