@@ -2884,6 +2884,20 @@ def test_redate_skips_a_date_whose_identity_is_already_taken(db_session, patch_s
     assert course.event_date == date(2026, 5, 13)
 
 
+def test_redate_keeps_a_date_corrected_by_an_admin(db_session, patch_scraper):
+    # #1896
+    course = _imported_heat(db_session, patch_scraper, date(2026, 5, 13))
+    admin = user_repository.create(db_session, email="admin@exemple.fr", display_name="Admin")
+    admin_actions.update_course(
+        db_session, course_id=course.id, fields={"event_date": date(2026, 5, 16)}, user_id=admin.id
+    )
+    db_session.commit()
+
+    _import_heat(db_session, patch_scraper, event_date=date(2026, 5, 15), heat_dated=True)
+
+    assert course.event_date == date(2026, 5, 16)
+
+
 def test_rescrape_turns_a_reconciled_course_into_a_relay(db_session, patch_scraper):
     # #1263 : un heat de duos importé en solo, que la règle R retrouve sans
     # jamais réécrire son `is_relay`.
