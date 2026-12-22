@@ -452,7 +452,7 @@ def test_raw_data_envoye_est_ignore_et_jamais_persiste(client, db_session):
     ],
 )
 def test_le_format_de_temps_accepte_est_exactement_celui_documente(client, temps, accepte):
-    """Formats consignés dans `backend/app/api/AGENTS.md` (#1019), miroir du formulaire."""
+    """Formats consignés dans `docs/api/saisies-et-identifiants.md` (#1019), miroir du formulaire."""
     payload = _payload()
     payload["total_time"] = temps
 

@@ -434,3 +434,9 @@ injoignable, `413` au-delà de 2 Mo (lecture bornée par morceaux dans
 `api/uploads.py`, partagée avec `/admin/batches`), `422` si les colonnes
 « Nom » et « Prénom » manquent ou si la saison sort de la plage, `404` si le
 licencié ou la fiche n'existe pas. `401` sans session, `403` sans la permission.
+
+**`GET /admin/quality/providers`** (#1366), sous `quality:override` : par
+fournisseur de la source active, les épreuves, les non fiables (verdict effectif,
+avis humain d'abord) et, par code d'anomalie, le nombre d'épreuves **non
+fiables** qui le portent (pas la somme des occurrences). Deux requêtes, quel que
+soit le volume ; les saisies manuelles, sans source, n'y figurent pas.
