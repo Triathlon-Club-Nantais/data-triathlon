@@ -203,6 +203,12 @@ jobs:
   deploy-production:
     needs: ci
     if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+    # Un groupe fixe : deux tags rapprochés déploient l'un après l'autre
+    # (#1933). `queue: max` garde tous les runs en attente, le défaut en annule.
+    concurrency:
+      group: deploy-production
+      cancel-in-progress: false
+      queue: max
     runs-on: ubuntu-latest
     timeout-minutes: 30
     environment: production

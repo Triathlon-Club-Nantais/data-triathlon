@@ -105,3 +105,11 @@ def test_batch_selects_the_version_before_installing():
         if "app.cli" in step.get("run", "") and "!cancelled()" in step.get("if", ""):
             assert "success()" in step["if"] or "steps.install.outcome == 'success'" in step["if"] \
                 or "steps.purge.outcome == 'failure'" in step["if"], step["name"]
+
+
+def test_production_deployments_queue_instead_of_cancelling():
+    assert _workflow("deploy.yml")["jobs"]["deploy-production"]["concurrency"] == {
+        "group": "deploy-production",
+        "cancel-in-progress": False,
+        "queue": "max",
+    }
