@@ -727,6 +727,21 @@ uv run python -m app.cli reconcile-athletes --json                      # contr�
   `SELECT count(*) FROM athletes WHERE homonym_rank > 0` ne plus compter que de
   vrais homonymes (deux dossards sur une même épreuve).
 
+### La production exécute la version déployée (#1929)
+
+`batch.yml` vient toujours de `main`, mais un batch de **production** exécute la
+CLI du tag en ligne : le workflow lit
+`https://data.triathlon-club-nantais.com/api/v1/version`, puis se place sur ce
+tag (`.github/scripts/checkout-deployed-version.sh`) avant d'installer les
+dépendances. La preview reste sur `main`.
+
+Version illisible (backend éteint ou front en panne), valeur qui n'est pas un tag
+`vX.Y.Z`, tag introuvable ou hors de `main` : le job échoue avant toute écriture,
+sans repli sur `main`. Une commande ajoutée au workflow mais absente de la version
+déployée échoue à son étape (« No such command »), avec une annotation qui la
+nomme : publier un tag. Il en va de même d'une option nouvelle (« No such
+option »), sans annotation.
+
 ### Deux environments dédiés : `batch-preview` et `batch-production`
 
 Un par base. Les deux environments ne portent **pas les mêmes secrets** parce
