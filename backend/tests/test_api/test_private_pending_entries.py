@@ -116,6 +116,20 @@ def test_resending_a_pending_entry_answers_201_and_stores_nothing_more(visitor, 
     assert again.json() == first.json()
 
 
+def test_resending_an_entry_without_a_bib_answers_alike_and_stores_nothing_more(visitor, db_session):
+    payload = _payload(bib="")
+    first = visitor.post("/api/v1/participations", json=payload)
+    again = visitor.post("/api/v1/participations", json=payload)
+
+    assert (first.status_code, again.status_code) == (201, 201)
+    assert again.json() == first.json()
+    assert db_session.query(Participation).count() == 1
+
+    visitor.post("/api/v1/participations", json={**payload, "total_time": "02:11:00"})
+
+    assert db_session.query(Participation).count() == 2
+
+
 def test_two_simultaneous_entries_with_one_bib_both_answer_201(visitor, db_session, monkeypatch):
     """Deux saisies parallèles passent toutes deux la lecture du dossard : la seconde
     heurte `uq_participation_bib`. Un 500 la distinguerait de celle d'une personne

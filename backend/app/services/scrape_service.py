@@ -66,9 +66,10 @@ def save_public_entry(db: Session, scraped: ScrapedResult) -> ParticipationOut:
 
     Un refus distinct dirait à n'importe qui qu'une personne s'est opposée. Pour la
     même raison, un dossard déjà pris par une saisie en attente ne rend pas `409` :
-    renvoyer la même saisie trahirait qu'elle a été gardée (#1519). La seconde
-    reçoit la réponse d'une saisie acceptée, et rien n'est gardé. Deux saisies
-    simultanées franchissent la lecture : la contrainte les départage, sans 500.
+    renvoyer la même saisie trahirait qu'elle a été gardée (#1519). La seconde,
+    comme une saisie identique sans dossard (#1980), reçoit la réponse d'une saisie
+    acceptée, et rien n'est gardé. Deux saisies simultanées d'un même dossard
+    franchissent la lecture : la contrainte les départage, sans 500.
     """
     opposed = opposition_service.names_opposed(
         db, scraped.athlete_name, scraped.athlete_firstname, scraped.team_name
@@ -84,7 +85,10 @@ def save_public_entry(db: Session, scraped: ScrapedResult) -> ParticipationOut:
     athlete = mapping.get_or_create_athlete(db, scraped, event_date=course.event_date)
     fields = mapping.participation_fields(scraped, athlete_id=athlete.id, course_id=course.id)
     # shortcut: the answer only feeds tests/conftest.py::save_entry; once epic #1704 frees conftest, return None and drop the bib-less insert and the bib_number patch.
-    participation = None if holder else participation_repository.create_unless_bib_taken(db, **fields)
+    seen = holder is not None or (
+        not scraped.bib_number and participation_repository.has_identical_bibless_entry(db, fields)
+    )
+    participation = None if seen else participation_repository.create_unless_bib_taken(db, **fields)
     taken = participation is None
     if taken:
         # Sans dossard le temps d'écrire la réponse : il heurterait `uq_participation_bib`.

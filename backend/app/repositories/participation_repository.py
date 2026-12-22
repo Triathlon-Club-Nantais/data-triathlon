@@ -128,7 +128,8 @@ def replace_teammates(
 
 
 def exists_for_athlete_on_course(
-    db: Session, *, athlete_id: int, course_id: int, exclude_participation_id: int | None = None
+    db: Session, *, athlete_id: int, course_id: int, exclude_participation_id: int | None = None,
+    validated_only: bool = False,
 ) -> bool:
     """Ce coureur a-t-il déjà un résultat sur cette épreuve ? (#117, FR-006)
 
@@ -145,7 +146,21 @@ def exists_for_athlete_on_course(
     )
     if exclude_participation_id is not None:
         q = q.filter(Participation.id != exclude_participation_id)
+    if validated_only:
+        q = q.filter(validated_clause(Participation.is_pending_validation))
     return q.first() is not None
+
+
+def has_identical_bibless_entry(db: Session, fields: dict) -> bool:
+    """Cette saisie sans dossard est-elle déjà gardée, quel que soit son état (#1980) ?"""
+    # shortcut: read-then-write, two simultaneous sends both pass; validation refuses the second.
+    rows = db.query(Participation).filter(
+        Participation.athlete_id == fields["athlete_id"],
+        Participation.course_id == fields["course_id"],
+        Participation.bib_number.is_(None),
+    )
+    compared = fields.keys() - {"is_pending_validation"}
+    return any(all(getattr(row, key) == fields[key] for key in compared) for row in rows)
 
 
 def reassign(
