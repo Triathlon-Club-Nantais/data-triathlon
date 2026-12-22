@@ -6,7 +6,7 @@ from alembic import context
 from sqlalchemy import engine_from_config, make_url, pool
 
 from app.core.config import get_settings
-from app.core.database import Base
+from app.core.database import POSTGRES_CONNECT_TIMEOUT_SECONDS, Base
 
 # Chargement pour l'effet de bord seul : le package `app.models` enregistre toutes
 # les tables sur `Base.metadata`, dont `--autogenerate` se sert pour comparer le
@@ -63,12 +63,17 @@ def run_migrations_online() -> None:
         config.get_section(config.config_ini_section, {}),
         prefix="sqlalchemy.",
         poolclass=pool.NullPool,
+        connect_args={"connect_timeout": POSTGRES_CONNECT_TIMEOUT_SECONDS}
+        if _IS_POSTGRESQL
+        else {},
     )
     with connectable.connect() as connection:
         if _IS_POSTGRESQL:
             # Sans borne, un `ALTER TABLE` attend derrière une longue transaction et
             # toutes les lectures de la table attendent derrière lui (#1983).
             connection.exec_driver_sql("SET lock_timeout = '5s'")
+            # La limite par défaut du rôle (Supabase) couperait une reprise de données.
+            connection.exec_driver_sql("SET statement_timeout = 0")
             # Sans ce commit, Alembic prendrait la transaction ouverte pour celle de
             # l'appelant et ne validerait pas les migrations.
             connection.commit()

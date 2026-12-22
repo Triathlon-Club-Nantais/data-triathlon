@@ -18,6 +18,11 @@ from app.core.text import deaccent
 
 settings = get_settings()
 
+# libpq attend 130 s par défaut, de quoi remplir le pool quand la base ne répond plus.
+POSTGRES_CONNECT_TIMEOUT_SECONDS = 5
+# Par instruction, pas par requête HTTP ni par transaction.
+WEB_STATEMENT_TIMEOUT = "60s"
+
 
 def _unicode_lower(value: str | None) -> str | None:
     return value.lower() if value is not None else None
@@ -70,7 +75,9 @@ def _create_engine(settings) -> Engine:
         )
     return create_engine(
         url,
-        connect_args={"check_same_thread": False} if settings.is_sqlite else {},
+        connect_args={"check_same_thread": False}
+        if settings.is_sqlite
+        else {"connect_timeout": POSTGRES_CONNECT_TIMEOUT_SECONDS},
         # Les valeurs liées portent des noms d'athlètes : jamais dans un journal.
         hide_parameters=True,
         pool_pre_ping=True,
@@ -78,6 +85,22 @@ def _create_engine(settings) -> Engine:
         max_overflow=settings.db_max_overflow,
         pool_timeout=settings.db_pool_timeout_seconds,
     )
+
+
+def bound_statement_duration(engine: Engine, timeout: str = WEB_STATEMENT_TIMEOUT) -> None:
+    """Fait interrompre par PostgreSQL toute instruction plus longue que `timeout`.
+
+    Posé par l'API seule : la CLI de batch garde la limite du serveur. Un `SET`
+    après connexion, et non le paramètre de démarrage `options`, qu'un pooler
+    peut refuser ; il tient pour la session, donc en pooler de mode session.
+    """
+    if engine.dialect.name != "postgresql":
+        return
+
+    @event.listens_for(engine, "connect")
+    def _set_statement_timeout(dbapi_connection, _connection_record) -> None:
+        dbapi_connection.execute(f"SET statement_timeout = '{timeout}'")
+        dbapi_connection.commit()
 
 
 engine = _create_engine(settings)
