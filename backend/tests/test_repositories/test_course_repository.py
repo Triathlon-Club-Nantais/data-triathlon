@@ -777,3 +777,22 @@ def test_recount_reads_rows_written_by_another_session(tmp_path):
         first.close()
         second.close()
         engine.dispose()
+
+
+@pytest.mark.parametrize("event_date", [date(2026, 5, 17), None])
+def test_get_or_create_rereads_the_course_when_the_insert_is_refused(db_session, monkeypatch, event_date):
+    """Two concurrent creations both miss the read; the constraint settles it (#1981)."""
+    if event_date is None and db_session.get_bind().dialect.name != "postgresql":
+        pytest.skip("NULLS NOT DISTINCT: PostgreSQL only")
+    identity = {"name": "Triathlon de Nantes", "event_date": event_date, "event_type": "triathlon-m"}
+    first = course_repository.get_or_create(db_session, **identity)
+    pending = course_repository.get_or_create(db_session, **{**identity, "name": "Autre"})
+    real = course_repository.get_by_identity
+    answers = iter([None])
+    monkeypatch.setattr(course_repository, "get_by_identity", lambda *a: next(answers, real(*a)))
+
+    again = course_repository.get_or_create(db_session, **identity, source_url="https://k/x", provider="klikego")
+
+    assert again.id == first.id
+    assert db_session.query(Course).count() == 2
+    assert pending.id is not None

@@ -5,6 +5,7 @@ from dataclasses import dataclass
 from datetime import date, datetime, timedelta
 
 from sqlalchemy import case, func, or_, select, update
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, load_only, selectinload
 from sqlalchemy.sql.elements import ColumnElement
 
@@ -171,8 +172,16 @@ def get_or_create(
         course.sources.append(
             CourseSource(url=source_url, provider=provider, is_active=True)
         )
-    db.add(course)
-    db.flush()
+    try:
+        with db.begin_nested():
+            db.add(course)
+            db.flush()
+    except IntegrityError:
+        # Créée entre la lecture et l'insertion par une autre transaction (#1981).
+        existing = get_by_identity(db, name, event_date, event_type, is_relay)
+        if existing is None:
+            raise
+        return existing
     return course
 
 

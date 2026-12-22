@@ -54,8 +54,14 @@ def _from_active_source(course: "Course", field: str) -> str:
 class Course(Base):
     __tablename__ = "courses"
     __table_args__ = (
+        # Deux dates vides désignent la même épreuve (#1981). SQLite ignore l'option.
         UniqueConstraint(
-            "name", "event_date", "event_type", "is_relay", name="uq_course_identity"
+            "name",
+            "event_date",
+            "event_type",
+            "is_relay",
+            name="uq_course_identity",
+            postgresql_nulls_not_distinct=True,
         ),
         # Créé par la migration a1b2c3d4e5f6 sous PostgreSQL seulement. Le déclarer ici
         # empêche `alembic check` de proposer sa suppression (#1023).
