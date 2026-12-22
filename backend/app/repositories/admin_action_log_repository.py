@@ -3,8 +3,8 @@
 **Ni `update`, ni suppression ciblée** : un journal d'audit modifiable ne prouve
 rien. La seule suppression est la purge de rétention (#1158), par ancienneté
 seule, jamais par entrée. `list_recent` (#501) est la lecture paginée qui
-alimente l'écran d'administration ; `list_for_entity` reste utilisée par les
-tests et n'a pas d'autre lecteur.
+alimente l'écran d'administration ; `list_for_entity` sert à l'import à
+reconnaître une épreuve corrigée à la main.
 """
 from datetime import datetime
 
