@@ -1,5 +1,4 @@
 """DTO du rattachement d'un compte à sa fiche athlète (#1325)."""
-
 from datetime import UTC, datetime
 from typing import Annotated, Literal
 

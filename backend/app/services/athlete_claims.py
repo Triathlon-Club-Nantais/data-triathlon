@@ -6,7 +6,6 @@ par la file du back-office, où la liste n'est qu'un indice parmi d'autres.
 Le rattachement validé vit sur `users.athlete_id` ; il rend le compte adhérent
 (`membership.is_member`).
 """
-
 import logging
 from dataclasses import dataclass
 from datetime import date, datetime
@@ -90,11 +89,7 @@ def approve(db: Session, claim_id: int, *, seen_at: datetime, actor_id: int) -> 
     result_claim_repository.delete_for_user(db, user.id)
     athlete_claim_repository.delete_claim(db, claim)
     audit.record(
-        db,
-        actor_id,
-        action="athlete_claim.approve",
-        entity_type=_ENTITY,
-        entity_id=user.id,
+        db, actor_id, action="athlete_claim.approve", entity_type=_ENTITY, entity_id=user.id,
         payload={"athlete_id": athlete_id, "claim_id": claim_id},
     )
 
@@ -107,11 +102,7 @@ def reject(db: Session, claim_id: int, *, seen_at: datetime, actor_id: int) -> N
         raise ClaimChangedError()
     athlete_claim_repository.reject(db, claim, now=utcnow())
     audit.record(
-        db,
-        actor_id,
-        action="athlete_claim.reject",
-        entity_type=_ENTITY,
-        entity_id=claim.user_id,
+        db, actor_id, action="athlete_claim.reject", entity_type=_ENTITY, entity_id=claim.user_id,
         payload={"athlete_id": claim.athlete_id, "claim_id": claim_id},
     )
 
@@ -126,11 +117,7 @@ def admin_detach(db: Session, user_id: int, *, actor_id: int) -> None:
     # Les réclamations de résultat visaient l'ancienne fiche (#1637).
     result_claim_repository.delete_for_user(db, user.id)
     audit.record(
-        db,
-        actor_id,
-        action="athlete_claim.detach",
-        entity_type=_ENTITY,
-        entity_id=user_id,
+        db, actor_id, action="athlete_claim.detach", entity_type=_ENTITY, entity_id=user_id,
         payload={"athlete_id": athlete_id},
     )
 
@@ -152,11 +139,7 @@ def list_links(db: Session, today: date) -> list[AthleteLink]:
         db, club_member_repository.counting_season(db, season_of(today)), athlete_ids
     )
     links = [
-        AthleteLink(
-            user=user,
-            athlete=athletes[user.athlete_id],
-            licensed_this_season=user.athlete_id in licensed,
-        )
+        AthleteLink(user=user, athlete=athletes[user.athlete_id], licensed_this_season=user.athlete_id in licensed)
         for user in users
         if user.athlete_id in athletes
     ]
@@ -179,9 +162,7 @@ def list_pending_with_hints(db: Session, today: date) -> list[ClaimReview]:
     claims = athlete_claim_repository.list_pending(db)
     athlete_ids = [claim.athlete_id for claim in claims]
     licensees = club_member_repository.linked_by_athlete(db, season_of(today), athlete_ids)
-    on_list = member_email_repository.counting_among(
-        db, [claim.user.email for claim in claims], today
-    )
+    on_list = member_email_repository.counting_among(db, [claim.user.email for claim in claims], today)
     linked = user_repository.count_linked_by_athlete(db, athlete_ids)
     return [
         ClaimReview(

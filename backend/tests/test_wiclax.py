@@ -5,7 +5,6 @@ Couvre les helpers purs de parsing XML : extraction bib/nom, parsing d'un
 compétiteur (formats Competitor et ChronoSmetron E/R), mapping des segments
 (<Segments>) vers les index sN, et remplissage des splits depuis un <R>.
 """
-
 import xml.etree.ElementTree as ET
 from datetime import date
 from pathlib import Path
@@ -99,12 +98,12 @@ def test_parse_competitor_e_format_with_parcours():
     dans le fichier (il est calculé au tri par scrape_event_all)."""
     comp = _el('<E d="6159" c="TCN" ca="S3H" x="M" v="3" p="Triathlon L"/>')
     r = _parse_competitor(comp, "http://x", "Event générique", "triathlon")
-    assert r.bib_number == "3"  # v = dossard réel (pas d=6159)
+    assert r.bib_number == "3"             # v = dossard réel (pas d=6159)
     assert r.club == "TCN"
     assert r.category == "S3H"
     assert r.gender == "M"
-    assert r.rank_overall is None  # rang absent du <E> → calculé au tri
-    assert r.event_type == "triathlon-l"  # détecté depuis p="Triathlon L"
+    assert r.rank_overall is None          # rang absent du <E> → calculé au tri
+    assert r.event_type == "triathlon-l"   # détecté depuis p="Triathlon L"
     assert r.is_relay is False
 
 
@@ -204,7 +203,10 @@ def test_scrape_event_all_same_type_parcours_distinct_courses(monkeypatch):
             '<E d="5001" n="Alice WIN" x="F" ca="S2F" v="1" p="S-Open Femmes"/>'
             '<E d="6001" n="Bob RUN" x="M" ca="S3M" v="1" p="S-Open"/>'
         ),
-        results=('<R d="5001" t="01:05:00"/><R d="6001" t="00:58:00"/>'),
+        results=(
+            '<R d="5001" t="01:05:00"/>'
+            '<R d="6001" t="00:58:00"/>'
+        ),
     )
     root = ET.fromstring(xml)
     monkeypatch.setattr(
@@ -247,12 +249,7 @@ def test_a_parcours_published_with_an_indiv_twin_is_a_team_course(monkeypatch):
     results = scrape_event_all("http://x")
 
     assert [(r.event_name, r.athlete_name, r.is_relay, r.teammates) for r in results] == [
-        (
-            "Raid de la Loire - Tri-Kayak",
-            "PEPIFOLIES SQUAD",
-            True,
-            (("CATINON", "Nicolas"), ("PEPIN", "Léa")),
-        ),
+        ("Raid de la Loire - Tri-Kayak", "PEPIFOLIES SQUAD", True, (("CATINON", "Nicolas"), ("PEPIN", "Léa"))),
         # Un seul équipier publié : pas un relais composable, la ligne reste entière.
         ("Raid de la Loire - Tri-Kayak", "LES AUTRES", True, None),
         ("Raid de la Loire - Trail", "SOLO", False, None),
@@ -369,22 +366,18 @@ def test_a_parcours_of_team_categories_is_a_team_course(monkeypatch):
 def test_segment_chain_triathlon_skips_laps():
     """Le chemin le plus court (par arête) écarte les tours, garde les totaux."""
     segs = _segments(
-        '<S disc="5" ptg1="-999" ptg2="9" pcs="Tri M"/>'  # 0 nat tour 1
-        '<S disc="5" ptg1="9" ptg2="0" pcs="Tri M"/>'  # 1 nat tour 2
-        '<S disc="5" ptg1="-999" ptg2="0" pcs="Tri M"/>'  # 2 natation TOTAL
-        '<S trans="1" ptg1="0" ptg2="1" pcs="Tri M"/>'  # 3 T1
-        '<S disc="0" ptg1="1" ptg2="2" pcs="Tri M"/>'  # 4 vélo
-        '<S trans="1" ptg1="2" ptg2="3" pcs="Tri M"/>'  # 5 T2
-        '<S disc="6" ptg1="3" ptg2="4" pcs="Tri M"/>'  # 6 cap tour 1
-        '<S disc="6" ptg1="4" ptg2="999" pcs="Tri M"/>'  # 7 cap tour 2
-        '<S disc="6" ptg1="3" ptg2="999" pcs="Tri M"/>'  # 8 course à pied TOTAL
+        '<S disc="5" ptg1="-999" ptg2="9" pcs="Tri M"/>'   # 0 nat tour 1
+        '<S disc="5" ptg1="9" ptg2="0" pcs="Tri M"/>'      # 1 nat tour 2
+        '<S disc="5" ptg1="-999" ptg2="0" pcs="Tri M"/>'   # 2 natation TOTAL
+        '<S trans="1" ptg1="0" ptg2="1" pcs="Tri M"/>'     # 3 T1
+        '<S disc="0" ptg1="1" ptg2="2" pcs="Tri M"/>'      # 4 vélo
+        '<S trans="1" ptg1="2" ptg2="3" pcs="Tri M"/>'     # 5 T2
+        '<S disc="6" ptg1="3" ptg2="4" pcs="Tri M"/>'      # 6 cap tour 1
+        '<S disc="6" ptg1="4" ptg2="999" pcs="Tri M"/>'    # 7 cap tour 2
+        '<S disc="6" ptg1="3" ptg2="999" pcs="Tri M"/>'    # 8 course à pied TOTAL
     )
     assert _segment_chain(segs, "Tri M") == [
-        (2, "swim"),
-        (3, "transition"),
-        (4, "bike"),
-        (5, "transition"),
-        (8, "run"),
+        (2, "swim"), (3, "transition"), (4, "bike"), (5, "transition"), (8, "run"),
     ]
 
 
@@ -392,13 +385,11 @@ def test_segment_chain_youth_run_bike_run():
     """Course jeune (sans transition) : course à pied → vélo → course à pied."""
     segs = _segments(
         '<S disc="6" ptg1="-999" ptg2="1" pcs="10-13 Ans"/>'  # 0 CaP1
-        '<S disc="0" ptg1="1" ptg2="3" pcs="10-13 Ans"/>'  # 1 Velo
-        '<S disc="6" ptg1="3" ptg2="999" pcs="10-13 Ans"/>'  # 2 CaP2
+        '<S disc="0" ptg1="1" ptg2="3" pcs="10-13 Ans"/>'     # 1 Velo
+        '<S disc="6" ptg1="3" ptg2="999" pcs="10-13 Ans"/>'   # 2 CaP2
     )
     assert _segment_chain(segs, "10-13 Ans") == [
-        (0, "run"),
-        (1, "bike"),
-        (2, "run"),
+        (0, "run"), (1, "bike"), (2, "run"),
     ]
 
 
@@ -406,25 +397,23 @@ def test_segment_chain_filters_by_parcours():
     """Un segment non rattaché au parcours (pcs) est ignoré."""
     segs = _segments(
         '<S disc="6" ptg1="-999" ptg2="1" pcs="10-13 Ans"/>'  # 0 CaP1 jeune
-        '<S disc="0" ptg1="1" ptg2="3" pcs="10-13 Ans"/>'  # 1 Velo jeune
-        '<S disc="6" ptg1="3" ptg2="999" pcs="10-13 Ans"/>'  # 2 CaP2 jeune
+        '<S disc="0" ptg1="1" ptg2="3" pcs="10-13 Ans"/>'     # 1 Velo jeune
+        '<S disc="6" ptg1="3" ptg2="999" pcs="10-13 Ans"/>'   # 2 CaP2 jeune
         '<S disc="5" ptg1="-999" ptg2="999" pcs="Triathlon M"/>'  # 3 autre parcours
     )
     assert _segment_chain(segs, "10-13 Ans") == [
-        (0, "run"),
-        (1, "bike"),
-        (2, "run"),
+        (0, "run"), (1, "bike"), (2, "run"),
     ]
 
 
 def test_parcours_split_map_triathlon():
     """swim/bike/run → mapping triathlon, pas de surcharge d'event_type."""
     segs = _segments(
-        '<S disc="5" ptg1="-999" ptg2="0" pcs="Tri M"/>'  # 0 natation
-        '<S trans="1" ptg1="0" ptg2="1" pcs="Tri M"/>'  # 1 T1
-        '<S disc="0" ptg1="1" ptg2="2" pcs="Tri M"/>'  # 2 vélo
-        '<S trans="1" ptg1="2" ptg2="3" pcs="Tri M"/>'  # 3 T2
-        '<S disc="6" ptg1="3" ptg2="999" pcs="Tri M"/>'  # 4 course à pied
+        '<S disc="5" ptg1="-999" ptg2="0" pcs="Tri M"/>'   # 0 natation
+        '<S trans="1" ptg1="0" ptg2="1" pcs="Tri M"/>'     # 1 T1
+        '<S disc="0" ptg1="1" ptg2="2" pcs="Tri M"/>'      # 2 vélo
+        '<S trans="1" ptg1="2" ptg2="3" pcs="Tri M"/>'     # 3 T2
+        '<S disc="6" ptg1="3" ptg2="999" pcs="Tri M"/>'    # 4 course à pied
     )
     split_map, override = _heat_split_map(segs, "Tri M")
     assert split_map == {"swim": 0, "t1": 1, "bike": 2, "t2": 3, "run": 4}
@@ -436,8 +425,8 @@ def test_parcours_split_map_youth_is_duathlon():
     surcharge event_type=duathlon (→ splits course1/bike/course2)."""
     segs = _segments(
         '<S disc="6" ptg1="-999" ptg2="1" pcs="10-13 Ans"/>'  # 0 CaP1
-        '<S disc="0" ptg1="1" ptg2="3" pcs="10-13 Ans"/>'  # 1 Velo
-        '<S disc="6" ptg1="3" ptg2="999" pcs="10-13 Ans"/>'  # 2 CaP2
+        '<S disc="0" ptg1="1" ptg2="3" pcs="10-13 Ans"/>'     # 1 Velo
+        '<S disc="6" ptg1="3" ptg2="999" pcs="10-13 Ans"/>'   # 2 CaP2
     )
     split_map, override = _heat_split_map(segs, "10-13 Ans")
     assert split_map == {"swim": 0, "bike": 1, "run": 2}
@@ -448,13 +437,15 @@ def test_parcours_split_map_youth_is_duathlon():
     _fill_er_splits(result_elem, r, split_map)
     assert r.swim_time == "00:03:06"  # CaP1
     assert r.bike_time == "00:07:33"  # Velo
-    assert r.run_time == "00:02:42"  # CaP2
+    assert r.run_time == "00:02:42"   # CaP2
 
 
 def test_fill_er_splits_fallback_no_segments():
     """Sans <Segments>, fallback sur s2/s3/s4/s5/s10."""
     r = ScrapedResult(source_url="http://x", provider="wiclax")
-    result_elem = _el('<R s2="00:11:00" s3="00:01:00" s4="01:05:00" s5="00:00:50" s10="00:41:10"/>')
+    result_elem = _el(
+        '<R s2="00:11:00" s3="00:01:00" s4="01:05:00" s5="00:00:50" s10="00:41:10"/>'
+    )
     _fill_er_splits(result_elem, r, {})
     assert r.swim_time == "00:11:00"
     assert r.t1_time == "00:01:00"
@@ -480,7 +471,9 @@ def test_parse_competitor_explicit_status_dnf():
 
 def test_parse_competitor_no_status_is_empty():
     """Sans marqueur → status="" et temps conservé (heuristique infra)."""
-    comp = _el('<Competitor Bib="5" Name="DUPONT" FirstName="Jean" Time="01:00:00" Rank="3"/>')
+    comp = _el(
+        '<Competitor Bib="5" Name="DUPONT" FirstName="Jean" Time="01:00:00" Rank="3"/>'
+    )
     r = _parse_competitor(comp, "http://x", "Triathlon", "triathlon-s")
     assert r.status == ""
     assert r.total_time == "01:00:00"
@@ -592,14 +585,14 @@ def test_scrape_event_all_youth_run_bike_run_splits(monkeypatch):
     lit ses propres sN (s5/s6/s7), est reclassé duathlon, et ses splits sortent en
     course1/bike/course2. Le triathlon adulte reste inchangé."""
     segments = (
-        '<S disc="5" ptg1="-999" ptg2="0" pcs="Triathlon M"/>'  # s0 natation
-        '<S trans="1" ptg1="0" ptg2="1" pcs="Triathlon M"/>'  # s1 T1
-        '<S disc="0" ptg1="1" ptg2="2" pcs="Triathlon M"/>'  # s2 vélo
-        '<S trans="1" ptg1="2" ptg2="3" pcs="Triathlon M"/>'  # s3 T2
-        '<S disc="6" ptg1="3" ptg2="999" pcs="Triathlon M"/>'  # s4 course à pied
-        '<S disc="6" ptg1="-999" ptg2="1" pcs="10-13 Ans"/>'  # s5 CaP1
-        '<S disc="0" ptg1="1" ptg2="3" pcs="10-13 Ans"/>'  # s6 Velo
-        '<S disc="6" ptg1="3" ptg2="999" pcs="10-13 Ans"/>'  # s7 CaP2
+        '<S disc="5" ptg1="-999" ptg2="0" pcs="Triathlon M"/>'   # s0 natation
+        '<S trans="1" ptg1="0" ptg2="1" pcs="Triathlon M"/>'     # s1 T1
+        '<S disc="0" ptg1="1" ptg2="2" pcs="Triathlon M"/>'      # s2 vélo
+        '<S trans="1" ptg1="2" ptg2="3" pcs="Triathlon M"/>'     # s3 T2
+        '<S disc="6" ptg1="3" ptg2="999" pcs="Triathlon M"/>'    # s4 course à pied
+        '<S disc="6" ptg1="-999" ptg2="1" pcs="10-13 Ans"/>'     # s5 CaP1
+        '<S disc="0" ptg1="1" ptg2="3" pcs="10-13 Ans"/>'        # s6 Velo
+        '<S disc="6" ptg1="3" ptg2="999" pcs="10-13 Ans"/>'      # s7 CaP2
     )
     competitors = (
         '<E d="1" n="Jean ADULTE" x="M" ca="S3M" v="10" p="Triathlon M"/>'
@@ -629,11 +622,8 @@ def test_scrape_event_all_youth_run_bike_run_splits(monkeypatch):
     assert adulte.bike_time == "01:00:00"
     assert adulte.run_time == "00:32:00"
     assert build_splits(adulte) == {
-        "swim": "00:25:00",
-        "t1": "00:02:00",
-        "bike": "01:00:00",
-        "t2": "00:01:00",
-        "run": "00:32:00",
+        "swim": "00:25:00", "t1": "00:02:00", "bike": "01:00:00",
+        "t2": "00:01:00", "run": "00:32:00",
     }
 
     paul = by_bib["95"]
@@ -641,12 +631,10 @@ def test_scrape_event_all_youth_run_bike_run_splits(monkeypatch):
     assert paul.event_type == "duathlon"
     assert paul.swim_time == "00:03:06"  # CaP1
     assert paul.bike_time == "00:07:33"  # Velo
-    assert paul.run_time == "00:02:42"  # CaP2
+    assert paul.run_time == "00:02:42"   # CaP2
     # Étiquetage final via le gabarit duathlon : course1 / bike / course2
     assert build_splits(paul) == {
-        "course1": "00:03:06",
-        "bike": "00:07:33",
-        "course2": "00:02:42",
+        "course1": "00:03:06", "bike": "00:07:33", "course2": "00:02:42",
     }
 
 
@@ -662,7 +650,11 @@ def test_scrape_event_all_er_ranks_computed_by_time(monkeypatch):
             '<E d="5099" n="Bob MID" x="M" ca="S3M" v="99" p="Triathlon S"/>'
             '<E d="5176" n="Thomas JARRIER" x="M" ca="S2M" v="176" p="Triathlon S"/>'
         ),
-        results=('<R d="5150" t="01:05:07"/><R d="5099" t="01:20:00"/><R d="5176" t="01:40:20"/>'),
+        results=(
+            '<R d="5150" t="01:05:07"/>'
+            '<R d="5099" t="01:20:00"/>'
+            '<R d="5176" t="01:40:20"/>'
+        ),
     )
     root = ET.fromstring(xml)
     monkeypatch.setattr(
@@ -708,7 +700,8 @@ def test_clax_event_date_french_label_when_no_iso():
     from app.scrapers.wiclax import _clax_event_date
 
     elem = _el(
-        '<Epreuve nom="Triathlon de Montreuil Juigné" dates="dimanche 1 juin 2025" date="45809"/>'
+        '<Epreuve nom="Triathlon de Montreuil Juigné" '
+        'dates="dimanche 1 juin 2025" date="45809"/>'
     )
     assert _clax_event_date(elem) == date(2025, 6, 1)
 
@@ -736,10 +729,9 @@ def test_clax_event_date_absent():
 
 def test_registry_detecte_chronowest():
     """chronowest.fr est un déploiement Wiclax/G-Live, pas un moteur inconnu."""
-    assert (
-        registry.detect_provider("https://chronowest.fr/resultats/trail-des-2-ponts-2026/")
-        == "wiclax"
-    )
+    assert registry.detect_provider(
+        "https://chronowest.fr/resultats/trail-des-2-ponts-2026/"
+    ) == "wiclax"
     assert registry.detect_provider("https://chronowest.fr/trail-des-2-ponts-2026/") == "wiclax"
 
 
@@ -788,9 +780,7 @@ def test_find_glive_url_src_racine_absolu():
 
 def test_find_glive_url_absente():
     """Une page sans iframe G-Live renvoie None (et non une exception)."""
-    assert (
-        _find_glive_url(_fixture("chronowest_event_page.html"), "https://chronowest.fr/x/") is None
-    )
+    assert _find_glive_url(_fixture("chronowest_event_page.html"), "https://chronowest.fr/x/") is None
 
 
 # ── Résolution d'URL : page épreuve → coquille de résultats ──────────────────
@@ -810,13 +800,10 @@ def test_find_wiclax_link_page_wordpress():
 
 def test_find_wiclax_link_absent():
     """Une coquille à iframe n'a pas de lien sortant Wiclax → None."""
-    assert (
-        _find_wiclax_link(
-            _fixture("chronowest_shell_locorrida.html"),
-            "https://chronowest.fr/resultats/locorrida-2026/",
-        )
-        is None
-    )
+    assert _find_wiclax_link(
+        _fixture("chronowest_shell_locorrida.html"),
+        "https://chronowest.fr/resultats/locorrida-2026/",
+    ) is None
 
 
 def test_find_wiclax_link_ignore_host_sosie():
@@ -826,7 +813,8 @@ def test_find_wiclax_link_ignore_host_sosie():
     domaine exact ou un vrai sous-domaine (point séparateur).
     """
     html = (
-        '<html><body><a href="https://evilwiclax-results.com/Course/">Résultats</a></body></html>'
+        '<html><body><a href="https://evilwiclax-results.com/Course/">'
+        "Résultats</a></body></html>"
     )
     assert _find_wiclax_link(html, "https://chronowest.fr/une-epreuve/") is None
 
@@ -842,9 +830,7 @@ def test_find_wiclax_link_page_chronosmetron():
         _fixture("chronosmetron_event_page.html"),
         "https://www.chronosmetron.com/741-triathlon-de-st-calais-sam-2026",
     )
-    assert (
-        lien == "https://chronosmetron.wiclax-results.com/Triathlon%20de%20St%20Calais%202026-Sam/"
-    )
+    assert lien == "https://chronosmetron.wiclax-results.com/Triathlon%20de%20St%20Calais%202026-Sam/"
 
 
 class _FakeClient:
@@ -863,14 +849,12 @@ class _FakeClient:
 
 def test_resolve_saute_de_la_page_epreuve_a_la_coquille():
     """Page épreuve WP (sans iframe) → lien /resultats/ → iframe G-Live."""
-    client = _FakeClient(
-        {
-            "https://chronowest.fr/trail-des-2-ponts-2026/": _fixture("chronowest_event_page.html"),
-            "https://chronowest.fr/resultats/trail-des-2-ponts-2026/": _fixture(
-                "chronowest_shell_locorrida.html"
-            ),
-        }
-    )
+    client = _FakeClient({
+        "https://chronowest.fr/trail-des-2-ponts-2026/": _fixture("chronowest_event_page.html"),
+        "https://chronowest.fr/resultats/trail-des-2-ponts-2026/": _fixture(
+            "chronowest_shell_locorrida.html"
+        ),
+    })
     url = _resolve_to_wiclax_url("https://chronowest.fr/trail-des-2-ponts-2026/", client)
     assert url == (
         "https://chronowest.fr/wp-content/glive/g-live.html"
@@ -892,16 +876,14 @@ def test_resolve_saute_de_la_page_evenement_chronosmetron_a_la_coquille():
     joue son rôle (lien sortant sur la première, iframe sur la seconde) sans
     ambiguïté sur le flux réel exercé en production par `_fetch_clax`.
     """
-    client = _FakeClient(
-        {
-            "https://www.chronosmetron.com/741-triathlon-de-st-calais-sam-2026": _fixture(
-                "chronosmetron_event_page.html"
-            ),
-            "https://chronosmetron.wiclax-results.com/Triathlon%20de%20St%20Calais%202026-Sam/": (
-                _fixture("wiclax_directory_chronosmetron.html")
-            ),
-        }
-    )
+    client = _FakeClient({
+        "https://www.chronosmetron.com/741-triathlon-de-st-calais-sam-2026": _fixture(
+            "chronosmetron_event_page.html"
+        ),
+        "https://chronosmetron.wiclax-results.com/Triathlon%20de%20St%20Calais%202026-Sam/": (
+            _fixture("wiclax_directory_chronosmetron.html")
+        ),
+    })
     url = _resolve_to_wiclax_url(
         "https://www.chronosmetron.com/741-triathlon-de-st-calais-sam-2026", client
     )
@@ -914,7 +896,9 @@ def test_resolve_saute_de_la_page_evenement_chronosmetron_a_la_coquille():
 
 def test_resolve_boucle_infinie_gardee():
     """Une page qui se pointe elle-même s'arrête sur ValueError, pas sur RecursionError."""
-    piege = '<html><body><a href="https://chronowest.fr/resultats/boucle/">ici</a></body></html>'
+    piege = (
+        '<html><body><a href="https://chronowest.fr/resultats/boucle/">ici</a></body></html>'
+    )
     client = _FakeClient({"https://chronowest.fr/resultats/boucle/": piege})
     with pytest.raises(ValueError, match="G-Live"):
         _resolve_to_wiclax_url("https://chronowest.fr/resultats/boucle/", client)
@@ -942,25 +926,19 @@ def test_clax_url_chronosmetron_f_relatif():
 
 def test_clax_url_chronowest_f_racine_absolu():
     """Moteur sous /wp-content/glive/, f= racine-absolu → écrase le chemin."""
-    assert (
-        _clax_url(
-            "https://chronowest.fr/wp-content/glive/g-live.html"
-            "?f=/wp-content/glive-results/locorrida-2026/LOC'orrida%202026.clax"
-            "&t=0203054427&wp=1"
-        )
-        == "https://chronowest.fr/wp-content/glive-results/locorrida-2026/LOC'orrida 2026.clax"
-    )
+    assert _clax_url(
+        "https://chronowest.fr/wp-content/glive/g-live.html"
+        "?f=/wp-content/glive-results/locorrida-2026/LOC'orrida%202026.clax"
+        "&t=0203054427&wp=1"
+    ) == "https://chronowest.fr/wp-content/glive-results/locorrida-2026/LOC'orrida 2026.clax"
 
 
-@pytest.mark.parametrize(
-    "target",
-    [
-        "https://exemple.org/a.clax",
-        "//exemple.org/a.clax",
-        "https://evilwiclax-results.com/a.clax",
-        "https://chronowest.fr@exemple.org/a.clax",
-    ],
-)
+@pytest.mark.parametrize("target", [
+    "https://exemple.org/a.clax",
+    "//exemple.org/a.clax",
+    "https://evilwiclax-results.com/a.clax",
+    "https://chronowest.fr@exemple.org/a.clax",
+])
 def test_clax_url_refuses_a_file_outside_the_timekeeper(target):
     with pytest.raises(ValueError, match="hors du chronométreur"):
         _clax_url(f"https://chronowest.fr/wp-content/glive/g-live.html?f={target}")
@@ -1042,19 +1020,19 @@ def _clax_multi_parcours() -> ET.Element:
     """
     xml = (
         '<Root><Event Name="Triathlon Test 2026" dt1="2026-06-08"/>'
-        "<Competitors>"
+        '<Competitors>'
         '<E d="1001" n="Alice WIN" x="F" ca="S2F" v="1" p="S-Open Femmes"/>'
         '<E d="1002" n="Berthe TWO" x="F" ca="S3F" v="2" p="S-Open Femmes"/>'
         '<E d="2001" n="Bob RUN" x="M" ca="S3M" v="1" p="S-Open"/>'
         '<E d="2002" n="Marc TWO" x="M" ca="V1M" v="3" p="S-Open"/>'
         '<E d="3001" n="EQUIPE A" x="X" ca="V4" v="10" p="Relais S"/>'
         '<E d="3002" n="EQUIPE B" x="X" ca="V4" v="11" p="Relais S"/>'
-        "</Competitors>"
-        "<Results>"
+        '</Competitors>'
+        '<Results>'
         '<R d="1001" t="01:05:00"/><R d="1002" t="01:12:00"/>'
         '<R d="2001" t="00:58:00"/><R d="2002" t="01:03:00"/>'
         '<R d="3001" t="01:45:00"/><R d="3002" t="01:55:00"/>'
-        "</Results></Root>"
+        '</Results></Root>'
     )
     return ET.fromstring(xml)
 
@@ -1241,7 +1219,7 @@ def test_scrape_event_fanout_no_parcours_returns_empty(monkeypatch):
 
     empty = ET.fromstring(
         '<Root><Event Name="Vide" dt1="2026-01-01"/>'
-        "<Competitors></Competitors><Results></Results></Root>"
+        '<Competitors></Competitors><Results></Results></Root>'
     )
     _stub_fetch_clax(monkeypatch, empty)
     results, trace = scrape_event_fanout("http://x")
@@ -1265,12 +1243,10 @@ def test_scrape_event_fanout_on_heat_start_notifie_par_parcours_non_cache(monkey
     _stub_fetch_clax(monkeypatch, _clax_multi_parcours())
 
     cached = {"parcours=s-open-femmes", "parcours=relais-s"}
-
     def probe(sub_url: str) -> bool:
         return any(token in sub_url for token in cached)
 
     notifications: list[tuple[str, str, int, int]] = []
-
     def on_heat_start(slug, label, index, total):
         notifications.append((slug, label, index, total))
 
@@ -1278,10 +1254,10 @@ def test_scrape_event_fanout_on_heat_start_notifie_par_parcours_non_cache(monkey
 
     # 3 énumérés, 2 cachés → 1 seul scrapé notifié.
     assert len(notifications) == 1
-    assert notifications[0][2] == 1  # index
-    assert notifications[0][3] == 1  # total = nombre à scraper
-    assert notifications[0][0] == "s-open"  # slug du parcours restant
-    assert notifications[0][1] == "S-Open"  # label = parcours d'origine
+    assert notifications[0][2] == 1              # index
+    assert notifications[0][3] == 1              # total = nombre à scraper
+    assert notifications[0][0] == "s-open"       # slug du parcours restant
+    assert notifications[0][1] == "S-Open"       # label = parcours d'origine
 
 
 def test_scrape_event_fanout_source_url_canonique_par_parcours(monkeypatch):
@@ -1354,23 +1330,22 @@ def _clax_multi_parcours_avec_orphelin() -> ET.Element:
     """
     xml = (
         '<Root><Event Name="Triathlon Test 2026" dt1="2026-06-08"/>'
-        "<Competitors>"
+        '<Competitors>'
         '<E d="1001" n="Alice WIN" x="F" ca="S2F" v="1" p="S-Open Femmes"/>'
         '<E d="2001" n="Bob RUN" x="M" ca="S3M" v="1" p="S-Open"/>'
         '<E d="3001" n="EQUIPE A" x="X" ca="V4" v="10" p="Relais S"/>'
         '<E d="9999" n="DOSSARD INCONNU *****" x="X" ca="" v=""/>'
-        "</Competitors>"
-        "<Results>"
+        '</Competitors>'
+        '<Results>'
         '<R d="1001" t="01:05:00"/><R d="2001" t="00:58:00"/>'
         '<R d="3001" t="01:45:00"/>'
-        "</Results></Root>"
+        '</Results></Root>'
     )
     return ET.fromstring(xml)
 
 
 def test_fanout_ecarte_les_participants_orphelins_dans_evenement_multi_parcours(
-    monkeypatch,
-    caplog,
+    monkeypatch, caplog,
 ):
     """Un E sans `p=` dans un événement multi-parcours n'est PAS scrapé.
 
@@ -1395,10 +1370,8 @@ def test_fanout_ecarte_les_participants_orphelins_dans_evenement_multi_parcours(
     # Le nom "DOSSARD INCONNU" n'est pas dans les résultats.
     assert not any("INCONNU" in (r.athlete_name or "") for r in results)
     # Le cas orphelin est journalisé (WARNING) — pas silencieux.
-    assert any(
-        "orphelin" in rec.message.lower() or "sans parcours" in rec.message.lower()
-        for rec in caplog.records
-    )
+    assert any("orphelin" in rec.message.lower() or "sans parcours" in rec.message.lower()
+               for rec in caplog.records)
 
 
 def test_fanout_garde_mono_parcours_sans_p_attribute(monkeypatch):
@@ -1409,13 +1382,13 @@ def test_fanout_garde_mono_parcours_sans_p_attribute(monkeypatch):
     """
     xml = (
         '<Root><Event Name="Mono Parcours 2026" dt1="2026-06-08"/>'
-        "<Competitors>"
+        '<Competitors>'
         '<E d="1" n="Alice" x="F" ca="S2F" v="1"/>'
         '<E d="2" n="Bob" x="M" ca="S3M" v="2"/>'
-        "</Competitors>"
-        "<Results>"
+        '</Competitors>'
+        '<Results>'
         '<R d="1" t="01:00:00"/><R d="2" t="01:05:00"/>'
-        "</Results></Root>"
+        '</Results></Root>'
     )
     from app.scrapers.wiclax import scrape_event_fanout
 
@@ -1477,13 +1450,8 @@ def _row(name, firstname="", club="", category="", is_relay=False):
     from app.scrapers.base import ScrapedResult
 
     return ScrapedResult(
-        source_url="http://x",
-        provider="wiclax",
-        athlete_name=name,
-        athlete_firstname=firstname,
-        club=club,
-        category=category,
-        is_relay=is_relay,
+        source_url="http://x", provider="wiclax", athlete_name=name,
+        athlete_firstname=firstname, club=club, category=category, is_relay=is_relay,
     )
 
 
@@ -1493,13 +1461,10 @@ def test_a_youth_teammate_gives_its_category_to_the_team_row():
     from app.scrapers.wiclax import _attach_teammates
 
     team = _row("LES RAPIDES", category="EQX", is_relay=True)
-    _attach_teammates(
-        [team],
-        [
-            _row("DUPONT", "Jean", club="LES RAPIDES", category="SEH"),
-            _row("DUPONT", "Lea", club="LES RAPIDES", category="MIF"),
-        ],
-    )
+    _attach_teammates([team], [
+        _row("DUPONT", "Jean", club="LES RAPIDES", category="SEH"),
+        _row("DUPONT", "Lea", club="LES RAPIDES", category="MIF"),
+    ])
 
     assert is_youth(team.event_name, team.category)
 
@@ -1527,13 +1492,10 @@ def test_teammates_without_a_first_name_are_not_attached():
     from app.scrapers.wiclax import _attach_teammates
 
     team = _row("LES RAPIDES", category="EQX", is_relay=True)
-    _attach_teammates(
-        [team],
-        [
-            _row("DUPONT", "Jean", club="LES RAPIDES"),
-            _row("MARTIN", "", club="LES RAPIDES"),
-        ],
-    )
+    _attach_teammates([team], [
+        _row("DUPONT", "Jean", club="LES RAPIDES"),
+        _row("MARTIN", "", club="LES RAPIDES"),
+    ])
 
     assert team.teammates is None
 
@@ -1551,17 +1513,9 @@ def test_a_teammate_running_two_legs_is_attached_once():
 
     team = _row("LES MOUETTES", category="EQX", is_relay=True)
     team.raw_data["d"] = "431"
-    _attach_teammates(
-        [team],
-        _members_by_id(
-            "431",
-            [
-                ("MARTIN", "Jean"),
-                ("DURAND", "Anne"),
-                ("Martin", "Jéan"),
-            ],
-        ),
-    )
+    _attach_teammates([team], _members_by_id("431", [
+        ("MARTIN", "Jean"), ("DURAND", "Anne"), ("Martin", "Jéan"),
+    ]))
 
     assert team.teammates == (("MARTIN", "Jean"), ("DURAND", "Anne"))
 
@@ -1572,17 +1526,9 @@ def test_a_repeated_teammate_is_matched_on_the_import_identity_key():
 
     team = _row("LES MOUETTES", category="EQX", is_relay=True)
     team.raw_data["d"] = "431"
-    _attach_teammates(
-        [team],
-        _members_by_id(
-            "431",
-            [
-                ("L'APPARTIEN", "Jean-Pierre"),
-                ("DURAND", "Anne"),
-                ("L APPARTIEN", "JEAN PIERRE"),
-            ],
-        ),
-    )
+    _attach_teammates([team], _members_by_id("431", [
+        ("L'APPARTIEN", "Jean-Pierre"), ("DURAND", "Anne"), ("L APPARTIEN", "JEAN PIERRE"),
+    ]))
 
     assert team.teammates == (("L'APPARTIEN", "Jean-Pierre"), ("DURAND", "Anne"))
 

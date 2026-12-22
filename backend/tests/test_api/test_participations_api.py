@@ -123,7 +123,9 @@ def test_supprimer_deux_fois_rend_404_et_n_ecrit_rien_de_plus(client, db_session
     assert db_session.query(AdminActionLog).count() == 1
 
 
-def test_supprimer_un_resultat_en_attente_de_validation_rend_204_et_journalise(client, db_session):
+def test_supprimer_un_resultat_en_attente_de_validation_rend_204_et_journalise(
+    client, db_session
+):
     """US2-AC6 — la route ne distingue pas les deux états.
 
     Un résultat créé par `POST /participations` naît en attente (#270) : le
@@ -185,12 +187,8 @@ def test_evidence_url_ne_cree_aucune_source_de_scraping(client, db_session):
 
 def test_is_tcn_expose_le_verdict_du_backend(client, db_session):
     """Le front n'a plus à deviner : le backend tranche et le dit."""
-    client.post(
-        "/api/v1/participations", json=_payload(bib="1", nom="DUPONT", club="TRI CLUB NANTAIS")
-    )
-    client.post(
-        "/api/v1/participations", json=_payload(bib="2", nom="MARTIN", club="RACING CLUB NANTAIS *")
-    )
+    client.post("/api/v1/participations", json=_payload(bib="1", nom="DUPONT", club="TRI CLUB NANTAIS"))
+    client.post("/api/v1/participations", json=_payload(bib="2", nom="MARTIN", club="RACING CLUB NANTAIS *"))
     valider_toutes_les_participations(db_session)
 
     rows = client.get("/api/v1/participations").json()
@@ -280,14 +278,7 @@ def test_stats_serves_the_medians_in_their_own_block(client, db_session):
     assert [row["kind"] for row in stats["medians"]] == ["median", "category_median"]
     assert all(row["rank"] > 0 for row in stats["comparison"])
     median = stats["medians"][0]
-    assert set(median) == {
-        "kind",
-        "label",
-        "sample_size",
-        "percentages",
-        "mine_seconds",
-        "theirs_seconds",
-    }
+    assert set(median) == {"kind", "label", "sample_size", "percentages", "mine_seconds", "theirs_seconds"}
     assert median["sample_size"] == 11
     assert median["percentages"]["total"] == 100.0
 
@@ -307,7 +298,9 @@ def test_stats_ranking_evolution_steps_carry_cumulative_seconds(client, db_sessi
 
 def test_stats_ignores_club_membership(client, db_session):
     """FR-004 : les splits sont déjà publics ailleurs, la page n'ajoute aucune confidentialité."""
-    participation = save_entry(db_session, _scraped(bib="3", nom="MARTIN", club="ASPTT"))
+    participation = save_entry(
+        db_session, _scraped(bib="3", nom="MARTIN", club="ASPTT")
+    )
 
     body = client.get(f"/api/v1/participations/{participation.id}").json()
 
@@ -368,6 +361,7 @@ def test_a_pending_declaration_still_gives_a_new_athlete_its_declared_club(clien
     created = _created(client, db_session, _payload(nom="NOUVEAU", club="AUTRE CLUB"))
 
     assert db_session.get(Athlete, created.athlete_id).club == "AUTRE CLUB"
+
 
 
 # --- Contrat d'entrée resserré (#1019) ---------------------------------------
@@ -447,23 +441,14 @@ def test_raw_data_envoye_est_ignore_et_jamais_persiste(client, db_session):
     assert db_session.query(Participation).one().raw_data in (None, {})
 
 
+
 @pytest.mark.parametrize(
     "temps, accepte",
     [
-        ("", True),
-        ("0:00:00", True),
-        ("1:05:30", True),
-        ("01:05:30", True),
-        ("100:00:00", True),
-        (" 1:05:30 ", True),
-        ("05:30", False),
-        ("1:5:30", False),
-        ("1:05:3", False),
-        ("1:05:30.5", False),
-        ("1:60:00", False),
-        ("1:05:60", False),
-        ("1000:00:00", False),
-        ("1h05", False),
+        ("", True), ("0:00:00", True), ("1:05:30", True), ("01:05:30", True),
+        ("100:00:00", True), (" 1:05:30 ", True),
+        ("05:30", False), ("1:5:30", False), ("1:05:3", False), ("1:05:30.5", False),
+        ("1:60:00", False), ("1:05:60", False), ("1000:00:00", False), ("1h05", False),
     ],
 )
 def test_le_format_de_temps_accepte_est_exactement_celui_documente(client, temps, accepte):
@@ -481,9 +466,7 @@ def _oppose_jean_dupont(db_session):
     from app.repositories import opposition_repository
 
     opposition = opposition_repository.create(
-        db_session,
-        identity_hash=identity_hash("DUPONT", "Jean"),
-        requested_on=date(2026, 9, 1),
+        db_session, identity_hash=identity_hash("DUPONT", "Jean"), requested_on=date(2026, 9, 1),
         applied_by_user_id=None,
     )
     db_session.commit()
@@ -518,22 +501,10 @@ def test_a_manual_result_for_an_opposed_person_answers_like_a_quarantined_entry(
     "identity",
     [
         {"athlete_name": "DUPONT Jean / MARTIN Paul", "athlete_firstname": ""},
-        {
-            "athlete_name": "MARTIN",
-            "athlete_firstname": "Paul",
-            "team_name": "DUPONT Jean / MARTIN Paul",
-        },
+        {"athlete_name": "MARTIN", "athlete_firstname": "Paul", "team_name": "DUPONT Jean / MARTIN Paul"},
         {"athlete_name": "MARTIN", "athlete_firstname": "Paul", "team_name": "Jean Dupont"},
-        {
-            "athlete_name": "MARTIN",
-            "athlete_firstname": "Paul",
-            "team_name": "DUPONT Jean + MARTIN Paul",
-        },
-        {
-            "athlete_name": "MARTIN",
-            "athlete_firstname": "Paul",
-            "team_name": "Paul Martin, Jean Dupont",
-        },
+        {"athlete_name": "MARTIN", "athlete_firstname": "Paul", "team_name": "DUPONT Jean + MARTIN Paul"},
+        {"athlete_name": "MARTIN", "athlete_firstname": "Paul", "team_name": "Paul Martin, Jean Dupont"},
         {"athlete_name": "Jean DUPONT & Paul MARTIN", "athlete_firstname": ""},
     ],
 )
@@ -564,9 +535,7 @@ def test_an_opposed_manual_entry_meets_the_other_refusals_like_anyone(client, db
     ("event_name", "category"),
     [("Triathlon de Nantes", "MIH"), ("Triathlon de Nantes", "BEF"), ("Triathlon Jeunes", "V1H")],
 )
-def test_a_manual_youth_result_is_refused_like_the_import_drops_it(
-    client, db_session, event_name, category
-):
+def test_a_manual_youth_result_is_refused_like_the_import_drops_it(client, db_session, event_name, category):
     """#1280 : la saisie manuelle applique la règle jeunes de l'import (#881)."""
     payload = _payload(club="ASPTT")
     payload["event_name"] = event_name
@@ -588,29 +557,13 @@ def test_a_manual_youth_result_of_a_tcn_member_is_accepted_like_the_import_keeps
     assert client.post("/api/v1/participations", json=payload).status_code == 201
 
 
-@pytest.mark.parametrize(
-    "field",
-    [
-        "athlete_firstname",
-        "gender",
-        "club",
-        "format_label",
-        "bib_number",
-        "category",
-        "team_name",
-        "evidence_url",
-    ],
-)
+@pytest.mark.parametrize("field", [
+    "athlete_firstname", "gender", "club", "format_label", "bib_number", "category", "team_name", "evidence_url",
+])
 def test_create_participation_refuses_an_oversized_text(client, field):
-    assert (
-        client.post("/api/v1/participations", json=_payload() | {field: "a" * 2001}).status_code
-        == 422
-    )
+    assert client.post("/api/v1/participations", json=_payload() | {field: "a" * 2001}).status_code == 422
 
 
 @pytest.mark.parametrize("segments", [[["s", "00:01:00"]] * 51, [["s" * 101, "00:01:00"]]])
 def test_create_participation_refuses_oversized_segments(client, segments):
-    assert (
-        client.post("/api/v1/participations", json=_payload() | {"segments": segments}).status_code
-        == 422
-    )
+    assert client.post("/api/v1/participations", json=_payload() | {"segments": segments}).status_code == 422
