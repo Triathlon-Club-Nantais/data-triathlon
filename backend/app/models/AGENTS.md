@@ -55,6 +55,11 @@ page de la ligne concernée **avant** de toucher à ce qu'elle nomme.
   part avec la fiche, au pire le doublon est proposé de nouveau à un humain. Une
   nouvelle table qui pointe vers `athletes.id` doit dire ici si elle retient la
   fiche. L'opposition supprime la fiche quoi qu'elle porte.
+  **Conservée n'est pas publiée** : sans aucun résultat et retenue par ces seuls
+  nouveaux motifs (variante, demande, club confirmé, licencié), la fiche est
+  absente des lectures publiques (`pending_only`). Bénévolat, saison, compte et
+  challenge la laissent visible (#562). L'import, de même, ne la traite pas en
+  fiche de membre à homonymiser tant qu'elle n'a pas de résultat.
 - **AthleteAlias** (#908) — une graphie absorbée par une fusion admin,
   `UNIQUE(last_name_key, first_name_key)`, `athlete_id` en `ON DELETE CASCADE`.
   L'import la résout comme l'identité de sa fiche, après l'identité directe et

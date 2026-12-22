@@ -102,7 +102,9 @@ elle n'a que des résultats en attente ou refusés (porteuse ou équipière de
 relais pour une fiche), aucun validé, et, pour une fiche, aucune autre
 référence (`referenced_outside_results` : compte lié, bénévolat validé,
 validation de saison, challenge ; un bénévolat en attente, que n'importe qui
-déclare, ne compte pas). Une ligne sans aucun résultat reste visible (#562). Le
+déclare, ne compte pas). Une ligne sans aucun résultat reste visible (#562), sauf
+une fiche que seuls une variante, une demande de rattachement, un club confirmé
+ou un licencié rattaché retiennent (#1970). Le
 public reçoit alors le 404 d'un identifiant inconnu sur `GET /athletes/{id}`,
 son CSV, `GET /courses/{id}`, `/summary`, `/sources`, la demande de
 rattachement (`POST /auth/me/athlete-claim`, dont la réponse nomme la fiche)

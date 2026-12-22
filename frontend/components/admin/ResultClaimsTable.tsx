@@ -112,8 +112,8 @@ export function ResultClaimsTable() {
                           ? " (gardée dans l'équipe)"
                           : ficheSupprimee
                             ? p.is_relay
-                              ? " (n'aura plus aucun résultat, elle sera supprimée)"
-                              : " (vidée par le déplacement, elle sera supprimée)"
+                              ? " (n'aura plus aucun résultat, supprimée si rien d'autre ne la retient)"
+                              : " (vidée par le déplacement, supprimée si rien d'autre ne la retient)"
                             : ` (${r.current_athlete_results} résultats)`}
                       </li>
                     )}
@@ -171,7 +171,7 @@ export function ResultClaimsTable() {
         open={aConfirmer !== null}
         onOpenChange={(ouvert) => !ouvert && setAConfirmer(null)}
         titre={`Ajouter à l'équipe la fiche de ${aConfirmer ? aConfirmer.user.display_name || aConfirmer.user.email : ""} ?`}
-        description={`La fiche « ${aConfirmer ? nomComplet(aConfirmer.current_athlete) : ""} » sera supprimée, elle n'a plus d'autre résultat.`}
+        description={`La fiche « ${aConfirmer ? nomComplet(aConfirmer.current_athlete) : ""} » n'a plus d'autre résultat : elle sera supprimée si rien d'autre ne la retient.`}
         libelleAction="Ajouter à l'équipe"
         enAttente={decider.isPending}
         onConfirm={async () => {

@@ -288,7 +288,7 @@ export function ParticipationAdminActions({
             <p style={{ fontSize: 15, lineHeight: 1.6, color: "var(--tcn-text-body)", margin: 0 }}>
               {intitule} quittera la fiche de {resultat.coureur} pour celle de l&apos;athlète choisi. Le
               rattachement est <strong>irréversible</strong> ; si cette fiche n&apos;a plus aucun
-              résultat, elle sera supprimée.
+              résultat, elle sera supprimée si rien d&apos;autre ne la retient.
             </p>
 
             <div>

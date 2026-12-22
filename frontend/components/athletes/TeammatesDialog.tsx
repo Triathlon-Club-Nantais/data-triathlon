@@ -134,7 +134,7 @@ export function TeammatesDialog({
       <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
         <p style={{ fontSize: 15, lineHeight: 1.6, color: "var(--tcn-text-body)", margin: 0 }}>
           {intitule} apparaîtra sur la fiche de chaque athlète choisi. Une fiche au nom de
-          l&apos;équipe qui n&apos;a plus aucun résultat sera supprimée.
+          l&apos;équipe qui n&apos;a plus aucun résultat sera supprimée si rien d&apos;autre ne la retient.
         </p>
 
         <ul

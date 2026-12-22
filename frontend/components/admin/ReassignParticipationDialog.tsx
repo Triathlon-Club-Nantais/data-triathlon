@@ -56,7 +56,7 @@ export function ReassignParticipationDialog({
             {participation.course.name} — actuellement au nom de{" "}
             {participation.athlete.nom} {participation.athlete.prenom}. Le
             rattachement est <strong>irréversible</strong> ; si la fiche d&apos;origine
-            n&apos;a plus aucun résultat, elle sera supprimée.
+            n&apos;a plus aucun résultat, elle sera supprimée si rien d&apos;autre ne la retient.
           </DialogDescription>
         </DialogHeader>
 

@@ -905,7 +905,9 @@ class _Persister:
         principals = {found[key].id for key, _ in candidates}
         if not principals:
             return {}, {}
-        member_clubs = self._club_keys(athlete_repository.member_record_ids(self.db, principals))
+        # Une fiche sans résultat n'a plus de club à opposer à la ligne : elle la reprend (#1970).
+        raced = athlete_repository.with_results(self.db, principals)
+        member_clubs = self._club_keys(athlete_repository.member_record_ids(self.db, raced))
         foreign = {
             key for key, club_key in candidates
             if found[key].id in member_clubs and club_key not in member_clubs[found[key].id]
