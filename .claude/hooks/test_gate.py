@@ -21,6 +21,7 @@ PYTEST_TARGETING = {"-k", "--lf", "--last-failed", "--sw", "--stepwise", "--test
 # Options whose next token is a value, not a positional argument.
 VALUE_OPTIONS = {"-m", "-k", "-n", "-p", "-c", "-o", "--maxfail", "--tb", "--durations",
                  "--rootdir", "--ignore", "--deselect", "--junitxml", "--reporter"}
+TIMEOUT_VALUE_OPTIONS = {"-k", "--kill-after", "-s", "--signal"}
 ASSIGNMENT = re.compile(r"^[A-Za-z_]\w*=")
 REDIRECTION = re.compile(r"^[<>&]+$")
 
@@ -58,6 +59,11 @@ def segment_is_full_suite(tokens):
             if tokens[0] == "FULL_SUITE=1":
                 return False
             tokens = tokens[1:]
+        elif tokens[0] == "timeout":
+            tokens = tokens[1:]
+            while tokens and tokens[0].startswith("-"):
+                tokens = tokens[2 if tokens[0] in TIMEOUT_VALUE_OPTIONS else 1:]
+            tokens = tokens[1:]  # the duration
         elif tokens[0] in WRAPPERS:
             tokens = tokens[1:]
         elif tokens[0] in UV_OPTIONS:
