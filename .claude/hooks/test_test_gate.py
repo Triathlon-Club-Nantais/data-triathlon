@@ -32,6 +32,11 @@ FULL = [
     "time uv run pytest",
     "uv run --directory backend pytest",
     "env CI=1 npm test",
+    "timeout 600 uv run pytest",
+    "timeout 10m npm test",
+    "timeout -k 5s 1.5h pytest",
+    "timeout --signal=KILL --preserve-status 30s npx vitest run",
+    "rtk timeout -s INT 2d uv run pytest",
 ]
 TARGETED = [
     "FULL_SUITE=1 uv run pytest",
@@ -51,6 +56,9 @@ TARGETED = [
     "npm run build",
     "env FULL_SUITE=1 uv run pytest",
     "uv run pytest tests/test_api 2>&1 | tail",
+    "timeout 600 uv run pytest tests/test_api -n 0",
+    "FULL_SUITE=1 timeout -k 5 10m npm test",
+    "timeout 5 git status",
 ]
 
 
