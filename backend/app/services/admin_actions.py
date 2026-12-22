@@ -614,6 +614,20 @@ def validate_participation(db: Session, *, participation_id: int, user_id: int) 
     if not participation.is_pending_validation:
         return participation
 
+    # Même règle que le rattachement : un équipier de relais porte aussi le résultat.
+    runners = {participation.athlete_id, *participation_repository.teammate_athlete_ids(db, participation.id)}
+    if any(
+        participation_repository.exists_for_athlete_on_course(
+            db,
+            athlete_id=athlete_id,
+            course_id=participation.course_id,
+            exclude_participation_id=participation.id,
+            validated_only=True,
+        )
+        for athlete_id in runners
+    ):
+        raise DuplicateError("Cet athlète a déjà un résultat validé sur cette épreuve.")
+
     participation_repository.update(
         db, participation, is_pending_validation=False, validated_at=utcnow()
     )

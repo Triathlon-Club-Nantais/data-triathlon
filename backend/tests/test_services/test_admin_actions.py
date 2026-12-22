@@ -2779,3 +2779,44 @@ def test_set_teammates_refuse_un_equipier_oppose(db_session, auteur):
             db_session, participation_id=ligne.id,
             teammates=[jean.id, admin_actions.NewTeammate("DURAND", "Zoe")], user_id=auteur.id,
         )
+
+
+# --- Un seul résultat validé par athlète et par épreuve (#1980) --------------
+
+
+def _en_attente(db_session, athlete, course, **champs):
+    ligne = participation_repository.create(
+        db_session, athlete_id=athlete.id, course_id=course.id, is_pending_validation=True, **champs
+    )
+    db_session.flush()
+    return ligne
+
+
+def test_validate_participation_refuse_un_second_resultat_valide(db_session, auteur):
+    course = _epreuve(db_session)
+    coureur = _coureur(db_session, "DUPONT")
+    premier = _en_attente(db_session, coureur, course)
+    second = _en_attente(db_session, coureur, course)
+    admin_actions.validate_participation(db_session, participation_id=premier.id, user_id=auteur.id)
+
+    with pytest.raises(DuplicateError):
+        admin_actions.validate_participation(db_session, participation_id=second.id, user_id=auteur.id)
+
+    assert second.is_pending_validation is True
+    assert _journal(db_session, "participation", second.id) == []
+    assert course.participation_count == 1
+
+
+@pytest.mark.parametrize("relais_valide_en_premier", [True, False])
+def test_validate_participation_refuse_l_equipier_d_un_relais(db_session, auteur, relais_valide_en_premier):
+    course = _epreuve(db_session)
+    porteur = _coureur(db_session, "PORTEUR")
+    equipier = _coureur(db_session, "EQUIPIER")
+    relais = _en_attente(db_session, porteur, course, is_relay=True)
+    participation_repository.replace_teammates(db_session, relais, [porteur.id, equipier.id])
+    solo = _en_attente(db_session, equipier, course)
+    premier, second = (relais, solo) if relais_valide_en_premier else (solo, relais)
+    admin_actions.validate_participation(db_session, participation_id=premier.id, user_id=auteur.id)
+
+    with pytest.raises(DuplicateError):
+        admin_actions.validate_participation(db_session, participation_id=second.id, user_id=auteur.id)
