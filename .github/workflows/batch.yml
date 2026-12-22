@@ -12,6 +12,9 @@
 # **production** et exécute ce que l'interface d'administration lui demande
 # (#47). Il se relit comme du code de production.
 #
+# En production, le code exécuté est celui de la version **déployée** (#1929),
+# pas celui de `main` : ce fichier-ci vient de `main`, la CLI vient du tag.
+#
 # Deux règles à ne jamais relâcher :
 #
 #   1. **Aucune entrée n'est interpolée dans un `run:`.** `${{ inputs.x }}` est
@@ -146,6 +149,18 @@ jobs:
 
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          fetch-depth: 0  # les tags et `origin/main`, pour la version déployée
+
+      # La production n'est déployée que sur tag (#1572) : la CLI de `main`
+      # peut attendre des colonnes que la base n'a pas encore (#1929). La version
+      # est celle que le backend annonce, à travers le front public.
+      - name: Check out the deployed version
+        if: (inputs.target || 'production') == 'production'
+        working-directory: .
+        env:
+          VERSION_URL: https://data.triathlon-club-nantais.com/api/v1/version
+        run: .github/scripts/checkout-deployed-version.sh
 
       - uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2  # v10.3.3
         with:
@@ -153,7 +168,22 @@ jobs:
           cache-dependency-glob: backend/uv.lock
 
       - name: Install dependencies
+        id: install
         run: uv sync --locked
+
+      # Une commande plus récente que la version déployée échoue à son étape sur
+      # « No such command » : cette annotation en donne la raison.
+      - name: Flag commands missing from the deployed version
+        if: (inputs.target || 'production') == 'production'
+        env:
+          DATABASE_URL: "sqlite://"  # l'import de la CLI en exige une ; rien n'est lu
+        run: |
+          set -euo pipefail
+          uv run python -c 'import typer; from app.cli import app; print(*typer.main.get_command(app).commands, sep="\n")' \
+            | sort > "$RUNNER_TEMP/known-commands"
+          comm -23 "$RUNNER_TEMP/cli-commands" "$RUNNER_TEMP/known-commands" | while read -r command; do
+            echo "::warning::Commande « $command » absente de la version déployée ($(git describe --tags)) : publier un tag qui la porte."
+          done
 
       # Authentification Azure par OIDC (#243) — aucun secret long-lived. Le
       # federated credential côté Azure lie ce jeton à l'environment déclaré
@@ -287,7 +317,7 @@ jobs:
       # le dépôt est public. Sans effet sur le reste du run.
       - name: Count pending Entra deletions
         id: entra
-        if: ${{ !cancelled() && github.event_name == 'schedule' }}
+        if: ${{ !cancelled() && steps.install.outcome == 'success' && github.event_name == 'schedule' }}
         continue-on-error: true
         env:
           DATABASE_URL: ${{ secrets.DATABASE_URL }}
@@ -305,7 +335,7 @@ jobs:
       # le run. Limite : à 3 h UTC, seules les épreuves déjà importées sont citées.
       - name: Post weekend digest
         id: digest
-        if: ${{ !cancelled() && github.event_name == 'schedule' }}
+        if: ${{ !cancelled() && steps.install.outcome == 'success' && github.event_name == 'schedule' }}
         env:
           DATABASE_URL: ${{ secrets.DATABASE_URL }}
           SLACK_DIGEST_WEBHOOK_URL: ${{ secrets.SLACK_DIGEST_WEBHOOK_URL }}
