@@ -65,6 +65,13 @@ def run_migrations_online() -> None:
         poolclass=pool.NullPool,
     )
     with connectable.connect() as connection:
+        if _IS_POSTGRESQL:
+            # Sans borne, un `ALTER TABLE` attend derrière une longue transaction et
+            # toutes les lectures de la table attendent derrière lui (#1983).
+            connection.exec_driver_sql("SET lock_timeout = '5s'")
+            # Sans ce commit, Alembic prendrait la transaction ouverte pour celle de
+            # l'appelant et ne validerait pas les migrations.
+            connection.commit()
         context.configure(
             connection=connection,
             target_metadata=target_metadata,

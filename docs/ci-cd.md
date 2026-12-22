@@ -1231,6 +1231,28 @@ git tag v0.1.0
 git push origin v0.1.0
 ```
 
+## Migration qui n'obtient pas son verrou (#1983)
+
+Sur PostgreSQL, `alembic/env.py` pose `lock_timeout = 5s` : une modification de
+table qui attend derrière une longue transaction (import, batch) abandonne au
+lieu de faire attendre toutes les lectures derrière elle. Le journal Render porte
+`canceling statement due to lock timeout`, toute la montée de version est annulée
+(une seule transaction), `uvicorn` ne démarre pas, le déploiement échoue et
+[l'ancienne instance continue de servir](https://render.com/docs/deploys). Le
+front n'est pas publié.
+
+Quoi faire :
+
+1. Attendre la fin de l'import ou du batch en cours (onglet Actions → *Batch*).
+2. Relancer : **Actions** → le run *Deploy* en échec → **Re-run failed jobs**.
+3. Si l'échec se répète, chercher la transaction qui tient le verrou :
+
+   ```sql
+   SELECT pid, state, now() - xact_start AS age, left(query, 80)
+   FROM pg_stat_activity
+   WHERE xact_start IS NOT NULL ORDER BY xact_start;
+   ```
+
 ## Vérification
 
 1. Ouvrir une PR → `changes`, puis les jobs de l'application touchée
