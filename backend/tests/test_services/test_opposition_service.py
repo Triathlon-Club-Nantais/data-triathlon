@@ -7,6 +7,7 @@ from app.core.exceptions import DomainError
 from app.core.identity import identity_hash
 from app.models.admin_action_log import AdminActionLog
 from app.models.athlete import Athlete
+from app.models.athlete_alias import AthleteAlias
 from app.models.club_member import LINK_AUTO, SOURCE_FFTRI, ClubMember
 from app.models.season_validation import SeasonValidation
 from app.models.volunteer_action import VolunteerAction
@@ -22,7 +23,9 @@ from app.repositories import (
     user_repository,
     volunteer_action_repository,
 )
-from app.services import opposition_service
+from app.scrapers.base import ScrapedResult
+from app.services import athlete_merge, opposition_service
+from app.services.import_persistence import _Persister
 
 TODAY = date(2026, 10, 1)
 
@@ -214,7 +217,7 @@ def test_an_opposition_by_name_without_any_record_is_stored(db, admin):
     )
 
     assert creee and opposition.anonymised_count == 0
-    assert opposition_repository.get_by_hash(db, identity_hash("Dupont", "Jean")) is not None
+    assert opposition_repository.find_by_hashes(db, {identity_hash("Dupont", "Jean")}) is not None
 
 
 def test_applying_twice_reuses_the_opposition(db, course, admin):
@@ -376,3 +379,51 @@ def test_named_hashes_keep_a_single_name_whole(label, person):
 def test_named_hashes_never_name_someone_from_a_fragment_of_one_name(label, someone_else):
     """#1514 : à l'import, une empreinte en trop anonymiserait la ligne d'une autre personne."""
     assert identity_hash(*someone_else) not in opposition_service.named_hashes(label)
+
+
+def _merged(db, course, admin, absorbed_name=("DUPOMT", "Jean-Pierre")):
+    """« DUPOMT Jean-Pierre » absorbed into « DUPONT Jean-Pierre »: its spelling lives on as a variant."""
+    kept = _athlete(db, "DUPONT", "Jean-Pierre")
+    absorbed = _athlete(db, *absorbed_name)
+    _classer(db, course, kept, 12, "120")
+    athlete_merge.merge_athletes(db, kept_id=kept.id, absorbed_id=absorbed.id, user_id=admin.id)
+    return kept
+
+
+@pytest.mark.parametrize("opposed_as", ["record", "old spelling"])
+@pytest.mark.parametrize("published", [
+    ("DUPOMT", "Jean-Pierre"), ("", "DUPOMT Jean-Pierre"), ("JEAN PIERRE", "Dupomt"),
+])
+def test_an_absorbed_spelling_stays_opposed(db, course, admin, opposed_as, published):
+    kept = _merged(db, course, admin)
+    who = {"athlete_id": kept.id} if opposed_as == "record" else {"nom": "DUPOMT", "prenom": "Jean-Pierre"}
+
+    opposition_service.apply(db, admin, **who, requested_on=TODAY, today=TODAY)
+
+    assert db.get(Athlete, kept.id) is None
+    persister = _Persister(db, "https://www.klikego.com/resultats/x/2")
+    persister.add(ScrapedResult(
+        source_url="https://www.klikego.com/resultats/x/2", provider="klikego",
+        athlete_name=published[0], athlete_firstname=published[1], bib_number="7",
+        event_name="Triathlon de Vertou", event_date=date(2026, 7, 5), event_type="triathlon-m",
+    ))
+    persister.finalize()
+    names = [f"{athlete.nom} {athlete.prenom}".lower() for athlete in db.query(Athlete).all()]
+    assert not [name for name in names if "dupo" in name]
+    assert opposition_service.names_opposed(db, *published)
+    logged = str([entry.payload for entry in db.query(AdminActionLog).all()]).lower()
+    assert "dupomt" not in logged and "dupont" not in logged
+    assert db.query(AthleteAlias).count() == 0
+
+
+def test_a_licensee_listed_under_an_absorbed_spelling_leaves_the_roster(db, course, admin):
+    kept = _merged(db, course, admin)
+    db.add(ClubMember(
+        season=2026, licence_id="A1", nom="DUPOMT", prenom="Jean-Pierre", gender="M",
+        link_status=LINK_AUTO, source=SOURCE_FFTRI,
+    ))
+    db.flush()
+
+    opposition_service.apply(db, admin, athlete_id=kept.id, requested_on=TODAY, today=TODAY)
+
+    assert db.query(ClubMember).count() == 0

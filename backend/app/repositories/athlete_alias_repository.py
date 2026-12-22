@@ -29,6 +29,15 @@ def get_by_keys_batch(db: Session, keys: Sequence[IdentityKey]) -> dict[Identity
     return {(last, first): athlete for last, first, athlete in rows}
 
 
+def list_identities(db: Session) -> list[tuple[int, str, str]]:
+    """`(athlete_id, clé du nom, clé du prénom)` de toutes les variantes, pour l'opposition (#1905)."""
+    return [
+        tuple(row) for row in db.execute(
+            select(AthleteAlias.athlete_id, AthleteAlias.last_name_key, AthleteAlias.first_name_key)
+        )
+    ]
+
+
 def add(db: Session, key: IdentityKey, athlete_id: int) -> bool:
     """Inscrit `key` comme variante de la fiche ; faux si elle appartient déjà à une fiche."""
     insert = dialect_insert(db)
