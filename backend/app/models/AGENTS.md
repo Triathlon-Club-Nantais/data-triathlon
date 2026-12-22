@@ -58,8 +58,9 @@ page de la ligne concernée **avant** de toucher à ce qu'elle nomme.
   **Conservée n'est pas publiée** : sans aucun résultat et retenue par ces seuls
   nouveaux motifs (variante, demande, club confirmé, licencié), la fiche est
   absente des lectures publiques (`pending_only`). Bénévolat, saison, compte et
-  challenge la laissent visible (#562). L'import, de même, ne la traite pas en
-  fiche de membre à homonymiser tant qu'elle n'a pas de résultat.
+  challenge la laissent visible (#562). Tant qu'elle n'a pas de résultat, l'import
+  ne crée pas d'homonyme à côté d'elle ; un homonyme existant qui porte le club
+  de la ligne reste visé.
 - **AthleteAlias** (#908) — une graphie absorbée par une fusion admin,
   `UNIQUE(last_name_key, first_name_key)`, `athlete_id` en `ON DELETE CASCADE`.
   L'import la résout comme l'identité de sa fiche, après l'identité directe et
