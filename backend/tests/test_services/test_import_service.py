@@ -1410,6 +1410,26 @@ def test_iter_import_event_commit_reellement_echoue_reste_une_erreur(db_session,
     assert course_repository.get_latest_by_source_url(db_session, URL) is None
 
 
+def test_iter_import_event_failure_before_commit_is_never_confirmed(
+    db_session, patch_scraper, monkeypatch,
+):
+    """A statement cancelled before COMMIT wrote nothing: a concurrent import of
+    the same course must not turn it into `done` through `_confirm_committed`."""
+    patch_scraper([_result("1", "DUPONT")])
+    original = import_service.import_persistence.persist_steps
+
+    def _cancelled_after_the_writes(*args, **kwargs):
+        yield from original(*args, **kwargs)
+        raise RuntimeError("canceling statement due to statement timeout")
+
+    monkeypatch.setattr(import_service.import_persistence, "persist_steps", _cancelled_after_the_writes)
+    monkeypatch.setattr(import_service, "_confirm_committed", lambda *args: True)
+
+    phases = list(import_service.iter_import_event(db_session, URL, _settings()))
+
+    assert phases[-1]["phase"] == "error"
+
+
 def test_iter_import_event_re_verification_qui_echoue_reste_une_erreur(
     db_session, patch_scraper, monkeypatch,
 ):

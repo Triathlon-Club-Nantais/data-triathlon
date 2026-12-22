@@ -199,10 +199,12 @@ def iter_import_event(
 
     attempt_started_at = utcnow()
     persisted = None
+    committing = False
     try:
         for attempt in deadlock_retries(db, label=url):
             with attempt:
                 persisted = None
+                committing = False
                 yield {"phase": "saving", "total": total, "imported": 0, "updated": 0, "skipped": 0, "progress": 0}
                 cached = _lock_url_and_recheck_cache(db, url, settings, force=force)
                 if cached is not None:
@@ -223,15 +225,21 @@ def iter_import_event(
                             "progress": done,
                         }
                 if persist:
+                    # Avant le drapeau : une écriture restée en attente qui échoue ici
+                    # ne doit pas passer pour un échec du `COMMIT`.
+                    db.flush()
+                    committing = True
                     db.commit()
                 else:
                     db.rollback()  # dry-run : traverser la persistance, ne rien écrire
     except Exception as exc:
         db.rollback()
         confirmed = False
-        if persist:
+        # Seul un `COMMIT` peut avoir abouti sans accusé : avant lui, rien n'est
+        # écrit, et `scraped_at` peut venir d'un import concurrent.
+        if committing:
             try:
-                confirmed = persisted is not None and _confirm_committed(
+                confirmed = _confirm_committed(
                     db, persisted.courses_summary(), attempt_started_at
                 )
             except Exception:
