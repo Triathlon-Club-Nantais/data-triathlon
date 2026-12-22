@@ -375,4 +375,11 @@ describe("ManualResultForm — contrat resserré de POST /participations (#1019)
     expect(screen.getByText("Type d'épreuve inconnu.")).toBeInTheDocument();
     expect(screen.queryByText(/String should/)).not.toBeInTheDocument();
   });
+
+  it("affiche le refus de longueur sur le dossard et le lien", async () => {
+    const refus = { type: "string_too_long", message: "String should have at most 50 characters" };
+    render(<ManualResultForm onSubmit={vi.fn()} serverErrors={{ bib_number: refus, evidence_url: refus }} />);
+
+    expect(await screen.findAllByText("Texte trop long.")).toHaveLength(2);
+  });
 });
