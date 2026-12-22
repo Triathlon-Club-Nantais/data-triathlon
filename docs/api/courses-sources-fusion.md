@@ -85,7 +85,7 @@ sur une fiche d'homonyme (#1209), exactement comme à l'import.
 Garde `courses:sources`, comme la bascule — pas `courses:delete` : contrairement
 à `DELETE /admin/courses/{id}`, ce geste **n'affecte aucun résultat déjà
 importé**. Les participations sont portées par la `Course`, jamais par la
-source (`models/AGENTS.md`) ; supprimer une source ne fait donc disparaître que
+source (`docs/models/sources-epreuve.md`) ; supprimer une source ne fait donc disparaître que
 la ligne de provenance (URL, fournisseur), rien du classement affiché.
 
 **Instantané et sans SSE**, contrairement à la bascule et au re-scrape : ce

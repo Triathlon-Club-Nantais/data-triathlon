@@ -191,7 +191,7 @@ filtre fédéral, validation de saison ni statistique ne les voit. L'import
 reconnaît un heat dont le nom contient « challenge » **et** dont au moins 90 %
 des athlètes figurent sur au moins deux autres épreuves du jour ; sinon le heat
 reste une épreuve. Les épreuves importées avant #1008 se reprennent par la
-commande `requalify-challenges`. Détail : `backend/app/models/AGENTS.md`.
+commande `requalify-challenges`. Détail : `docs/models/athletes-et-challenges.md`.
 
 ### Cache TTL
 `Course.source_url` — l'URL de la **source active**, plus une colonne depuis

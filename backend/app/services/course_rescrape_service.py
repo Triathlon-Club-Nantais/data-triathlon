@@ -132,7 +132,7 @@ def delete_course_source(
 ) -> None:
     """Supprime une source inactive (#739). N'affecte aucun résultat déjà
     importé : les participations sont portées par la `Course`, jamais par la
-    source (`models/AGENTS.md`).
+    source (`docs/models/sources-epreuve.md`).
 
     Refuse l'active — même garde que `switch_course_source` sur `is_active`
     à `false` : l'index partiel autorise zéro active, mais une épreuve sans
