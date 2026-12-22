@@ -1274,15 +1274,20 @@ résultats se charge et un import aboutit. Une instruction interrompue laisse
 
 ## Retour arrière après une migration (#1930)
 
-La voie normale reste un **correctif en avant** : tant qu'une nouvelle version ne
-démarre pas, l'ancienne instance continue de servir.
+La voie normale reste un **correctif en avant**. Tant que la migration d'une
+nouvelle version échoue, rien n'est appliqué et l'ancienne instance continue de
+servir. Si la migration **réussit** et que l'application plante ensuite,
+l'ancienne instance ne sert que **jusqu'à son prochain redémarrage**, qui
+échouera sur la révision inconnue : agir avant la veille de 23 h 15 UTC (preview :
+à la minute 45 de l'heure).
 
 ### Migrations en deux temps
 
 Une version **ajoute** (colonne nullable ou avec défaut serveur, table, index) ;
 la suppression ou le renommage de ce que le code précédent lit encore part dans
 la **version suivante**. L'ancienne instance sert pendant que la nouvelle migre,
-et les batches tournent sur `main`.
+les batches de production tournent sur la version déployée et ceux de la preview
+sur `main`.
 
 ### Ce qui ne suffit pas
 
@@ -1293,43 +1298,73 @@ s'arrête et le service ne démarre pas. Il en va de même du
 commande de démarrage (et coupe l'Auto-Deploy ; sur le plan gratuit, l'artefact
 d'une ancienne version expire après 7 jours).
 
-Si la version fautive **n'a pas de migration**, sauter l'étape 2.
-
 ### Procédure
 
-1. **Suspendre les écritures** : ne lancer aucun batch. Le passage planifié du
-   lundi 3 h UTC tourne sur `main` : désactiver *Batch* dans Actions s'il risque
-   de tomber pendant l'opération, et le réactiver ensuite.
-2. **Redescendre le schéma depuis le code récent**, seul à connaître la
+Entre la descente du schéma et la mise en ligne de la version précédente, **tout
+redémarrage de la version fautive** relance `alembic upgrade head` et annule la
+descente (réveil après 15 min sans trafic, reprise d'un service suspendu). On
+lance donc le redéploiement d'abord et on descend le schéma au dernier moment.
+
+Préparer avant de commencer :
+
+- un **second relecteur** disponible : l'environment `production` interdit à
+  celui qui lance le run de l'approuver ;
+- hors de la veille de 23 h 15 à 2 h 15 UTC. Sinon, réveiller le service
+  **avant** la descente (Actions → *render-sleep* → `resume`, `production`) :
+  `deploy.yml` le reprendrait sinon après elle ;
+- la révision cible, tête de la version à remettre en ligne :
+  `git switch --detach <tag-précédent> && cd backend && uv run alembic heads` ;
+- aucun autre run *Deploy* de production en cours ou en attente d'approbation
+  (les refuser ou les annuler) : ils passent dans une file unique.
+
+Si la version fautive **n'a pas de migration**, sauter l'étape 3.
+
+1. **Suspendre les écritures** : ne lancer aucun batch, il tournerait avec la
+   version fautive. Si le passage planifié du lundi 3 h UTC risque de tomber
+   pendant l'opération, désactiver *Batch* dans Actions, et le réactiver ensuite.
+2. **Lancer le redéploiement, sans l'approuver** : **Actions** → *Deploy* → le run
+   du tag précédent → **Re-run all jobs**, puis attendre que `deploy-production`
+   demande l'approbation. GitHub n'autorise la relance que
+   [30 jours](https://docs.github.com/en/actions/how-tos/manage-workflow-runs/re-run-workflows-and-jobs) ;
+   au-delà, poser un nouveau tag sur le **commit du tag précédent** (création des
+   tags `v*` réservée aux admins) :
+
+   ```bash
+   git tag vX.Y.Z '<tag-précédent>^{commit}' && git push origin vX.Y.Z
+   ```
+
+   Dans les deux cas, c'est le `deploy.yml` **de ce commit** qui s'exécute : un
+   tag antérieur à #1931 et #1933 construit le front après la bascule du backend
+   et ne passe pas par la file.
+3. **Redescendre le schéma depuis le code récent**, seul à connaître la
    migration. Relire d'abord les `downgrade` concernés : une colonne ou une table
    supprimée emporte ses données, et une migration de données dont le
    `downgrade` est vide ne les rétablit pas.
 
    ```bash
-   # Révision cible : la tête de la version à remettre en ligne.
-   git switch --detach <tag-précédent> && cd backend && uv run alembic heads
-   # Puis, depuis la version fautive, avec l'URL de la base visée
+   # Depuis la version fautive, avec l'URL de la base visée
    # (dashboard Render ; jamais celle restée dans backend/.env) :
-   cd .. && git switch --detach <tag-fautif> && cd backend
+   git switch --detach <tag-fautif> && cd backend
    DATABASE_URL='<url de la base visée>' uv run alembic downgrade <révision>
    ```
 
    La base Azure n'accepte que les IP autorisées : ajouter la sienne au pare-feu
-   le temps de l'opération, puis la retirer (`docs/infra-azure.md`). La descente
-   a le même `lock_timeout` que la montée ; la relancer si elle échoue. Jusqu'à
-   la fin de l'étape 3, la version fautive sert un schéma qu'elle ne connaît
-   plus : enchaîner sans attendre.
+   **avant** l'étape 2, puis la retirer (`docs/infra-azure.md`). La descente a le
+   même `lock_timeout` que la montée ; la relancer si elle échoue.
+4. **Approuver aussitôt** le run de l'étape 2. La version fautive sert un schéma
+   qu'elle ne connaît plus jusqu'à la mise en ligne, construction du front
+   comprise. Le run pousse l'`APP_VERSION` précédente, que les batches liront, et
+   publie backend puis front.
 
-3. **Redéployer backend et frontend** : **Actions** → *Deploy* → le run du tag
-   précédent → **Re-run all jobs**. Il repart du même commit, pousse son
-   `APP_VERSION`, appelle le deploy hook avec ce SHA puis publie le front, et
-   repasse par la validation de l'environment `production`. GitHub n'autorise la
-   relance que
-   [30 jours](https://docs.github.com/en/actions/how-tos/manage-workflow-runs/re-run-workflows-and-jobs) ;
-   au-delà, poser un nouveau tag `v*` sur le commit précédent de `main`.
-   En preview : *Run workflow* sur la branche ou le tag voulu.
-4. **Annuler le commit fautif sur `main`** avant le tag suivant et avant de
-   relancer un batch, qui s'exécute avec le code de `main`.
+   **Si le déploiement Render échoue sur `Can't locate revision`**, la version
+   fautive a redémarré et remonté le schéma : **Re-run failed jobs**, attendre la
+   demande d'approbation, refaire la descente, approuver.
+5. **Annuler le commit fautif sur `main`** avant le tag suivant et avant tout
+   batch ou déploiement de preview, qui partent de `main`.
+
+En preview : *Run workflow* sur la branche ou le tag voulu, sans approbation ;
+descendre le schéma dès le lancement, et relancer de même sur
+`Can't locate revision`.
 
 Panne du front seul : [Instant Rollback](https://vercel.com/docs/instant-rollback)
 dans Vercel (plan Hobby : la version immédiatement précédente). Il coupe
@@ -1345,11 +1380,14 @@ Quand la descente est impossible ou que des données sont détruites. La
 faut ensuite :
 
 - recopier les règles de pare-feu et les paramètres du serveur, qui ne suivent pas ;
-- changer `DATABASE_URL` sur le service Render et dans l'environment GitHub
-  `batch-production` ;
+- changer `DATABASE_URL` sur le service Render avec **Save only**
+  ([« Save and deploy »](https://render.com/docs/configure-environment-variables)
+  redémarrerait la version fautive sur la base restaurée), et dans
+  l'environment GitHub `batch-production` ;
 - pointer `AZURE_POSTGRES_SERVER` sur le nouveau serveur et lui redonner le rôle
   `PG Firewall Rule Writer`, scopé à l'ancien (`docs/infra-azure.md`) ;
-- refaire l'alerte de stockage, puis redéployer (étape 3).
+- refaire l'alerte de stockage, puis redéployer (étapes 2 et 4, sans descente si
+  l'instant restauré précède la migration).
 
 La preview (Supabase) se répare par la descente, ou en repartant d'une base vide.
 
