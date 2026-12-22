@@ -113,3 +113,19 @@ def test_production_deployments_queue_instead_of_cancelling():
         "cancel-in-progress": False,
         "queue": "max",
     }
+
+
+@pytest.mark.parametrize("job", ["deploy-preview", "deploy-production"])
+def test_frontend_is_built_before_the_backend_switches(job):
+    scripts = "\n".join(
+        step.get("run", "") for step in _workflow("deploy.yml")["jobs"][job]["steps"]
+    )
+
+    assert (
+        scripts.index("vercel pull")
+        < scripts.index("vercel build")
+        < scripts.index("/env-vars/APP_VERSION")
+        < scripts.index("$DEPLOY_HOOK&ref=")
+        < scripts.index("wait-render-deploy.sh")
+        < scripts.index("vercel deploy --prebuilt")
+    )

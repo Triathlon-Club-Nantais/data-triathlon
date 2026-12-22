@@ -62,6 +62,52 @@ jobs:
         # branche de PR). `--always` fallback sur SHA court.
         run: echo "value=$(git describe --tags --always 2>/dev/null || echo dev)" >> "$GITHUB_OUTPUT"
 
+      # `vercel build` tourne **sur ce runner** (le déploiement se fait ensuite
+      # en `--prebuilt`) : c'est donc ici le runtime de build réel du front, à
+      # tenir aligné sur celui de `ci.yml`, sans quoi la CI valide autre chose
+      # que ce qui est livré.
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1  # v7.1.0
+        with:
+          node-version: "26"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      # Cache de compilation Next (Turbopack l'écrit dans `.next/cache`) : sans
+      # lui, chaque build repart à froid, « No build cache found » (#1074).
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9  # v6.1.0
+        with:
+          path: frontend/.next/cache
+          key: nextjs-deploy-preview-${{ runner.os }}-${{ hashFiles('frontend/package-lock.json') }}-${{ hashFiles('frontend/**/*.[jt]s', 'frontend/**/*.[jt]sx', '!frontend/node_modules/**') }}
+          restore-keys: |
+            nextjs-deploy-preview-${{ runner.os }}-${{ hashFiles('frontend/package-lock.json') }}-
+
+      # CLI Vercel à version exacte et dépendances verrouillées par intégrité
+      # (`.github/tools/vercel/package-lock.json`, suivi par Dependabot) : elle
+      # reçoit `VERCEL_TOKEN`, donc une release compromise l'exfiltrerait. Le
+      # simple `vercel@54` installait n'importe quelle 54.x et ses transitives (#1072).
+      - name: Install Vercel CLI (locked)
+        run: |
+          npm ci --prefix .github/tools/vercel --no-audit --no-fund
+          echo "$GITHUB_WORKSPACE/.github/tools/vercel/node_modules/.bin" >> "$GITHUB_PATH"
+
+      - name: Vercel (frontend) — build preview
+        # Pas de working-directory : le Root Directory (frontend) est déjà configuré côté projet Vercel.
+        # `NEXT_PUBLIC_APP_VERSION` est lu par `VersionFooter` (#134) et embarqué au build.
+        #
+        # `--prod` **et** `--environment=production` visent le projet Vercel
+        # `data-triathlon-preview` (#172) : le `VERCEL_PROJECT_ID` de l'environment
+        # GitHub `preview` surcharge celui du dépôt. C'est donc la production de ce
+        # second projet — son domaine stable —, dont les variables pointent vers le
+        # backend Render preview. Un preview deployment change d'URL à chaque
+        # exécution, ce qui interdit toute URL de retour SSO enregistrée.
+        # Avant Render (#1931) : un build en échec laisse l'ancien backend en place.
+        run: |
+          vercel pull --yes --environment=production --token="$VERCEL_TOKEN"
+          vercel build --prod --token="$VERCEL_TOKEN"
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+          NEXT_PUBLIC_APP_VERSION: ${{ steps.version.outputs.value }}
+
       # Render déploie la **branche** `main` sur hook : il ne voit jamais le tag,
       # et son `buildCommand` réel est celui du dashboard, pas celui de
       # `render.yaml` — d'où le « dev » de #162. Ce workflow est le seul endroit
@@ -150,51 +196,10 @@ jobs:
           EXPECTED_VERSION: ${{ steps.version.outputs.value }}
         run: .github/scripts/wait-render-deploy.sh
 
-      # `vercel build` tourne **sur ce runner** (le déploiement se fait ensuite
-      # en `--prebuilt`) : c'est donc ici le runtime de build réel du front, à
-      # tenir aligné sur celui de `ci.yml`, sans quoi la CI valide autre chose
-      # que ce qui est livré.
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1  # v7.1.0
-        with:
-          node-version: "26"
-          cache: npm
-          cache-dependency-path: frontend/package-lock.json
-
-      # Cache de compilation Next (Turbopack l'écrit dans `.next/cache`) : sans
-      # lui, chaque build repart à froid, « No build cache found » (#1074).
-      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9  # v6.1.0
-        with:
-          path: frontend/.next/cache
-          key: nextjs-deploy-preview-${{ runner.os }}-${{ hashFiles('frontend/package-lock.json') }}-${{ hashFiles('frontend/**/*.[jt]s', 'frontend/**/*.[jt]sx', '!frontend/node_modules/**') }}
-          restore-keys: |
-            nextjs-deploy-preview-${{ runner.os }}-${{ hashFiles('frontend/package-lock.json') }}-
-
-      # CLI Vercel à version exacte et dépendances verrouillées par intégrité
-      # (`.github/tools/vercel/package-lock.json`, suivi par Dependabot) : elle
-      # reçoit `VERCEL_TOKEN`, donc une release compromise l'exfiltrerait. Le
-      # simple `vercel@54` installait n'importe quelle 54.x et ses transitives (#1072).
-      - name: Install Vercel CLI (locked)
-        run: |
-          npm ci --prefix .github/tools/vercel --no-audit --no-fund
-          echo "$GITHUB_WORKSPACE/.github/tools/vercel/node_modules/.bin" >> "$GITHUB_PATH"
-
       - name: Vercel (frontend) — preview
-        # Pas de working-directory : le Root Directory (frontend) est déjà configuré côté projet Vercel.
-        # `NEXT_PUBLIC_APP_VERSION` est lu par `VersionFooter` (#134) et embarqué au build.
-        #
-        # `--prod` **et** `--environment=production` visent le projet Vercel
-        # `data-triathlon-preview` (#172) : le `VERCEL_PROJECT_ID` de l'environment
-        # GitHub `preview` surcharge celui du dépôt. C'est donc la production de ce
-        # second projet — son domaine stable —, dont les variables pointent vers le
-        # backend Render preview. Un preview deployment change d'URL à chaque
-        # exécution, ce qui interdit toute URL de retour SSO enregistrée.
-        run: |
-          vercel pull --yes --environment=production --token="$VERCEL_TOKEN"
-          vercel build --prod --token="$VERCEL_TOKEN"
-          vercel deploy --prebuilt --prod --token="$VERCEL_TOKEN"
+        run: vercel deploy --prebuilt --prod --token="$VERCEL_TOKEN"
         env:
           VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
-          NEXT_PUBLIC_APP_VERSION: ${{ steps.version.outputs.value }}
 
   # ---- PRODUCTION : push d'un tag v* ----
   # `push` exigé en plus du préfixe : un « Run workflow » lancé sur un tag `v*`
@@ -243,6 +248,45 @@ jobs:
         env:
           REF_NAME: ${{ github.ref_name }}
         run: echo "value=$REF_NAME" >> "$GITHUB_OUTPUT"
+
+      # `vercel build` tourne **sur ce runner** (le déploiement se fait ensuite
+      # en `--prebuilt`) : c'est donc ici le runtime de build réel du front, à
+      # tenir aligné sur celui de `ci.yml`, sans quoi la CI valide autre chose
+      # que ce qui est livré.
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1  # v7.1.0
+        with:
+          node-version: "26"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      # Cache de compilation Next (Turbopack l'écrit dans `.next/cache`) : sans
+      # lui, chaque build repart à froid, « No build cache found » (#1074).
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9  # v6.1.0
+        with:
+          path: frontend/.next/cache
+          key: nextjs-deploy-production-${{ runner.os }}-${{ hashFiles('frontend/package-lock.json') }}-${{ hashFiles('frontend/**/*.[jt]s', 'frontend/**/*.[jt]sx', '!frontend/node_modules/**') }}
+          restore-keys: |
+            nextjs-deploy-production-${{ runner.os }}-${{ hashFiles('frontend/package-lock.json') }}-
+
+      # CLI Vercel à version exacte et dépendances verrouillées par intégrité
+      # (`.github/tools/vercel/package-lock.json`, suivi par Dependabot) : elle
+      # reçoit `VERCEL_TOKEN`, donc une release compromise l'exfiltrerait. Le
+      # simple `vercel@54` installait n'importe quelle 54.x et ses transitives (#1072).
+      - name: Install Vercel CLI (locked)
+        run: |
+          npm ci --prefix .github/tools/vercel --no-audit --no-fund
+          echo "$GITHUB_WORKSPACE/.github/tools/vercel/node_modules/.bin" >> "$GITHUB_PATH"
+
+      - name: Vercel (frontend) — build production
+        # Pas de working-directory : le Root Directory (frontend) est déjà configuré côté projet Vercel.
+        # `NEXT_PUBLIC_APP_VERSION` est lu par `VersionFooter` (#134) et embarqué au build.
+        # Avant Render (#1931) : un build en échec laisse l'ancien backend en place.
+        run: |
+          vercel pull --yes --environment=production --token="$VERCEL_TOKEN"
+          vercel build --prod --token="$VERCEL_TOKEN"
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+          NEXT_PUBLIC_APP_VERSION: ${{ steps.version.outputs.value }}
 
       # Même injection qu'en preview (#162) — raisonnement complet dans ce job.
       # Avant le hook : Render fige les variables au démarrage du déploiement.
@@ -307,41 +351,7 @@ jobs:
           EXPECTED_VERSION: ${{ steps.version.outputs.value }}
         run: .github/scripts/wait-render-deploy.sh
 
-      # `vercel build` tourne **sur ce runner** (le déploiement se fait ensuite
-      # en `--prebuilt`) : c'est donc ici le runtime de build réel du front, à
-      # tenir aligné sur celui de `ci.yml`, sans quoi la CI valide autre chose
-      # que ce qui est livré.
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1  # v7.1.0
-        with:
-          node-version: "26"
-          cache: npm
-          cache-dependency-path: frontend/package-lock.json
-
-      # Cache de compilation Next (Turbopack l'écrit dans `.next/cache`) : sans
-      # lui, chaque build repart à froid, « No build cache found » (#1074).
-      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9  # v6.1.0
-        with:
-          path: frontend/.next/cache
-          key: nextjs-deploy-production-${{ runner.os }}-${{ hashFiles('frontend/package-lock.json') }}-${{ hashFiles('frontend/**/*.[jt]s', 'frontend/**/*.[jt]sx', '!frontend/node_modules/**') }}
-          restore-keys: |
-            nextjs-deploy-production-${{ runner.os }}-${{ hashFiles('frontend/package-lock.json') }}-
-
-      # CLI Vercel à version exacte et dépendances verrouillées par intégrité
-      # (`.github/tools/vercel/package-lock.json`, suivi par Dependabot) : elle
-      # reçoit `VERCEL_TOKEN`, donc une release compromise l'exfiltrerait. Le
-      # simple `vercel@54` installait n'importe quelle 54.x et ses transitives (#1072).
-      - name: Install Vercel CLI (locked)
-        run: |
-          npm ci --prefix .github/tools/vercel --no-audit --no-fund
-          echo "$GITHUB_WORKSPACE/.github/tools/vercel/node_modules/.bin" >> "$GITHUB_PATH"
-
       - name: Vercel (frontend) — production
-        # Pas de working-directory : le Root Directory (frontend) est déjà configuré côté projet Vercel.
-        # `NEXT_PUBLIC_APP_VERSION` est lu par `VersionFooter` (#134) et embarqué au build.
-        run: |
-          vercel pull --yes --environment=production --token="$VERCEL_TOKEN"
-          vercel build --prod --token="$VERCEL_TOKEN"
-          vercel deploy --prebuilt --prod --token="$VERCEL_TOKEN"
+        run: vercel deploy --prebuilt --prod --token="$VERCEL_TOKEN"
         env:
           VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
-          NEXT_PUBLIC_APP_VERSION: ${{ steps.version.outputs.value }}
