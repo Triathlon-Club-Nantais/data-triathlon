@@ -215,3 +215,28 @@ def test_a_validated_result_keeps_a_licensee_public(db):
     _licensee(db, athlete)
 
     assert _public(db, athlete)
+
+
+def test_a_reimport_still_reaches_the_homonym_that_holds_the_club(db, admin, patch_scraper):
+    """La fiche vidée d'un licencié ne capte pas les résultats de son homonyme."""
+    def publish(number, club):
+        url = f"{URL}{number}"
+        patch_scraper([_result("7", "DUPONT", "Jean", club=club, source_url=url,
+                               event_name=f"Tri {number}", event_date=date(2026, 9, 20))])
+        import_service.import_event(db, url, _settings())
+
+    db.commit()
+    publish(1, "Triathlon Club Nantais")
+    licensee = db.query(Athlete).one()
+    _licensee(db, licensee)
+    db.commit()
+    publish(2, "Vendôme Triathlon")
+    homonym = db.query(Athlete).filter(Athlete.id != licensee.id).one()
+    first = db.query(Participation).filter_by(athlete_id=licensee.id).one()
+    admin_actions.delete_course(db, course_id=first.course_id, user_id=admin.id)
+    db.commit()
+
+    publish(3, "Vendôme Triathlon")
+
+    assert [p.athlete_id for p in db.query(Participation)] == [homonym.id, homonym.id]
+    assert db.query(Athlete).count() == 2
