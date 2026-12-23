@@ -71,3 +71,21 @@ def test_reading_rows_does_not_fetch_raw_data(client, db_session, patch_scraper)
     # Un `count(*)` cite la colonne dans sa sous-requête sans la transférer.
     reads = [s for s in seen if not s.startswith("SELECT count(*)")]
     assert not [s for s in reads if re.search(r"participations\w*\.raw_data", s)]
+
+
+def test_split_medians_read_useful_columns_once(client, db_session, patch_scraper):
+    splits = {"swim_time": "00:20:00", "t1_time": "00:01:00", "bike_time": "01:00:00", "t2_time": "00:01:00",
+              "run_time": "00:37:00"}
+    patch_scraper(_scraped(3, club="TCN", status="finisher", **splits))
+    import_service.import_event(db_session, URL, get_settings())
+    url = "/api/v1/club/split-medians?event_type=triathlon-m"
+
+    with _statements(db_session) as seen:
+        first = client.get(url).json()
+    assert first["sample"] == 3
+    assert not [s for s in seen if re.search(r"participations\w*\.(raw_data|category|team_name|bib_number)\b", s)]
+    assert not [s for s in seen if "participation_teammates" in s]
+
+    with _statements(db_session) as seen:
+        assert client.get(url).json() == first
+    assert not [s for s in seen if "FROM participations" in s]

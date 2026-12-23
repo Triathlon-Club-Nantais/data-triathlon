@@ -12,6 +12,7 @@ from datetime import date
 
 from sqlalchemy.orm import Session
 
+from app.core.cached_value import CachedValue
 from app.core.gender import is_gender_podium
 from app.core.season import current_season
 from app.core.splits_reliability import is_stats_eligible
@@ -225,8 +226,28 @@ def get_club_best_times(
     ]
 
 
+#: Un appel par format couru par le membre (#1886). La valeur gardée est un
+#: dictionnaire par filtre, que tout commit du process abandonne avec elle.
+split_medians_cache: CachedValue[dict] = CachedValue(ttl_seconds=300)
+#: `event_type` et `seasons` viennent de l'URL : sans plafond, la mémoire suivrait.
+_MAX_CACHED_FILTERS = 128
+
+
 def get_club_split_medians(
     db: Session, *, event_type: str, federal_only: bool = False, seasons: list[int] | None = None
+) -> ClubSplitMedians:
+    """Médianes club d'un format, gardées en mémoire par filtre."""
+    cached = split_medians_cache.get(dict)
+    key = (event_type, federal_only, frozenset(seasons or ()))
+    if (medians := cached.get(key)) is None:
+        medians = _club_split_medians(db, event_type=event_type, federal_only=federal_only, seasons=seasons)
+        if len(cached) < _MAX_CACHED_FILTERS:
+            cached[key] = medians
+    return medians
+
+
+def _club_split_medians(
+    db: Session, *, event_type: str, federal_only: bool, seasons: list[int] | None
 ) -> ClubSplitMedians:
     """Médiane club des temps de natation, vélo et course d'un format (#1699).
 
@@ -239,7 +260,7 @@ def get_club_split_medians(
         for row in participation_repository.club_split_rows(
             db, event_type=event_type, federal_only=federal_only, seasons=seasons
         )
-        if is_stats_eligible(row.course)
+        if is_stats_eligible(row.Course)
     ]
     gaps = {
         row.id: split_gap.gap(row.total_time, row.splits, event_type=event_type, is_relay=False) for row in rows
