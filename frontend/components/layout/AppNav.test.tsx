@@ -575,6 +575,15 @@ describe("AppNav — actions primaires", () => {
     expect(screen.getAllByRole("button", { name: "Rechercher un athlète" }).length).toBeGreaterThan(0);
   });
 
+  it.each([true, false])("exposes the search shortcut on the rail button, expanded: %s (#1881)", (initialExpanded) => {
+    afficher(null, { initialExpanded });
+    const rail = screen.getByRole("navigation", { name: "Navigation principale" });
+    expect(within(rail).getByRole("button", { name: "Rechercher un athlète" })).toHaveAttribute(
+      "aria-keyshortcuts",
+      "Control+K",
+    );
+  });
+
   it("offers no athlete search on /acces, where the search can only fail (#953)", async () => {
     chemin.courant = "/acces";
     afficher(null);

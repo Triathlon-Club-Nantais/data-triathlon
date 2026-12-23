@@ -644,6 +644,7 @@ function NavContent({
                   type="button"
                   onClick={onOpenPicker}
                   aria-label="Rechercher un athlète"
+                  aria-keyshortcuts={kbd === "⌘K" ? "Meta+K" : "Control+K"}
                   style={{
                     display: "flex",
                     alignItems: "center",
