@@ -87,20 +87,20 @@ async function lancerPuisQuitter() {
 }
 
 const TRIATHLON = { id: 7, name: "Triathlon de Nantes", event_type: "triathlon-m", event_date: "2026-05-16" };
-const FIN = {
+const FIN: Extract<ImportProgressEvent, { phase: "done" }> = {
   phase: "done",
   total: 120,
   imported: 118,
   updated: 2,
   skipped: 0,
   courses: [TRIATHLON],
-} as unknown as ImportProgressEvent;
-const PARTIEL = {
+};
+const PARTIEL: ImportProgressEvent = {
   ...FIN,
   heats_enumerated: 12,
   heats_failed: 3,
   failures: ["a", "b", "c"].map((heat_slug) => ({ heat_slug, reason: "x" })),
-} as unknown as ImportProgressEvent;
+};
 
 /** Dernier appel d'un toast : [titre, options]. */
 const dernier = (fn: ReturnType<typeof vi.fn>) => fn.mock.calls[fn.mock.calls.length - 1];
@@ -351,7 +351,7 @@ describe("ImportStreamProvider — import ignoré (#2018)", () => {
   it("toast et écran disent le message du serveur, jamais « déjà enregistrés »", async () => {
     const { terminer, naviguer } = await lancerPuisQuitter();
     await act(async () =>
-      terminer({ ...FIN, imported: 0, updated: 0, skipped: 120, courses: [], passive_sources: [NOTICE] } as unknown as ImportProgressEvent),
+      terminer({ ...FIN, imported: 0, updated: 0, skipped: 120, courses: [], passive_sources: [NOTICE] }),
     );
 
     await waitFor(() => expect(toast.warning).toHaveBeenCalledTimes(1));
@@ -369,12 +369,30 @@ describe("ImportStreamProvider — import ignoré (#2018)", () => {
 
   it("ajoute le message au bilan quand des résultats sont importés", async () => {
     const { terminer } = await lancerPuisQuitter();
-    await act(async () => terminer({ ...FIN, passive_sources: [NOTICE] } as unknown as ImportProgressEvent));
+    await act(async () => terminer({ ...FIN, passive_sources: [NOTICE] }));
 
     await waitFor(() => expect(toast.success).toHaveBeenCalledTimes(1));
     const [, options] = dernier(toast.success);
     expect(options.description).toContain("118 résultats ajoutés");
     expect(options.description).toContain(NOTICE.message);
+  });
+});
+
+describe("ImportStreamProvider — plusieurs explications", () => {
+  const passive_sources = [NOTICE, { ...NOTICE, message: "Autre explication." }];
+
+  it.each([
+    ["ignoré", { imported: 0, updated: 0, skipped: 120 }, "warning"],
+    ["abouti", {}, "success"],
+  ] as const)("toast d'un import %s : un compte, et « Voir le bilan »", async (_cas, chiffres, ton) => {
+    const { terminer } = await lancerPuisQuitter();
+    await act(async () => terminer({ ...FIN, ...chiffres, passive_sources }));
+
+    await waitFor(() => expect(toast[ton]).toHaveBeenCalledTimes(1));
+    const [, options] = dernier(toast[ton]);
+    expect(options.description).toContain("2 explications à lire dans le bilan.");
+    expect(options.description).not.toContain(NOTICE.message);
+    expect(options.action.label).toBe("Voir le bilan");
   });
 });
 

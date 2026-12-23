@@ -1057,3 +1057,30 @@ describe("TcnScrapeForm — accès à la saisie manuelle", () => {
     expect(screen.queryByText(/Pas de page de résultats/)).not.toBeInTheDocument();
   });
 });
+
+describe("TcnScrapeForm — import ignoré ou en doublon", () => {
+  const courses = [1, 2, 3].map((id) => ({ id, name: `Triathlon ${id}`, event_type: "triathlon-m" }));
+
+  it.each([
+    ["ignoré", [{ url: "x", course_name: "Triathlon", message: "Source secondaire." }]],
+    ["en doublon", []],
+  ])("un import %s ne dit pas ses épreuves « importées »", (_cas, passiveSources) => {
+    importMock.set({ phase: "done", skipped: 5, courses, passiveSources });
+    renderForm();
+
+    expect(screen.getByText("3 épreuves")).toBeInTheDocument();
+    expect(screen.queryByText(/épreuves importées/)).not.toBeInTheDocument();
+  });
+
+  it("plafonne les explications comme les séries perdues", () => {
+    const passiveSources = Array.from({ length: 7 }, (_, i) => ({
+      url: "x", course_name: `Triathlon ${i}`, message: `Explication ${i}.`,
+    }));
+    importMock.set({ phase: "done", skipped: 5, passiveSources });
+    renderForm();
+
+    expect(screen.getByText("Explication 4.")).toBeInTheDocument();
+    expect(screen.queryByText("Explication 5.")).not.toBeInTheDocument();
+    expect(screen.getByText("… et 2 autres explications.")).toBeInTheDocument();
+  });
+});

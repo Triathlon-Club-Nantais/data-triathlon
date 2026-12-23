@@ -447,6 +447,13 @@ export interface HeatFailure {
   reason: string;
 }
 
+/** URL que le serveur n'a pas enregistrée comme demandé, avec sa raison rédigée (#2018). */
+export interface PassiveSource {
+  url: string;
+  course_name: string;
+  message: string;
+}
+
 // Événements du flux SSE d'import.
 // Fan-out Klikego (#156) : la phase `scraping` peut porter une progression par
 // heat (`heat_index`/`heats_total`/`heat_slug`/`heat_label`). Ces clés sont
@@ -482,6 +489,7 @@ export type ImportProgressEvent =
       heats_cached?: number;
       heats_failed?: number;
       failures?: HeatFailure[];
+      passive_sources?: PassiveSource[];
     }
   | { phase: "error"; message: string };
 

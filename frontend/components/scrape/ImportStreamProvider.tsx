@@ -146,15 +146,20 @@ function annoncer(
       : seule
         ? { label: "Voir les résultats", onClick: () => aller(`/courses/${seule.id}`) }
         : undefined;
+  const avis = avisSources(state);
+  // Une source secondaire de dix épreuves en rend dix : au-delà d'un, le détail reste à l'écran.
+  const explications = avis.length > 1 ? [`${avis.length} explications à lire dans le bilan.`] : avis;
+  const voirBilan = { label: "Voir le bilan", onClick: () => aller("/ajouter") };
+
   if (estIgnore(state)) {
     toast.warning("Aucun résultat enregistré", {
       ...persistant,
-      description: avisSources(state).join(" "),
-      action: { label: "Voir le bilan", onClick: () => aller("/ajouter") },
+      description: explications.join(" "),
+      action: voirBilan,
     });
     return;
   }
-  const bilan = [bilanResultats(state.imported, state.updated, state.skipped), ...avisSources(state)].join(" ");
+  const bilan = [bilanResultats(state.imported, state.updated, state.skipped), ...explications].join(" ");
 
   if (estPartiel(state)) {
     const perdues = state.failures.length;
@@ -162,11 +167,11 @@ function annoncer(
     toast.warning(nom ? `Import partiel : ${nom}` : "Import partiel", {
       ...persistant,
       description: `${motCompte(perdues, "série")} sur ${series} ${plural(perdues, "manque", "manquent")}. ${bilan}`,
-      action: { label: "Voir le bilan", onClick: () => aller("/ajouter") },
+      action: voirBilan,
     });
     return;
   }
-  const passager = { id: TOAST_ID, duration: DUREE_SUCCES, onDismiss: fermer, onAutoClose: fermer, action: voir };
+  const passager = { id: TOAST_ID, duration: DUREE_SUCCES, onDismiss: fermer, onAutoClose: fermer, action: avis.length > 1 ? voirBilan : voir };
   if (estDoublon(state)) {
     toast.message("Résultats déjà enregistrés", {
       ...passager,

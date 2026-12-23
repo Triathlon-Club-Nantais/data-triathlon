@@ -253,7 +253,7 @@ describe("useImportStream — sources passives (#2018)", () => {
   it("retient les messages `passive_sources` de la fin d'import", async () => {
     const notice = { url: "http://x", course_name: "Triathlon", message: "Épreuve absorbée." };
     importEventStream.mockReturnValue(
-      flux([{ phase: "done", total: 1, imported: 0, updated: 0, skipped: 1, passive_sources: [notice] } as unknown as ImportProgressEvent]),
+      flux([{ phase: "done", total: 1, imported: 0, updated: 0, skipped: 1, courses: [], passive_sources: [notice] }]),
     );
     const { result } = renderHook(() => useImportStream());
 

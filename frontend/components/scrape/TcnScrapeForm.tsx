@@ -495,7 +495,7 @@ export function TcnScrapeForm() {
           <div style={{ marginTop: 14 }}>
             <Alert status="warning" title="Aucun résultat enregistré">
               <AvisSources avis={avis} />
-              <CourseNavigator courses={courses} />
+              <CourseNavigator courses={courses} importees={false} />
             </Alert>
           </div>
         )}
@@ -503,7 +503,7 @@ export function TcnScrapeForm() {
           <div style={{ marginTop: 14 }}>
             <Alert status="success" title="Résultats déjà enregistrés">
               Ces résultats ont déjà été ajoutés. Les statistiques sont à jour ({skipped} participants en base).
-              <CourseNavigator courses={courses} />
+              <CourseNavigator courses={courses} importees={false} />
             </Alert>
           </div>
         )}
@@ -628,9 +628,19 @@ function ActionChamp({
 const MAX_ECHECS_LISTES = 5;
 
 function AvisSources({ avis }: { avis: string[] }) {
-  return avis.map((message) => (
-    <div key={message} style={{ marginTop: 4 }}>{message}</div>
-  ));
+  const reste = avis.length - MAX_ECHECS_LISTES;
+  return (
+    <>
+      {avis.slice(0, MAX_ECHECS_LISTES).map((message) => (
+        <div key={message} style={{ marginTop: 4 }}>{message}</div>
+      ))}
+      {reste > 0 && (
+        <div style={{ marginTop: 4 }}>
+          … et {reste} {plural(reste, "autre")} {plural(reste, "explication")}.
+        </div>
+      )}
+    </>
+  );
 }
 
 /** Ce qu'une série perdue dit à qui la lit.
@@ -723,7 +733,7 @@ function PrimaryLink({ href, children }: { href: string; children: React.ReactNo
  *    pour choisir la course + un bouton `Voir les résultats` — plus lisible
  *    qu'une grille de N boutons quand N dépasse 3-4.
  */
-function CourseNavigator({ courses }: { courses: ImportedCourse[] }) {
+function CourseNavigator({ courses, importees = true }: { courses: ImportedCourse[]; importees?: boolean }) {
   // Sélection brute : ce que l'utilisateur a cliqué (vide au premier rendu).
   // La valeur d'affichage est **dérivée** ci-dessous — pas d'`useEffect`
   // pour la synchroniser à `courses`, car un setState dans effect cascade
@@ -754,7 +764,7 @@ function CourseNavigator({ courses }: { courses: ImportedCourse[] }) {
   return (
     <div style={{ marginTop: 12 }}>
       <Eyebrow style={{ fontSize: 12, marginBottom: 8 }}>
-        {motCompte(courses.length, "épreuve")} {plural(courses.length, "importée")}
+        {motCompte(courses.length, "épreuve")}{importees && ` ${plural(courses.length, "importée")}`}
       </Eyebrow>
       <div
         style={{

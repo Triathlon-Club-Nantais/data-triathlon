@@ -2,14 +2,7 @@
 import { createContext, useCallback, useContext, useRef, useState } from "react";
 import { ApiError } from "@/lib/api/client";
 import { importEventStream } from "@/lib/api/sse";
-import type { HeatFailure, ImportProgressEvent, ImportedCourse } from "@/lib/types";
-
-/** URL que le serveur n'a pas enregistrée comme demandé, avec sa raison rédigée (#2018). */
-export interface PassiveSource {
-  url: string;
-  course_name: string;
-  message: string;
-}
+import type { HeatFailure, ImportProgressEvent, ImportedCourse, PassiveSource } from "@/lib/types";
 
 export interface ImportState {
   running: boolean;
@@ -165,7 +158,7 @@ export function useImportStreamController() {
             heatsCached: ev.heats_cached ?? 0,
             heatsFailed: ev.heats_failed ?? 0,
             failures: ev.failures ?? [],
-            passiveSources: (ev as { passive_sources?: PassiveSource[] }).passive_sources ?? [],
+            passiveSources: ev.passive_sources ?? [],
           }));
         } else if (ev.phase === "error") {
           setState((s) => ({ ...s, running: false, phase: "error", error: ev.message, endedAt: Date.now() }));
