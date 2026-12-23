@@ -3,7 +3,7 @@ import { ArrowRight } from "lucide-react";
 import Link from "next/link";
 import type { CSSProperties, ReactNode } from "react";
 import { Card } from "@/components/tcn";
-import { nomComplet, useSelectedAthlete } from "@/components/layout/AthletePicker";
+import { nomComplet } from "@/components/layout/AthletePicker";
 import { NAV, ROLE, estVisible } from "@/components/layout/nav.config";
 import { useHydratedSession } from "@/lib/queries/auth";
 import { useEpreuvesSaison } from "@/lib/queries/ma-saison";
@@ -39,10 +39,15 @@ function Tuile({ index, href, titre, ligne, badge }: { index: number; href: stri
  */
 export function TuilesEspaces({ podiumsSaison, query, seasons }: { podiumsSaison: number; query: string; seasons: number[] }) {
   const { data: session } = useHydratedSession();
-  const athlete = useSelectedAthlete();
+  // La fiche rattachée, pas l'athlète retenu dans le navigateur : c'est elle qui ouvre Mon espace.
+  const athlete = session?.athlete;
   const epreuves = useEpreuvesSaison(athlete?.id, seasons);
   const { counts } = useNavBadges(Boolean(session?.can_administer));
   const periode = seasonPeriodLabel(seasons);
+  let ligneMonEspace = "Vos chiffres et vos résultats";
+  if (athlete) ligneMonEspace = nomComplet(athlete) + (epreuves === undefined ? "" : ` · ${motCompte(epreuves, "épreuve")} ${periode}`);
+  else if (session === null) ligneMonEspace = "Connectez-vous pour voir vos résultats";
+  else if (session) ligneMonEspace = "Réservé aux comptes rattachés à une fiche d'athlète";
   const pouvoirs = new Set(session?.permissions ?? []);
   const aTraiter = session?.can_administer
     ? totalATraiter(
@@ -61,7 +66,7 @@ export function TuilesEspaces({ podiumsSaison, query, seasons }: { podiumsSaison
         ligne="Toutes les épreuves du club"
       />
       <Tuile index={1} href={`/club${query ? `${query}&` : "?"}${RANK_PARAM}=all`} titre="Club" ligne={`${motCompte(podiumsSaison, "podium")} ${periode}`} />
-      <Tuile index={2} href={`/mon-espace${query}`} titre="Mon espace" ligne={athlete ? (epreuves === undefined ? nomComplet(athlete) : `${nomComplet(athlete)} · ${motCompte(epreuves, "épreuve")} ${periode}`) : "Choisissez votre nom"} />
+      <Tuile index={2} href={`/mon-espace${query}`} titre="Mon espace" ligne={ligneMonEspace} />
       {session?.can_supervise && <Tuile index={3} href="/encadrement" titre="Encadrement" ligne="Jeunes, appel, bénévolat" />}
       {session?.can_administer && (
         <Tuile
