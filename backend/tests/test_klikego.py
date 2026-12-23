@@ -768,14 +768,14 @@ def _encode_block(lines: list[str]) -> str:
 
 def test_decode_data_block_returns_split_rows():
     html = _encode_block([
-        "358|true|1|1|DE POORTER Axel|S3|M|LE MANS TRIATHLON||00:38:05||",
-        "282|false|DNF|DNF|DELAUNAY Juliette|S2|F|||||",
+        "358|true|1|1|DE FICTIF Axel|S3|M|1|LE MANS TRIATHLON||00:38:05|||",
+        "282|false|DNF|DNF|IMAGINE Juliette|S2|F|||||||",
     ])
     rows = decode_data_block(html)
     assert len(rows) == 2
     assert rows[0][0] == "358"
-    assert rows[0][4] == "DE POORTER Axel"
-    assert rows[0][9] == "00:38:05"
+    assert rows[0][4] == "DE FICTIF Axel"
+    assert rows[0][10] == "00:38:05"
     assert rows[1][2] == "DNF"
 
 
@@ -798,27 +798,68 @@ def test_decode_data_block_raises_on_a_missing_or_unreadable_block(html):
         decode_data_block(html)
 
 
+# ── Format de ligne à 14 champs (#2024) ──────────────────────────────────────
+
+
+def test_parse_data_row_reads_the_fourteen_field_layout():
+    """#2024 — `classementSexe` inséré en idx 7 : club, inter et temps décalés."""
+    fields = "12|true|40|3|INVENTE Camille|V1|F|9|CLUB TEST||01:05:00|01:02:00||".split("|")
+    r = parse_data_row(fields, event_id="1354050643080-23", heat="triathlon-m")
+    assert r["rank_gender"] == 9
+    assert r["club"] == "CLUB TEST"
+    assert r["total_time"] == "01:02:00"
+    assert r["raw_times"] == {"officiel": "01:05:00", "reel": "01:02:00"}
+
+
+@pytest.mark.parametrize("count", [12, 13, 15])
+def test_decode_data_block_raises_on_an_unknown_field_count(count):
+    """#2024 — des colonnes décalées s'importaient en silence."""
+    from app.core.exceptions import ScraperError
+
+    good = "1|true|1|1|INVENTE Camille|S1|M|1|CLUB||01:00:00|||"
+    bad = "|".join(["2", "true", "2", "2"] + [""] * (count - 4))
+    with pytest.raises(ScraperError, match=f"{count} champs au lieu de 14"):
+        decode_data_block(_encode_block([good, bad]))
+
+
+def test_fanout_reports_a_heat_with_an_unknown_row_format_as_failed(monkeypatch):
+    """#2024 — la manche échoue (import partiel), elle ne ressort pas vide."""
+    monkeypatch.setattr(klikego, "_fetch_event_page", lambda *a: "")
+    monkeypatch.setattr(klikego, "_parse_event_date", lambda html: None)
+    monkeypatch.setattr(klikego, "_enumerate_heats", lambda html: [("triathlon-m", "Triathlon M")])
+    monkeypatch.setattr(klikego, "_fetch_heat_dates", lambda *a: {})
+    old_row = _encode_block(["1|true|1|1|INVENTE Camille|S1|M|CLUB||01:00:00||"])
+    monkeypatch.setattr(plat, "get_page", lambda client, url: _StatusResp(old_row))
+
+    results, trace = klikego.scrape_event_fanout("1354050643080-23", "Épreuve", "epreuve")
+
+    assert results == []
+    assert [f["heat_slug"] for f in trace.failures] == ["triathlon-m"]
+    assert "Format de résultats" in trace.failures[0]["reason"]
+
+
 # ── parse_data_row — transformation d'une ligne du data block en dict ────────
 
 
 def test_parse_data_row_finisher():
-    fields = "358|true|1|1|DE POORTER Axel|S3|M|LE MANS TRIATHLON||00:38:05||".split("|")
+    fields = "358|true|1|1|DE FICTIF Axel|S3|M|1|LE MANS TRIATHLON||00:38:05|||".split("|")
     r = parse_data_row(fields, event_id="1354050643080-23", heat="triathlon-m")
     assert r["bib_number"] == "358"
-    assert r["athlete_name"] == "DE POORTER"
+    assert r["athlete_name"] == "DE FICTIF"
     assert r["athlete_firstname"] == "Axel"
     assert r["category"] == "S3"
     assert r["gender"] == "M"
     assert r["club"] == "LE MANS TRIATHLON"
     assert r["rank_overall"] == 1
     assert r["rank_category"] == 1
+    assert r["rank_gender"] == 1
     assert r["total_time"] == "00:38:05"
     assert r["status"] == ""
 
 
 def test_parse_data_row_finisher_falls_back_to_reel_when_officiel_empty():
     """#757 — sur certaines épreuves (Dinard 2024, Audencia 2024), `officiel`
-    (idx 9) est publié vide et seul `reel` (idx 10, temps net) porte le temps
+    (idx 10) est publié vide et seul `reel` (idx 11, temps net) porte le temps
     d'arrivée. Sans repli, `total_time` reste vide alors que `classement` (idx 2)
     est un rang valide : `services/mapping.derive_status` retombe alors sur son
     heuristique (`STATUS_FINISHER if total_time else STATUS_DNF`) et reclasse en
@@ -826,7 +867,7 @@ def test_parse_data_row_finisher_falls_back_to_reel_when_officiel_empty():
     (« Triathlon SwimRun Dinard Côte d'Emeraude - Triathlon Distance Olympique »,
     dossard 1, classement 1, `officiel=""`, `reel="01:58:37"`).
     """
-    fields = "1|true|1|1|MALLARD Mathieu|S1|M|CLUB|||01:58:37|".split("|")
+    fields = "1|true|1|1|BIDON Marc|S1|M|1|CLUB|||01:58:37||".split("|")
     r = parse_data_row(fields, event_id="1354050643080-23", heat="triathlon-m")
     assert r["status"] == ""
     assert r["rank_overall"] == 1
@@ -837,26 +878,26 @@ def test_parse_data_row_keeps_the_real_time_the_ranking_follows():
     """#1211 — Frenchman L 2025 : départ par vagues, l'officiel compte depuis
     le premier départ et s'écarte du réel jusqu'à 40 min. Le classement publié
     suit le réel (0 inversion sur 2 127 lignes, 1 030 contre l'officiel)."""
-    fields = "2015|true|1536|120|TAFFU Quentin|V1|M|CLUB||06:14:54|05:44:56|".split("|")
+    fields = "2015|true|1536|120|PRETEXTE Quentin|V1|M|120|CLUB||06:14:54|05:44:56||".split("|")
     r = parse_data_row(fields, event_id="1354050643080-22", heat="sichel-sport---triathlon-l")
     assert r["total_time"] == "05:44:56"
     assert r["raw_times"] == {"officiel": "06:14:54", "reel": "05:44:56"}
 
 
 def test_parse_data_row_dnf_neutralises_rank_and_time():
-    fields = "282|false|DNF|DNF|DELAUNAY Juliette|S2|F|||||".split("|")
+    fields = "282|false|DNF|DNF|IMAGINE Juliette|S2|F|||||||".split("|")
     r = parse_data_row(fields, event_id="1354050643080-23", heat="triathlon-m")
     assert r["status"] == "DNF"
     assert r["rank_overall"] is None
     assert r["rank_category"] is None
     assert r["total_time"] == ""
-    assert r["athlete_name"] == "DELAUNAY"
+    assert r["athlete_name"] == "IMAGINE"
     assert r["athlete_firstname"] == "Juliette"
 
 
 def test_parse_data_row_dns_and_dsq():
     # DNS
-    dns_fields = "476|false|DNS|DNS|AVENARD Benedicte|S2|F|||||".split("|")
+    dns_fields = "476|false|DNS|DNS|FACTICE Bea|S2|F|||||||".split("|")
     dns_result = parse_data_row(dns_fields, event_id="1354050643080-23", heat="triathlon-m")
     assert dns_result["status"] == "DNS"
     assert dns_result["rank_overall"] is None
@@ -864,7 +905,7 @@ def test_parse_data_row_dns_and_dsq():
     assert dns_result["total_time"] == ""
 
     # DSQ
-    dsq_fields = "375|false|DSQ|DSQ|MOTTAY Aude|V3|F|||||".split("|")
+    dsq_fields = "375|false|DSQ|DSQ|INVENTE Aude|V3|F|||||||".split("|")
     dsq_result = parse_data_row(dsq_fields, event_id="1354050643080-23", heat="triathlon-m")
     assert dsq_result["status"] == "DSQ"
     assert dsq_result["rank_overall"] is None
@@ -873,8 +914,8 @@ def test_parse_data_row_dns_and_dsq():
 
 
 def test_parse_data_row_dnf_keeps_time_when_present():
-    # DNF ayant couru avant d'abandonner : officiel (idx 9) rempli
-    fields = "12|false|DNF|DNF|MARTIN Paul|S2|M|CLUB|00:41:10|01:05:00||".split("|")
+    # DNF ayant couru avant d'abandonner : officiel (idx 10) rempli
+    fields = "12|false|DNF|DNF|MARTIN Paul|S2|M||CLUB|00:41:10|01:05:00|||".split("|")
     r = parse_data_row(fields, event_id="1354050643080-23", heat="triathlon-m")
     assert r["status"] == "DNF"
     assert r["total_time"] == "01:05:00"   # temps conservé
@@ -883,7 +924,7 @@ def test_parse_data_row_dnf_keeps_time_when_present():
 
 
 def test_parse_data_row_dsq_keeps_time_when_present():
-    fields = "34|false|DSQ|DSQ|DURAND Lea|S3|F|CLUB||01:12:30||".split("|")
+    fields = "34|false|DSQ|DSQ|DURAND Lea|S3|F||CLUB||01:12:30|||".split("|")
     r = parse_data_row(fields, event_id="1354050643080-23", heat="triathlon-m")
     assert r["status"] == "DSQ"
     assert r["total_time"] == "01:12:30"
@@ -891,7 +932,7 @@ def test_parse_data_row_dsq_keeps_time_when_present():
 
 
 def test_parse_data_row_dns_has_no_time():
-    fields = "114|false|DNS|DNS|CHAUVET Romain|S4|M|TRIATHLON CLUB NANTAIS||00:00:00||".split("|")
+    fields = "114|false|DNS|DNS|SUPPOSE Remi|S4|M||TRIATHLON CLUB NANTAIS||00:00:00|||".split("|")
     r = parse_data_row(fields, event_id="1354050643080-23", heat="triathlon-m")
     assert r["status"] == "DNS"
     assert r["total_time"] == ""           # un non-partant n'a pas de temps
@@ -902,14 +943,14 @@ def test_parse_data_row_dns_has_no_time():
 
 
 def test_parse_data_row_masked_name_gets_synthetic_identity_per_event_heat_and_bib():
-    fields = "232|true|5|5|XXX XXX|S2|F|PORNICHET (44380)|00:38:05||".split("|")
+    fields = "232|true|5|5|XXX XXX|S2|F|5|PORNICHET (44380)||00:38:05|||".split("|")
     r = parse_data_row(fields, event_id="1354050643080-23", heat="triathlon-m")
     assert r["athlete_name"] == "Anonyme 1354050643080-23-triathlon-m-232"
     assert r["athlete_firstname"] == ""
 
 
 def test_parse_data_row_masked_name_differs_by_event_for_same_bib():
-    fields = "232|true|5|5|XXX XXX|S2|F|PORNICHET (44380)|00:38:05||".split("|")
+    fields = "232|true|5|5|XXX XXX|S2|F|5|PORNICHET (44380)||00:38:05|||".split("|")
     a = parse_data_row(fields, event_id="1354050643080-23", heat="triathlon-m")
     b = parse_data_row(fields, event_id="1571197277233-6", heat="triathlon-m")
     assert a["athlete_name"] != b["athlete_name"]
@@ -919,29 +960,29 @@ def test_parse_data_row_masked_name_differs_by_heat_for_same_event_and_bib():
     # Un dossard peut être réutilisé d'un heat à l'autre du même événement
     # (poussins/pupilles, cf. `course_name` #308) : deux masqués distincts,
     # même dossard, ne doivent pas fusionner.
-    fields = "232|true|5|5|XXX XXX|S2|F|PORNICHET (44380)|00:38:05||".split("|")
+    fields = "232|true|5|5|XXX XXX|S2|F|5|PORNICHET (44380)||00:38:05|||".split("|")
     a = parse_data_row(fields, event_id="1354050643080-23", heat="poussins")
     b = parse_data_row(fields, event_id="1354050643080-23", heat="pupilles")
     assert a["athlete_name"] != b["athlete_name"]
 
 
 def test_parse_data_row_masked_name_question_marks_also_detected():
-    fields = "45|true|3|3|???|S1|M|||00:41:10||".split("|")
+    fields = "45|true|3|3|???|S1|M|3|||00:41:10|||".split("|")
     r = parse_data_row(fields, event_id="1354050643080-23", heat="triathlon-m")
     assert r["athlete_name"] == "Anonyme 1354050643080-23-triathlon-m-45"
 
 
 def test_parse_data_row_masked_name_without_bib_falls_through_unchanged():
-    fields = "|true|5|5|XXX XXX|S2|F|PORNICHET (44380)|00:38:05||".split("|")
+    fields = "|true|5|5|XXX XXX|S2|F|5|PORNICHET (44380)||00:38:05|||".split("|")
     r = parse_data_row(fields, event_id="1354050643080-23", heat="triathlon-m")
     assert r["athlete_name"] == "XXX XXX"
     assert r["athlete_firstname"] == ""
 
 
 def test_parse_data_row_real_name_is_not_treated_as_masked():
-    fields = "358|true|1|1|DE POORTER Axel|S3|M|LE MANS TRIATHLON||00:38:05||".split("|")
+    fields = "358|true|1|1|DE FICTIF Axel|S3|M|1|LE MANS TRIATHLON||00:38:05|||".split("|")
     r = parse_data_row(fields, event_id="1354050643080-23", heat="triathlon-m")
-    assert r["athlete_name"] == "DE POORTER"
+    assert r["athlete_name"] == "DE FICTIF"
     assert r["athlete_firstname"] == "Axel"
 
 
@@ -972,8 +1013,8 @@ def test_fetch_heat_rows_paginates_and_stops(monkeypatch):
 
     # Construit une page courte (2 lignes) encodée comme le fournisseur
     short_lines = "\n".join([
-        "999|true|51|1|TEST Alpha|S1|M|CLUB X||01:00:00||",
-        "998|true|52|2|TEST Beta|S1|M|CLUB Y||01:01:00||",
+        "999|true|51|1|TEST Alpha|S1|M|1|CLUB X||01:00:00|||",
+        "998|true|52|2|TEST Beta|S1|M|2|CLUB Y||01:01:00|||",
     ]).encode()
     short_b64 = base64.b64encode(bytes(b ^ ord("K") for b in short_lines)).decode()
     page1 = f'<script id="data">{short_b64}</script>'
@@ -1315,12 +1356,12 @@ def test_fetch_inter_splits_collects_per_slot(monkeypatch):
     """Collecte les temps de checkpoints pour tous les participants d'un heat.
 
     Pour chaque option `inter` mappable sur un slot, pagine le data block et lit
-    le champ `inter` (idx 8). Retourne `{bib: {slot: "HH:MM:SS"}}`.
+    le champ `inter` (idx 9). Retourne `{bib: {slot: "HH:MM:SS"}}`.
     Les checkpoints dont le label ne mappe sur aucun slot sont ignorés.
     """
-    # inter=Vélo : le temps du checkpoint est dans le champ idx 8
-    velo = _block(["358|true|1|1|DE POORTER Axel|S3|M|CLUB|00:19:28|||"])
-    nat = _block(["358|true|1|1|DE POORTER Axel|S3|M|CLUB|00:06:24|||"])
+    # inter=Vélo : le temps du checkpoint est dans le champ idx 9
+    velo = _block(["358|true|1|1|DE FICTIF Axel|S3|M|1|CLUB|00:19:28||||"])
+    nat = _block(["358|true|1|1|DE FICTIF Axel|S3|M|1|CLUB|00:06:24||||"])
 
     class FakeResp:
         status_code = 200
@@ -1364,7 +1405,7 @@ def test_fetch_inter_splits_fetches_checkpoints_concurrently_via_client_factory(
 
         def get(self, url):
             barrier.wait()  # ne se libère que si les 3 clients fetchent en parallèle
-            payload = f"1|true|1|1|NOM Prenom|S1|M|CLUB|00:0{self.tag}:00|||"
+            payload = f"1|true|1|1|NOM Prenom|S1|M|1|CLUB|00:0{self.tag}:00||||"
             return httpx.Response(200, text=_block([payload]))
 
         def __enter__(self):
@@ -1400,7 +1441,7 @@ def test_fetch_inter_splits_closes_factory_client_on_single_checkpoint():
             self.closed = False
 
         def get(self, url):
-            return httpx.Response(200, text=_block(["1|true|1|1|NOM Prenom|S1|M|CLUB|00:05:00|||"]))
+            return httpx.Response(200, text=_block(["1|true|1|1|NOM Prenom|S1|M|1|CLUB|00:05:00||||"]))
 
         def __enter__(self):
             return self
@@ -1448,7 +1489,7 @@ def test_fetch_inter_splits_last_declared_checkpoint_wins_on_slot_collision():
             time.sleep(self.delay)
             return httpx.Response(
                 200,
-                text=_block([f"1|true|1|1|NOM Prenom|S1|M|CLUB|{self.value}|||"]),
+                text=_block([f"1|true|1|1|NOM Prenom|S1|M|1|CLUB|{self.value}||||"]),
             )
 
         def __enter__(self):
@@ -1543,9 +1584,9 @@ def test_build_heat_results_ignores_inter_splits_for_dns():
     from app.scrapers.klikego_platform import build_heat_results
 
     # Dossard 33 classé DNS dans le data block principal (clt="DNS").
-    data_block = _block(["33|true|DNS|DNS|DUPONT Jean|S3|M|CLUB||||"])
+    data_block = _block(["33|true|DNS|DNS|DUPONT Jean|S3|M||CLUB|||||"])
     # Mais le checkpoint natation publie un temps non nul pour ce même dossard.
-    natation_inter = _block(["33|true|1|1|DUPONT Jean|S3|M|CLUB|00:58:57|||"])
+    natation_inter = _block(["33|true|1|1|DUPONT Jean|S3|M|1|CLUB|00:58:57||||"])
 
     class FakeResp:
         status_code = 200
@@ -1685,8 +1726,8 @@ def test_scrape_event_all_tcn_detail_overrides_inter_splits(monkeypatch):
     """
     page0 = (FIXTURES / "klikego_datablock_page0.html").read_text()
 
-    # Data block inter=Natation___T1 : bib 422 a 00:10:00 en idx 8 (valeur inter combinée nat+T1)
-    natation_inter_block = _block(["422|true|1|1|CASE Kay|V6|F||00:10:00|||"])
+    # Data block inter=Natation___T1 : bib 422 a 00:10:00 en idx 9 (valeur inter combinée nat+T1)
+    natation_inter_block = _block(["422|true|1|1|INVENTE Kim|V6|F|1||00:10:00||||"])
 
     heat_page_html = """
     <html><body>
@@ -1700,7 +1741,7 @@ def test_scrape_event_all_tcn_detail_overrides_inter_splits(monkeypatch):
     nantais_search_html = """
     <html><body><table><tbody>
       <tr class="result-row" data-dossard="422">
-        <td class="truncate">CASE Kay</td>
+        <td class="truncate">INVENTE Kim</td>
         <td class="font-mono">01:14:31</td>
       </tr>
     </tbody></table></body></html>
@@ -1772,7 +1813,7 @@ def test_scrape_event_all_tcn_detail_overrides_inter_splits(monkeypatch):
 def test_scrape_event_all_fetches_detail_for_non_tcn(monkeypatch):
     """#841 : la page détail (splits fins) est récupérée pour TOUS les participants.
 
-    Le bib 182 (BELATTAR Claudine) est licencié à ST NAZAIRE, un club non-TCN
+    Le bib 182 (FICTIFAB Camille) est licencié à ST NAZAIRE, un club non-TCN
     (fixture `klikego_datablock_page0.html`). #699 avait restreint la phase C
     aux seuls membres du TCN pour limiter le volume de requêtes sur un gros
     événement multi-heats — mais la phase C était déjà parallélisée deux jours
