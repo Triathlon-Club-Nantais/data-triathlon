@@ -84,9 +84,9 @@ export function AdminVolunteerActionsTable() {
     if (
       !action ||
       !(await confirmerLeDanger({
-        titre: `Refuser la déclaration de ${action.athlete_prenom} ${action.athlete_nom} ?`,
+        titre: `Refuser la déclaration de ${action.athlete_prenom} ${action.athlete_nom}\u00a0?`,
         description:
-          "Le refus est définitif : pour obtenir ce crédit, il faudra envoyer une nouvelle déclaration.",
+          "Le refus est définitif : l'athlète devra envoyer une nouvelle déclaration.",
         libelleAction: "Refuser la déclaration",
       }))
     ) {
@@ -221,11 +221,16 @@ export function AdminVolunteerActionsTable() {
         <TableBody>
           {data.map((action) => (
             <TableRow key={action.id}>
-              <TableCell>
+              <TableCell className="whitespace-normal">
                 {action.athlete_prenom} {action.athlete_nom}
               </TableCell>
-              <TableCell className="max-w-xs truncate">{action.title ?? REPLI}</TableCell>
-              <TableCell className="max-w-md truncate">{action.description ?? REPLI}</TableCell>
+              {/* Deux lignes au plus : à une seule, ces colonnes poussaient les boutons hors du tableau. */}
+              <TableCell className="whitespace-normal">
+                <div className="line-clamp-2 min-w-20 max-w-xs [overflow-wrap:anywhere]">{action.title ?? REPLI}</div>
+              </TableCell>
+              <TableCell className="whitespace-normal">
+                <div className="line-clamp-2 min-w-20 max-w-md [overflow-wrap:anywhere]">{action.description ?? REPLI}</div>
+              </TableCell>
               <TableCell>{formatDate(action.created_at)}</TableCell>
               <TableCell className="whitespace-nowrap">{seasonLabel(action.season)}</TableCell>
               <TableCell>

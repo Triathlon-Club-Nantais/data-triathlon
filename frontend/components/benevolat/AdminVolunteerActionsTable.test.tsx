@@ -180,9 +180,9 @@ describe("AdminVolunteerActionsTable", () => {
     await userEvent.click(await screen.findByRole("button", { name: /refuser/i }));
 
     const confirmation = await screen.findByRole("dialog", {
-      name: "Refuser la déclaration de Jean-Marc LEMÉE ?",
+      name: "Refuser la déclaration de Jean-Marc LEMÉE\u00a0?",
     });
-    expect(confirmation).toHaveTextContent(/définitif.*nouvelle déclaration/i);
+    expect(confirmation).toHaveTextContent("Le refus est définitif : l'athlète devra envoyer une nouvelle déclaration.");
     await userEvent.click(within(confirmation).getByRole("button", { name: "Renoncer" }));
 
     expect(rejectVolunteerAction).not.toHaveBeenCalled();
@@ -262,6 +262,9 @@ describe("AdminVolunteerActionsTable", () => {
       "href",
       "/athletes/42",
     );
+    for (const name of ["Refuser", "Accepter"]) {
+      expect(within(screen.getByRole("dialog")).getByRole("button", { name })).toHaveClass("tcn-cible-tactile");
+    }
   });
 
   it("nomme le bouton Voir sans titre quand la déclaration n'en a pas", async () => {
