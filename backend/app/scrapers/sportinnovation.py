@@ -57,6 +57,7 @@ API_BASE = "https://sportinnovation.fr/api"
 # Page size of the HTML format. Same pattern as the other paginated scrapers
 # (sporthive, runnerbreizh, klikego_platform): a module constant, not a local.
 _PAGE_SIZE = 250
+_MAX_PAGES = 20  # 5000 participants
 
 # 20 requêtes parallèles ont déjà déclenché le pare-feu de la source (403).
 _SPLIT_WORKERS = 8
@@ -369,7 +370,7 @@ def _fetch_all_pages(event_id: str, client: httpx.Client) -> tuple[str, list[lis
     race_name = ""
     col: dict[str, int] = {}
 
-    for page in range(1, 20):  # safety cap at 20 pages = 5000 participants
+    for page in range(1, _MAX_PAGES + 1):
         rn, rows, c = _fetch_html_results(event_id, client, search="", page=page)
         if not race_name:
             race_name, col = rn, c
@@ -378,6 +379,11 @@ def _fetch_all_pages(event_id: str, client: httpx.Client) -> tuple[str, list[lis
         all_rows.extend(rows)
         if len(rows) < _PAGE_SIZE:
             break  # last page
+    else:
+        raise ScraperError(
+            f"Plafond de {_MAX_PAGES} pages atteint pour la course Sportinnovation "
+            f"{event_id} : le classement serait tronqué."
+        )
 
     return race_name, all_rows, col
 
@@ -885,7 +891,12 @@ def scrape_event_fanout(
         trace = FanoutTrace(heats_enumerated=len(race_ids))
         races = []
         for rid in race_ids:
-            race_name, rows, col = _fetch_all_pages(rid, client)
+            try:
+                race_name, rows, col = _fetch_all_pages(rid, client)
+            except ScraperError as exc:
+                logger.warning("Course %s en échec : %s", rid, exc)
+                trace.failures.append({"heat_slug": rid, "reason": str(exc)})
+                continue
             event_name, event_date = _fetch_race_meta(rid, client)
             races.append((rid, race_name, rows, col, event_name, event_date))
         dates = _reconcile_race_dates([(r[4], r[5]) for r in races])

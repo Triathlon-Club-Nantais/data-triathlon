@@ -696,6 +696,14 @@ def test_fetch_all_pages_stops_on_an_empty_page(monkeypatch):
     assert len(lignes) == _si._PAGE_SIZE
 
 
+def test_fetch_all_pages_fails_when_it_reaches_the_page_cap(monkeypatch):
+    pleine = [["x", str(i)] for i in range(_si._PAGE_SIZE)]
+    _pages(monkeypatch, [pleine] * (_si._MAX_PAGES + 1))
+
+    with pytest.raises(ScraperError, match="tronqué"):
+        _si._fetch_all_pages("42", client=None)
+
+
 def _split_client(monkeypatch, handler):
     transport = httpx.MockTransport(handler)
     monkeypatch.setattr(_si.http, "client", lambda **kw: httpx.Client(transport=transport))
@@ -837,6 +845,25 @@ def test_legacy_event_discovers_every_race_and_dedupes_bibs_per_race(monkeypatch
 
     base = "https://sportinnovation.fr/Evenements/Resultats"
     assert resultats == [(f"{base}/11", "1"), (f"{base}/11", "2"), (f"{base}/12", "1")]
+
+
+def test_legacy_race_over_the_page_cap_is_reported_and_isolated(monkeypatch):
+    html = '<select name="raceSearch"><option value="11">S</option><option value="12">M</option></select>'
+    _legacy(monkeypatch, html, {"12": [["d", "1"]]})
+    read = _si._fetch_all_pages
+
+    def capped(rid, client):
+        if rid == "11":
+            raise ScraperError("le classement serait tronqué")
+        return read(rid, client)
+
+    monkeypatch.setattr(_si, "_fetch_all_pages", capped)
+
+    resultats, trace = _si.scrape_event_fanout("https://sportinnovation.fr/Evenements/Resultats/11")
+
+    assert resultats == [("https://sportinnovation.fr/Evenements/Resultats/12", "1")]
+    assert trace.heats_enumerated == 2
+    assert trace.failures == [{"heat_slug": "11", "reason": "le classement serait tronqué"}]
 
 
 def test_legacy_event_without_race_select_falls_back_on_the_event_id(monkeypatch):
