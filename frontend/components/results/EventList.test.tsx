@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach } from "vitest";
+import { afterEach, describe, it, expect, vi, beforeEach } from "vitest";
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
@@ -42,11 +42,11 @@ function setEvents(value: unknown) {
   eventsMock.value = value as never;
 }
 
-function renderList(filters = {}) {
+function renderList(filters = {}, seasons: number[] = []) {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
     <QueryClientProvider client={qc}>
-      <EventList filters={filters} />
+      <EventList filters={filters} availableSeasons={seasons} />
     </QueryClientProvider>,
   );
 }
@@ -1104,5 +1104,75 @@ describe("rendu carte sous md", () => {
     await userEvent.click(cartes().getByRole("button", { name: /Coupe de Bretagne/ }));
 
     expect(grille().getByRole("link", { name: /Sprint H/ })).toBeTruthy();
+  });
+});
+
+describe("recherche d'un athlète et retour à la liste", () => {
+  const epreuve = (id: number, event_name: string) => ({
+    id, event_name, event_type: "triathlon-m", event_date: "2026-05-16", distance_km: null, is_relay: false, total: 10, tcn_count: 1,
+  });
+  function servir(items: unknown[]) {
+    setEvents({
+      data: { pages: [{ items, total_events: items.length, total_participations: items.length }] },
+      fetchNextPage: vi.fn(), hasNextPage: false, isFetchingNextPage: false, isPending: false,
+    });
+  }
+  const GROUPE = [epreuve(1, "Coupe - Sprint"), epreuve(2, "Coupe - Olympique")];
+
+  beforeEach(() => {
+    push.mockClear();
+    window.history.replaceState(null, "", "/resultats");
+  });
+  afterEach(() => window.history.replaceState(null, "", "/"));
+
+  it("ouvre l'épreuve sur la ligne de l'athlète cherché, grille et cartes", () => {
+    searchParams = new URLSearchParams({ name: " Zoé Martin " });
+    servir([epreuve(14, "Tri de Nantes")]);
+    renderList();
+
+    const href = "/courses/14?q=Zo%C3%A9+Martin#titre-classement";
+    expect(within(screen.getByTestId("epreuves-grille")).getByRole("link", { name: /Tri de Nantes/ })).toHaveAttribute("href", href);
+    expect(dansLesCartes("epreuves-cartes").getByRole("link", { name: /Tri de Nantes/ })).toHaveAttribute("href", href);
+  });
+
+  it("propose toutes les saisons quand la recherche n'en couvre qu'une, sans perdre le nom", async () => {
+    searchParams = new URLSearchParams("name=martin&scope=club");
+    servir([]);
+    renderList({ seasons: [2026] }, [2026, 2025, 2024]);
+
+    expect(screen.getByText("Recherche faite sur la saison 2026 — 2027.")).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Chercher dans toutes les saisons" }));
+    expect(push).toHaveBeenCalledWith("/resultats?name=martin&scope=club&seasons=2026%2C2025%2C2024");
+  });
+
+  it("ne propose pas d'élargir quand toutes les saisons sont déjà cherchées", () => {
+    searchParams = new URLSearchParams("name=martin&seasons=2026,2025");
+    servir([]);
+    renderList({ seasons: [2026, 2025] }, [2026, 2025]);
+
+    expect(screen.queryByRole("button", { name: "Chercher dans toutes les saisons" })).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Réinitialiser" })).toBeInTheDocument();
+  });
+
+  it("note les compétitions dépliées dans l'adresse, puis les en retire", async () => {
+    window.history.replaceState(null, "", "/resultats?seasons=2025");
+    servir(GROUPE);
+    renderList();
+    const bouton = within(screen.getByTestId("epreuves-grille")).getByRole("button", { name: "Coupe" });
+
+    await userEvent.click(bouton);
+    expect(window.location.search).toBe("?seasons=2025&ouverts=1");
+    expect(push).not.toHaveBeenCalled();
+
+    await userEvent.click(bouton);
+    expect(window.location.search).toBe("?seasons=2025");
+  });
+
+  it("rouvre au retour les compétitions notées dans l'adresse", () => {
+    searchParams = new URLSearchParams("ouverts=1,abc,");
+    servir(GROUPE);
+    renderList();
+
+    expect(within(screen.getByTestId("epreuves-grille")).getByRole("button", { name: "Coupe" })).toHaveAttribute("aria-expanded", "true");
   });
 });

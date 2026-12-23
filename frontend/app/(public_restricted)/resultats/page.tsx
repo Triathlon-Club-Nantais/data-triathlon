@@ -108,7 +108,7 @@ export default async function ResultatsPage({
         </div>
         <CoverageTimeline months={coverage} />
         <ResultsFilters />
-        <EventList filters={filters} initial={firstPage} />
+        <EventList filters={filters} initial={firstPage} availableSeasons={seasons.map((s) => s.start_year)} />
       </div>
     </PageShell>
   );
