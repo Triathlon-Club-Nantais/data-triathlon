@@ -6,8 +6,9 @@ import sys
 
 import pytest
 from sqlalchemy import text
-from sqlalchemy.exc import IntegrityError, OperationalError
+from sqlalchemy.exc import IntegrityError, OperationalError, SQLAlchemyError
 
+from app import cli
 from app.core import logging as app_logging
 from app.core.config import Settings
 from app.core.database import _create_engine
@@ -91,3 +92,28 @@ def test_uvicorn_handlers_redact_and_keep_their_format(monkeypatch, violation):
 
     assert stream.getvalue().startswith("uvicorn| Exception")
     assert "LEMÉE" not in stream.getvalue()
+
+
+def test_a_detail_spread_over_lines_is_hidden_and_the_rest_of_the_trace_kept():
+    for terminator in ("HINT:  none", "CONTEXT:  line 1", "[SQL: INSERT]", "(Background on this error at: x)", ""):
+        text_ = f"duplicate key\nDETAIL:  Failing row contains (1, Jean\nSECRET).\n{terminator}\nTraceback (most recent call last):"
+
+        output = redact(text_)
+
+        assert "SECRET" not in output and "Traceback" in output and terminator in output
+    assert "SECRET" not in redact("DETAIL:  Failing row contains (Jean\nSECRET).")
+
+
+def test_a_command_that_fails_on_the_database_exits_1_without_the_row(monkeypatch, capsys, caplog):
+    def _fail():
+        raise SQLAlchemyError(f"duplicate key\nDETAIL:  Key (nom)=({_NAME}) already exists.")
+
+    monkeypatch.setattr(cli, "load_counter_scope", lambda: None)
+    monkeypatch.setattr(cli, "app", _fail)
+
+    with pytest.raises(SystemExit) as raised:
+        cli.run()
+
+    assert raised.value.code == 1
+    assert capsys.readouterr().out == ""
+    assert _NAME not in _RedactingFormatter().format(caplog.records[-1])

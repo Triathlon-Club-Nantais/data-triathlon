@@ -37,8 +37,12 @@ _state = _State()
 
 
 #: Le `DETAIL` de PostgreSQL recopie les valeurs de la ligne refusée, noms
-#: compris. Celui d'un interblocage (`Process … waits for`) n'en porte pas.
-_ROW_DETAIL = re.compile(r"^DETAIL:(?!\s*Process ).*$", re.MULTILINE)
+#: compris. Celui d'un interblocage (`Process … waits for`) n'en porte pas. Une valeur
+#: peut contenir des retours à la ligne : masqué jusqu'à ce qui suit le bloc.
+_ROW_DETAIL = re.compile(
+    r"^DETAIL:(?!\s*Process ).*?(?=\n(?:HINT:|CONTEXT:|\[SQL:|\(Background|Traceback |\s*\n)|\Z)",
+    re.MULTILINE | re.DOTALL,
+)
 
 
 def redact(text: str) -> str:

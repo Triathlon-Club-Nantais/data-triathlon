@@ -904,3 +904,36 @@ def test_a_registered_passive_source_is_neither_an_error_nor_an_import(
     assert totals.imported == 0
     assert totals.failures == []
     assert SheetOutcome(unique_supported=1, errors=0).is_total_failure is False
+
+
+_ROW_ERROR = "duplicate key\nDETAIL:  Key (nom)=(SECRET) already exists."
+
+
+def test_run_batch_redacts_the_row_detail_of_a_failed_item(db_session_concurrent, monkeypatch):
+    def _phases(db, url, settings, **kwargs):
+        raise RuntimeError(_ROW_ERROR)
+
+    monkeypatch.setattr(import_service, "iter_import_event", _phases)
+
+    totals = batch.run_batch(
+        db_session_concurrent, [BatchItem(url="https://host.example/e/1", label="A")], _settings(),
+        force=False, delay=0.0,
+    )
+
+    assert totals.errors == 1 and "SECRET" not in totals.failures[0].message
+
+
+def test_run_batch_redacts_the_row_detail_of_a_session_that_cannot_open(db_session, monkeypatch):
+    def _factory(**kwargs):
+        def _open():
+            raise RuntimeError(_ROW_ERROR)
+
+        return _open
+
+    monkeypatch.setattr(batch, "sessionmaker", _factory)
+
+    totals = batch.run_batch(
+        db_session, [BatchItem(url="https://host.example/e/1", label="A")], _settings(), force=False, delay=0.0
+    )
+
+    assert totals.errors == 1 and "SECRET" not in totals.failures[0].message
