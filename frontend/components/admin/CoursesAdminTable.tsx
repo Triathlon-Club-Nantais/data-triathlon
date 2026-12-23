@@ -387,6 +387,9 @@ function CatalogueFilters({
   const [aVerifier, setAVerifier] = useState(valeurs.event_type_to_review ?? false);
 
   const actifs = Object.values(valeurs).some(Boolean);
+  // Au téléphone, seuls le nom et les boutons restent visibles : la liste passait
+  // sous l'écran. Un filtre replié mais actif s'afficherait sans se voir.
+  const [deplie, setDeplie] = useState(Object.entries(valeurs).some(([cle, valeur]) => cle !== "name" && Boolean(valeur)));
 
   function appliquer() {
     onFiltrer({
@@ -412,17 +415,6 @@ function CatalogueFilters({
   return (
     <Card>
       <CardContent className="flex flex-wrap items-end gap-3">
-        <Champ label="ID" htmlFor="filtre-id">
-          <Input
-            id="filtre-id"
-            type="number"
-            value={id}
-            onChange={(e) => setId(e.target.value)}
-            onKeyDown={(e) => e.key === "Enter" && appliquer()}
-            placeholder="Identifiant"
-            className="w-full sm:w-24"
-          />
-        </Champ>
         <Champ label="Épreuve" htmlFor="filtre-epreuve">
           <Input
             id="filtre-epreuve"
@@ -433,55 +425,78 @@ function CatalogueFilters({
             className="w-full sm:w-56"
           />
         </Champ>
-        <Champ label="Discipline" htmlFor="filtre-discipline">
-          <Select
-            value={type || TOUTES}
-            onValueChange={(v) => setType(v === TOUTES ? "" : (v as string))}
-          >
-            <SelectTrigger id="filtre-discipline" className="h-9 w-full sm:w-48">
-              <SelectValue placeholder="Toutes les disciplines">
-                {(v) =>
-                  !v || v === TOUTES ? "Toutes les disciplines" : eventTypeLabel(v as string)
-                }
-              </SelectValue>
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value={TOUTES}>Toutes les disciplines</SelectItem>
-              {EVENT_TYPE_OPTIONS.map((o) => (
-                <SelectItem key={o.value} value={o.value}>
-                  {o.label}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        </Champ>
-        <Champ label="Du" htmlFor="filtre-date-debut">
-          <Input
-            id="filtre-date-debut"
-            type="date"
-            value={du}
-            onChange={(e) => setDu(e.target.value)}
-            className="w-full sm:w-40"
-          />
-        </Champ>
-        <Champ label="Au" htmlFor="filtre-date-fin">
-          <Input
-            id="filtre-date-fin"
-            type="date"
-            value={au}
-            onChange={(e) => setAu(e.target.value)}
-            className="w-full sm:w-40"
-          />
-        </Champ>
-        <Champ label="Type à vérifier" htmlFor="filtre-type-a-verifier">
-          <input
-            id="filtre-type-a-verifier"
-            type="checkbox"
-            checked={aVerifier}
-            onChange={(e) => setAVerifier(e.target.checked)}
-            className="size-9 sm:size-5"
-          />
-        </Champ>
+        <Button
+          variant="outline"
+          className="sm:hidden"
+          aria-expanded={deplie}
+          aria-controls="filtres-secondaires"
+          onClick={() => setDeplie(!deplie)}
+        >
+          {deplie ? "Moins de filtres" : "Plus de filtres"}
+        </Button>
+        {/* `contents` : dépliés, les champs restent dans la rangée du parent. */}
+        <div id="filtres-secondaires" className={cn("sm:contents", deplie ? "contents" : "hidden")}>
+          <Champ label="ID" htmlFor="filtre-id">
+            <Input
+              id="filtre-id"
+              type="number"
+              value={id}
+              onChange={(e) => setId(e.target.value)}
+              onKeyDown={(e) => e.key === "Enter" && appliquer()}
+              placeholder="Identifiant"
+              className="w-full sm:w-24"
+            />
+          </Champ>
+          <Champ label="Discipline" htmlFor="filtre-discipline">
+            <Select
+              value={type || TOUTES}
+              onValueChange={(v) => setType(v === TOUTES ? "" : (v as string))}
+            >
+              <SelectTrigger id="filtre-discipline" className="h-9 w-full sm:w-48">
+                <SelectValue placeholder="Toutes les disciplines">
+                  {(v) =>
+                    !v || v === TOUTES ? "Toutes les disciplines" : eventTypeLabel(v as string)
+                  }
+                </SelectValue>
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value={TOUTES}>Toutes les disciplines</SelectItem>
+                {EVENT_TYPE_OPTIONS.map((o) => (
+                  <SelectItem key={o.value} value={o.value}>
+                    {o.label}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </Champ>
+          <Champ label="Du" htmlFor="filtre-date-debut">
+            <Input
+              id="filtre-date-debut"
+              type="date"
+              value={du}
+              onChange={(e) => setDu(e.target.value)}
+              className="w-full sm:w-40"
+            />
+          </Champ>
+          <Champ label="Au" htmlFor="filtre-date-fin">
+            <Input
+              id="filtre-date-fin"
+              type="date"
+              value={au}
+              onChange={(e) => setAu(e.target.value)}
+              className="w-full sm:w-40"
+            />
+          </Champ>
+          <Champ label="Type à vérifier" htmlFor="filtre-type-a-verifier">
+            <input
+              id="filtre-type-a-verifier"
+              type="checkbox"
+              checked={aVerifier}
+              onChange={(e) => setAVerifier(e.target.checked)}
+              className="size-9 sm:size-5"
+            />
+          </Champ>
+        </div>
         <div className="flex gap-2">
           <Button onClick={appliquer}>Filtrer</Button>
           {actifs && (
