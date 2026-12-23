@@ -5,7 +5,7 @@ import { rendreNullSi404 } from "@/lib/api/null-si-404";
 import { idDeRoute } from "@/lib/utils/id-de-route";
 import { Card, Eyebrow, MetaPill } from "@/components/tcn";
 import { PageShell } from "@/components/layout/PageShell";
-import { BackLink } from "@/components/layout/PageHeader";
+import { BackLink } from "@/components/layout/BackLink";
 import { RaceFinishers } from "@/components/results/RaceFinishers";
 import { ReliabilityMark, SplitCoverageNote } from "@/components/results/ReliabilityMark";
 import { CourseSourcesPanel } from "@/components/courses/CourseSourcesPanel";
