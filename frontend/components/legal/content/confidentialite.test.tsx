@@ -242,6 +242,10 @@ describe("Politique de confidentialité (#333)", () => {
     expect(rendre()).toMatch(/supprimer votre compte, arrête cette mesure détaillée, sans effacer ce qui a déjà été transmis/);
   });
 
+  it("cite les groupes d'entraînement et les tests chronométrés de l'école (#1968)", () => {
+    expect(rendre()).toMatch(/groupes d.entraînement, présence aux séances et tests chronométrés/);
+  });
+
   it("date la politique du jour de sa dernière modification", () => {
     expect(PRIVACY_POLICY.updatedAt).toBe("2026-12-23");
   });

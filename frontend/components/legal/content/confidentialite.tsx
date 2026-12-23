@@ -96,8 +96,9 @@ export const PRIVACY_POLICY: LegalDocument = {
           </p>
           <p>
             <strong>L&apos;école de triathlon.</strong> Pour les jeunes licenciés encadrés par le club : identité,
-            date de naissance, contact d&apos;urgence, notes des encadrants et présence aux séances. Ces données ne
-            sont visibles que des encadrants habilités.
+            date de naissance, contact d&apos;urgence, notes des encadrants, groupes d&apos;entraînement, présence
+            aux séances et tests chronométrés (épreuve, date et temps). Ces données ne sont visibles que des
+            encadrants habilités.
           </p>
           <p>
             <strong>La mesure d&apos;audience.</strong> Par défaut, le site compte les pages consultées, quelques

@@ -21,7 +21,7 @@ divergence avec le code se tranche en re-mesurant.
 | Auteur d'une saisie manuelle | les champs du résultat déclaré et un lien de preuve | `schemas/participation.py` |
 | Utilisateur connecté (back-office) | e-mail et nom affiché lus chez GitHub, identifiant GitHub, sessions (empreinte du jeton, expiration), journal de ses actions d'administration | `models/user.py`, `identity.py`, `user_session.py`, `admin_action_log.py` |
 | Auteur d'un signalement (#267) | titre, texte libre, page, navigateur, **adresse IP** (limitation de débit, jamais renvoyée par l'API) | `models/user_feedback.py` |
-| Jeunes de l'école de triathlon | identité, date de naissance, contact d'urgence, notes, présence aux séances, fermé derrière `jeunes:read` | `models/personal_profile.py` |
+| Jeunes de l'école de triathlon | identité, date de naissance, contact d'urgence, notes, groupes d'entraînement, présence aux séances, tests chronométrés (épreuve, date, temps), fermé derrière `jeunes:read` | `models/personal_profile.py`, `training_group.py`, `training_participant.py`, `profile_measurement.py` |
 | Athlète du club sur un podium du week-end | prénom, nom et place, postés le lundi dans le Slack du bureau (Slack Technologies, société américaine) | `services/weekend_digest.py` (#1363) |
 | Tout visiteur | mesure d'audience PostHog (région UE), en production : pages vues, interactions (autocapture), erreurs ; pour un utilisateur connecté, `identify()` transmet e-mail, nom affiché et rôles (`frontend/app/providers.tsx`) | `frontend/instrumentation-client.ts`, `backend/app/core/analytics.py` |
 
