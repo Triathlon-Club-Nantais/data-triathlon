@@ -75,8 +75,8 @@ DATABASE_URL=sqlite:///./triathlon.db
 > Le schéma est géré par **Alembic** : appliquer `alembic upgrade head` après
 > avoir configuré `DATABASE_URL` (voir ci-dessous).
 >
-> 📊 **Modèle de données (MCD)** : voir [`docs/modele-donnees.md`](docs/modele-donnees.md)
-> — diagramme Mermaid des entités, relations et contraintes d'unicité.
+> 📊 **Modèle de données** : [`docs/modele-donnees.md`](docs/modele-donnees.md) décrit
+> le cœur résultats, [`docs/models/`](docs/models/) les autres domaines couverts.
 
 ### 3. Backend (FastAPI)
 
@@ -306,7 +306,7 @@ data-triathlon/
 │   ├── Dockerfile
 │   └── package.json
 ├── docs/
-│   ├── modele-donnees.md       # MCD : diagramme Mermaid + contraintes (entités & migrations)
+│   ├── modele-donnees.md       # cœur résultats : diagramme Mermaid + contraintes
 │   ├── WORKFLOW-IA.md
 │   └── superpowers/            # specs & plans de refonte
 ├── Taskfile.yml                 # raccourcis go-task (b:* / f:*)
