@@ -246,6 +246,25 @@ describe("Politique de confidentialité (#333)", () => {
     expect(rendre()).toMatch(/groupes d.entraînement, présence aux séances et tests chronométrés/);
   });
 
+  it("nomme OpenStreetMap, qui reçoit l'adresse IP quand une carte s'affiche", () => {
+    rendre();
+    expect(screen.getByRole("row", { name: /^OpenStreetMap/ })).toHaveTextContent(/adresse IP/);
+  });
+
+  it("donne les durées de conservation de la mesure d'audience (#1908)", () => {
+    rendre();
+    const ligne = screen.getByRole("row", { name: /^Mesure d.audience/ });
+    expect(ligne).toHaveTextContent(/Événements : 1 an/);
+    expect(ligne).toHaveTextContent(/enregistrements de session : 30 jours \(le site n.en produit pas/i);
+  });
+
+  it("dit quand les notes de séance sont vidées (#1965)", () => {
+    rendre();
+    expect(screen.getByRole("row", { name: /^Notes de séance/ })).toHaveTextContent(
+      "Vidées quand la séance est antérieure au début de la saison précédente ; la séance reste",
+    );
+  });
+
   it("date la politique du jour de sa dernière modification", () => {
     expect(PRIVACY_POLICY.updatedAt).toBe("2026-12-23");
   });
