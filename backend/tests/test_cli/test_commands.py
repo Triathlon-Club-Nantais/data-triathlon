@@ -393,6 +393,22 @@ def test_rescrape_db_dry_run_affiche_les_urls(monkeypatch):
     assert "https://k/1" in result.stdout
 
 
+def test_rescrape_db_dry_run_shows_progress(monkeypatch):
+    """#1921 : a dry run scrapes every provider, so the operator must see it happen."""
+    espion = _brancher_rescrape(monkeypatch, RescrapeOutcome(total=1, dry_run=True))
+
+    result = runner.invoke(app, ["rescrape-db", "--dry-run"])
+
+    assert result.exit_code == 0
+    assert not isinstance(espion.kwargs["reporter"], NullReporter)
+
+
+def test_rescrape_db_dry_run_help_says_it_scrapes():
+    result = runner.invoke(app, ["rescrape-db", "--help"], env={"COLUMNS": "200"})
+
+    assert "Scrape les épreuves sans rien enregistrer" in result.stdout
+
+
 def test_rescrape_db_json_n_emet_que_du_json_sur_stdout(monkeypatch):
     """`python -m app.cli rescrape-db --json | jq` doit fonctionner."""
     _brancher_rescrape(monkeypatch, RescrapeOutcome(total=9, imported=5, skipped=1))
@@ -496,16 +512,6 @@ def test_rescrape_db_interruption_prime_sur_l_echec_total(monkeypatch):
     result = runner.invoke(app, ["rescrape-db"])
 
     assert result.exit_code == 130
-
-
-def test_rescrape_db_dry_run_coupe_la_progression(monkeypatch):
-    """Un dry-run ne scrape rien : le service doit recevoir un NullReporter."""
-    espion = _brancher_rescrape(monkeypatch, RescrapeOutcome(total=1))
-
-    result = runner.invoke(app, ["rescrape-db", "--dry-run"])
-
-    assert result.exit_code == 0
-    assert isinstance(espion.kwargs["reporter"], NullReporter)
 
 
 def test_rescrape_db_transmet_les_options_au_service(monkeypatch):
