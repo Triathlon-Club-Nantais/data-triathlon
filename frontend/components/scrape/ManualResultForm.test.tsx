@@ -457,6 +457,24 @@ describe("ManualResultForm: name of the linked athlete", () => {
     expect(screen.getByLabelText("Nom")).toHaveValue("");
   });
 
+  it("clears the « requis » messages the prefill answers", async () => {
+    let resolveSession: (s: SessionUser) => void = () => {};
+    getSession.mockReturnValue(new Promise<SessionUser>((resolve) => (resolveSession = resolve)));
+    render(<ManualResultForm onSubmit={vi.fn()} />);
+    const firstname = screen.getByLabelText("Prénom");
+    const name = screen.getByLabelText("Nom");
+    await userEvent.click(firstname);
+    await userEvent.tab();
+    await userEvent.click(name);
+    await userEvent.tab();
+    await waitFor(() => expect(firstname).toBeInvalid());
+
+    await act(async () => resolveSession(linked));
+
+    await waitFor(() => expect(firstname).not.toBeInvalid());
+    expect(name).not.toBeInvalid();
+  });
+
   it("leaves the name empty for an account without a linked athlete", async () => {
     getSession.mockResolvedValue({ ...linked, athlete: null });
     render(<ManualResultForm onSubmit={vi.fn()} />);

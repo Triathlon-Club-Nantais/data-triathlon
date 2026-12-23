@@ -416,3 +416,28 @@ describe("CoursesAdminTable", () => {
     expect(screen.getByPlaceholderText(/rechercher une épreuve/i)).toHaveValue("introuvable");
   });
 });
+
+describe("CoursesAdminTable: folded filters on a phone", () => {
+  beforeEach(() => {
+    listCourses.mockResolvedValue([EPREUVE]);
+  });
+
+  it("says how many filters are active once folded, with touch targets", async () => {
+    afficher("name=vertou&id=12&date_from=2026-01-01");
+    await userEvent.click(await screen.findByRole("button", { name: "Moins de filtres" }));
+
+    const more = screen.getByRole("button", { name: "Plus de filtres (2 actifs)" });
+    expect(more).toHaveClass("tcn-cible-tactile");
+    expect(screen.getByRole("button", { name: "Filtrer" })).toHaveClass("tcn-cible-tactile");
+  });
+
+  it("counts a single active filter in the singular, and none without", async () => {
+    const { unmount } = afficher("id=12");
+    await userEvent.click(await screen.findByRole("button", { name: "Moins de filtres" }));
+    expect(screen.getByRole("button", { name: "Plus de filtres (1 actif)" })).toBeInTheDocument();
+    unmount();
+
+    afficher("name=vertou");
+    expect(await screen.findByRole("button", { name: "Plus de filtres" })).toBeInTheDocument();
+  });
+});

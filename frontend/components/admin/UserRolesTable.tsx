@@ -139,7 +139,12 @@ export function UserRolesTable() {
             {visibles.length === 0 && (
               <TableRow>
                 <TableCell colSpan={peutAttribuer ? 4 : 3} className="text-[var(--tcn-text-faint)]">
-                  Aucun utilisateur ne correspond à cette recherche.
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span>Aucun utilisateur ne correspond à cette recherche.</span>
+                    <Button size="sm" variant="outline" className="tcn-cible-tactile" onClick={() => setRecherche("")}>
+                      Effacer la recherche
+                    </Button>
+                  </div>
                 </TableCell>
               </TableRow>
             )}

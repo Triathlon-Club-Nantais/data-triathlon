@@ -494,5 +494,9 @@ describe("UserRolesTable", () => {
 
     await userEvent.type(search, "xyz");
     expect(screen.getByText("Aucun utilisateur ne correspond à cette recherche.")).toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole("button", { name: "Effacer la recherche" }));
+    expect(search).toHaveValue("");
+    expect(screen.getByText("Zoé Durand")).toBeInTheDocument();
   });
 });

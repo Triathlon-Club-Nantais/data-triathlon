@@ -150,8 +150,8 @@ export function ManualResultForm({
   const nom = athlete?.nom;
   useEffect(() => {
     if (!prenom || !nom || getValues("athlete_firstname") || getValues("athlete_name")) return;
-    setValue("athlete_firstname", prenom);
-    setValue("athlete_name", nom);
+    setValue("athlete_firstname", prenom, { shouldValidate: true });
+    setValue("athlete_name", nom, { shouldValidate: true });
   }, [prenom, nom, getValues, setValue]);
 
   // `useWatch` plutôt que `watch()` : compatible avec le React Compiler

@@ -47,7 +47,8 @@ export function TuilesEspaces({ podiumsSaison, query, seasons }: { podiumsSaison
   let ligneMonEspace = "Vos chiffres et vos résultats";
   if (athlete) ligneMonEspace = nomComplet(athlete) + (epreuves === undefined ? "" : ` · ${motCompte(epreuves, "épreuve")} ${periode}`);
   else if (session === null) ligneMonEspace = "Connectez-vous pour voir vos résultats";
-  else if (session) ligneMonEspace = "Réservé aux comptes rattachés à une fiche d'athlète";
+  else if (session?.athlete_claim?.status === "pending") ligneMonEspace = "Rattachement en attente de validation";
+  else if (session) ligneMonEspace = session.is_member ? "Rattachez votre fiche d'athlète pour l'ouvrir" : "Réservé aux adhérents du club";
   const pouvoirs = new Set(session?.permissions ?? []);
   const aTraiter = session?.can_administer
     ? totalATraiter(

@@ -387,9 +387,10 @@ function CatalogueFilters({
   const [aVerifier, setAVerifier] = useState(valeurs.event_type_to_review ?? false);
 
   const actifs = Object.values(valeurs).some(Boolean);
+  const replies = Object.entries(valeurs).filter(([cle, valeur]) => cle !== "name" && Boolean(valeur)).length;
   // Au téléphone, seuls le nom et les boutons restent visibles : la liste passait
   // sous l'écran. Un filtre replié mais actif s'afficherait sans se voir.
-  const [deplie, setDeplie] = useState(Object.entries(valeurs).some(([cle, valeur]) => cle !== "name" && Boolean(valeur)));
+  const [deplie, setDeplie] = useState(replies > 0);
 
   function appliquer() {
     onFiltrer({
@@ -427,12 +428,14 @@ function CatalogueFilters({
         </Champ>
         <Button
           variant="outline"
-          className="sm:hidden"
+          className="tcn-cible-tactile sm:hidden"
           aria-expanded={deplie}
           aria-controls="filtres-secondaires"
           onClick={() => setDeplie(!deplie)}
         >
-          {deplie ? "Moins de filtres" : "Plus de filtres"}
+          {deplie
+            ? "Moins de filtres"
+            : `Plus de filtres${replies > 0 ? ` (${replies} ${plural(replies, "actif")})` : ""}`}
         </Button>
         {/* `contents` : dépliés, les champs restent dans la rangée du parent. */}
         <div id="filtres-secondaires" className={cn("sm:contents", deplie ? "contents" : "hidden")}>
@@ -498,7 +501,7 @@ function CatalogueFilters({
           </Champ>
         </div>
         <div className="flex gap-2">
-          <Button onClick={appliquer}>Filtrer</Button>
+          <Button className="tcn-cible-tactile" onClick={appliquer}>Filtrer</Button>
           {actifs && (
             <Button variant="ghost" onClick={reinitialiser}>
               Réinitialiser
