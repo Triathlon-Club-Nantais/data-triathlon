@@ -40,7 +40,7 @@ export function AddFromList({
 
   async function submit(event: React.SyntheticEvent) {
     event.preventDefault();
-    // Ni `disabled` pendant l'envoi ni sans choix : le bouton y perdrait le focus.
+    // Jamais `disabled` : le bouton perdrait le focus, y compris après le dernier ajout.
     if (!value || pending) return;
     setPending(true);
     try {
@@ -80,10 +80,10 @@ export function AddFromList({
         <Button
           type="submit"
           variant="outline"
-          className="min-h-11 md:min-h-0"
+          className="h-9 min-h-11 aria-busy:opacity-50 aria-disabled:opacity-50 md:min-h-0"
           aria-label={actionName}
           aria-busy={pending}
-          disabled={empty}
+          aria-disabled={empty}
         >
           {action}
         </Button>
