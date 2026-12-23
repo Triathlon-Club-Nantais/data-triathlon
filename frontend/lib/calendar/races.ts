@@ -202,6 +202,7 @@ export function buildIcs(races: Race[], stamp: Date): string {
       ...(race.town ? [`LOCATION:${escapeText(race.town)}`] : []),
       `DESCRIPTION:${escapeText(`${race.formats}\nDate à confirmer auprès de l’organisateur.\n${race.pageUrl}`)}`,
       `URL:${race.pageUrl}`,
+      ...(race.status === "annule" ? ["STATUS:CANCELLED"] : []),
       "END:VEVENT",
     ];
   });
