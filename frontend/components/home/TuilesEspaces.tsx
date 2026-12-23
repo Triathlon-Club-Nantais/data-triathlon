@@ -8,6 +8,7 @@ import { NAV, ROLE, estVisible } from "@/components/layout/nav.config";
 import { useHydratedSession } from "@/lib/queries/auth";
 import { useEpreuvesSaison } from "@/lib/queries/ma-saison";
 import { libelleCompteur, totalATraiter, useNavBadges } from "@/lib/queries/nav-badges";
+import { RANK_PARAM } from "@/lib/rank";
 import { motCompte } from "@/lib/utils/format";
 import { seasonPeriodLabel } from "@/lib/utils/season";
 
@@ -32,7 +33,10 @@ function Tuile({ index, href, titre, ligne, badge }: { index: number; href: stri
   );
 }
 
-/** Les portes de l'accueil (#1621) ; les espaces réservés n'apparaissent qu'une fois la session lue. */
+/**
+ * Les portes de l'accueil (#1621) ; les espaces réservés n'apparaissent qu'une fois la session lue.
+ * `podiumsSaison` compte tous les types de rang : la tuile Club ouvre donc `/club` sur `rank=all` (#1884).
+ */
 export function TuilesEspaces({ podiumsSaison, query, seasons }: { podiumsSaison: number; query: string; seasons: number[] }) {
   const { data: session } = useHydratedSession();
   const athlete = useSelectedAthlete();
@@ -56,7 +60,7 @@ export function TuilesEspaces({ podiumsSaison, query, seasons }: { podiumsSaison
         titre="Résultats"
         ligne="Toutes les épreuves du club"
       />
-      <Tuile index={1} href={`/club${query}`} titre="Club" ligne={`${motCompte(podiumsSaison, "podium")} ${periode}`} />
+      <Tuile index={1} href={`/club${query ? `${query}&` : "?"}${RANK_PARAM}=all`} titre="Club" ligne={`${motCompte(podiumsSaison, "podium")} ${periode}`} />
       <Tuile index={2} href={`/mon-espace${query}`} titre="Mon espace" ligne={athlete ? (epreuves === undefined ? nomComplet(athlete) : `${nomComplet(athlete)} · ${motCompte(epreuves, "épreuve")} ${periode}`) : "Choisissez votre nom"} />
       {session?.can_supervise && <Tuile index={3} href="/encadrement" titre="Encadrement" ligne="Jeunes, appel, bénévolat" />}
       {session?.can_administer && (
