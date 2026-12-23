@@ -11,9 +11,10 @@ const texteDiscret = { margin: 0, fontSize: 13, lineHeight: 1.45, color: "var(--
 
 /**
  * Coin « c'est moi » de la fiche pour un connecté (#1325). Jamais d'office : la
- * demande part dans la file du club, qui la valide ou la refuse.
+ * demande part dans la file du club, qui la valide ou la refuse. `primary` suit la
+ * hiérarchie de l'en-tête (#753).
  */
-export function AthleteClaimAction({ athlete, session }: { athlete: ClaimedAthlete; session: SessionUser }) {
+export function AthleteClaimAction({ athlete, session, primary }: { athlete: ClaimedAthlete; session: SessionUser; primary: boolean }) {
   const demander = useRequestAthleteClaim();
   const demande = session.athlete_claim;
 
@@ -28,7 +29,7 @@ export function AthleteClaimAction({ athlete, session }: { athlete: ClaimedAthle
   return (
     <div style={{ display: "flex", flexDirection: "column", alignItems: "flex-start", gap: 8, maxWidth: 300 }}>
       <Button
-        variant="secondary"
+        variant={primary ? "primary" : "secondary"}
         aria-describedby={EXPLICATION_ID}
         aria-disabled={demander.isPending || undefined}
         onClick={() => {

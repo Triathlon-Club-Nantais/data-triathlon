@@ -39,15 +39,17 @@ export function AthleteHeaderActions({ athlete }: { athlete: CoureurACorriger })
 
   const panneauEnTete = peutCorriger && AthleteAdminPanel;
   // #1325 : un compte rattaché ne choisit plus d'athlète, sa fiche tient lieu de
-  // sélection ; un connecté sans rattachement peut demander celle-ci.
+  // sélection ; un adhérent sans rattachement ne voit que la demande : retenir
+  // la fiche dans le navigateur passait pour le rattachement lui-même.
   const rattachee = session.data?.athlete;
   const selection = rattachee ? (
     <LinkedAthleteMark athlete={athlete} linked={rattachee} />
+  ) : session.data?.is_member ? (
+    <AthleteClaimAction athlete={athlete} session={session.data} primary={!panneauEnTete} />
   ) : (
     <>
       <AthleteSelection athlete={athlete} primary={!panneauEnTete} />
-      {session.data?.is_member && <AthleteClaimAction athlete={athlete} session={session.data} />}
-      {session.data && !session.data.is_member && (
+      {session.data && (
         <Link href="/mon-compte#demande-adhesion" className="tcn-cible-tactile inline-flex items-center text-sm underline underline-offset-2">
           {session.data.member_request?.status === "pending"
             ? "Voir ma demande d'adhésion (en attente)"
