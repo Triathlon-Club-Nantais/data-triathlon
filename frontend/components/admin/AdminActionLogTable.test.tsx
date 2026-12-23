@@ -67,6 +67,16 @@ describe("AdminActionLogTable", () => {
     push.mockClear();
   });
 
+  it("shows a dash when a single-instance setting has no detail", async () => {
+    getActionLog.mockResolvedValue(page({
+      entries: [{ ...page().entries[0], action: "site_access.update", entity_type: "site_access_config", entity_id: 1, payload: null }],
+    }));
+
+    afficher();
+
+    expect(await screen.findByRole("cell", { name: "—" })).toBeInTheDocument();
+  });
+
   it("affiche une entrée traduite", async () => {
     getActionLog.mockResolvedValue(page());
 

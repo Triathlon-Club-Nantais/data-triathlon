@@ -86,6 +86,7 @@ export function AdminActionLogTable() {
                 <TableCell>{actorLabel(entree)}</TableCell>
                 <TableCell>{actionLabel(entree.action)}</TableCell>
                 <TableCell className="min-w-80 text-sm whitespace-normal text-[var(--tcn-text-faint)]">
+                  {detailLines(entree).length === 0 && "—"}
                   {detailLines(entree).map(({ label, value, href }, i) => (
                     <div key={i}>
                       {label} :{" "}
