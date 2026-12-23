@@ -12,6 +12,7 @@ import { Label } from "@/components/ui/label";
 import { PageHeader } from "@/components/layout/PageHeader";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { AddFromList } from "@/components/admin/AddFromList";
 import { AjouterNoteJeuneDialog } from "@/components/admin/jeunes/AjouterNoteJeuneDialog";
 import { AppelFin } from "@/components/admin/jeunes/AppelFin";
 import { EmergencyContact } from "@/components/admin/jeunes/EmergencyContact";
@@ -87,15 +88,6 @@ export function AppelPresence({ sessionId }: { sessionId: number }) {
     }
   }
 
-  async function ajouterEtPointer(profileId: number) {
-    try {
-      await ajouter.mutateAsync({ sessionId, profileId, present: true });
-      toast.success("Jeune ajouté et pointé présent.");
-    } catch (e) {
-      toast.error((e as Error).message);
-    }
-  }
-
   const heureEtLieu = [data?.start_time?.slice(0, 5), data?.location].filter(Boolean).join(", ");
 
   let corps: ReactNode;
@@ -136,26 +128,16 @@ export function AppelPresence({ sessionId }: { sessionId: number }) {
 
             {peutEcrire && (
               <div className="space-y-1.5">
-                <Label htmlFor="appel-ajouter-jeune">Ajouter un jeune</Label>
-                {/* `<select>` natif, patron `GroupDetailDialog` : clavier et
-                    lecteur d'écran compris, sans état local — la valeur
-                    retombe sur le libellé dès que la liste se rafraîchit. */}
-                <select
-                  id="appel-ajouter-jeune"
-                  className="border-input h-9 w-full rounded-md border bg-transparent px-2 text-sm"
-                  value=""
-                  disabled={ajoutables.length === 0}
-                  onChange={(e) => e.target.value && ajouterEtPointer(Number(e.target.value))}
-                >
-                  <option value="" disabled>
-                    Choisir un jeune…
-                  </option>
-                  {ajoutables.map((profil) => (
-                    <option key={profil.id} value={profil.id}>
-                      {profil.first_name} {profil.last_name}
-                    </option>
-                  ))}
-                </select>
+                <AddFromList
+                  label="Ajouter un jeune"
+                  placeholder="Choisir un jeune…"
+                  options={ajoutables.map((profil) => ({
+                    value: profil.id,
+                    label: `${profil.first_name} ${profil.last_name}`,
+                  }))}
+                  success="Jeune ajouté et pointé présent."
+                  onAdd={(profileId) => ajouter.mutateAsync({ sessionId, profileId, present: true })}
+                />
                 {profils.error && (
                   <p className="text-[var(--tcn-text-faint)] text-xs">
                     La liste des jeunes n&apos;a pas pu être chargée : ajouter un
