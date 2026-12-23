@@ -27,6 +27,10 @@ et une valeur d'URL qui ne correspond à aucune épreuve y retombe en silence.
 `?ouverts=` (compétitions dépliées de `/resultats`) n'est lu par aucun rendu
 serveur non plus, mais passe par `replaceState` : déplier une ligne ne doit pas
 ajouter une entrée d'historique, seulement se retrouver au retour d'une épreuve.
+Il s'écrit avec `window.history.state` : avec `null`, le routeur Next y verrait une
+navigation et `ResultsFilters` effacerait la saisie en cours. `useSearchParams` ne
+voit donc pas ces écritures, et les URL que filtres, tri, portée et saison
+reconstruisent ne le portent pas : `EventList` l'y remet après chaque rendu.
 
 Sur `/courses/[id]`, toute URL qui change le classement (filtres, pagination,
 barres de la synthèse) finit par `#titre-classement`, sans quoi la page repart

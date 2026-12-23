@@ -88,13 +88,21 @@ export function EventList({
     const next = new Set(ouverts);
     if (!next.delete(id)) next.add(id);
     setOuverts(next);
+  }
+
+  // Sans tableau de dépendances : filtres, tri, portée et saison reconstruisent l'adresse
+  // sans `ouverts`, et `sp` ne voit pas nos propres écritures.
+  useEffect(() => {
     const params = new URLSearchParams(window.location.search);
-    if (next.size > 0) params.set(OPEN_GROUPS_PARAM, [...next].join(","));
+    const value = [...ouverts].join(",");
+    if ((params.get(OPEN_GROUPS_PARAM) ?? "") === value) return;
+    if (value) params.set(OPEN_GROUPS_PARAM, value);
     else params.delete(OPEN_GROUPS_PARAM);
     const qs = params.toString();
-    // Aucun rendu serveur ne lit ce paramètre : pas de `router` (#328).
-    window.history.replaceState(null, "", `${window.location.pathname}${qs ? `?${qs}` : ""}`);
-  }
+    // Aucun rendu serveur ne lit ce paramètre : pas de `router` (#328). L'état existant, pas
+    // `null` : Next y verrait une navigation, et les champs de filtre reprendraient l'URL.
+    window.history.replaceState(window.history.state, "", `${window.location.pathname}${qs ? `?${qs}` : ""}`);
+  });
 
   const totalEvents = data?.pages[0]?.total_events ?? 0;
   const totalParticipations = data?.pages[0]?.total_participations ?? 0;

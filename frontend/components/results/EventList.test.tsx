@@ -1175,4 +1175,25 @@ describe("recherche d'un athlète et retour à la liste", () => {
 
     expect(within(screen.getByTestId("epreuves-grille")).getByRole("button", { name: "Coupe" })).toHaveAttribute("aria-expanded", "true");
   });
+
+  it.each(["?sort=name", "?seasons=2024", "?scope=all", "?name=martin"])(
+    "garde les compétitions dépliées dans l'adresse reconstruite en %s",
+    async (query) => {
+      servir(GROUPE);
+      const qc = new QueryClient();
+      const tree = () => (
+        <QueryClientProvider client={qc}>
+          <EventList filters={{}} />
+        </QueryClientProvider>
+      );
+      const { rerender } = render(tree());
+      await userEvent.click(within(screen.getByTestId("epreuves-grille")).getByRole("button", { name: "Coupe" }));
+
+      // What the toggles and filters do: a new URL without `ouverts`, same mounted list.
+      window.history.replaceState(null, "", `/resultats${query}`);
+      rerender(tree());
+
+      expect(window.location.search).toBe(`${query}&ouverts=1`);
+    },
+  );
 });
