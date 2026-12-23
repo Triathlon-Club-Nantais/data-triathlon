@@ -43,6 +43,12 @@ export function ParticipationPanel({
   const [erreurRejet, setErreurRejet] = useState<string | null>(null);
   const [enCoursRejet, setEnCoursRejet] = useState(false);
   const titre = useRef<HTMLHeadingElement>(null);
+  const zoneSignalement = useRef<HTMLDivElement>(null);
+
+  // La confirmation est plus haute que le bouton : sa fin passerait sous la barre collante.
+  useEffect(() => {
+    if (confirmationRejet) zoneSignalement.current?.scrollIntoView?.({ block: "center" });
+  }, [confirmationRejet]);
 
   useEffect(() => {
     onBrouillonSale?.(sale);
@@ -188,7 +194,7 @@ export function ParticipationPanel({
         {/* Hors de la barre collante : ce geste rare y prenait une ligne fixe au
             téléphone, au détriment du formulaire. */}
         {!rejetee && (
-          <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+          <div ref={zoneSignalement} style={{ display: "flex", flexDirection: "column", gap: 8 }}>
             {!confirmationRejet ? (
               <Button
                 variant="secondary"

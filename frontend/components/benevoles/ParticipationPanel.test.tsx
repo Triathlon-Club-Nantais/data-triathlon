@@ -375,6 +375,21 @@ describe("ParticipationPanel — rejet", () => {
     expect(onChanged).toHaveBeenCalledWith(rejetee);
   });
 
+  it("amène la confirmation du signalement au centre, hors de la barre collante", async () => {
+    const scrollIntoView = vi.fn();
+    const original = Element.prototype.scrollIntoView;
+    Element.prototype.scrollIntoView = scrollIntoView;
+    try {
+      render(<ParticipationPanel participation={participation()} onChanged={vi.fn()} />);
+      await userEvent.click(screen.getByRole("button", { name: "Signaler non conforme" }));
+
+      expect(scrollIntoView).toHaveBeenCalledWith({ block: "center" });
+      expect(scrollIntoView.mock.contexts[0]).toContainElement(screen.getByRole("button", { name: "Revenir" }));
+    } finally {
+      Element.prototype.scrollIntoView = original;
+    }
+  });
+
   it("sort « Signaler non conforme » de la barre collante", () => {
     render(<ParticipationPanel participation={participation()} onChanged={vi.fn()} />);
 
