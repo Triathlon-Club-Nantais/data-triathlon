@@ -269,6 +269,21 @@ def test_klikego_nozeen_exhaustif():
 
 
 @pytest.mark.integration
+@pytest.mark.parametrize("module, event_id, heat", [
+    (klikego, "1674523163798-4", "triathlon-s-indiv"),
+    (breizhchrono, "1488071608761-893", "triathlon-m-individuel"),
+])
+def test_klikego_platform_row_layout_contract(module, event_id, heat):
+    """#2024 — une colonne insérée par le fournisseur se lit ici : club
+    numérique, rang par sexe absent, temps manquant."""
+    results = module.scrape_event_all(event_id, heat, "", "")
+    finishers = [r for r in results if not r.status]
+    assert finishers
+    assert not any(r.club.isdigit() for r in results)
+    assert all(r.rank_gender and r.total_time for r in finishers)
+
+
+@pytest.mark.integration
 def test_chronowest_deploiement_wiclax():
     """chronowest.fr = déploiement WordPress + iframe G-Live (issue #35).
 
