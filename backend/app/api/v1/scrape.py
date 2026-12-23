@@ -179,7 +179,11 @@ def detect(url: HttpUrl):
     # le `?heat=` de l'URL et énumère tous les heats, sa bascule ne ment pas.
     # RaceResult, lui, restreint aussi son fan-out au `?contest=` (#989).
     if fanout and default_single_heat and isinstance(
-        provider, (registry.BreizhChronoProvider, registry.RaceResultProvider)
+        provider, (
+            registry.BreizhChronoProvider,
+            registry.RaceResultProvider,
+            registry.SportinnovationProvider,
+        )
     ):
         fanout = False
 

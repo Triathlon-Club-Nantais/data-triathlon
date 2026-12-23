@@ -17,14 +17,13 @@ from app.models.athlete import Athlete
 from app.models.course import Course
 from app.models.course_source import CourseSource
 from app.repositories import (
-    absorbed_course_repository,
     athlete_repository,
     course_repository,
     course_source_repository,
 )
 from app.scrapers.base import STATUS_DNF, STATUS_FINISHER, ScrapedResult
 from app.scrapers.classify import extract_distance_km
-from app.services import course_reconciliation
+from app.services import course_reconciliation, published_identity
 
 logger = logging.getLogger(__name__)
 
@@ -266,8 +265,10 @@ def get_or_create_course(db: Session, scraped: ScrapedResult, event_url: str) ->
     )
 
 
-def is_absorbed(db: Session, scraped: ScrapedResult, event_url: str) -> bool:
-    """Vrai si la ligne publie l'identité d'une épreuve absorbée par une fusion (#983).
+def absorbing_course(
+    db: Session, scraped: ScrapedResult, event_url: str, batch: set
+) -> Course | None:
+    """La cible qui fait ignorer la ligne, absorbée par une fusion (#983), sinon `None`.
 
     Une telle ligne est **ignorée** à l'import, jamais redirigée vers la cible :
     l'upsert ordinaire y écraserait temps et rangs et ajouterait des doublons
@@ -275,13 +276,18 @@ def is_absorbed(db: Session, scraped: ScrapedResult, event_url: str) -> bool:
     règle qu'à la fusion.
     """
     url = scraped.source_url or event_url
-    return bool(url) and absorbed_course_repository.is_absorbed(
+    if not url:
+        return None
+    return published_identity.absorbing_course(
         db,
         url=url,
-        name=scraped.event_name,
-        event_date=scraped.event_date,
-        event_type=scraped.event_type,
-        is_relay=scraped.is_relay,
+        published=published_identity.published_of(scraped),
+        current=(
+            course_repository.clean_name(scraped.event_name), scraped.event_date,
+            scraped.event_type, bool(scraped.is_relay),
+        ),
+        batch=batch,
+        unread=scraped.missed_heats,
     )
 
 

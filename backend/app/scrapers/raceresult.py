@@ -42,6 +42,7 @@ import httpx
 from bs4 import BeautifulSoup
 
 from app.core import http
+from app.core.exceptions import ScraperError
 from app.core.text import strip_accents
 
 from .base import STATUS_DNF, STATUS_DNS, STATUS_DSQ, STATUS_FINISHER, ScrapedResult
@@ -1687,9 +1688,13 @@ def scrape_event_all(url: str) -> list[ScrapedResult]:
     Aucun fan-out, aucun cache par contest : c'est l'échappatoire CLI
     `--single-heat`. Chaque ligne porte néanmoins la sous-URL de son contest
     (#989), et une sous-URL `?contest=N` ne scrape que ce contest. Le fan-out
-    par contest (issue #217) vit dans `scrape_event_fanout`.
+    par contest (issue #217) vit dans `scrape_event_fanout`. Ce chemin ne rend pas
+    de trace : un contest en échec y fait échouer l'import (#1909).
     """
-    results, _trace = _run_pipeline(url, cache_probe=None, on_heat_start=None)
+    results, trace = _run_pipeline(url, cache_probe=None, on_heat_start=None)
+    if trace.failures:
+        failed = ", ".join(f"{f['heat_slug']} ({f['reason']})" for f in trace.failures)
+        raise ScraperError(f"Contests RaceResult en échec : {failed}")
     return results
 
 
@@ -1835,7 +1840,8 @@ def _run_pipeline(
         total_to_scrape = len(contests_to_scrape)
 
         def _process_contest(contest: str) -> None:
-            """Fetch + enregistrement des payloads d'un contest, dans `fetched`."""
+            """Fetch des listes d'un contest, versées dans `fetched` toutes ou aucune (#1909)."""
+            contest_lists: list[tuple[str, dict, list]] = []
             for listname in listnames_by_contest.get(contest, []):
                 payload = _fetch_list(event_id, key, listname, contest, client)
                 if payload is None:
@@ -1854,9 +1860,14 @@ def _run_pipeline(
                 groups = _iter_groups(
                     payload.get("data"), known_contests=known_contests
                 )
-                fetched.append((contest, payload, groups))
+                contest_lists.append((contest, payload, groups))
                 if contest == "0":
                     zero_labels.update(cl for cl, _st, _sx, _lg in groups)
+            fetched.extend(contest_lists)
+
+        # Un contest incomplet n'enregistre rien (#1909) : ses lignes chronométrées
+        # le diraient terminé, et `cache_probe` le sauterait 30 jours.
+        failed_contests: set[str] = set()
 
         # 1a — Contests explicites à scraper, sous-unité par sous-unité.
         for index, contest in enumerate(contests_to_scrape, start=1):
@@ -1871,6 +1882,7 @@ def _run_pipeline(
                     event_id, contest, exc,
                 )
                 trace.failures.append({"heat_slug": contest, "reason": str(exc)})
+                failed_contests.add(contest)
 
         # 1b — Contest="0" : hors fan-out, traversé sans isolation ni cache_probe.
         if "0" in listnames_by_contest:
@@ -1943,7 +1955,7 @@ def _run_pipeline(
                     # ailleurs ou jugé frais n'a rien à faire ici (#989).
                     if target and row_contest != target:
                         continue
-                    if row_contest in cached_contests:
+                    if row_contest in cached_contests or row_contest in failed_contests:
                         continue
                     label = (
                         str(contests.get(row_contest) or "") or f"Contest {row_contest}"
@@ -2026,7 +2038,7 @@ def _run_pipeline(
             # ses listes `hidden` sautées aussi. Cette symétrie est indispensable
             # à la cohérence de l'enrichissement : les `hidden` n'apportent que
             # si les publiées ont peuplé la fusion pour le même contest.
-            if contest in cached_contests:
+            if contest in cached_contests or contest in failed_contests:
                 continue
             if target and contest != target and not _is_contest_zero(contest):
                 continue
@@ -2038,9 +2050,8 @@ def _run_pipeline(
                         "RaceResult %s : liste hidden %r (contest %s) en échec — %s",
                         event_id, listname, contest, exc,
                     )
-                    # Comptée une seule fois par contest (déjà en échec en publié).
-                    if all(f.get("heat_slug") != contest for f in trace.failures):
-                        trace.failures.append({"heat_slug": contest, "reason": str(exc)})
+                    trace.failures.append({"heat_slug": contest, "reason": str(exc)})
+                    failed_contests.add(contest)
                     continue
                 raise
             if payload is None:
@@ -2141,7 +2152,14 @@ def _run_pipeline(
             f"Épreuve RaceResult {event_id} : aucune liste exploitable "
             f"(listes essayées : {tried})."
         )
-    results = list(merged.values())
+    results = [
+        r for r in merged.values() if target_contest(r.source_url) not in failed_contests
+    ]
+    # Une ligne gardée sous l'URL d'événement mettrait l'événement entier en cache :
+    # le contest en échec ne serait plus relu pendant 30 jours (#1909).
+    if failed_contests and any(not target_contest(r.source_url) for r in results):
+        reasons = "; ".join(f"{f['heat_slug']} : {f['reason']}" for f in trace.failures)
+        raise ScraperError(f"Contests RaceResult en échec : {reasons}")
     _anonymise_identities(results, event_id=event_id)
     return results, trace
 

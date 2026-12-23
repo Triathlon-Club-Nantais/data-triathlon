@@ -17,7 +17,10 @@ from app.models.course import EVENT_TYPE_ORIGIN_FALLBACK, Course
 from app.models.course_source import CourseSource
 from app.models.participation import Participation
 from app.models.season_goal import SeasonGoal
-from app.repositories import ignored_course_duplicate_repository
+from app.repositories import (
+    ignored_course_duplicate_repository,
+    published_identity_repository,
+)
 from app.repositories.athlete_repository import escape_like, unaccent_like
 from app.repositories.dialect import is_postgres
 
@@ -172,6 +175,8 @@ def get_or_create(
         course.sources.append(
             CourseSource(url=source_url, provider=provider, is_active=True)
         )
+    # Hors du `try` : une autre violation en attente ne doit pas passer pour ce doublon.
+    db.flush()
     try:
         with db.begin_nested():
             db.add(course)
@@ -348,6 +353,18 @@ def touch_scraped_at(db: Session, course: Course) -> None:
     course.scraped_at = utcnow()
 
 
+#: Cache périmé : une date ancienne et non `NULL`, que `iter_all(older_than_days=...)`
+#: retrouve encore.
+EXPIRED = datetime(1970, 1, 1)
+
+
+def expire_by_source_urls(db: Session, source_urls: list[str]) -> None:
+    """Périme le cache TTL des épreuves de ces URL."""
+    for course in list_by_source_urls(db, source_urls):
+        course.scraped_at = EXPIRED
+    db.flush()
+
+
 def reset_scraped_at_all(db: Session) -> int:
     """Remet `scraped_at` à `NULL` sur **toutes** les épreuves. Rend le nombre touché (#384).
 
@@ -479,6 +496,7 @@ def delete(db: Session, course: Course) -> None:
     pendant. L'objectif survit, il a recopié le nom et la date.
     """
     ignored_course_duplicate_repository.delete_for_course(db, course.id)
+    published_identity_repository.delete_for_course(db, course.id)
     db.execute(update(SeasonGoal).where(SeasonGoal.course_id == course.id).values(course_id=None))
     db.delete(course)
 
@@ -521,6 +539,7 @@ def delete_all(db: Session) -> int:
     db.query(CourseSource).delete(synchronize_session=False)
     # Sans `ondelete` vers `courses.id` non plus (#983).
     db.query(AbsorbedCourse).delete(synchronize_session=False)
+    published_identity_repository.delete_all(db)
     ignored_course_duplicate_repository.delete_all(db)
     # `ON DELETE SET NULL` inerte en SQLite : détachement explicite (#1694).
     db.execute(update(SeasonGoal).where(SeasonGoal.course_id.is_not(None)).values(course_id=None))

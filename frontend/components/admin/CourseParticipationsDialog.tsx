@@ -13,6 +13,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Input } from "@/components/ui/input";
 import { EmptyState } from "@/components/ui/empty-state";
 import { apiClient } from "@/lib/api/client";
+import { messageDeRefus } from "@/lib/api/refus";
 import { queryKeys } from "@/lib/queries/keys";
 import { useSession } from "@/lib/queries/auth";
 import { useAdminAthlete } from "@/lib/queries/admin";
@@ -59,7 +60,7 @@ export function CourseParticipationsDialog({
   // Sans le champ de recherche, sur une épreuve de 1811 participants, le
   // résultat mal rattaché qu'on vient déplacer est presque toujours hors des
   // cinquante premiers. La route accepte `q` : autant s'en servir.
-  const { data, isLoading } = useQuery({
+  const { data, isPending, error } = useQuery({
     queryKey: queryKeys.adminCourseDetail(course.id, recherche),
     queryFn: () => apiClient.getCourse(course.id, { page_size: 50, q: recherche || undefined }),
     enabled: open,
@@ -102,7 +103,16 @@ export function CourseParticipationsDialog({
             </p>
           )}
 
-          {isLoading && <Skeleton className="h-40 w-full" />}
+          {isPending && <Skeleton className="h-40 w-full" />}
+
+          {error && !data && (
+            <EmptyState
+              {...messageDeRefus(error, {
+                sujet: "résultats",
+                action: "consulter les résultats de cette épreuve",
+              })}
+            />
+          )}
 
           {data && data.participations.length === 0 && (
             <EmptyState

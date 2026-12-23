@@ -213,7 +213,9 @@ def _other_spellings(db: Session, athlete_ids: set[int]) -> set[str]:
 def _redacted(value, known: set[str]):
     """Copie de `value` où toute chaîne, ou tout couple nom/prénom, qui désigne la personne est masqué."""
     if isinstance(value, dict):
-        if isinstance(value.get("nom"), str) and known & identity_hashes(value["nom"], value.get("prenom")):
+        nom, prenom = value.get("nom"), value.get("prenom")
+        # Un relais découpé en nom et prénom ne nomme ses équipiers qu'une fois réassemblé.
+        if isinstance(nom, str) and known & (identity_hashes(nom, prenom) | named_hashes(f"{nom} {prenom or ''}")):
             value = {**value, "nom": REDACTED, "prenom": REDACTED}
         # Le retrait d'une variante consigne ses clés.
         last = value.get("last_name_key")

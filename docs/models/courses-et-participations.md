@@ -32,6 +32,40 @@ Renvoyé depuis `backend/app/models/AGENTS.md`.
   avant le `delete`, comme `move_to`). `course_repository.delete_all` la vide
   avant `courses`.
 
+- **CoursePublishedIdentity** (#1898) : sous une URL, ce que la source publie
+  (nom, date, type, relais) d'une épreuve corrigée par un admin, et les champs
+  corrigés (`corrected_fields`). Sans elle, le rescrape cherchait l'identité
+  publiée, ne la trouvait plus et créait un doublon. Règles, dans
+  `services/published_identity` :
+  - La ligne scrapée garde son identité publiée (`ScrapedResult.published_identity`)
+    et la recherche part toujours d'elle : l'appliquer deux fois (re-scrape admin,
+    rejeu après deadlock) rend le même résultat, même sur des noms échangés.
+  - Seuls les champs corrigés sont figés : un renommage ne fige pas la date.
+    Revenir à la valeur publiée oublie la correction.
+  - Une URL inconnue n'est rapprochée d'aucune correction : un doublon se voit et
+    se fusionne, deux classements mélangés non. Une source rattachée après une
+    correction reçoit sa ligne à la correction suivante. Deux épreuves corrigées
+    depuis la même identité sous la même URL : la première la garde.
+  - Un type reclassé par `classify` n'est reconnu que sur des dossards en majorité
+    communs, et un seul type dans le lot.
+  - Si la source publie à la fois l'ancienne identité et la corrigée, comme deux
+    épreuves, l'import est refusé avec un message : il verserait deux classements
+    dans une épreuve.
+  - Fusion : la cible n'hérite pas de la correction, `absorbed_courses` retient
+    l'identité **publiée**. Une ligne absorbée dont la cible porte aujourd'hui
+    l'identité est ignorée sous toute URL autre que la source active de la cible ; sous
+    celle-ci, seulement si le lot publie aussi la cible sous son identité à elle. Une source passive venue d'une fusion ne reçoit pas l'identité d'une
+    correction qu'elle n'a jamais publiée.
+  - Rien ne se tait : `passive_sources` le dit quand toutes les lignes sont ignorées,
+    ou quand la cible dont c'est la source active n'est pas atteinte ; un re-scrape ou une bascule qui n'atteint pas l'épreuve est
+    annulé avec un message.
+  - Reprise des corrections antérieures depuis le journal `course.update`, par la
+    migration `b1898c4d2a7f` (journal purgé à 12 mois). Les doublons déjà créés
+    restent à fusionner : le rescrape met à jour l'épreuve corrigée.
+  - Limite : si le chronométreur change lui-même le nom ou la date d'une épreuve
+    corrigée (hors Klikego et Breizh Chrono, rapprochés par la règle R), elle est
+    recréée, comme une épreuve non corrigée.
+
 - **`Course.format_label`** (#270) — précision libre du format quand il n'entre
   dans aucune taille normalisée (« Autre » du formulaire de saisie manuelle). Le
   format normalisé, lui, reste encodé **dans** `event_type` (`triathlon-m`) —

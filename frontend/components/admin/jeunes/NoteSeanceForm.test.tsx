@@ -34,6 +34,31 @@ describe("NoteSeanceForm", () => {
     expect(screen.getByDisplayValue("Bassin partagé.")).toBeInTheDocument();
   });
 
+  it("follows the server note until something is typed, then again once it is saved (#1900)", async () => {
+    updateTrainingSession.mockResolvedValue({});
+    const client = new QueryClient();
+    const form = (note: string) => (
+      <QueryClientProvider client={client}>
+        <NoteSeanceForm sessionId={1} note={note} peutEcrire />
+      </QueryClientProvider>
+    );
+    const { rerender } = render(form(""));
+    const field = screen.getByLabelText(/note de séance/i);
+
+    rerender(form("Note du collègue"));
+    expect(field).toHaveValue("Note du collègue");
+
+    await userEvent.type(field, " et la mienne");
+    rerender(form("Autre note"));
+    expect(field).toHaveValue("Note du collègue et la mienne");
+
+    await userEvent.click(screen.getByRole("button", { name: /enregistrer/i }));
+    expect(updateTrainingSession).toHaveBeenCalledWith(1, { note: "Note du collègue et la mienne" });
+    rerender(form("Note du collègue et la mienne"));
+    rerender(form("Reprise par le collègue"));
+    expect(field).toHaveValue("Reprise par le collègue");
+  });
+
   it("enregistre la note saisie", async () => {
     updateTrainingSession.mockResolvedValue({});
 

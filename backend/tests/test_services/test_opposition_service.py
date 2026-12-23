@@ -403,7 +403,7 @@ def test_an_absorbed_spelling_stays_opposed(db, course, admin, opposed_as, publi
     opposition_service.apply(db, admin, **who, requested_on=TODAY, today=TODAY)
 
     assert db.get(Athlete, kept.id) is None
-    persister = _Persister(db, "https://www.klikego.com/resultats/x/2")
+    persister = _Persister(db, "https://www.klikego.com/resultats/x/2", set())
     persister.add(ScrapedResult(
         source_url="https://www.klikego.com/resultats/x/2", provider="klikego",
         athlete_name=published[0], athlete_firstname=published[1], bib_number="7",

@@ -87,3 +87,15 @@ def test_any_commit_clears_every_value(db_session):
     db_session.commit()
 
     assert cache.get(lambda: 3) == 3
+
+
+def test_releasing_a_savepoint_keeps_the_values_and_the_real_commit_clears_them(db_session):
+    cache = CachedValue(ttl_seconds=60)
+    cache.get(lambda: 7)
+
+    with db_session.begin_nested():
+        pass
+    assert cache.get(lambda: 3) == 7
+
+    db_session.commit()
+    assert cache.get(lambda: 3) == 3
