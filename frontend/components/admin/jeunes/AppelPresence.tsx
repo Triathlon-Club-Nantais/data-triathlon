@@ -44,7 +44,7 @@ const parNom = (a: string, b: string) => a.localeCompare(b, "fr", { sensitivity:
  * inscrire puis pointer séparément exposerait le geste de l'encadrant à deux
  * requêtes, sur un réseau mobile incertain.
  *
- * Bascule vers l'appel de fin (US2) via `Tabs` : sa remontée à chaque
+ * Bascule vers l'appel de fin (US2) via `Tabs` : la remontée de ce panneau à chaque
  * activation réinitialise `AppelFin`, ce qui **est** le comportement voulu
  * (FR-007, aucun état conservé côté serveur).
  */
@@ -126,7 +126,8 @@ export function AppelPresence({ sessionId }: { sessionId: number }) {
             <TabsTrigger value="fin">Appel de fin</TabsTrigger>
           </TabsList>
 
-          <TabsContent value="debut" className="space-y-4 pt-4">
+          {/* `keepMounted` : la note en cours de saisie survit au changement d'onglet (#1900). */}
+          <TabsContent value="debut" keepMounted className="space-y-4 pt-4">
             <NoteSeanceForm
               sessionId={sessionId}
               note={data?.note ?? ""}
