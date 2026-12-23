@@ -16,7 +16,7 @@ class AbsorbedCourse(Base):
     wiclax/timepulse) : le rescrape de ces sœurs republie la ligne de l'absorbée,
     qui n'apparie plus aucune épreuve par identité et la recréait. La ligne
     scrapée qui porte cette URL **et** cette identité est **ignorée**
-    (`mapping.is_absorbed`, `_Persister.add`) : ni recréée, ni versée dans
+    (`mapping.absorbing_course`, `_Persister.add`) : ni recréée, ni versée dans
     `target`, dont l'upsert écraserait temps et rangs et ajouterait des doublons
     d'athlètes (précision du 29/09 sur #983).
 

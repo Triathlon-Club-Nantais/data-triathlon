@@ -12,6 +12,7 @@ import pytest
 from app.core.config import Settings
 from app.core.exceptions import DomainError, DuplicateError, NotFoundError
 from app.core.time import utcnow
+from app.models.result_claim import STATUS_PENDING, ResultClaim
 from app.repositories import (
     admin_action_log_repository,
     athlete_repository,
@@ -1162,6 +1163,52 @@ def test_switch_replaces_the_ranking_purges_orphans_and_logs_the_switch(
     assert entrees[0].payload["athletes_purged"] == 2
 
 
+def test_switch_logs_the_manual_work_it_destroys(db_session, auteur, scrape):
+    """#1897: a moved result, a relay, a pending entry and a claim can all be redone from the log."""
+    course, passive = _epreuve_deux_sources(db_session)
+    moved = _inscrit(db_session, _coureur(db_session, "AVANT"), course, "1")
+    relay = _inscrit(db_session, _coureur(db_session, "EQUIPE"), course, "2")
+    relay.is_relay = True
+    pending = _inscrit(db_session, _coureur(db_session, "SAISIE"), course, "3")
+    pending.is_pending_validation = True
+    claimed = _inscrit(db_session, _coureur(db_session, "HOMONYME"), course, "4")
+    admin_actions.reassign_participation(
+        db_session, participation_id=moved.id, athlete_id=_coureur(db_session, "APRES").id, user_id=auteur.id
+    )
+    admin_actions.set_teammates(
+        db_session, participation_id=relay.id, user_id=auteur.id,
+        teammates=[_coureur(db_session, "UN").id, _coureur(db_session, "DEUX").id],
+    )
+    auteur.athlete_id = _coureur(db_session, "DEMANDE").id
+    db_session.add(ResultClaim(user_id=auteur.id, participation_id=claimed.id, status=STATUS_PENDING))
+    db_session.commit()
+    expected = {
+        "locked_results": [(moved.id, "1", moved.athlete_id, "APRES")],
+        "composed_relays": [(relay.id, "2", relay.athlete_id, "UN")],
+        "manual_entries": [(pending.id, "3", pending.athlete_id, "SAISIE")],
+        "pending_claims": [(claimed.id, "4", claimed.athlete_id, "HOMONYME")],
+    }
+    scrape([_resultat_bascule(course, passive, "9", "NOUVEAU")])
+
+    events = list(course_rescrape_service.iter_switch_course_source(
+        db_session, course_id=course.id, source_id=passive.id,
+        user_id=auteur.id, settings=_settings(),
+    ))
+
+    assert events[-1]["phase"] == "done", events[-1]
+    [entry] = _bascules(db_session, course.id)
+    logged = {
+        kind: [
+            (line["participation_id"], line["bib_number"], line["athlete_id"], line["nom"])
+            for line in entry.payload[kind]
+        ]
+        for kind in expected
+    }
+    assert logged == expected
+    assert [mate["nom"] for mate in entry.payload["composed_relays"][0]["teammates"]] == ["UN", "DEUX"]
+    assert entry.payload["pending_claims"][0]["claimed_by"]["nom"] == "DEMANDE"
+
+
 def test_switch_uncounts_the_bare_tcn_of_an_athlete_the_new_source_drops(
     db_session, auteur, scrape
 ):
@@ -1509,6 +1556,10 @@ def test_delete_course_source_on_an_unknown_course_is_a_not_found(db_session, au
 # --- Purger tous les résultats (#384) ---------------------------------------
 
 
+#: Aucune saisie, correction ni réclamation sur ces bases (#1972).
+_NO_MANUAL_WORK = {"manual_entries": 0, "locked_results": 0, "composed_relays": 0, "pending_claims": 0}
+
+
 def _epreuve_avec_resultat(db_session, nom, dossard, event_date=date(2026, 5, 17)):
     """Une épreuve, un athlète, une participation, `scraped_at` posé — pour la purge.
 
@@ -1532,7 +1583,7 @@ def test_wipe_impact_chiffre_participations_et_athletes(db_session):
 
     impact = admin_actions.wipe_impact(db_session)
 
-    assert impact == {"participations": 2, "athletes": 2}
+    assert impact == {"participations": 2, "athletes": 2, **_NO_MANUAL_WORK}
 
 
 def test_wipe_impact_ne_modifie_rien(db_session):
@@ -1621,7 +1672,7 @@ def test_courses_wipe_impact_chiffre_courses_participations_et_athletes(db_sessi
 
     impact = admin_actions.courses_wipe_impact(db_session)
 
-    assert impact == {"courses": 2, "participations": 2, "athletes": 2}
+    assert impact == {"courses": 2, "participations": 2, "athletes": 2, **_NO_MANUAL_WORK}
 
 
 def test_courses_wipe_impact_ne_modifie_rien(db_session):

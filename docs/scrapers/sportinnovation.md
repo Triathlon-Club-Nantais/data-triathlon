@@ -44,6 +44,11 @@ laissait les splits vides. Ils sont pourtant dans la liste elle-même :
 - Source fautive connue : le dossard 338 n'a pas de passage vélo et un
   « Transition 1 » à 04:47:11, d'où une T1 de 4 h importée telle quelle.
 
+## Plafond de pages du format HTML (#1911)
+
+Une course de `/Evenements/Resultats/{id}` qui atteint 20 pages (5000 lignes)
+fait échouer l'import : son classement serait tronqué.
+
 ## Pare-feu après une rafale
 
 Juste après une passe complète des tests d'intégration (splits récupérés par

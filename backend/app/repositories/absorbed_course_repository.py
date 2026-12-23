@@ -8,22 +8,17 @@ from app.models.absorbed_course import AbsorbedCourse
 from app.models.course import Course
 
 
-def record(db: Session, *, absorbed: Course, target: Course) -> None:
-    """Retient l'identité publiée de `absorbed`, absorbée par `target`.
-
-    À appeler **avant** la suppression de l'absorbée : après, elle n'a plus de
-    source active à nommer. Sans URL (saisie manuelle), rien ne la republiera.
-    """
-    if not absorbed.source_url:
-        return
+def record(db: Session, *, target: Course, url: str, identity: tuple[str, date | None, str, bool]) -> None:
+    """Retient une identité publiée sous `url`, absorbée par `target`."""
+    name, event_date, event_type, is_relay = identity
     db.add(
         AbsorbedCourse(
             target=target,
-            url=absorbed.source_url,
-            name=absorbed.name,
-            event_date=absorbed.event_date,
-            event_type=absorbed.event_type,
-            is_relay=absorbed.is_relay,
+            url=url,
+            name=name,
+            event_date=event_date,
+            event_type=event_type,
+            is_relay=is_relay,
         )
     )
 
@@ -39,7 +34,7 @@ def repoint(db: Session, *, source: Course, target: Course) -> None:
         absorbed.target = target
 
 
-def is_absorbed(
+def targets(
     db: Session,
     *,
     url: str,
@@ -47,10 +42,11 @@ def is_absorbed(
     event_date: date | None,
     event_type: str,
     is_relay: bool,
-) -> bool:
-    """Vrai si une fusion a absorbé cette identité publiée sous cette URL."""
+) -> list[Course]:
+    """Les épreuves qui ont absorbé par fusion cette identité publiée sous cette URL."""
     query = (
-        select(AbsorbedCourse.id)
+        select(Course)
+        .join(AbsorbedCourse, AbsorbedCourse.target_course_id == Course.id)
         .where(
             AbsorbedCourse.url == url,
             AbsorbedCourse.name == name,
@@ -60,6 +56,5 @@ def is_absorbed(
             if event_date is None
             else AbsorbedCourse.event_date == event_date,
         )
-        .limit(1)
     )
-    return db.scalars(query).first() is not None
+    return list(db.scalars(query))

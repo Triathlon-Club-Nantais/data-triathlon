@@ -254,6 +254,17 @@ export function useWipeAllCourses() {
 // patron identique et même raison (research.md R1 : un seul consommateur, le
 // navigateur qui a cliqué).
 
+/** Le travail humain qu'une bascule détruirait (#1897), relu à chaque ouverture de la modale. */
+export function useSwitchSourceImpact(courseId: number, enabled: boolean) {
+  return useQuery({
+    queryKey: queryKeys.switchSourceImpact(courseId),
+    queryFn: () => apiClient.getSwitchSourceImpact(courseId),
+    enabled,
+    staleTime: 0,
+    retry: false,
+  });
+}
+
 /** Doublons suspects entre épreuves (#288), pour le panel d'administration (#292). */
 export function useCourseDuplicates() {
   const qc = useQueryClient();

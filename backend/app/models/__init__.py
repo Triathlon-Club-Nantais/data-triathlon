@@ -13,6 +13,7 @@ from app.models.club_alias import ClubAlias
 from app.models.club_member import ClubMember
 from app.models.counter_scope_entry import CounterScopeEntry
 from app.models.course import Course
+from app.models.course_published_identity import CoursePublishedIdentity
 from app.models.course_source import CourseSource
 from app.models.group import Group
 from app.models.identity import Identity
@@ -48,6 +49,7 @@ from app.models.volunteer_action import VolunteerAction
 
 __all__ = [
     "AbsorbedCourse",
+    "CoursePublishedIdentity",
     "AdminActionLog",
     "AllowedEmail",
     "AthleteOpposition",

@@ -11,6 +11,7 @@ from pathlib import Path
 
 import pytest
 
+from app.core.exceptions import ScraperError
 from app.scrapers import sportinnovation as _si
 from app.scrapers.classify import classify_event_type
 from app.scrapers.sportinnovation import (
@@ -687,6 +688,14 @@ def test_fetch_all_pages_stops_on_an_empty_page(monkeypatch):
 
     assert appels == [1, 2]
     assert len(lignes) == _si._PAGE_SIZE
+
+
+def test_fetch_all_pages_fails_when_it_reaches_the_page_cap(monkeypatch):
+    pleine = [["x", str(i)] for i in range(_si._PAGE_SIZE)]
+    _pages(monkeypatch, [pleine] * (_si._MAX_PAGES + 1))
+
+    with pytest.raises(ScraperError, match="tronqué"):
+        _si._fetch_all_pages("42", client=None)
 
 
 class _Reponse:
