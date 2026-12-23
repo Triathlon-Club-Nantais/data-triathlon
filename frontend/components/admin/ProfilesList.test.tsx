@@ -6,6 +6,9 @@ import type { Profile, SessionUser } from "@/lib/types";
 
 vi.mock("sonner", () => ({ toast: { error: vi.fn(), success: vi.fn() } }));
 
+const { push } = vi.hoisted(() => ({ push: vi.fn() }));
+vi.mock("next/navigation", () => ({ useRouter: () => ({ push }) }));
+
 const { listProfiles, createProfile, getSession } = vi.hoisted(() => ({
   listProfiles: vi.fn(),
   createProfile: vi.fn(),
@@ -123,9 +126,9 @@ describe("ProfilesList", () => {
     expect(screen.queryByRole("button", { name: /créer/i })).not.toBeInTheDocument();
   });
 
-  it("crée un profil depuis le formulaire", async () => {
+  it("crée un profil depuis le formulaire et ouvre sa fiche", async () => {
     listProfiles.mockResolvedValue([]);
-    createProfile.mockResolvedValue({ ...ALIX, log_entries: [] });
+    createProfile.mockResolvedValue({ ...ALIX, id: 57, log_entries: [] });
     const utilisateur = userEvent.setup();
 
     afficher();
@@ -139,6 +142,7 @@ describe("ProfilesList", () => {
         expect.objectContaining({ first_name: "Alix", last_name: "Martin" }),
       ),
     );
+    await waitFor(() => expect(push).toHaveBeenCalledWith("/encadrement/jeunes/57"));
   });
 
   it("crée un profil avec sa date de naissance", async () => {
@@ -176,6 +180,23 @@ describe("ProfilesList", () => {
     await waitFor(() =>
       expect(createProfile).toHaveBeenCalledWith({ first_name: "Alix", last_name: "Martin" }),
     );
+  });
+
+  it("recherche un jeune sans tenir compte des accents ni de la casse", async () => {
+    listProfiles.mockResolvedValue([ALIX, { ...ALIX, id: 2, first_name: "Zoé", last_name: "Roux" }]);
+    const utilisateur = userEvent.setup();
+
+    afficher();
+    const champ = await screen.findByRole("searchbox", { name: "Rechercher un jeune" });
+    await utilisateur.type(champ, "zoe r");
+    expect(screen.getByText("Zoé Roux")).toBeInTheDocument();
+    expect(screen.queryByText("Alix Martin")).not.toBeInTheDocument();
+    expect(screen.getByRole("status")).toHaveTextContent("1 jeune sur 2");
+
+    await utilisateur.type(champ, "x");
+    expect(screen.getByText(/aucun jeune ne correspond à « zoe rx »/i)).toBeInTheDocument();
+    await utilisateur.click(screen.getByRole("button", { name: "Effacer la recherche" }));
+    expect(screen.getByText("Alix Martin")).toBeInTheDocument();
   });
 
   describe("catégorie FFTri (#1291)", () => {
