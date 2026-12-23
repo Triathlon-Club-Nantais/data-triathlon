@@ -106,7 +106,7 @@ export function DangerConfirm({
     // Pendant le geste, ni « Renoncer » ni Échap : fermer laisserait croire que
     // rien ne s'est passé, alors que la requête part quand même.
     <Dialog open={open} onOpenChange={(ouvert) => (ouvert || !enAttente) && onOpenChange(ouvert)}>
-      <DialogContent finalFocus={finalFocus}>
+      <DialogContent finalFocus={finalFocus} className="max-h-[85dvh] overflow-y-auto">
         <DialogHeader>
           <DialogTitle>{titre}</DialogTitle>
           {/* L'avertissement vit **dans** la description : Base UI câble

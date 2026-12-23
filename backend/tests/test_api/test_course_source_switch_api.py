@@ -28,8 +28,10 @@ from app.core.permissions import P
 from app.models.organisation import Organisation
 from app.models.role_permission import RolePermission
 from app.repositories import (
+    athlete_repository,
     course_repository,
     course_source_repository,
+    participation_repository,
     role_repository,
     user_repository,
     user_role_repository,
@@ -106,12 +108,20 @@ def test_the_switch_impact_counts_the_manual_work(client, db_session, organisati
         db_session, name="Tri", event_date=date(2026, 5, 17), event_type="triathlon-m",
         source_url="https://k/tri", provider="klikego",
     )
+    other = course_repository.get_or_create(
+        db_session, name="Autre", event_date=date(2026, 5, 18), event_type="triathlon-m",
+    )
+    athlete = athlete_repository.get_or_create(db_session, nom="DUPONT", prenom="Jean")
+    for bib, course_id in (("1", course.id), ("2", other.id)):
+        participation_repository.create(
+            db_session, athlete_id=athlete.id, course_id=course_id, bib_number=bib, is_pending_validation=True
+        )
     db_session.commit()
 
     answer = client.get(f"/api/v1/admin/courses/{course.id}/sources/switch-impact")
 
     assert answer.json() == {
-        "manual_entries": 0, "locked_results": 0, "composed_relays": 0, "pending_claims": 0,
+        "manual_entries": 1, "locked_results": 0, "composed_relays": 0, "pending_claims": 0,
     }
     assert client.get("/api/v1/admin/courses/4242/sources/switch-impact").status_code == 404
 

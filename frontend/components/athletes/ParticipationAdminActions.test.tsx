@@ -38,7 +38,7 @@ const RESULTAT = {
   date: "2025-06-15",
   coureur: "Jean-Marc Lemée",
   coureurId: 42,
-  aUneSource: true,
+  hasSource: true,
 };
 
 /** La fiche complète, seule à porter la date de naissance qui départage. */
@@ -188,12 +188,12 @@ describe("ParticipationAdminActions — supprimer un résultat (US2)", () => {
     expect(deleteParticipation).not.toHaveBeenCalled();
   });
 
-  it.each([true, false])("dit qu'un résultat encore publié reviendra, si l'épreuve a une source : %s (#1969)", async (aUneSource) => {
-    afficher({ ...RESULTAT, aUneSource });
+  it.each([true, false])("dit qu'un résultat encore publié reviendra, si l'épreuve a une source : %s (#1969)", async (hasSource) => {
+    afficher({ ...RESULTAT, hasSource });
     await demanderLaSuppression();
 
     const avertissement = screen.queryByText(/reviendra au prochain re-scrape/i);
-    if (aUneSource) expect(avertissement).toBeInTheDocument();
+    if (hasSource) expect(avertissement).toBeInTheDocument();
     else expect(avertissement).not.toBeInTheDocument();
   });
 

@@ -59,11 +59,11 @@ function afficher(sources: CourseSource[], onUpdated?: () => void) {
   );
 }
 
-const RIEN_A_LA_MAIN = { manual_entries: 0, locked_results: 0, composed_relays: 0, pending_claims: 0 };
+const NO_MANUAL_WORK = { manual_entries: 0, locked_results: 0, composed_relays: 0, pending_claims: 0 };
 
 beforeEach(() => {
   vi.clearAllMocks();
-  getSwitchSourceImpact.mockResolvedValue(RIEN_A_LA_MAIN);
+  getSwitchSourceImpact.mockResolvedValue(NO_MANUAL_WORK);
 });
 
 /** Flux contrôlable : la « saving » est yield immédiatement, le « done »
@@ -460,7 +460,7 @@ describe("CourseSourcesPanel — rafraîchit la page après un succès (#948)", 
 
   it("annonce les corrections que la bascule détruira (#1897)", async () => {
     getSession.mockResolvedValue(ADMIN);
-    getSwitchSourceImpact.mockResolvedValue({ ...RIEN_A_LA_MAIN, locked_results: 2, composed_relays: 1 });
+    getSwitchSourceImpact.mockResolvedValue({ ...NO_MANUAL_WORK, locked_results: 2, composed_relays: 1 });
     afficher(DEUX_SOURCES);
 
     await userEvent.click(await screen.findByRole("button", { name: /activer/i }));
@@ -471,6 +471,32 @@ describe("CourseSourcesPanel — rafraîchit la page après un succès (#948)", 
       "1 relais composé à la main",
     ]);
     expect(getSwitchSourceImpact).toHaveBeenCalledWith(42);
+  });
+
+  it("dit qu'il n'y a rien à perdre quand tout vaut zéro", async () => {
+    getSession.mockResolvedValue(ADMIN);
+    afficher(DEUX_SOURCES);
+
+    await userEvent.click(await screen.findByRole("button", { name: /activer/i }));
+
+    expect(await screen.findByText(/aucune correction faite à la main/i)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Basculer" })).toBeEnabled();
+  });
+
+  it("n'accepte pas l'ancien comptage quand le recomptage échoue", async () => {
+    getSession.mockResolvedValue(ADMIN);
+    getSwitchSourceImpact.mockResolvedValueOnce({ ...NO_MANUAL_WORK, locked_results: 2 });
+    afficher(DEUX_SOURCES);
+    await userEvent.click(await screen.findByRole("button", { name: /activer/i }));
+    await screen.findByText(/ne seront pas réimportés/i);
+    await userEvent.click(screen.getByRole("button", { name: "Annuler" }));
+    getSwitchSourceImpact.mockRejectedValue(new Error("Panne"));
+
+    await userEvent.click(screen.getByRole("button", { name: /activer/i }));
+
+    expect(await screen.findByText(/n'ont pas pu être comptées/i)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Basculer" })).toBeDisabled();
+    expect(screen.queryByText(/ne seront pas réimportés/i)).not.toBeInTheDocument();
   });
 
   it("n'active pas la bascule quand le comptage échoue (#1897)", async () => {
