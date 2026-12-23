@@ -42,8 +42,8 @@ const REFUS = {
  * bascule consultation/gestion : le pouvoir qui ouvre cet écran
  * (`athletes:volunteer_validate`) est déjà celui qui agit, contrairement au
  * patron de l'ancien `AdminVolunteerDeclarationTable.tsx` (#751, retiré par
- * #816). Refuser se confirme comme supprimer (#818) : le serveur ignore toute
- * décision sur une déclaration déjà tranchée (#779), un refus ne se rattrape pas.
+ * #816). Refuser se confirme comme supprimer (#818) : le serveur n'accepte
+ * plus une déclaration refusée (#779), un refus ne se rattrape pas.
  *
  * Sous `lg`, une carte par déclaration : le tableau y cachait ses boutons hors
  * de l'écran. Un seul des deux arbres est monté (`useEstCompact`).
@@ -80,7 +80,7 @@ export function AdminVolunteerActionsTable() {
   }
 
   async function onReject(id: number) {
-    const action = data?.find((item) => item.id === id);
+    const action = data?.find((item) => item.id === id) ?? detail;
     if (
       !action ||
       !(await confirmerLeDanger({
@@ -121,7 +121,7 @@ export function AdminVolunteerActionsTable() {
   }
 
   const gestes = (action: AdminVolunteerActionOut) => (
-    <div className="flex flex-wrap gap-2 lg:flex-nowrap">
+    <div className="flex flex-wrap gap-2">
       <Button
         size="sm"
         className="tcn-cible-tactile"
