@@ -11,6 +11,19 @@ import {
 
 const BENEFICE_ID = "choisir-athlete-benefice";
 
+function ReleaseButton({ nom }: { nom: string }) {
+  return (
+    <Button variant="secondary" onClick={() => clearAthlete()} aria-label={`Ne plus choisir cet athlète, ${nom}`}>
+      Ne plus choisir cet athlète
+    </Button>
+  );
+}
+
+/** La seule commande de retrait, sans la pastille : pour l'adhérent sans fiche (#1325). */
+export function AthleteRelease({ athlete }: { athlete: PickedAthlete }) {
+  return useIsSelectedAthlete(athlete.id) ? <ReleaseButton nom={nomComplet(athlete)} /> : null;
+}
+
 /**
  * Coin « c'est vous » de l'en-tête du profil : l'état, l'action qui le change,
  * et le bénéfice qui la motive.
@@ -59,13 +72,7 @@ export function AthleteSelection({
         <MetaPill accent dot>
           C&apos;est vous
         </MetaPill>
-        <Button
-          variant="secondary"
-          onClick={() => clearAthlete()}
-          aria-label={`Ne plus choisir cet athlète, ${nom}`}
-        >
-          Ne plus choisir cet athlète
-        </Button>
+        <ReleaseButton nom={nom} />
       </div>
     );
   }

@@ -150,7 +150,12 @@ adhérent sans rattachement ne voit que « C'est moi », en primaire
 (`components/athletes/AthleteClaimAction.tsx`), puis « en attente » : la
 pastille « C'est vous » de la sélection locale passait pour le rattachement
 lui-même, et la demande au club ne partait pas. La palette continue d'écrire le
-stock quand il y désigne sa fiche. Le visiteur anonyme et le connecté non
+stock quand il y désigne sa fiche. Un choix local déjà posé sur la fiche
+affichée reste annulable : la commande secondaire « Ne plus choisir cet
+athlète » (`AthleteRelease`) accompagne « C'est moi » ou « en attente », sans la
+pastille. Tant que la session n'est pas lue (chargement ou lecture en échec),
+l'en-tête n'offre aucun de ces gestes : la branche anonyme n'est rendue qu'une
+fois la session connue. Le visiteur anonyme et le connecté non
 adhérent gardent la sélection locale, le second avec le lien vers l'adhésion.
 
 ## Carte résultat à télécharger (#1371)
