@@ -205,7 +205,9 @@ class RescrapeOutcome:
         """
         if self.dry_run:
             return False
-        return batch.is_total_failure(events=self.total, errors=self.errors)
+        return batch.is_total_failure(
+            events=self.total, errors=self.errors, failures=self.failures
+        )
 
 
 def run_rescrape_db(
@@ -227,8 +229,8 @@ def run_rescrape_db(
     Ne retient que les courses ayant une source **active** — la jointure d'
     `iter_all` s'en charge (#282) —, puis dédoublonne par URL : on raisonne en
     **épreuves à scraper**, pas en courses. `limit` borne donc les épreuves, et
-    s'applique **après** la dédup. En dry-run : liste les URLs sans scraper ni
-    persister.
+    s'applique **après** la dédup. En dry-run : scrape sans rien persister, et
+    liste les URLs ciblées.
 
     Deux modes de sélection, un seul batch en aval. `urls=None` : les épreuves
     viennent de la base (`provider`, `older_than`, dédup par URL). `urls`

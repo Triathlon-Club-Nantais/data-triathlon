@@ -4,6 +4,8 @@ from contextlib import contextmanager
 from dataclasses import fields
 from datetime import date
 
+import pytest
+
 from app.core.config import Settings
 from app.models.athlete import Athlete
 from app.services import batch, import_service
@@ -937,3 +939,62 @@ def test_run_batch_redacts_the_row_detail_of_a_session_that_cannot_open(db_sessi
     )
 
     assert totals.errors == 1 and "SECRET" not in totals.failures[0].message
+
+
+def _phases_failed_heats(**done):
+    def _phases(db, url, settings, force=False, persist=True, **kwargs):
+        yield {
+            "phase": "done", "imported": 0, "updated": 0, "skipped": 0, "total": 0,
+            "heats_cached": 0, "failures": [
+                {"heat_slug": "xs-relais", "reason": "503"}, {"heat_slug": "s", "reason": "timeout"},
+            ],
+            **done,
+        }
+
+    return _phases
+
+
+@pytest.mark.parametrize(
+    ("done", "partial"),
+    [
+        ({"imported": 3, "updated": 2, "skipped": 1, "total": 6}, True),
+        ({"heats_cached": 1}, True),
+        ({}, False),
+    ],
+)
+def test_run_batch_reports_failed_heats_as_a_failure(db_session, monkeypatch, done, partial):
+    """#1895 : the event lands in `failures`, and the successful heats keep their counters."""
+    monkeypatch.setattr(import_service, "iter_import_event", _phases_failed_heats(**done))
+
+    totals = batch.run_batch(
+        db_session, [BatchItem(url="https://k/1", label="A")], _settings(), force=False, delay=0.0,
+    )
+
+    assert totals.errors == 1
+    assert totals.failures == [
+        batch.BatchFailure(
+            url="https://k/1", label="A", partial=partial,
+            message="2 manche(s) en échec : xs-relais (503) ; s (timeout)",
+        ),
+    ]
+    assert (totals.imported, totals.updated, totals.skipped) == (
+        done.get("imported", 0), done.get("updated", 0), done.get("skipped", 0),
+    )
+
+
+@pytest.mark.parametrize(
+    ("done", "total_failure"), [({"imported": 3, "total": 3}, False), ({}, True)]
+)
+@pytest.mark.parametrize("command", ["sheet", "rescrape"])
+def test_only_an_event_with_nothing_imported_counts_as_total_failure(
+    db_session, monkeypatch, done, total_failure, command
+):
+    monkeypatch.setattr(import_service, "iter_import_event", _phases_failed_heats(**done))
+    totals = batch.run_batch(
+        db_session, [BatchItem(url="https://k/1", label="A")], _settings(), force=False, delay=0.0,
+    )
+    outcome = SheetOutcome(unique_supported=1) if command == "sheet" else RescrapeOutcome(total=1)
+
+    batch.copy_totals(outcome, totals)
+
+    assert outcome.is_total_failure is total_failure

@@ -46,6 +46,16 @@ class BatchFailure:
     url: str
     label: str
     message: str
+    #: Une partie des manches a abouti (des résultats lus, ou une manche reprise
+    #: du cache), même si rien de neuf n'est importé : l'épreuve est à rejouer,
+    #: sans compter dans l'échec total.
+    partial: bool = False
+
+
+def failed_heats_message(failures: list[dict]) -> str:
+    """Les manches en échec d'un import (`failures` de la phase `done`), en une phrase."""
+    detail = " ; ".join(f"{f['heat_slug']} ({redact(f['reason'])})" for f in failures)
+    return f"{len(failures)} manche(s) en échec : {detail}"
 
 
 @dataclass
@@ -106,12 +116,13 @@ class _ItemResult:
     updated: int = 0
     skipped: int = 0
     error: str | None = None
+    partial: bool = False
     reconciled: int = 0
     reassignments: list[Reassignment] = field(default_factory=list)
     passive_sources: list[PassiveSource] = field(default_factory=list)
 
 
-def is_total_failure(*, events: int, errors: int) -> bool:
+def is_total_failure(*, events: int, errors: int, failures: list[BatchFailure] = ()) -> bool:
     """Vrai si **toutes** les épreuves ciblées ont échoué — et qu'il y en avait.
 
     Définition unique de l'« échec total », partagée par les deux bilans
@@ -125,10 +136,13 @@ def is_total_failure(*, events: int, errors: int) -> bool:
     la comparaison `errors` vs nombre d'épreuves plutôt qu'un test sur `imported`.
 
     Cas dégénérés couverts par `events > 0` : batch de zéro épreuve (Sheet
-    vide, `--limit 0`, filtre sans résultat) → pas un échec. Un dry-run ne
-    scrape rien : ses `errors` restent à 0, il ne peut donc jamais être un échec.
+    vide, `--limit 0`, filtre sans résultat) → pas un échec. Les épreuves
+    `partial` de `failures` sont retirées d'`errors` avant comparaison.
+
+    Un `rescrape-db --dry-run` scrape et peut compter des erreurs : c'est
+    `RescrapeOutcome.is_total_failure` qui le neutralise, pas cette fonction.
     """
-    return events > 0 and errors >= events
+    return events > 0 and errors - sum(f.partial for f in failures) >= events
 
 
 def _notify(action: Callable[[], None]) -> None:
@@ -249,6 +263,9 @@ def _import_one(
             result.reconciled = phase.get("reconciled", 0)
             result.reassignments = phase.get("reassignments", [])
             result.passive_sources = phase.get("passive_sources", [])
+            if failures := phase.get("failures"):
+                result.error = failed_heats_message(failures)
+                result.partial = bool(phase.get("total") or phase.get("heats_cached"))
         elif phase_name == "error":
             result.error = phase.get("message", "erreur inconnue")
 
@@ -302,10 +319,11 @@ def run_batch(
         with lock:
             if result.error:
                 totals.errors += 1
-                totals.failures.append(
-                    BatchFailure(url=item.url, label=item.label, message=result.error)
-                )
-            else:
+                totals.failures.append(BatchFailure(
+                    url=item.url, label=item.label, message=result.error, partial=result.partial,
+                ))
+            # Une épreuve en erreur franche ne porte que des zéros.
+            if not result.error or result.partial:
                 totals.imported += result.imported
                 totals.updated += result.updated
                 totals.skipped += result.skipped

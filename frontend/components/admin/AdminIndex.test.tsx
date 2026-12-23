@@ -138,6 +138,37 @@ describe("AdminIndex: work queues first (#1246)", () => {
     expect(within(files).queryByRole("link", { name: /Journal/ })).toBeNull();
   });
 
+  it("counts membership and record requests among the queues", async () => {
+    getAdminBadgeCounts.mockResolvedValue({ member_requests: 3, claims: 2 });
+    getSession.mockResolvedValue(SESSION(["member_requests:review", "athlete_claims:review"]));
+    afficher();
+
+    const files = await screen.findByRole("region", { name: "À traiter" });
+    expect(await within(files).findByText("3 demandes d'adhésion")).toBeInTheDocument();
+    expect(within(files).getByText("2 demandes de rattachement")).toBeInTheDocument();
+  });
+
+  it("shows the counter of a tile outside the queues", async () => {
+    getAdminBadgeCounts.mockResolvedValue({ members: 4 });
+    getSession.mockResolvedValue(SESSION(["club_members:manage"]));
+    afficher();
+
+    const tuile = await screen.findByRole("link", { name: /Licenciés du club/ });
+    expect(await within(tuile).findByText("4 licenciés à rattacher")).toBeInTheDocument();
+    expect(screen.queryByText("Rien en attente")).toBeNull();
+  });
+
+  it("stays quiet on such a tile at zero", async () => {
+    getAdminBadgeCounts.mockResolvedValue({ members: 0, claims: 2 });
+    getSession.mockResolvedValue(SESSION(["club_members:manage", "athlete_claims:review"]));
+    afficher();
+
+    await screen.findByText("2 demandes de rattachement");
+    const tuile = screen.getByRole("link", { name: /Licenciés du club/ });
+    expect(within(tuile).queryByText(/licenciés? à rattacher/)).toBeNull();
+    expect(within(tuile).queryByText("0")).toBeNull();
+  });
+
   it("shows a discreet ellipsis while a counter loads", async () => {
     getAdminBadgeCounts.mockReturnValue(new Promise(() => {}));
     getSession.mockResolvedValue(SESSION(["feedback:read"]));

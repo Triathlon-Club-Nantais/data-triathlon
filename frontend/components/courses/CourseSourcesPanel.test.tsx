@@ -20,11 +20,12 @@ vi.mock("@/lib/api/client", async (importOriginal) => {
 
 vi.mock("@/lib/api/sse", () => ({ rescrapeEventStream, switchSourceEventStream }));
 
-const { toastSuccess, toastError } = vi.hoisted(() => ({
+const { toastSuccess, toastError, toastWarning } = vi.hoisted(() => ({
+  toastWarning: vi.fn(),
   toastSuccess: vi.fn(),
   toastError: vi.fn(),
 }));
-vi.mock("sonner", () => ({ toast: { success: toastSuccess, error: toastError } }));
+vi.mock("sonner", () => ({ toast: { success: toastSuccess, error: toastError, warning: toastWarning } }));
 
 const { refresh } = vi.hoisted(() => ({ refresh: vi.fn() }));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh }) }));
@@ -249,6 +250,28 @@ describe("CourseSourcesPanel", () => {
         "Résultats à jour : 3 ajoutés, 7 mis à jour (sur 10 participants).",
       ),
     );
+  });
+
+  it("signale les manches en échec au lieu d'annoncer un succès (#1895)", async () => {
+    getSession.mockResolvedValue(ADMIN);
+    const { generateur, liberer } = fluxControle({
+      phase: "done", imported: 3, updated: 0, skipped: 0, reconciled: 0, total: 3,
+      orphans_removed: 0, failures: [{ heat_slug: "xs-relais", reason: "503" }],
+    });
+    rescrapeEventStream.mockReturnValue(generateur);
+    toastSuccess.mockClear();
+    const user = userEvent.setup();
+    afficher(UNE_SOURCE);
+
+    await user.click(await screen.findByRole("button", { name: /re-scraper/i }));
+    liberer();
+
+    await waitFor(() =>
+      expect(toastWarning).toHaveBeenCalledWith(
+        "Re-scrape partiel : 1 manche en échec (xs-relais). Les autres résultats sont enregistrés. Vous pouvez relancer le re-scrape.",
+      ),
+    );
+    expect(toastSuccess).not.toHaveBeenCalled();
   });
 
   it("dit clairement « déjà à jour » plutôt que « 0 ajoutés, 0 mis à jour » quand rien n'a changé", async () => {

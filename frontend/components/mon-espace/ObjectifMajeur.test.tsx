@@ -42,6 +42,7 @@ describe("ObjectifMajeur", () => {
   it("shows the countdown and the target time of an upcoming race", async () => {
     getSeasonGoals.mockResolvedValue([goal({})]);
     afficher(<ObjectifMajeur />);
+    expect(await screen.findByText("Objectif majeur, Saison 2026 — 2027")).toBeInTheDocument();
     expect(await screen.findByText("J‑11")).toHaveAttribute("aria-hidden", "true");
     expect(screen.getByText("dans 11 jours")).toHaveClass("sr-only");
     expect(screen.getByText("Temps visé : 2:30:00")).toBeInTheDocument();
@@ -100,6 +101,7 @@ describe("RappelObjectifMajeur", () => {
     getSeasonGoals.mockResolvedValue([goal({})]);
     afficher(<RappelObjectifMajeur />);
     expect(await screen.findByText(/Triathlon de Nantes/)).toBeInTheDocument();
+    expect(screen.getByText("Objectif majeur, Saison 2026 — 2027")).toBeInTheDocument();
     expect(screen.getByText(/^Dans 11 jours$/)).toBeInTheDocument();
   });
 

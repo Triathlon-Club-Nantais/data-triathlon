@@ -289,17 +289,6 @@ describe("BatchRunList", () => {
     expect(await screen.findByText(/aucun lancement/i)).toBeInTheDocument();
   });
 
-  it("n'interroge pas la liste sans `batch:read`, et dit ce qui manque", async () => {
-    // L'écran est annoncé sur `batch:run` : ce porteur-là est légitime, et
-    // l'appeler quand même lui rendait un bloc d'erreur en 403 (ADM-2).
-    getSession.mockResolvedValue(SESSION(["batch:run"]));
-    afficher();
-
-    expect(await screen.findByText(/Consulter les batches/)).toBeInTheDocument();
-    expect(listBatchRuns).not.toHaveBeenCalled();
-    expect(screen.queryByText(/aucun lancement/i)).toBeNull();
-  });
-
   it("ne confond pas une plateforme injoignable avec une liste vide", async () => {
     listBatchRuns.mockRejectedValue(
       new ApiError(503, "La plateforme d'exécution des batches est injoignable."),

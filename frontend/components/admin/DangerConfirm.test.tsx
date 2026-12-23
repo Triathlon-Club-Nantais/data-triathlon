@@ -13,6 +13,16 @@ describe("DangerConfirm", () => {
     expect(screen.getByRole("button", { name: "Retirer" })).toBeTruthy();
   });
 
+  it("accepte un libellé d'annulation propre au geste, et donne aux deux boutons une cible tactile", () => {
+    render(
+      <DangerConfirm open onOpenChange={vi.fn()} titre="Quitter ?" libelleAnnulation="Continuer la modification" onConfirm={vi.fn()} />,
+    );
+    expect(screen.getByRole("button", { name: "Continuer la modification" })).toHaveClass("tcn-cible-tactile");
+    expect(screen.getByRole("button", { name: "Supprimer définitivement" })).toHaveClass("tcn-cible-tactile");
+    // La croix de fermeture est posée sur le coin du titre.
+    expect(screen.getByText("Quitter ?")).toHaveClass("pr-8");
+  });
+
   it("agit au clic quand aucun mot n'est exigé", async () => {
     const onConfirm = vi.fn();
     render(<DangerConfirm open onOpenChange={vi.fn()} titre="Supprimer ?" onConfirm={onConfirm} />);

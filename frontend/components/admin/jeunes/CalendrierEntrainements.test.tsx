@@ -7,6 +7,7 @@ import { queryKeys } from "@/lib/queries/keys";
 import type { TrainingSession, TrainingSessionDetail, SessionUser } from "@/lib/types";
 
 vi.mock("sonner", () => ({ toast: { error: vi.fn(), success: vi.fn() } }));
+vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn() }) }));
 import { toast } from "sonner";
 
 const {
@@ -282,6 +283,54 @@ describe("CalendrierEntrainements", () => {
       session_type: null,
       group_ids: [],
     });
+  });
+
+  it("vide la date après une création, pour qu'un second appui ne crée pas de doublon", async () => {
+    listTrainingSessions.mockResolvedValue([]);
+    createTrainingSession.mockResolvedValue(DETAIL);
+
+    afficher();
+    await screen.findByText(/aucun entraînement/i);
+    await userEvent.type(screen.getByLabelText(/^date$/i), "2026-09-20");
+    await userEvent.type(screen.getByLabelText(/^lieu$/i), "Piscine");
+    const creer = screen.getByRole("button", { name: /créer la séance/i });
+    await userEvent.click(creer);
+
+    await waitFor(() => expect(screen.getByLabelText(/^date$/i)).toHaveValue(""));
+    expect(creer).toBeDisabled();
+    expect(screen.getByLabelText(/^lieu$/i)).toHaveValue("Piscine");
+  });
+
+  it("garde la date saisie pendant la création de la séance précédente", async () => {
+    listTrainingSessions.mockResolvedValue([]);
+    let repondre!: (seance: typeof DETAIL) => void;
+    createTrainingSession.mockReturnValue(new Promise((resolve) => (repondre = resolve)));
+
+    afficher();
+    await screen.findByText(/aucun entraînement/i);
+    const champ = screen.getByLabelText(/^date$/i);
+    await userEvent.type(champ, "2026-09-20");
+    await userEvent.click(screen.getByRole("button", { name: /créer la séance/i }));
+    await waitFor(() => expect(createTrainingSession).toHaveBeenCalled());
+    await userEvent.clear(champ);
+    await userEvent.type(champ, "2026-09-27");
+    repondre(DETAIL);
+
+    await waitFor(() => expect(toast.success).toHaveBeenCalledWith("Entraînement créé."));
+    expect(champ).toHaveValue("2026-09-27");
+  });
+
+  it("garde la date quand la création échoue", async () => {
+    listTrainingSessions.mockResolvedValue([]);
+    createTrainingSession.mockRejectedValue(new Error("Refusé"));
+
+    afficher();
+    await screen.findByText(/aucun entraînement/i);
+    await userEvent.type(screen.getByLabelText(/^date$/i), "2026-09-20");
+    await userEvent.click(screen.getByRole("button", { name: /créer la séance/i }));
+
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith("Refusé"));
+    expect(screen.getByLabelText(/^date$/i)).toHaveValue("2026-09-20");
   });
 
   it("nomme une séance « séance » dans son détail, qui défile sur petit écran", async () => {

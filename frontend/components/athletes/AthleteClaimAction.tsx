@@ -1,7 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { Alert, Button, MetaPill } from "@/components/tcn";
+import { useEffect, useRef } from "react";
+import { Alert, AnnonceStatut, Button, MetaPill } from "@/components/tcn";
 import { nomComplet } from "@/components/layout/AthletePicker";
 import { useRequestAthleteClaim } from "@/lib/queries/auth";
 import type { ClaimedAthlete, SessionUser } from "@/lib/types";
@@ -11,47 +12,65 @@ const texteDiscret = { margin: 0, fontSize: 13, lineHeight: 1.45, color: "var(--
 
 /**
  * Coin « c'est moi » de la fiche pour un connecté (#1325). Jamais d'office : la
- * demande part dans la file du club, qui la valide ou la refuse.
+ * demande part dans la file du club, qui la valide ou la refuse. `primary` suit la
+ * hiérarchie de l'en-tête (#753).
  */
-export function AthleteClaimAction({ athlete, session }: { athlete: ClaimedAthlete; session: SessionUser }) {
+export function AthleteClaimAction({ athlete, session, primary }: { athlete: ClaimedAthlete; session: SessionUser; primary: boolean }) {
   const demander = useRequestAthleteClaim();
   const demande = session.athlete_claim;
 
-  if (demande?.status === "pending" && demande.athlete.id === athlete.id) {
+  const enAttente = demande?.status === "pending" && demande.athlete.id === athlete.id;
+  const envoyee = enAttente && demander.isSuccess;
+  const texteAttente = useRef<HTMLParagraphElement>(null);
+
+  // Le bouton cliqué disparaît avec le focus : le texte qui le remplace le reprend.
+  useEffect(() => {
+    if (envoyee) texteAttente.current?.focus();
+  }, [envoyee]);
+
+  const annonce = <AnnonceStatut texte={envoyee ? "Demande de rattachement envoyée." : ""} />;
+
+  if (enAttente) {
     return (
-      <p role="status" style={{ ...texteDiscret, maxWidth: 300 }}>
-        Demande de rattachement en attente : le club vérifie qu&apos;il s&apos;agit bien de vous.
-      </p>
+      <>
+        {annonce}
+        <p ref={texteAttente} tabIndex={-1} style={{ ...texteDiscret, maxWidth: 300 }}>
+          Demande de rattachement en attente : le club vérifie qu&apos;il s&apos;agit bien de vous.
+        </p>
+      </>
     );
   }
 
   return (
-    <div style={{ display: "flex", flexDirection: "column", alignItems: "flex-start", gap: 8, maxWidth: 300 }}>
-      <Button
-        variant="secondary"
-        aria-describedby={EXPLICATION_ID}
-        aria-disabled={demander.isPending || undefined}
-        onClick={() => {
-          if (!demander.isPending) demander.mutate(athlete.id);
-        }}
-      >
-        C&apos;est moi
-      </Button>
-      <p id={EXPLICATION_ID} style={texteDiscret}>
-        Rattacher cette fiche à votre compte. Le club valide la demande.
-        {demande?.status === "pending" && ` Elle remplace votre demande pour ${nomComplet(demande.athlete)}.`}
-        {demande?.status === "rejected" &&
-          demande.athlete.id === athlete.id &&
-          " Votre demande précédente pour cette fiche a été refusée."}
-      </p>
-      {demander.error && (
-        <div role="alert">
-          <Alert status="error" title="Demande non envoyée">
-            {demander.error.message}
-          </Alert>
-        </div>
-      )}
-    </div>
+    <>
+      {annonce}
+      <div style={{ display: "flex", flexDirection: "column", alignItems: "flex-start", gap: 8, maxWidth: 300 }}>
+        <Button
+          variant={primary ? "primary" : "secondary"}
+          aria-describedby={EXPLICATION_ID}
+          aria-disabled={demander.isPending || undefined}
+          onClick={() => {
+            if (!demander.isPending) demander.mutate(athlete.id);
+          }}
+        >
+          C&apos;est moi
+        </Button>
+        <p id={EXPLICATION_ID} style={texteDiscret}>
+          Rattacher cette fiche à votre compte. Le club valide la demande.
+          {demande?.status === "pending" && ` Elle remplace votre demande pour ${nomComplet(demande.athlete)}.`}
+          {demande?.status === "rejected" &&
+            demande.athlete.id === athlete.id &&
+            " Votre demande précédente pour cette fiche a été refusée."}
+        </p>
+        {demander.error && (
+          <div role="alert">
+            <Alert status="error" title="Demande non envoyée">
+              {demander.error.message}
+            </Alert>
+          </div>
+        )}
+      </div>
+    </>
   );
 }
 

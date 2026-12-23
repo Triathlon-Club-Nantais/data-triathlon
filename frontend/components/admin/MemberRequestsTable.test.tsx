@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { render, screen } from "@testing-library/react";
+import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { MemberRequestReview } from "@/lib/types";
@@ -17,6 +17,9 @@ vi.mock("@/lib/api/client", async (importOriginal) => {
 
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 
+import { toast } from "sonner";
+import { DangerConfirmProvider } from "./DangerConfirm";
+import { confirmerDansLeDialog } from "./__tests__/dangerConfirm";
 import { MemberRequestsTable } from "./MemberRequestsTable";
 
 const DEMANDE: MemberRequestReview = {
@@ -33,7 +36,9 @@ function afficher() {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
     <QueryClientProvider client={client}>
-      <MemberRequestsTable />
+      <DangerConfirmProvider>
+        <MemberRequestsTable />
+      </DangerConfirmProvider>
     </QueryClientProvider>,
   );
 }
@@ -69,17 +74,50 @@ describe("MemberRequestsTable (#1785)", () => {
     expect(approveMemberRequest).toHaveBeenCalledWith(7, "2026-10-17T10:00:00Z");
   });
 
-  it("rejects a request", async () => {
-    getMemberRequests.mockResolvedValue([DEMANDE]);
+  it("rejects a request only once confirmed, names it and moves the focus to the queue", async () => {
+    getMemberRequests.mockResolvedValueOnce([DEMANDE]).mockResolvedValue([]);
     rejectMemberRequest.mockResolvedValue(null);
     afficher();
     await userEvent.click(await screen.findByRole("button", { name: /Refuser/ }));
-    expect(rejectMemberRequest).toHaveBeenCalledWith(7, "2026-10-17T10:00:00Z");
+    expect(await screen.findByText("Refuser la demande de Léa Martin ?")).toBeInTheDocument();
+    expect(screen.getByRole("dialog")).toHaveTextContent("30 jours");
+    expect(rejectMemberRequest).not.toHaveBeenCalled();
+
+    await confirmerDansLeDialog("Refuser la demande");
+    await waitFor(() => expect(rejectMemberRequest).toHaveBeenCalledWith(7, "2026-10-17T10:00:00Z"));
+    await screen.findByText("Aucune demande d'adhésion en attente.");
+    expect(toast.success).toHaveBeenLastCalledWith("Demande de Léa Martin refusée.");
+    expect(screen.getByRole("group", { name: "Demandes d'adhésion en attente" })).toHaveFocus();
+  });
+
+  it("leaves the request untouched when the refusal is dropped", async () => {
+    getMemberRequests.mockResolvedValue([DEMANDE]);
+    afficher();
+    await userEvent.click(await screen.findByRole("button", { name: /Refuser/ }));
+    await confirmerDansLeDialog("Renoncer");
+    expect(rejectMemberRequest).not.toHaveBeenCalled();
+    expect(screen.getByText("Léa Martin")).toBeInTheDocument();
   });
 
   it("says when there is no request", async () => {
     getMemberRequests.mockResolvedValue([]);
     afficher();
     expect(await screen.findByText("Aucune demande d'adhésion en attente.")).toBeInTheDocument();
+  });
+});
+
+describe("MemberRequestsTable on a phone", () => {
+  it("keeps the table semantics of the card layout and labels each value", async () => {
+    getMemberRequests.mockResolvedValue([DEMANDE]);
+    afficher();
+
+    const table = await screen.findByRole("table");
+    expect(table).toHaveClass("max-sm:block");
+    expect(table).toHaveAttribute("role", "table");
+    const ligne = screen.getByText("Léa Martin").closest("tr") as HTMLElement;
+    expect(ligne).toHaveAttribute("role", "row");
+    expect(ligne).toHaveTextContent("Date de naissance : 05/03/1990");
+    expect(ligne).toHaveTextContent("Téléphone : 0601020304");
+    expect(ligne.querySelector(".sticky")).toBeNull();
   });
 });

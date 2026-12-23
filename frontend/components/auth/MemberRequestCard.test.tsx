@@ -87,6 +87,7 @@ describe("MemberRequestCard", () => {
     afficher(REQUEST);
 
     expect(screen.getByText(/en attente : un administrateur du club la valide/)).toBeInTheDocument();
+    expect(screen.getByRole("status")).toHaveTextContent(/Revenez sur cette page pour connaître la réponse.*rattacher votre fiche athlète/);
     expect(screen.queryByLabelText("Prénom")).toBeNull();
     await userEvent.click(screen.getByRole("button", { name: "Annuler la demande" }));
 

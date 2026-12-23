@@ -1,9 +1,9 @@
 "use client";
 
 import { useQuery } from "@tanstack/react-query";
-import { useId, useState } from "react";
+import { useId, useRef, useState } from "react";
 import { DangerConfirm } from "@/components/admin/DangerConfirm";
-import { Button, Card, MetaPill } from "@/components/tcn";
+import { AnnonceStatut, Button, Card, Input, MetaPill } from "@/components/tcn";
 import { useDebounce } from "@/hooks/useDebounce";
 import { apiClient } from "@/lib/api/client";
 import { EVENT_TYPE_OPTIONS, eventTypeLabel } from "@/lib/constants";
@@ -16,6 +16,17 @@ import { secondsFromHms } from "@/lib/utils/time";
 
 const WRAP = { whiteSpace: "normal", textAlign: "left", height: "auto" } as const;
 const CIBLE = { className: "tcn-cible-tactile", style: { display: "flex", alignItems: "center", gap: 8 } } as const;
+
+/** Cadre de `tcn/Input` pour un `<select>` natif, que `.tcn-input` seule laisse nu. */
+const CADRE_SELECT = {
+  width: "100%",
+  padding: "13px 16px",
+  background: "var(--tcn-fill)",
+  border: "1.5px solid var(--tcn-text-faint)",
+  borderRadius: "var(--tcn-radius-xl)",
+  color: "var(--tcn-text)",
+  fontFamily: "var(--tcn-font-body)",
+} as const;
 
 /** Même motif que la saisie manuelle (`ManualResultForm`, `DUREE`). */
 const DUREE = /^\d{1,3}:[0-5]\d:[0-5]\d$/;
@@ -41,14 +52,28 @@ function CarteObjectifs({ saison, plusieurs }: { saison: number; plusieurs: bool
   const [edition, setEdition] = useState<SeasonGoal | "nouveau" | null>(null);
   const [aSupprimer, setASupprimer] = useState<SeasonGoal | null>(null);
   const supprimer = useDeleteSeasonGoal();
+  const [annonce, setAnnonce] = useState("");
+  const titre = useRef<HTMLHeadingElement>(null);
+  const supprime = useRef(false);
+
+  function ouvrir(cible: SeasonGoal | "nouveau") {
+    setAnnonce("");
+    setEdition(cible);
+  }
+  // Le formulaire quitte le DOM avec le focus : le titre le reprend, sinon il retomberait sur `<body>`.
+  function fermer() {
+    setEdition(null);
+    titre.current?.focus();
+  }
 
   if (!rattache) return null;
 
   return (
     <Card>
-      <h2 style={{ fontFamily: "var(--tcn-font-display)", fontSize: 22, fontWeight: 400, color: "var(--tcn-ink)", margin: 0 }}>
+      <h2 ref={titre} tabIndex={-1} className="tcn-panel-titre" style={{ fontFamily: "var(--tcn-font-display)", fontSize: 22, fontWeight: 400, color: "var(--tcn-ink)", margin: 0, scrollMarginTop: 80 }}>
         Objectifs, {seasonLabel(saison)}
       </h2>
+      <AnnonceStatut texte={annonce} />
       {plusieurs && (
         <p style={{ margin: "8px 0 0", fontSize: 13, color: "var(--tcn-text-muted)" }}>
           Plusieurs saisons sont sélectionnées : les objectifs affichés sont ceux de la saison en cours.
@@ -78,11 +103,11 @@ function CarteObjectifs({ saison, plusieurs }: { saison: number; plusieurs: bool
                 {goal.outcome === "missed" && <MetaPill>Non atteint</MetaPill>}
                 {modifiable && (
                   <>
-                    <Button variant="secondary" size="sm" onClick={() => setEdition(goal)}
+                    <Button variant="secondary" size="sm" onClick={() => ouvrir(goal)}
                       aria-label={`Modifier l'objectif « ${libelle(goal)} »`}>
                       Modifier
                     </Button>
-                    <Button variant="secondary" size="sm" onClick={() => { supprimer.reset(); setASupprimer(goal); }}
+                    <Button variant="secondary" size="sm" onClick={() => { supprimer.reset(); supprime.current = false; setAnnonce(""); setASupprimer(goal); }}
                       aria-label={`Supprimer l'objectif « ${libelle(goal)} »`}>
                       Supprimer
                     </Button>
@@ -93,13 +118,17 @@ function CarteObjectifs({ saison, plusieurs }: { saison: number; plusieurs: bool
           </ul>
           {!modifiable ? null : edition === null ? (
             <div style={{ marginTop: 16 }}>
-              <Button variant="secondary" onClick={() => setEdition("nouveau")}>Ajouter un objectif</Button>
+              <Button variant="secondary" onClick={() => ouvrir("nouveau")}>Ajouter un objectif</Button>
             </div>
           ) : (
             <GoalForm
               key={edition === "nouveau" ? "nouveau" : edition.id}
               goal={edition === "nouveau" ? null : edition}
-              onDone={() => setEdition(null)}
+              onCancel={fermer}
+              onSaved={() => {
+                setAnnonce("Objectif enregistré.");
+                fermer();
+              }}
             />
           )}
         </>
@@ -112,15 +141,24 @@ function CarteObjectifs({ saison, plusieurs }: { saison: number; plusieurs: bool
         libelleAction="Supprimer l'objectif"
         avertissement={supprimer.error?.message}
         enAttente={supprimer.isPending}
+        // Le bouton d'origine part avec sa ligne : le titre reprend le focus. Sinon, restauration native.
+        finalFocus={() => (supprime.current ? titre.current : true)}
         onConfirm={() => {
-          if (aSupprimer) supprimer.mutate(aSupprimer.id, { onSuccess: () => setASupprimer(null) });
+          if (!aSupprimer) return;
+          supprimer.mutate(aSupprimer.id, {
+            onSuccess: () => {
+              supprime.current = true;
+              setAnnonce("Objectif supprimé.");
+              setASupprimer(null);
+            },
+          });
         }}
       />
     </Card>
   );
 }
 
-function GoalForm({ goal, onDone }: { goal: SeasonGoal | null; onDone: () => void }) {
+function GoalForm({ goal, onCancel, onSaved }: { goal: SeasonGoal | null; onCancel: () => void; onSaved: () => void }) {
   const ids = useId();
   const enregistrer = useSaveSeasonGoal();
   const [kind, setKind] = useState<SeasonGoal["kind"]>(goal?.kind ?? "time");
@@ -168,7 +206,7 @@ function GoalForm({ goal, onDone }: { goal: SeasonGoal | null; onDone: () => voi
       }
     }
     setErreur(null);
-    enregistrer.mutate({ id: goal?.id ?? null, body }, { onSuccess: onDone });
+    enregistrer.mutate({ id: goal?.id ?? null, body }, { onSuccess: onSaved });
   }
 
   const message = erreur?.texte ?? enregistrer.error?.message;
@@ -177,15 +215,15 @@ function GoalForm({ goal, onDone }: { goal: SeasonGoal | null; onDone: () => voi
       <fieldset style={{ border: "none", padding: 0, margin: 0, display: "flex", gap: 16, flexWrap: "wrap" }}>
         <legend style={{ fontWeight: 700, marginBottom: 6 }}>Sorte d&apos;objectif</legend>
         <label {...CIBLE}>
-          <input type="radio" name={`${ids}-kind`} checked={kind === "time"} onChange={() => setKind("time")} />
+          <input type="radio" name={`${ids}-kind`} checked={kind === "time"} autoFocus={kind === "time"} onChange={() => setKind("time")} />
           Un temps à battre
         </label>
         <label {...CIBLE}>
-          <input type="radio" name={`${ids}-kind`} checked={kind === "count"} onChange={() => setKind("count")} />
+          <input type="radio" name={`${ids}-kind`} checked={kind === "count"} autoFocus={kind === "count"} onChange={() => setKind("count")} />
           Nombre d&apos;épreuves
         </label>
         <label {...CIBLE}>
-          <input type="radio" name={`${ids}-kind`} checked={kind === "race"} onChange={() => setKind("race")} />
+          <input type="radio" name={`${ids}-kind`} checked={kind === "race"} autoFocus={kind === "race"} onChange={() => setKind("race")} />
           Une épreuve cible
         </label>
       </fieldset>
@@ -208,7 +246,7 @@ function GoalForm({ goal, onDone }: { goal: SeasonGoal | null; onDone: () => voi
         />
       )}
       <label htmlFor={`${ids}-type`} style={{ fontWeight: 600 }}>Discipline</label>
-      <select id={`${ids}-type`} className="tcn-input" value={eventType} disabled={kind === "race" && connue !== null && !libre} {...invalide("type")} onChange={(e) => setEventType(e.target.value)}>
+      <select id={`${ids}-type`} className="tcn-input" style={CADRE_SELECT} value={eventType} disabled={kind === "race" && connue !== null && !libre} {...invalide("type")} onChange={(e) => setEventType(e.target.value)}>
         <option value="">{kind === "time" ? "Choisir…" : "Toutes disciplines"}</option>
         {EVENT_TYPE_OPTIONS.map((option) => (
           <option key={option.value} value={option.value}>{option.label}</option>
@@ -217,9 +255,8 @@ function GoalForm({ goal, onDone }: { goal: SeasonGoal | null; onDone: () => voi
       <label htmlFor={`${ids}-cible`} style={{ fontWeight: 600 }}>
         {kind === "count" ? "Nombre d'épreuves visé" : kind === "race" ? "Temps visé (facultatif)" : "Temps cible"}
       </label>
-      <input
+      <Input
         id={`${ids}-cible`}
-        className="tcn-input"
         inputMode={kind === "count" ? "numeric" : "text"}
         placeholder={kind === "count" ? "6" : "2:30:00"}
         value={cible}
@@ -237,7 +274,7 @@ function GoalForm({ goal, onDone }: { goal: SeasonGoal | null; onDone: () => voi
       {message && <p id={idErreur} role="alert" style={{ margin: 0, color: "var(--tcn-danger)", fontSize: 13 }}>{message}</p>}
       <div style={{ display: "flex", gap: 10 }}>
         <Button type="submit" aria-disabled={enregistrer.isPending || undefined}>Enregistrer</Button>
-        <Button type="button" variant="secondary" onClick={onDone}>Annuler</Button>
+        <Button type="button" variant="secondary" onClick={onCancel}>Annuler</Button>
       </div>
     </form>
   );
@@ -281,10 +318,10 @@ function ChoixEpreuve(props: {
     return (
       <>
         <label htmlFor={`${ids}-nom`} style={{ fontWeight: 600 }}>Nom de l&apos;épreuve</label>
-        <input key="nom" id={`${ids}-nom`} className="tcn-input" maxLength={200} autoFocus={focuser} value={props.nom} {...props.invalide("nom")}
+        <Input key="nom" id={`${ids}-nom`} maxLength={200} autoFocus={focuser} value={props.nom} {...props.invalide("nom")}
           onChange={(e) => props.onNom(e.target.value)} />
         <label htmlFor={`${ids}-date`} style={{ fontWeight: 600 }}>Date de l&apos;épreuve</label>
-        <input id={`${ids}-date`} className="tcn-input" type="date" value={props.date} {...props.invalide("date")}
+        <Input id={`${ids}-date`} type="date" value={props.date} {...props.invalide("date")}
           min={`${debut}-09-01`} max={`${debut + 1}-08-31`} onChange={(e) => props.onDate(e.target.value)} />
         <Button type="button" variant="secondary" size="sm" onClick={() => { setFocuser(true); props.onLibre(false); }}>
           Revenir à la recherche
@@ -304,7 +341,7 @@ function ChoixEpreuve(props: {
     <>
       <label htmlFor={`${ids}-recherche`} style={{ fontWeight: 600 }}>Rechercher une épreuve</label>
       <span id={`${ids}-aide`} style={{ fontSize: 13, color: "var(--tcn-text-muted)" }}>Saisissez une partie du nom</span>
-      <input key="recherche" id={`${ids}-recherche`} className="tcn-input" autoFocus={focuser} value={saisie} aria-describedby={`${ids}-aide`} {...props.invalide("recherche")} onChange={(e) => setSaisie(e.target.value)} />
+      <Input key="recherche" id={`${ids}-recherche`} autoFocus={focuser} value={saisie} aria-describedby={`${ids}-aide`} {...props.invalide("recherche")} onChange={(e) => setSaisie(e.target.value)} />
       <p aria-live="polite" style={{ margin: 0, fontSize: 13, color: "var(--tcn-text-muted)" }}>
         {resultats.isFetching
           ? "Recherche en cours…"

@@ -134,6 +134,7 @@ function FormulaireTest({ profileId }: { profileId: number }) {
   const [illisible, setIllisible] = useState(false);
   const [epreuveVide, setEpreuveVide] = useState(false);
   const seances = useTrainingSessionsOn(profileId, date);
+  const dureeComprise = parseDuration(duree);
 
   async function enregistrer(evenement: React.SyntheticEvent) {
     evenement.preventDefault();
@@ -149,9 +150,8 @@ function FormulaireTest({ profileId }: { profileId: number }) {
         duration_tenths: dixiemes,
         training_session_id: seance ? Number(seance) : null,
       });
-      setEpreuve("");
+      // Épreuve et séance restent : le test suivant est souvent le même.
       setDuree("");
-      setSeance("");
       toast.success("Test enregistré.");
     } catch (e) {
       toast.error((e as Error).message);
@@ -200,7 +200,6 @@ function FormulaireTest({ profileId }: { profileId: number }) {
         <Input
           id="test-duree"
           required
-          inputMode="decimal"
           aria-invalid={illisible}
           aria-describedby="test-duree-aide"
           value={duree}
@@ -208,6 +207,10 @@ function FormulaireTest({ profileId }: { profileId: number }) {
         />
         <p id="test-duree-aide" className="text-[var(--tcn-text-faint)] text-xs">
           En secondes (42,3), min:s (7:42) ou h:min:s (1:02:05)
+        </p>
+        {/* « 742 » vaut 742 secondes, pas 7:42 : le dire avant l'enregistrement. */}
+        <p aria-live="polite" className="text-sm font-medium">
+          {dureeComprise !== null && `Compris : ${formatDuration(dureeComprise)}`}
         </p>
         {illisible && (
           <p role="alert" className="text-destructive text-sm">

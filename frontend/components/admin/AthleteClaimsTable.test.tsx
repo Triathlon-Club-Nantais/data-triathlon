@@ -18,6 +18,7 @@ vi.mock("@/lib/api/client", async (importOriginal) => {
 
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 
+import { toast } from "sonner";
 import { AthleteClaimsTable } from "./AthleteClaimsTable";
 import { rendreAvecRelanceSuspendue } from "@/test/requete-suspendue";
 
@@ -81,6 +82,27 @@ describe("AthleteClaimsTable (#1325)", () => {
     await waitFor(() => expect(approveAthleteClaim).toHaveBeenCalledWith(7, DEMANDE.created_at));
     await userEvent.click(screen.getByRole("button", { name: "Refuser la demande de Léa M." }));
     await waitFor(() => expect(rejectAthleteClaim).toHaveBeenCalledWith(7, DEMANDE.created_at));
+  });
+
+  it("names what was decided and moves the focus to the queue", async () => {
+    const demande = { ...DEMANDE, user: { ...DEMANDE.user, display_name: "Camille Roux" } };
+    getAthleteClaims.mockResolvedValueOnce([demande]).mockResolvedValue([]);
+    approveAthleteClaim.mockResolvedValue(null);
+    afficher();
+
+    await userEvent.click(await screen.findByRole("button", { name: /Rattacher la fiche/ }));
+    await screen.findByText(/aucune demande de rattachement/i);
+    expect(toast.success).toHaveBeenLastCalledWith("Fiche de Léa Martin rattachée à Camille Roux.");
+    expect(screen.getByRole("group", { name: "Demandes de rattachement" })).toHaveFocus();
+  });
+
+  it("keeps table roles once rows fold into cards", async () => {
+    getAthleteClaims.mockResolvedValue([DEMANDE]);
+    afficher();
+
+    const table = await screen.findByRole("table");
+    expect(table).toHaveAttribute("role", "table");
+    for (const cell of table.querySelectorAll("td")) expect(cell).toHaveAttribute("role", "cell");
   });
 
   it("says the queue is empty", async () => {

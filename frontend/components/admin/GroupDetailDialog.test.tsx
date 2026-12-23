@@ -253,6 +253,14 @@ describe("GroupDetailDialog", () => {
     await waitFor(() => expect(getSession).toHaveBeenCalledTimes(2));
   });
 
+  it("tells two namesakes apart by their address in the member list", async () => {
+    listAdminUsers.mockResolvedValue([ALIX, { ...ALIX, id: 99, email: "alix.bis@exemple.fr" }]);
+    afficher();
+    const select = await screen.findByLabelText(/ajouter un membre/i);
+    expect(await within(select).findByRole("option", { name: `Alix Petit (${ALIX.email})` })).toBeInTheDocument();
+    expect(within(select).getByRole("option", { name: "Alix Petit (alix.bis@exemple.fr)" })).toBeInTheDocument();
+  });
+
   it("nomme par son adresse un compte sans nom affiché", async () => {
     // `display_name` vaut `""` par défaut en base et chez deux fournisseurs
     // d'identité : une option vide serait impossible à choisir sciemment.

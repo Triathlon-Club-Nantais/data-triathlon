@@ -88,6 +88,26 @@ points qui se re-cassent séparément :
 - **`queryKeys.feedbackCounts()` vit sous le préfixe `["admin-feedback"]`**,
   celui de la liste : un changement de statut périme les deux, et
   l'invalidation existante les emporte alors d'un seul geste.
+- **Le filtre vit dans `?status=`**, comme la page du journal dans `?page=` :
+  ces lignes mènent ailleurs, et le Retour doit rendre la vue quittée. Le
+  défaut ne s'écrit pas, une valeur inconnue y retombe.
+
+## Files de décision
+
+Rattachements, résultats réclamés, fournisseurs signalés et demandes
+d'adhésion partagent quatre règles :
+
+- **Le focus va à la file après une décision** : la ligne qui le portait
+  disparaît. Il n'est repris que s'il est perdu ou resté dans la file, sans
+  faire défiler la page (`useQueueFocus`). La file est un `role="group"` nommé, en `tabIndex={-1}`, qui
+  survit à l'état vide (`QUEUE_FOCUS`, `queue-cards.ts`).
+- **Le toast nomme ce qui vient d'être décidé**, la ligne n'étant plus là pour
+  le dire.
+- **Sous `sm`, chaque ligne est une carte** (`QUEUE_CARDS`). Un seul arbre, donc
+  des `role` de tableau explicites (`tableaux.md`).
+- **Refuser une adhésion se confirme** : le serveur bloque toute nouvelle
+  demande du compte pendant 30 jours. Refuser un rattachement, non : il se
+  redemande.
 
 ## Sommaire `/admin` et source unique des titres (#497)
 
@@ -109,9 +129,10 @@ chaque page, et importer `GUIDE_ADMIN` y faisait entrer tout le texte du
 guide. `nav.config.test.ts` échoue tant qu'une entrée vers `/admin`, quelle
 que soit sa section, n'a pas d'ancre existante dans le guide. Corollaire du même lot : plus aucune entrée d'administration sans
 `permission`, « Épreuves » ayant été la dernière — donc la seule proposée à
-qui n'y peut rien faire. Enfin, `/admin/batches` **est** l'écran de
-`batch:run`, et c'est `BatchRunList` qui porte la garde de `batch:read` : sans
-ce pouvoir, la liste dit ce qui manque au lieu de partir en 403, et
+qui n'y peut rien faire. Enfin, `batch:read`, `users:read` et `roles:read` ouvrent chacun
+leur écran à eux seuls, en consultation (#2026). `/admin/batches` monte ses
+formulaires pour `batch:run` et son historique pour `batch:read`
+(`PermissionSections`) ; sans ce dernier,
 `BatchLauncher` **dit** qu'il lance à l'aveugle plutôt que de laisser
 `enCours` valoir silencieusement `false` — le refus du second lancement reste
 au serveur (409). Trois points relevés en `ui-ux-review` du même lot, valables
@@ -148,7 +169,9 @@ sous-section est un `role="group"` nommé, dans les deux états du rail, pour
 que ses liens gardent leur place dans l'arbre (#428). Le sommaire met les files « À
 traiter » en tête, avec le compteur de leur pastille (`useNavBadges`, même
 nom accessible via `libelleCompteur`, « … » discret au premier chargement),
-et ne les répète pas en tuiles. Toutes les
+et ne les répète pas en tuiles. Les demandes d'adhésion et de rattachement y
+sont des files comme les autres ; une tuile hors de ce groupe porte aussi sa
+pastille quand elle compte quelque chose (« Licenciés du club »). Toutes les
 pastilles viennent d'**un** appel, `GET /admin/badge-counts` (#1385), demandé
 pour un compte d'administration seulement : le serveur ne rend que les clés
 que la session voit, « Validation des épreuves » comprise (cookie bénévoles,

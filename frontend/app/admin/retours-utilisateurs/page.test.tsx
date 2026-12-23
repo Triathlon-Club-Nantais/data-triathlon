@@ -5,6 +5,10 @@ import type { Feedback } from "@/lib/types";
 
 const { listFeedback } = vi.hoisted(() => ({ listFeedback: vi.fn() }));
 
+vi.mock("next/navigation", () => ({
+  usePathname: () => "/admin/retours-utilisateurs",
+  useSearchParams: () => new URLSearchParams(),
+}));
 vi.mock("@/lib/api/client", async (importOriginal) => {
   const original = await importOriginal<typeof import("@/lib/api/client")>();
   return {
