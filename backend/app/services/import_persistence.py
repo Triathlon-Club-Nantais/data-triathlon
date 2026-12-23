@@ -1528,6 +1528,14 @@ def _reidentify_heats(db: Session, event_url: str, results: list[ScrapedResult])
         if not orphans:
             continue
         orphan_bibs = participation_repository.named_bibs_by_course(db, [c.id for c in orphans])
+        # Une course que ce scrape n'a pas pu lire n'est pas disparue : sans cela,
+        # une sœur aux mêmes dossards prendrait sa place (#1910).
+        unread = {
+            course_repository.clean_name(name)
+            for scraped in results
+            for name, _ in scraped.missed_heats
+        }
+        orphans = [course for course in orphans if course.name not in unread]
         for name, event_date, event_type, is_relay in missing:
             bibs = identities[(name, event_date, event_type, is_relay)]
             # La date reste hors du geste : seule une date lue par heat la réécrit
@@ -1793,6 +1801,7 @@ def persist_steps(
     une fois le générateur épuisé.
     """
     published = {(r.source_url or url, published_identity.published_of(r)) for r in results}
+    scraped_all = results
     held = [r for r in results if heat_is_challenge(r.event_name)]
     results = [r for r in results if not heat_is_challenge(r.event_name)]
     _prepare_batch(db, url, results)
@@ -1808,6 +1817,22 @@ def persist_steps(
         for scraped in leftovers:
             persisted.add(scraped)
         persisted.finalize()
+    _expire_partial_batch(db, url, scraped_all, persisted)
+
+
+def _expire_partial_batch(
+    db: Session, url: str, results: list[ScrapedResult], persisted: "_Persister"
+) -> None:
+    """Une course manque au lot : rien de ce qui la couvre ne reste en cache (#1910)."""
+    missed = {missed_url for r in results for _, missed_url in r.missed_heats}
+    if not missed:
+        return
+    urls = {url, *missed, *(r.source_url or url for r in results)}
+    for course in persisted.courses_summary():
+        source = course_source_repository.get_active(db, course["id"])
+        if source:
+            urls.add(source.url)
+    course_repository.expire_by_source_urls(db, list(urls))
 
 
 def persist_results(db: Session, url: str, results: list[ScrapedResult]) -> dict:
