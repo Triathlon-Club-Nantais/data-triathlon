@@ -508,5 +508,29 @@ def test_a_one_word_variant_names_no_one_else(db, course, admin):
     assert not opposition_service.names_opposed(db, "DUPONT", "")
 
 
+_WHOLE_NAMES = [("DUPOMT JEAN", ""), ("", "Jean Dupomt")]
+
+
+@pytest.mark.parametrize("nom, prenom", _WHOLE_NAMES)
+def test_a_merged_whole_name_in_one_field_stays_opposed(db, course, admin, nom, prenom):
+    jean = _athlete(db, "DUPONT", "Jean")
+    _with_variant(db, jean, nom, prenom)
+
+    opposition_service.apply(db, admin, athlete_id=jean.id, requested_on=TODAY, today=TODAY)
+
+    assert opposition_service.names_opposed(db, nom, prenom)
+
+
+@pytest.mark.parametrize("nom, prenom", _WHOLE_NAMES)
+def test_a_corrected_whole_name_in_one_field_stays_opposed(db, admin, nom, prenom):
+    jean = _athlete(db, nom, prenom)
+    admin_actions.update_athlete(db, athlete_id=jean.id, fields={"nom": "DUPONT", "prenom": "Jean"}, user_id=admin.id)
+
+    opposition_service.apply(db, admin, athlete_id=jean.id, requested_on=TODAY, today=TODAY)
+
+    assert opposition_service.names_opposed(db, nom, prenom)
+    assert "dupomt" not in str([entry.payload for entry in db.query(AdminActionLog).all()]).lower()
+
+
 def test_a_comma_separated_relay_names_its_member_under_the_record_key():
     assert identity_hash("jeanletestec", "") in opposition_service.named_hashes("Jean LE TESTEC, Paul MARTIN")

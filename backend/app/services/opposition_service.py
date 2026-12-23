@@ -16,6 +16,7 @@ from zoneinfo import ZoneInfo
 
 from sqlalchemy.orm import Session
 
+from app.core.athlete_identity import athlete_identity_keys
 from app.core.exceptions import DomainError, DuplicateError, NotFoundError
 from app.core.identity import identity_hash, identity_hashes, opposition_key
 from app.core.time import utcnow
@@ -139,14 +140,20 @@ class _Match:
 def _matching_athletes(db: Session, nom: str, prenom: str) -> _Match:
     """Les fiches qui désignent la personne, et les empreintes de ses graphies connues (#1905)."""
     typed = identity_hashes(nom, prenom)
+    records = athlete_repository.list_identities(db)
     identities = [
         (athlete_id, f"{last} {first}", identity_hashes(last, first))
-        for athlete_id, last, first in athlete_repository.list_identities(db)
+        for athlete_id, last, first in records
     ]
+    record_keys = {
+        athlete_id: [key for key in athlete_identity_keys(last, first) if key]
+        for athlete_id, last, first in records
+    }
     variants = [
-        # Une variante sans prénom est le plus souvent un mot isolé (« DUPONT »), qui
-        # nommerait des tiers et des équipes : elle ne vaut que si c'est elle qu'on a saisie.
-        (athlete_id, hashes if first or typed & hashes else set())
+        # Une variante sans prénom est soit un nom complet publié dans un seul champ (elle
+        # contient strictement le nom ou le prénom de sa fiche), soit un mot isolé (« DUPONT »),
+        # qui nommerait des tiers et des équipes : lui ne vaut que si c'est lui qu'on a saisi.
+        (athlete_id, hashes if first or typed & hashes or _contains_more(last, record_keys[athlete_id]) else set())
         for athlete_id, last, first in athlete_alias_repository.list_identities(db)
         for hashes in (identity_hashes(last, first),)
     ]
@@ -171,6 +178,10 @@ def _matching_athletes(db: Session, nom: str, prenom: str) -> _Match:
     return _Match(matched, core, core | _other_spellings(db, persons), variant_athletes)
 
 
+def _contains_more(key: str, parts: list[str]) -> bool:
+    return any(part in key and part != key for part in parts)
+
+
 def _other_spellings(db: Session, athlete_ids: set[int]) -> set[str]:
     """Graphies que ces fiches ont portées hors fusion : nom avant une correction, clé source
     de leurs résultats, nom sous lequel elles sont licenciées."""
@@ -190,8 +201,13 @@ def _other_spellings(db: Session, athlete_ids: set[int]) -> set[str]:
                 continue
             if participation.source_identity_key:
                 pairs.append(tuple(participation.source_identity_key.split("|", 1)))
-    # Un mot isolé nommerait des tiers, comme pour les variantes.
-    return {digest for nom, prenom in pairs if nom and prenom for digest in identity_hashes(nom, prenom)}
+    # Un mot isolé nommerait des tiers, comme pour les variantes ; une clé source sans prénom en est un.
+    return {
+        digest
+        for nom, prenom in pairs
+        if len(opposition_key(nom or "", prenom or "").split()) > 1
+        for digest in identity_hashes(nom, prenom)
+    }
 
 
 def _redacted(value, known: set[str]):
