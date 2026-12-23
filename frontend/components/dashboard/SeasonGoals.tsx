@@ -54,6 +54,7 @@ function CarteObjectifs({ saison, plusieurs }: { saison: number; plusieurs: bool
   const supprimer = useDeleteSeasonGoal();
   const [annonce, setAnnonce] = useState("");
   const titre = useRef<HTMLHeadingElement>(null);
+  const supprime = useRef(false);
 
   function ouvrir(cible: SeasonGoal | "nouveau") {
     setAnnonce("");
@@ -106,7 +107,7 @@ function CarteObjectifs({ saison, plusieurs }: { saison: number; plusieurs: bool
                       aria-label={`Modifier l'objectif « ${libelle(goal)} »`}>
                       Modifier
                     </Button>
-                    <Button variant="secondary" size="sm" onClick={() => { supprimer.reset(); setASupprimer(goal); }}
+                    <Button variant="secondary" size="sm" onClick={() => { supprimer.reset(); supprime.current = false; setAnnonce(""); setASupprimer(goal); }}
                       aria-label={`Supprimer l'objectif « ${libelle(goal)} »`}>
                       Supprimer
                     </Button>
@@ -140,8 +141,17 @@ function CarteObjectifs({ saison, plusieurs }: { saison: number; plusieurs: bool
         libelleAction="Supprimer l'objectif"
         avertissement={supprimer.error?.message}
         enAttente={supprimer.isPending}
+        // Le bouton d'origine part avec sa ligne : le titre reprend le focus. Sinon, restauration native.
+        finalFocus={() => (supprime.current ? titre.current : true)}
         onConfirm={() => {
-          if (aSupprimer) supprimer.mutate(aSupprimer.id, { onSuccess: () => setASupprimer(null) });
+          if (!aSupprimer) return;
+          supprimer.mutate(aSupprimer.id, {
+            onSuccess: () => {
+              supprime.current = true;
+              setAnnonce("Objectif supprimé.");
+              setASupprimer(null);
+            },
+          });
         }}
       />
     </Card>
