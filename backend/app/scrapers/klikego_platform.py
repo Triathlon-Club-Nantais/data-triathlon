@@ -222,7 +222,7 @@ _STATUS_BY_TOKEN = {
 
 
 def _split_name(full: str) -> tuple[str, str]:
-    """`"DE POORTER Axel"` -> ("DE POORTER", "Axel"). Nom = tokens MAJUSCULES de tête."""
+    """`"DE FICTIF Axel"` -> ("DE FICTIF", "Axel"). Nom = tokens MAJUSCULES de tête."""
     parts = full.split()
     i = 0
     while i < len(parts) and parts[i].isupper():

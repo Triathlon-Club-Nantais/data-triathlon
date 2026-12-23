@@ -33,8 +33,13 @@ champs : l'ancien format à 12 champs n'est plus lu.
 Le rang par sexe a été **inséré** au milieu de la ligne, ce qui a fait importer
 des rangs comme clubs, sans erreur. `decode_data_block` lève désormais
 `ScraperError` dès qu'une ligne n'a pas 14 champs : la manche échoue (fan-out :
-`trace.failures`, import partiel) au lieu d'écrire des colonnes décalées. Les
-épreuves importées pendant la fenêtre restent fausses jusqu'à un rescrape forcé.
+`trace.failures`, import partiel) au lieu d'écrire des colonnes décalées.
+
+Les épreuves importées pendant la fenêtre restent fausses, et un rescrape forcé
+ne suffit pas : quand la source ne publie pas de club, le vide n'écrase pas
+l'ancienne valeur (`import_persistence._merge_fields`), et le nombre reste sur la
+participation et sur la fiche athlète. Vider d'abord ces clubs numériques puis
+rescraper de force, ou supprimer l'épreuve puis la réimporter.
 
 ## Deux façades, un même moteur
 
