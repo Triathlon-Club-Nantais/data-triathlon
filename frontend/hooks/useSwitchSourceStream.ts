@@ -1,7 +1,7 @@
 "use client";
 import { useCallback, useRef, useState } from "react";
 import { switchSourceEventStream } from "@/lib/api/sse";
-import type { CourseSource, SwitchSourceProgressEvent } from "@/lib/types";
+import type { CourseSource, HeatFailure, SwitchSourceProgressEvent } from "@/lib/types";
 
 export interface SwitchSourceState {
   running: boolean;
@@ -34,7 +34,7 @@ const INITIAL: SwitchSourceState = {
  * gestionnaire d'événement plutôt que dans un `useEffect` sur `state.phase`
  * (React déconseille le `setState` synchrone en effet — cascading renders). */
 type SwitchSourceResult =
-  | { phase: "done"; sources: CourseSource[] }
+  | { phase: "done"; sources: CourseSource[]; failures: HeatFailure[] }
   | { phase: "error"; message: string };
 
 /** Patron de `useRescrapeStream` (#624) — état géré à la main, pas de
@@ -62,7 +62,7 @@ export function useSwitchSourceStream() {
           } else if (ev.phase === "saving") {
             setState((s) => ({ ...s, phase: "saving", total: ev.total }));
           } else if (ev.phase === "done") {
-            resultat = { phase: "done", sources: ev.sources };
+            resultat = { phase: "done", sources: ev.sources, failures: ev.failures ?? [] };
             setState((s) => ({
               ...s,
               running: false,

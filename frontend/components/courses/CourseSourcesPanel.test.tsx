@@ -140,6 +140,30 @@ describe("CourseSourcesPanel", () => {
     expect(actif).toHaveAttribute("href", "https://exemple.fr/passif");
   });
 
+  it("signale les manches en échec d'une bascule au lieu d'annoncer un succès", async () => {
+    getSession.mockResolvedValue(ADMIN);
+    async function* flux() {
+      yield {
+        phase: "done", participations_deleted: 2, participations_imported: 1, athletes_purged: 0,
+        sources: DEUX_SOURCES, failures: [{ heat_slug: "xs-relais", reason: "503" }],
+      };
+    }
+    switchSourceEventStream.mockReturnValue(flux());
+    toastSuccess.mockClear();
+    const user = userEvent.setup();
+    afficher(DEUX_SOURCES);
+
+    await user.click(await screen.findByRole("button", { name: /activer.*breizh chrono/i }));
+    await user.click(await screen.findByRole("button", { name: /^basculer$/i }));
+
+    await waitFor(() =>
+      expect(toastWarning).toHaveBeenCalledWith(
+        "Bascule partielle : 1 manche en échec (xs-relais). Les autres résultats sont enregistrés. Vous pouvez relancer le re-scrape.",
+      ),
+    );
+    expect(toastSuccess).not.toHaveBeenCalled();
+  });
+
   it("affiche la progression pendant la bascule avant de notifier le succès", async () => {
     getSession.mockResolvedValue(ADMIN);
     let liberer!: () => void;
