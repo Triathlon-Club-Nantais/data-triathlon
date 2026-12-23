@@ -34,7 +34,7 @@ vi.mock("@/lib/queries/auth", () => ({
   useHydratedSession: () => ({ data: null }),
 }));
 vi.mock("@/lib/queries/admin", () => ({
-  useSwitchSourceImpact: () => ({ data: undefined, error: null, isFetching: false }),
+  useSwitchSourceImpact: () => ({ data: undefined, isSuccess: false, isError: false, isFetching: false }),
 }));
 
 import CoursePage from "./page";

@@ -27,6 +27,9 @@ def _result(participation: Participation) -> dict:
     return {
         "participation_id": participation.id,
         "bib_number": participation.bib_number,
+        # Sans dossard, le temps et le rang sont ce qui permet de retrouver la ligne.
+        "total_time": participation.total_time,
+        "rank_overall": participation.rank_overall,
         **_person(participation.athlete),
     }
 
@@ -42,8 +45,6 @@ def describe(db: Session, *, course_id: int) -> dict[str, list[dict]]:
         "manual_entries": [
             {
                 **_result(row),
-                "total_time": row.total_time,
-                "rank_overall": row.rank_overall,
                 "status": row.status,
                 "was_pending_validation": row.is_pending_validation,
             }

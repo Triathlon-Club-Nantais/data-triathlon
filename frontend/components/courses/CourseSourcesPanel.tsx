@@ -63,9 +63,9 @@ export function CourseSourcesPanel({
   const [sources, setSources] = useState(initialSources);
   // `router.refresh()` ne remonte pas le composant : une source gagnée par une
   // fusion n'arrive que par de nouvelles props (#1903).
-  const [propsRecues, setPropsRecues] = useState(initialSources);
-  if (initialSources !== propsRecues) {
-    setPropsRecues(initialSources);
+  const [receivedSources, setReceivedSources] = useState(initialSources);
+  if (initialSources !== receivedSources) {
+    setReceivedSources(initialSources);
     setSources(initialSources);
   }
   const [cible, setCible] = useState<CourseSource | null>(null);
@@ -76,6 +76,8 @@ export function CourseSourcesPanel({
   const bascule = useSwitchSourceStream();
   const rescrape = useRescrapeStream();
   const impact = useSwitchSourceImpact(courseId, cible !== null);
+  // Un recomptage en échec garde les anciens nombres : ils ne valent pas accord.
+  const lossCounted = impact.isSuccess && !impact.isFetching;
 
   async function confirmerSuppression() {
     if (!pourSuppression) return;
@@ -304,7 +306,7 @@ export function CourseSourcesPanel({
               >
                 Annuler
               </Button>
-              <Button variant="destructive" onClick={confirmer} disabled={bascule.state.running || impact.isFetching || !impact.data}>
+              <Button variant="destructive" onClick={confirmer} disabled={bascule.state.running || !lossCounted}>
                 {bascule.state.running ? "Bascule en cours…" : "Basculer"}
               </Button>
             </div>
@@ -315,16 +317,16 @@ export function CourseSourcesPanel({
             remplacer l&apos;intégralité des résultats actuellement affichés.
           </p>
           <div aria-live="polite" style={{ marginTop: 12 }}>
-            {impact.isFetching && !bascule.state.running && (
-              <p className="text-sm">Recherche des corrections faites à la main…</p>
-            )}
-            {!impact.isFetching && impact.error && (
+            {lossCounted ? (
+              <ManualWorkLoss impact={impact.data} emptyMessage="Aucune correction faite à la main ne sera perdue." />
+            ) : impact.isError && !impact.isFetching ? (
               <p className="text-sm text-destructive">
                 Les corrections faites à la main n&apos;ont pas pu être comptées. Par prudence, la
                 bascule n&apos;est pas activée, réessayez plus tard.
               </p>
+            ) : (
+              <p className="text-sm">Recherche des corrections faites à la main…</p>
             )}
-            {!impact.isFetching && impact.data && <ManualWorkLoss impact={impact.data} />}
           </div>
           {progressionBascule}
         </Modal>

@@ -1557,7 +1557,7 @@ def test_delete_course_source_on_an_unknown_course_is_a_not_found(db_session, au
 
 
 #: Aucune saisie, correction ni réclamation sur ces bases (#1972).
-_SANS_TRAVAIL_MANUEL = {"manual_entries": 0, "locked_results": 0, "composed_relays": 0, "pending_claims": 0}
+_NO_MANUAL_WORK = {"manual_entries": 0, "locked_results": 0, "composed_relays": 0, "pending_claims": 0}
 
 
 def _epreuve_avec_resultat(db_session, nom, dossard, event_date=date(2026, 5, 17)):
@@ -1583,7 +1583,7 @@ def test_wipe_impact_chiffre_participations_et_athletes(db_session):
 
     impact = admin_actions.wipe_impact(db_session)
 
-    assert impact == {"participations": 2, "athletes": 2, **_SANS_TRAVAIL_MANUEL}
+    assert impact == {"participations": 2, "athletes": 2, **_NO_MANUAL_WORK}
 
 
 def test_wipe_impact_ne_modifie_rien(db_session):
@@ -1672,7 +1672,7 @@ def test_courses_wipe_impact_chiffre_courses_participations_et_athletes(db_sessi
 
     impact = admin_actions.courses_wipe_impact(db_session)
 
-    assert impact == {"courses": 2, "participations": 2, "athletes": 2, **_SANS_TRAVAIL_MANUEL}
+    assert impact == {"courses": 2, "participations": 2, "athletes": 2, **_NO_MANUAL_WORK}
 
 
 def test_courses_wipe_impact_ne_modifie_rien(db_session):

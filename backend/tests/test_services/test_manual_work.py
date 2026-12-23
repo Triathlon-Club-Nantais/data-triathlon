@@ -115,7 +115,7 @@ def test_the_description_names_what_must_be_redone(db_session, admin):
     assert [entry["participation_id"] for entry in lost["manual_entries"]] == [
         rows["pending"].id, rows["validated"].id,
     ]
-    assert lost["manual_entries"][0]["total_time"] == "02:00:00"
+    assert {entry["total_time"] for entries in lost.values() for entry in entries} == {"02:00:00"}
     [moved] = lost["locked_results"]
     assert (moved["bib_number"], moved["athlete_id"], moved["nom"]) == ("5", rows["moved"].athlete_id, "CIBLE")
     assert [mate["nom"] for mate in lost["composed_relays"][0]["teammates"]] == ["UN", "DEUX"]
@@ -139,3 +139,22 @@ def test_an_opposition_hides_the_name_in_the_logged_description(db_session, admi
 
     assert nom not in json.dumps(entry.payload)
     assert participation_repository.count_for_course(db_session, course.id) == 8
+
+
+def test_an_opposition_hides_a_relay_label_split_into_two_names(db_session, admin):
+    """The import stores an unmarked relay label as one surname and one odd first name."""
+    course = _course(db_session)
+    row = Participation(
+        course_id=course.id, athlete_id=_athlete(db_session, "DUPONT", "Jean / MARTIN Paul").id,
+        bib_number="1", is_pending_validation=True,
+    )
+    db_session.add(row)
+    db_session.flush()
+    entry = admin_action_log_repository.create(
+        db_session, user_id=admin.id, action="course.source.switch", entity_type="course", entity_id=course.id,
+        payload=manual_work.describe(db_session, course_id=course.id),
+    )
+
+    opposition_service.apply(db_session, nom="DUPONT", prenom="Jean", requested_on=date(2026, 6, 8), actor=admin)
+
+    assert "DUPONT" not in json.dumps(entry.payload)

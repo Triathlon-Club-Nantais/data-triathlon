@@ -27,7 +27,7 @@ vi.mock("@/lib/api/client", async (importOriginal) => {
 
 import { WipeCoursesCard } from "./WipeCoursesCard";
 
-const RIEN_A_LA_MAIN = { manual_entries: 0, locked_results: 0, composed_relays: 0, pending_claims: 0 };
+const NO_MANUAL_WORK = { manual_entries: 0, locked_results: 0, composed_relays: 0, pending_claims: 0 };
 
 function session(permissions: string[]): SessionUser {
   return {
@@ -86,7 +86,7 @@ describe("WipeCoursesCard (#384, suite)", () => {
 
   it("ne chiffre rien tant que la modale n'est pas ouverte", async () => {
     getSession.mockResolvedValue(session(["courses:wipe_all"]));
-    getCoursesWipeImpact.mockResolvedValue({ courses: 53, participations: 412, athletes: 37, ...RIEN_A_LA_MAIN });
+    getCoursesWipeImpact.mockResolvedValue({ courses: 53, participations: 412, athletes: 37, ...NO_MANUAL_WORK });
 
     afficher();
     const ouvrir = await screen.findByRole("button", { name: /supprimer toutes les épreuves/i });
@@ -120,7 +120,7 @@ describe("WipeCoursesCard (#384, suite)", () => {
     "accorde le verbe avec le nombre annoncé (%i, %i, %i)",
     async (courses, participations, athletes, phraseCourses, phraseResultats, phraseCoureurs) => {
       getSession.mockResolvedValue(session(["courses:wipe_all"]));
-      getCoursesWipeImpact.mockResolvedValue({ courses, participations, athletes, ...RIEN_A_LA_MAIN });
+      getCoursesWipeImpact.mockResolvedValue({ courses, participations, athletes, ...NO_MANUAL_WORK });
 
       afficher();
       await userEvent.click(
@@ -149,7 +149,7 @@ describe("WipeCoursesCard (#384, suite)", () => {
 
   it("le bouton de confirmation reste désactivé sans avoir tapé SUPPRIMER", async () => {
     getSession.mockResolvedValue(session(["courses:wipe_all"]));
-    getCoursesWipeImpact.mockResolvedValue({ courses: 53, participations: 412, athletes: 37, ...RIEN_A_LA_MAIN });
+    getCoursesWipeImpact.mockResolvedValue({ courses: 53, participations: 412, athletes: 37, ...NO_MANUAL_WORK });
 
     afficher();
     await userEvent.click(
@@ -162,7 +162,7 @@ describe("WipeCoursesCard (#384, suite)", () => {
 
   it("s'active une fois SUPPRIMER tapé, et purge à la confirmation en annonçant le décompte réel", async () => {
     getSession.mockResolvedValue(session(["courses:wipe_all"]));
-    getCoursesWipeImpact.mockResolvedValue({ courses: 53, participations: 412, athletes: 37, ...RIEN_A_LA_MAIN });
+    getCoursesWipeImpact.mockResolvedValue({ courses: 53, participations: 412, athletes: 37, ...NO_MANUAL_WORK });
     wipeAllCourses.mockResolvedValue({ courses_deleted: 53, athletes_purged: 37 });
 
     afficher();
@@ -186,7 +186,7 @@ describe("WipeCoursesCard (#384, suite)", () => {
     [2, "2 épreuves supprimées, 2 fiches athlète purgées."],
   ])("accorde le bilan de la purge à %i (#1142)", async (n, bilan) => {
     getSession.mockResolvedValue(session(["courses:wipe_all"]));
-    getCoursesWipeImpact.mockResolvedValue({ courses: 53, participations: 412, athletes: 37, ...RIEN_A_LA_MAIN });
+    getCoursesWipeImpact.mockResolvedValue({ courses: 53, participations: 412, athletes: 37, ...NO_MANUAL_WORK });
     wipeAllCourses.mockResolvedValue({ courses_deleted: n, athletes_purged: n });
 
     afficher();
@@ -202,7 +202,7 @@ describe("WipeCoursesCard (#384, suite)", () => {
 
   it("une saisie approximative ne suffit pas", async () => {
     getSession.mockResolvedValue(session(["courses:wipe_all"]));
-    getCoursesWipeImpact.mockResolvedValue({ courses: 53, participations: 412, athletes: 37, ...RIEN_A_LA_MAIN });
+    getCoursesWipeImpact.mockResolvedValue({ courses: 53, participations: 412, athletes: 37, ...NO_MANUAL_WORK });
 
     afficher();
     await userEvent.click(
@@ -216,7 +216,7 @@ describe("WipeCoursesCard (#384, suite)", () => {
 
   it("dit en français qu'un refus de droits a bloqué la purge", async () => {
     getSession.mockResolvedValue(session(["courses:wipe_all"]));
-    getCoursesWipeImpact.mockResolvedValue({ courses: 3, participations: 5, athletes: 1, ...RIEN_A_LA_MAIN });
+    getCoursesWipeImpact.mockResolvedValue({ courses: 3, participations: 5, athletes: 1, ...NO_MANUAL_WORK });
     wipeAllCourses.mockRejectedValue(new ApiError(403, "Vous n'avez pas les droits nécessaires."));
 
     afficher();
@@ -234,7 +234,7 @@ describe("WipeCoursesCard (#384, suite)", () => {
 
   it("oublie le mot tapé si on renonce puis rouvre", async () => {
     getSession.mockResolvedValue(session(["courses:wipe_all"]));
-    getCoursesWipeImpact.mockResolvedValue({ courses: 53, participations: 412, athletes: 37, ...RIEN_A_LA_MAIN });
+    getCoursesWipeImpact.mockResolvedValue({ courses: 53, participations: 412, athletes: 37, ...NO_MANUAL_WORK });
 
     afficher();
     await userEvent.click(await screen.findByRole("button", { name: /Supprimer toutes les épreuves/ }));
@@ -248,7 +248,7 @@ describe("WipeCoursesCard (#384, suite)", () => {
 
   it("n'offre aucune annulation : le geste est irréversible", async () => {
     getSession.mockResolvedValue(session(["courses:wipe_all"]));
-    getCoursesWipeImpact.mockResolvedValue({ courses: 3, participations: 3, athletes: 1, ...RIEN_A_LA_MAIN });
+    getCoursesWipeImpact.mockResolvedValue({ courses: 3, participations: 3, athletes: 1, ...NO_MANUAL_WORK });
 
     afficher();
     await userEvent.click(
