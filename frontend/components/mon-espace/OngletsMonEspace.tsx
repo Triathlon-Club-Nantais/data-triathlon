@@ -98,7 +98,8 @@ export function OngletsMonEspace({
 
   return (
     <Tabs value={courant} onValueChange={choisir}>
-      <TabsList variant="line" aria-label="Mon espace" activateOnFocus className="h-auto group-data-horizontal/tabs:h-auto max-w-full pb-2 justify-start overflow-x-auto overflow-y-hidden">
+      {/* Bord droit estompé : la suite de la barre se devine. Le retrait de même largeur dégage le dernier onglet en fin de défilement. */}
+      <TabsList variant="line" aria-label="Mon espace" activateOnFocus className="h-auto group-data-horizontal/tabs:h-auto max-w-full pb-2 justify-start overflow-x-auto overflow-y-hidden pr-7 scroll-pr-7 [mask-image:linear-gradient(to_right,#000_calc(100%-28px),transparent)]">
         {onglets.map((o) => (
           <TabsTrigger key={o.value} value={o.value} className="min-h-11">
             {o.label}
