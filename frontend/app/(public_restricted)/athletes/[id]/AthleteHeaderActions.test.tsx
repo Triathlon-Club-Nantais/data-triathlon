@@ -2,6 +2,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { writeAthlete } from "@/components/layout/AthletePicker";
 import type { SessionUser } from "@/lib/types";
 import { AthleteHeaderActions } from "./AthleteHeaderActions";
 
@@ -28,7 +29,7 @@ function session(permissions: string[]): SessionUser {
     created_at: "2026-01-01T00:00:00Z",
     permissions,
     roles: [],
-    is_member: true,
+    is_member: false,
   } as unknown as SessionUser;
 }
 
@@ -111,6 +112,14 @@ describe("AthleteHeaderActions — avec athletes:write", () => {
     expect(selection).toHaveClass("tcn-btn--secondary");
   });
 
+  it("relègue aussi « C'est moi » en secondaire pour un adhérent sans fiche", async () => {
+    getSession.mockResolvedValue({ ...session(["athletes:write"]), is_member: true });
+    afficher();
+
+    await screen.findByRole("button", { name: /corriger la fiche/i }, { timeout: 3000 });
+    expect(screen.getByRole("button", { name: /c'est moi/i })).toHaveClass("tcn-btn--secondary");
+  });
+
   it("garde le bénéfice de la sélection affiché malgré la relégation", async () => {
     getSession.mockResolvedValue(session(["athletes:write"]));
     afficher();
@@ -141,6 +150,25 @@ describe("AthleteHeaderActions, rattachement de la fiche (#1325)", () => {
     expect(screen.getByText(/le club valide/i)).toBeInTheDocument();
   });
 
+  it.each([false, true])("n'offre que « C'est moi », en primaire, à un adhérent sans fiche (fiche déjà retenue : %s)", async (retenue) => {
+    if (retenue) writeAthlete(ATHLETE);
+    getSession.mockResolvedValue(avec({}));
+    afficher();
+
+    expect(await screen.findByRole("button", { name: /c'est moi/i })).toHaveClass("tcn-btn--primary");
+    expect(screen.queryByText("C'est vous")).toBeNull();
+    expect(screen.queryByRole("button", { name: /choisir cet athlète/i })).toBeNull();
+  });
+
+  it("garde la sélection locale d'un anonyme", async () => {
+    writeAthlete(ATHLETE);
+    getSession.mockResolvedValue(null);
+    afficher();
+
+    expect(await screen.findByText("C'est vous")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /ne plus choisir cet athlète/i })).toBeInTheDocument();
+  });
+
   it("ne propose pas « C'est moi » à un non-adhérent, mais le chemin vers l'adhésion", async () => {
     getSession.mockResolvedValue(avec({ is_member: false }));
     afficher();
@@ -166,6 +194,7 @@ describe("AthleteHeaderActions, rattachement de la fiche (#1325)", () => {
     afficher();
 
     expect(await screen.findByText(/demande de rattachement en attente/i)).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /choisir cet athlète/i })).toBeNull();
     expect(screen.queryByRole("button", { name: /c'est moi/i })).not.toBeInTheDocument();
   });
 

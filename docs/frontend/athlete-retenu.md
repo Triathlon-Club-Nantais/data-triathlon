@@ -146,8 +146,12 @@ session. Le détachement vide le stock, y compris fait depuis un autre appareil
 avant. Les gestes de changement sont masqués pour lui : ni « Choisir cet
 athlète » ni « C'est moi » sur une fiche (`AthleteHeaderActions` rend « Votre
 fiche » ou le lien vers la sienne), et la palette demandée par `OPEN_PICKER_EVENT` s'ouvre en simple recherche. Un
-connecté sans rattachement garde la sélection locale et se voit proposer
-« C'est moi » (`components/athletes/AthleteClaimAction.tsx`).
+adhérent sans rattachement ne voit que « C'est moi », en primaire
+(`components/athletes/AthleteClaimAction.tsx`), puis « en attente » : la
+pastille « C'est vous » de la sélection locale passait pour le rattachement
+lui-même, et la demande au club ne partait pas. La palette continue d'écrire le
+stock quand il y désigne sa fiche. Le visiteur anonyme et le connecté non
+adhérent gardent la sélection locale, le second avec le lien vers l'adhésion.
 
 ## Carte résultat à télécharger (#1371)
 
