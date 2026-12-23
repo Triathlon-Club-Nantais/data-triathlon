@@ -492,8 +492,8 @@ describe("AppelPresence", () => {
 
       await userEvent.click(button("Alix Martin", "Présent"));
 
-      await waitFor(() => expect(getTrainingSession).toHaveBeenCalledTimes(2));
-      await waitFor(() => expect(screen.queryByText(/Enregistrement…/)).not.toBeInTheDocument());
+      expect(await screen.findByText("La liste n'a pas pu être actualisée.")).toBeInTheDocument();
+      expect(screen.queryByText(/Enregistrement…/)).not.toBeInTheDocument();
       expect(button("Alix Martin", "Présent")).toHaveAttribute("aria-pressed", "true");
     });
 
@@ -632,6 +632,187 @@ describe("AppelPresence", () => {
       );
       expect(toast.error).toHaveBeenCalledTimes(1);
       expect(setTrainingParticipantPresence).toHaveBeenCalledTimes(2);
+    });
+  });
+
+  describe("nothing is asserted before a read launched after the last write", () => {
+    const youth = (profile_id: number, present: boolean | null) => ({
+      ...DETAIL_UN_PARTICIPANT.participants[0],
+      profile_id,
+      present,
+    });
+    const session = (...participants: ReturnType<typeof youth>[]) => ({ ...DETAIL_UN_PARTICIPANT, participants });
+    const alone = session(youth(42, true));
+    const both = session(youth(42, true), youth(43, true));
+    const offline = () => new ApiError(0, "Erreur réseau");
+    const button = (name: string) =>
+      within(screen.getByRole("group", { name: "Présence de Alix Martin" })).getByRole("button", { name });
+    const addZoe = async () => {
+      await userEvent.selectOptions(screen.getByRole("combobox"), "43");
+      await userEvent.click(screen.getByRole("button", { name: "Ajouter" }));
+    };
+    const finalCall = async () => {
+      await userEvent.click(screen.getByRole("tab", { name: /appel de fin/i }));
+      for (const box of screen.queryAllByRole("checkbox")) await userEvent.click(box);
+      return screen.getByRole("tabpanel");
+    };
+    const neverAllFound = async () => expect(await finalCall()).not.toHaveTextContent("ont été retrouvés");
+    const shown = async () => screen.findByText("Alix Martin");
+
+    it("keeps the doubt of an uncertain send when its correction is refused", async () => {
+      let reject!: (e: Error) => void;
+      getTrainingSession.mockResolvedValueOnce(alone).mockRejectedValue(new ApiError(429, "Trop"));
+      setTrainingParticipantPresence
+        .mockReturnValueOnce(new Promise((_ok, ko) => (reject = ko)))
+        .mockRejectedValue(new ApiError(429, "Trop"));
+      afficher();
+      await shown();
+      await userEvent.click(button("Absent"));
+      await userEvent.click(button("Présent"));
+      await act(async () => reject(new ApiError(503, "Indisponible")));
+
+      expect(await screen.findByText(/· Non confirmé/)).toBeInTheDocument();
+      expect(button("Présent")).toHaveAttribute("aria-pressed", "false");
+      await neverAllFound();
+    });
+
+    it("keeps a doubt when a later tap is refused", async () => {
+      getTrainingSession.mockResolvedValueOnce(alone).mockRejectedValue(new ApiError(401, "Session expirée"));
+      setTrainingParticipantPresence
+        .mockRejectedValueOnce(offline())
+        .mockRejectedValue(new ApiError(401, "Session expirée"));
+      afficher();
+      await shown();
+      await userEvent.click(button("Absent"));
+      await screen.findByText(/· Non confirmé/);
+      await userEvent.click(button("Absent"));
+
+      await waitFor(() => expect(toast.error).toHaveBeenCalledTimes(2));
+      expect(screen.getByText(/· Non confirmé/)).toBeInTheDocument();
+      expect(button("Absent")).toHaveAttribute("aria-pressed", "false");
+      await neverAllFound();
+    });
+
+    it("does not say all found when the read after an addition fails", async () => {
+      getTrainingSession.mockResolvedValueOnce(alone).mockRejectedValue(offline());
+      addTrainingParticipant.mockResolvedValue(both);
+      afficher();
+      await shown();
+      await addZoe();
+
+      expect(await screen.findByText("La liste n'a pas pu être actualisée.")).toBeInTheDocument();
+      const panel = await finalCall();
+      expect(panel).not.toHaveTextContent("ont été retrouvés");
+      expect(panel).toHaveTextContent("Pointage non confirmé : Zoé Roux.");
+    });
+
+    it("names a youth whose addition got no answer, absent from the list", async () => {
+      getTrainingSession.mockResolvedValueOnce(alone).mockRejectedValue(offline());
+      addTrainingParticipant.mockRejectedValue(offline());
+      afficher();
+      await shown();
+      await addZoe();
+
+      await waitFor(() =>
+        expect(toast.error).toHaveBeenCalledWith("Ajout de Zoé Roux non confirmé. Erreur réseau"),
+      );
+      expect(toast.success).not.toHaveBeenCalled();
+      expect(screen.getByText("1 présent sur 1, 0 absent, 1 non confirmé")).toBeInTheDocument();
+      const panel = await finalCall();
+      expect(panel).not.toHaveTextContent("ont été retrouvés");
+      expect(panel).toHaveTextContent("Pointage non confirmé : Zoé Roux.");
+    });
+
+    it("rereads after an addition with a lost answer, and shows the youth the server has", async () => {
+      getTrainingSession.mockResolvedValueOnce(alone).mockResolvedValue(both);
+      addTrainingParticipant.mockRejectedValue(offline());
+      afficher();
+      await shown();
+      await addZoe();
+
+      expect(await screen.findByRole("group", { name: "Présence de Zoé Roux" })).toBeInTheDocument();
+      expect(screen.queryByText(/non confirmé$/)).not.toBeInTheDocument();
+    });
+
+    it("remembers an addition in flight across a profile visit", async () => {
+      let resolve!: (s: TrainingSessionDetail) => void;
+      getTrainingSession.mockResolvedValueOnce(alone).mockResolvedValue(both);
+      addTrainingParticipant.mockReturnValue(new Promise((ok) => (resolve = ok)));
+      const client = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: 30_000 } } });
+      const first = afficher(client);
+      await shown();
+      await addZoe();
+      first.unmount();
+
+      afficher(client);
+      await shown();
+      const panel = await finalCall();
+      expect(panel).not.toHaveTextContent("ont été retrouvés");
+      expect(panel).toHaveTextContent("Pointage non confirmé : Zoé Roux.");
+      await act(async () => resolve(both));
+      expect(await screen.findByRole("checkbox", { name: "Zoé Roux" })).toBeInTheDocument();
+    });
+
+    it("reads again when an addition and a check-in both end after the screen was left", async () => {
+      let added!: (s: TrainingSessionDetail) => void;
+      let checked!: (s: TrainingSessionDetail) => void;
+      getTrainingSession.mockResolvedValueOnce(session(youth(42, null))).mockResolvedValue(both);
+      addTrainingParticipant.mockReturnValue(new Promise((ok) => (added = ok)));
+      setTrainingParticipantPresence.mockReturnValue(new Promise((ok) => (checked = ok)));
+      const client = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: 30_000 } } });
+      const first = afficher(client);
+      await shown();
+      await addZoe();
+      await userEvent.click(button("Présent"));
+      first.unmount();
+      await act(async () => added(both));
+      await act(async () => checked(both));
+
+      afficher(client);
+      expect(await screen.findByRole("group", { name: "Présence de Zoé Roux" })).toBeInTheDocument();
+    });
+
+    it("holds « all found » until the list is read after a successful check-in", async () => {
+      getTrainingSession.mockResolvedValueOnce(both).mockRejectedValue(offline());
+      setTrainingParticipantPresence.mockResolvedValue(both);
+      afficher();
+      await shown();
+      await userEvent.click(button("Présent"));
+      await screen.findByText("La liste n'a pas pu être actualisée.");
+
+      const panel = await finalCall();
+      expect(panel).not.toHaveTextContent("ont été retrouvés");
+      expect(panel).toHaveTextContent("La liste n'est pas encore actualisée : rien n'est confirmé.");
+    });
+
+    it("does not call a session empty while its first addition has no answer", async () => {
+      getTrainingSession.mockResolvedValueOnce(session()).mockRejectedValue(offline());
+      addTrainingParticipant.mockRejectedValue(offline());
+      afficher();
+      await screen.findByText("Aucun jeune inscrit");
+      await addZoe();
+
+      expect(await screen.findByText("Pointage non confirmé : Zoé Roux.")).toBeInTheDocument();
+      expect(screen.queryByText("Aucun jeune inscrit")).not.toBeInTheDocument();
+    });
+
+    it("ignores a read launched before the last write ended", async () => {
+      let late!: (s: TrainingSessionDetail) => void;
+      getTrainingSession
+        .mockResolvedValueOnce(session(youth(42, null), youth(43, true)))
+        .mockReturnValueOnce(new Promise((ok) => (late = ok)))
+        .mockRejectedValue(offline());
+      setTrainingParticipantPresence.mockRejectedValue(offline());
+      afficher();
+      await shown();
+      await userEvent.click(button("Présent"));
+      await waitFor(() => expect(getTrainingSession).toHaveBeenCalledTimes(2));
+      await userEvent.click(button("Présent"));
+      await waitFor(() => expect(toast.error).toHaveBeenCalledTimes(2));
+      await act(async () => late(session(youth(42, false), youth(43, true))));
+
+      expect(screen.getByText(/· Non confirmé/)).toBeInTheDocument();
+      await neverAllFound();
     });
   });
 

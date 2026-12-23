@@ -106,10 +106,17 @@ function PostLoginReturn() {
 function AppelMemorySync() {
   const { data: session } = useSession();
   const client = useQueryClient();
+  const compte = session === null ? null : session?.id;
+  const precedent = useRef<number | null>(null);
 
   useEffect(() => {
-    if (session === null) client.removeQueries({ queryKey: queryKeys.appelLocal() });
-  }, [session, client]);
+    if (compte === undefined) return;
+    // Déconnexion, ou un autre compte sans passer par elle (deux onglets).
+    if (compte === null || (precedent.current !== null && precedent.current !== compte)) {
+      client.removeQueries({ queryKey: queryKeys.appelLocal() });
+    }
+    precedent.current = compte;
+  }, [compte, client]);
 
   return null;
 }

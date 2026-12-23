@@ -95,6 +95,34 @@ describe("Providers: roll call memory", () => {
   });
 });
 
+describe("Providers: roll call memory across accounts", () => {
+  it("is emptied when another account takes over without a signed-out moment", () => {
+    useSession.mockReturnValue({ data: SESSION });
+    let client: QueryClient | undefined;
+    function Sonde() {
+      client = useQueryClient();
+      return null;
+    }
+    const tree = () => (
+      <Providers>
+        <Sonde />
+      </Providers>
+    );
+    const { rerender } = render(tree());
+    client!.setQueryData(["appel-local", "notes"], { 42: { texte: "Bon crawl" } });
+    useSession.mockReturnValue({ data: undefined });
+    rerender(tree());
+    useSession.mockReturnValue({ data: SESSION });
+    rerender(tree());
+    expect(client!.getQueryData(["appel-local", "notes"])).toBeDefined();
+
+    useSession.mockReturnValue({ data: { ...SESSION, id: 2 } });
+    rerender(tree());
+
+    expect(client!.getQueryData(["appel-local", "notes"])).toBeUndefined();
+  });
+});
+
 describe("Providers: rail badges (#1385)", () => {
   it("marks the badge counts stale after any successful mutation", async () => {
     useSession.mockReturnValue({ data: null });

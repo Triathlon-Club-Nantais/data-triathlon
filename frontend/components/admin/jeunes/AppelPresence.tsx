@@ -25,7 +25,7 @@ import {
   useSetPresence,
 } from "@/lib/queries/admin";
 import { useSession } from "@/lib/queries/auth";
-import { ApiError } from "@/lib/api/client";
+import { ApiError, apiClient } from "@/lib/api/client";
 import { messageDeRefus } from "@/lib/api/refus";
 import { queryKeys } from "@/lib/queries/keys";
 import type { TrainingSessionDetail } from "@/lib/types";
@@ -53,7 +53,7 @@ function useMemoire<T>(queryKey: readonly unknown[], initiale: T) {
   return [data ?? initiale, ecrire] as const;
 }
 
-const avec = <V,>(map: ReadonlyMap<number, V>, cle: number, valeur?: V) => {
+const avec = (map: ReadonlyMap<number, boolean>, cle: number, valeur?: boolean) => {
   const copie = new Map(map);
   if (valeur === undefined) copie.delete(cle);
   else copie.set(cle, valeur);
@@ -76,7 +76,7 @@ const avec = <V,>(map: ReadonlyMap<number, V>, cle: number, valeur?: V) => {
  * (FR-007, aucun état conservé côté serveur).
  */
 export function AppelPresence({ sessionId }: { sessionId: number }) {
-  const { data, isPending, isFetching, error, refetch, dataUpdatedAt } = useTrainingSession(sessionId);
+  const { data, isPending, isFetching, error, refetch } = useTrainingSession(sessionId);
   const profils = useProfiles();
   const session = useSession();
   const setPresence = useSetPresence();
@@ -91,13 +91,39 @@ export function AppelPresence({ sessionId }: { sessionId: number }) {
   // Dernier choix par jeune, affiché avant la réponse du serveur (#1923).
   const cleChoix = queryKeys.appelLocal("choix", sessionId);
   const [enCours, ecrireChoix] = useMemoire<ReadonlyMap<number, boolean>>(cleChoix, new Map());
-  // Envois restés sans réponse sûre. L'échec remet `dataUpdatedAt` à 0 : seule
-  // une vraie relecture le change, et lève le doute.
+  // La règle de l'écran : rien n'est tenu pour à jour sans une lecture du
+  // serveur lancée après la fin de la dernière écriture (pointage ou ajout). Le
+  // nombre d'écritures terminées est dans la clé : la lecture ne peut donc pas
+  // être partie avant.
+  const cleSeance = queryKeys.trainingSession(sessionId);
+  const cleEcritures = queryKeys.appelLocal("ecritures", sessionId);
+  const [ecritures, compterEcritures] = useMemoire(cleEcritures, 0);
+  // Jeunes dont l'état n'est pas sûr, levés par cette lecture ou par un envoi réussi.
   const [doutes, ecrireDoutes] = useMemoire<ReadonlySet<number>>(
     queryKeys.appelLocal("doutes", sessionId),
     new Set(),
   );
-  const douteux = (id: number) => dataUpdatedAt === 0 && doutes.has(id) && !enCours.has(id);
+  const lecture = useQuery({
+    queryKey: queryKeys.appelLocal("lecture", sessionId, ecritures),
+    enabled: ecritures > 0,
+    staleTime: Infinity,
+    gcTime: Infinity,
+    queryFn: async () => {
+      const seance = await apiClient.getTrainingSession(sessionId).catch((e) => {
+        if (e instanceof ApiError && e.status === 404) return null;
+        throw e;
+      });
+      // Une lecture partie avant n'écrase pas celle-ci.
+      await client.cancelQueries({ queryKey: cleSeance });
+      // Une écriture s'est terminée entre-temps : cette lecture est périmée.
+      if (client.getQueryData(cleEcritures) !== ecritures) return false;
+      client.setQueryData(cleSeance, seance);
+      ecrireDoutes(() => new Set());
+      return true;
+    },
+  });
+  const aJour = ecritures === 0 || lecture.data === true;
+  const douteux = (id: number) => doutes.has(id) && !enCours.has(id);
 
   // Confort d'affichage seul : chaque écriture porte sa propre garde côté API.
   const peutEcrire = session.data?.permissions.includes("jeunes:write") ?? false;
@@ -110,22 +136,18 @@ export function AppelPresence({ sessionId }: { sessionId: number }) {
   }));
   const profilsParId = new Map((profils.data ?? []).map((profil) => [profil.id, profil]));
   const idsInscrits = new Set(participants.map((participant) => participant.profile_id));
-  const ajoutables = (profils.data ?? []).filter((profil) => !idsInscrits.has(profil.id));
+  const ajoutables = (profils.data ?? []).filter((profil) => !idsInscrits.has(profil.id) && !enCours.has(profil.id));
   const presents = participants.filter((participant) => participant.present === true).length;
   const absents = participants.filter((participant) => participant.present === false).length;
-  const incertains = participants.filter((participant) => douteux(participant.profile_id)).length;
-  const aPointer = participants.length - presents - absents - incertains;
+  const aPointer = participants.filter((participant) => participant.present === null && !douteux(participant.profile_id)).length;
+  // Jeunes en doute, présents dans la liste ou non (ajout resté sans réponse).
+  const incertains = [...doutes].filter((id) => !enCours.has(id)).length;
 
   const nomDe = (id: number) => {
     const profil = profilsParId.get(id);
     return profil ? `${profil.first_name} ${profil.last_name}` : `Jeune n° ${id}`;
   };
-  const nonConfirmes = participants
-    .map((participant) => participant.profile_id)
-    .filter((id) => enCours.has(id) || douteux(id))
-    .map(nomDe);
-  // Un ajout pointe présent au même geste.
-  if (ajouter.isPending) nonConfirmes.push(nomDe(ajouter.variables.profileId));
+  const nonConfirmes = [...new Set([...enCours.keys(), ...doutes])].map(nomDe);
 
   // Tri et filtre côté client : l'API rend l'ordre d'inscription (#1610).
   const terme = foldAccents(recherche.trim());
@@ -138,53 +160,66 @@ export function AppelPresence({ sessionId }: { sessionId: number }) {
     .sort((a, b) => parNom(a.cle[0], b.cle[0]) || parNom(a.cle[1], b.cle[1]))
     .filter(({ nom }) => foldAccents(nom).includes(terme));
 
-  async function pointer(profileId: number, nom: string, present: boolean) {
+  /** Pointe un jeune, ou l'ajoute en le pointant (`ajout`) : même envoi, même doute. */
+  async function envoyer(profileId: number, nom: string, present: boolean, ajout = false) {
     // Lu dans le cache, pas dans le rendu : l'envoi a pu partir d'un écran quitté depuis.
     const lire = () => client.getQueryData<ReadonlyMap<number, boolean>>(cleChoix)?.get(profileId);
     const envoiEnCours = lire() !== undefined;
     ecrireChoix((choix) => avec(choix, profileId, present));
-    ecrireDoutes((actuels) => new Set([...actuels].filter((id) => id !== profileId)));
     // Un seul envoi à la fois par jeune, sinon deux réponses croisées
     // laisseraient au serveur le premier choix : la boucle enverra celui-ci.
     if (envoiEnCours) return;
-    const cleSeance = queryKeys.trainingSession(sessionId);
-    // `undefined` : la session a pris fin, la mémoire est vide, on s'arrête.
-    for (let envoye = lire(); envoye !== undefined; envoye = lire()) {
-      try {
-        await setPresence.mutateAsync({ sessionId, profileId, present: envoye });
-        const enregistre = envoye;
-        client.setQueryData<TrainingSessionDetail>(
-          cleSeance,
-          (seance) =>
-            seance && {
-              ...seance,
-              participants: seance.participants.map((participant) =>
-                participant.profile_id === profileId ? { ...participant, present: enregistre } : participant,
-              ),
-            },
-          // Ce n'est pas une relecture : elle ne lève aucun doute.
-          { updatedAt: client.getQueryState(cleSeance)?.dataUpdatedAt },
-        );
-        if (lire() === envoye) break;
-      } catch (e) {
-        // Un choix différent attend : il part à son tour.
-        if (lire() !== envoye) continue;
-        // Seul un 4xx prouve que rien n'a été écrit : réseau coupé ou 5xx, on ne sait pas.
-        const refuse = e instanceof ApiError && e.status >= 400 && e.status < 500;
-        toast.error(
-          `Pointage de ${nom} (${envoye ? "présent" : "absent"}) non ${refuse ? "enregistré" : "confirmé"}. ${(e as Error).message}`,
-        );
-        if (!refuse) {
-          // Les doutes d'avant la dernière relecture sont levés, on ne les ranime pas.
-          const relue = client.getQueryState(cleSeance)?.dataUpdatedAt !== 0;
-          ecrireDoutes((actuels) => new Set(relue ? [profileId] : [...actuels, profileId]));
-          client.setQueryData<TrainingSessionDetail>(cleSeance, (seance) => seance, { updatedAt: 0 });
+    const douter = (douter: boolean) =>
+      ecrireDoutes((actuels) => {
+        const copie = new Set(actuels);
+        if (douter) copie.add(profileId);
+        else copie.delete(profileId);
+        return copie;
+      });
+    try {
+      // `undefined` : la session a pris fin, la mémoire est vide, on s'arrête.
+      for (let envoye = lire(); envoye !== undefined; envoye = lire()) {
+        try {
+          if (ajout) await ajouter.mutateAsync({ sessionId, profileId, present: envoye });
+          else await setPresence.mutateAsync({ sessionId, profileId, present: envoye });
+          ajout = false;
+          const enregistre = envoye;
+          const seance = client.getQueryData<TrainingSessionDetail | null>(cleSeance);
+          const inscrit = seance?.participants.some((participant) => participant.profile_id === profileId);
+          client.setQueryData<TrainingSessionDetail>(
+            cleSeance,
+            (actuelle) =>
+              actuelle && {
+                ...actuelle,
+                participants: actuelle.participants.map((participant) =>
+                  participant.profile_id === profileId ? { ...participant, present: enregistre } : participant,
+                ),
+              },
+          );
+          // Pas encore dans la liste (ajout) : en doute jusqu'à la lecture.
+          douter(!inscrit);
+          compterEcritures((n) => n + 1);
+          if (lire() === envoye) return;
+        } catch (e) {
+          // Seul un 4xx prouve que rien n'a été écrit : réseau coupé ou 5xx, on
+          // ne sait pas. Et il ne lève jamais le doute d'un envoi précédent.
+          const refuse = e instanceof ApiError && e.status >= 400 && e.status < 500;
+          if (!refuse) douter(true);
+          compterEcritures((n) => n + 1);
+          // Un choix différent attend : il part à son tour.
+          if (lire() !== envoye) continue;
+          const geste = ajout ? "Ajout de" : "Pointage de";
+          const detail = ajout ? "" : ` (${envoye ? "présent" : "absent"})`;
+          const message = `${geste} ${nom}${detail} non ${refuse ? "enregistré" : "confirmé"}. ${(e as Error).message}`;
+          // `AddFromList` affiche lui-même le refus d'un ajout.
+          if (ajout) throw new Error(message);
+          toast.error(message);
+          return;
         }
-        void client.invalidateQueries({ queryKey: cleSeance });
-        break;
       }
+    } finally {
+      ecrireChoix((choix) => avec(choix, profileId));
     }
-    ecrireChoix((choix) => avec(choix, profileId));
   }
 
   const heureEtLieu = [data?.start_time?.slice(0, 5), data?.location].filter(Boolean).join(", ");
@@ -207,10 +242,12 @@ export function AppelPresence({ sessionId }: { sessionId: number }) {
   } else {
     corps = (
       <>
-        {error && (
+        {(error || lecture.isError) && (
           <div role="alert" className="mb-4 flex flex-wrap items-center gap-2">
             <p className="text-sm">La liste n&apos;a pas pu être actualisée.</p>
-            <Button size="sm" variant="outline" className="tcn-cible-tactile" disabled={isFetching} onClick={() => void refetch()}>
+            <Button size="sm" variant="outline" className="tcn-cible-tactile" disabled={isFetching || lecture.isFetching}
+              onClick={() => void (lecture.isError ? lecture.refetch() : refetch())}
+            >
               Réessayer
             </Button>
           </div>
@@ -239,8 +276,9 @@ export function AppelPresence({ sessionId }: { sessionId: number }) {
           <TabsContent value="debut" keepMounted className="space-y-4 pt-4">
             {participants.length === 0 ? (
               <EmptyState
-                title="Aucun jeune inscrit"
-                description="Ajoutez un jeune pour commencer l'appel."
+                {...(nonConfirmes.length > 0
+                  ? { title: "Liste non confirmée", description: `Pointage non confirmé : ${nonConfirmes.join(", ")}.` }
+                  : { title: "Aucun jeune inscrit", description: "Ajoutez un jeune pour commencer l'appel." })}
               />
             ) : (
               <>
@@ -303,7 +341,7 @@ export function AppelPresence({ sessionId }: { sessionId: number }) {
                                 variant={participant.present === true ? "default" : "outline"}
                                 className="tcn-cible-tactile flex-1"
                                 aria-pressed={participant.present === true}
-                                onClick={() => pointer(participant.profile_id, nom, true)}
+                                onClick={() => envoyer(participant.profile_id, nom, true)}
                               >
                                 Présent
                               </Button>
@@ -312,7 +350,7 @@ export function AppelPresence({ sessionId }: { sessionId: number }) {
                                 variant={participant.present === false ? "default" : "outline"}
                                 className="tcn-cible-tactile flex-1"
                                 aria-pressed={participant.present === false}
-                                onClick={() => pointer(participant.profile_id, nom, false)}
+                                onClick={() => envoyer(participant.profile_id, nom, false)}
                               >
                                 Absent
                               </Button>
@@ -358,7 +396,7 @@ export function AppelPresence({ sessionId }: { sessionId: number }) {
                     label: `${profil.first_name} ${profil.last_name}`,
                   }))}
                   success="Jeune ajouté et pointé présent."
-                  onAdd={(profileId) => ajouter.mutateAsync({ sessionId, profileId, present: true })}
+                  onAdd={(profileId) => envoyer(profileId, nomDe(profileId), true, true)}
                 />
                 {profils.error && (
                   <p className="text-[var(--tcn-text-faint)] text-xs">
@@ -375,7 +413,7 @@ export function AppelPresence({ sessionId }: { sessionId: number }) {
           </TabsContent>
 
           <TabsContent value="fin" className="pt-4">
-            <AppelFin participants={participants} profils={profils.data ?? []} nonConfirmes={nonConfirmes} />
+            <AppelFin participants={participants} profils={profils.data ?? []} nonConfirmes={nonConfirmes} aJour={aJour} />
           </TabsContent>
         </Tabs>
 

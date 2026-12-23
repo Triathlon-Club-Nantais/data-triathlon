@@ -20,11 +20,14 @@ export function AppelFin({
   participants,
   profils,
   nonConfirmes = [],
+  aJour = true,
 }: {
   participants: TrainingParticipant[];
   profils: Profile[];
   /** Noms des jeunes dont le pointage n'est pas confirmé par le serveur. */
   nonConfirmes?: string[];
+  /** Faux tant que la liste n'a pas été relue après la dernière écriture. */
+  aJour?: boolean;
 }) {
   const profilsParId = new Map(profils.map((profil) => [profil.id, profil]));
   const presents = participants.filter((participant) => participant.present === true);
@@ -43,8 +46,9 @@ export function AppelFin({
   }
 
   const alerte =
-    nonConfirmes.length > 0 &&
-    `${plural(nonConfirmes.length, "Pointage")} non ${plural(nonConfirmes.length, "confirmé")} : ${nonConfirmes.join(", ")}.`;
+    nonConfirmes.length > 0
+      ? `${plural(nonConfirmes.length, "Pointage")} non ${plural(nonConfirmes.length, "confirmé")} : ${nonConfirmes.join(", ")}.`
+      : !aJour && "La liste n'est pas encore actualisée : rien n'est confirmé.";
 
   if (presents.length === 0) {
     if (alerte) return <p aria-live="polite" className="text-lg font-medium">{alerte}</p>;
