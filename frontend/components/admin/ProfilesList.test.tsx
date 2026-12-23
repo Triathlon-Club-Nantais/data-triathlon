@@ -23,6 +23,7 @@ vi.mock("@/lib/api/client", async (importOriginal) => {
   };
 });
 
+import { toast } from "sonner";
 import { ApiError } from "@/lib/api/client";
 import { ProfilesList } from "./ProfilesList";
 
@@ -143,6 +144,24 @@ describe("ProfilesList", () => {
       ),
     );
     await waitFor(() => expect(push).toHaveBeenCalledWith("/encadrement/jeunes/57"));
+  });
+
+  it("ne déplace pas qui a quitté la liste avant la réponse", async () => {
+    listProfiles.mockResolvedValue([]);
+    let repondre!: (profil: unknown) => void;
+    createProfile.mockReturnValue(new Promise((resolve) => { repondre = resolve; }));
+    const utilisateur = userEvent.setup();
+
+    const { unmount } = afficher();
+    await utilisateur.type(await screen.findByLabelText(/prénom/i), "Alix");
+    await utilisateur.type(screen.getByLabelText(/^nom/i), "Martin");
+    await utilisateur.click(screen.getByRole("button", { name: /créer/i }));
+    await waitFor(() => expect(createProfile).toHaveBeenCalled());
+    unmount();
+    repondre({ ...ALIX, id: 57, log_entries: [] });
+
+    await waitFor(() => expect(toast.success).toHaveBeenCalledWith("Profil créé."));
+    expect(push).not.toHaveBeenCalled();
   });
 
   it("crée un profil avec sa date de naissance", async () => {
