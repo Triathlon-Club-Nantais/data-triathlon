@@ -142,7 +142,7 @@ Premier jet d'instrumentation — la liste des événements métier à suivre re
 | `manual_result_submitted` | `components/scrape/ManualResultForm.tsx` | `event_type` |
 | `season_changed` | `components/dashboard/SeasonSelector.tsx` | `season_count`, `seasons` |
 | `results_filter_applied` | `components/results/ResultsFilters.tsx` | `filter_count`, `has_*_filter` |
-| `error_screen_shown` | `components/tcn/ErrorScreen.tsx` | `digest` |
+| `error_screen_shown` | `components/tcn/ErrorScreen.tsx` | `digest`, `during_nightly_sleep` (vrai pendant la veille nocturne du backend, panne attendue) |
 
 ### Backend (`backend/app/api/v1/`)
 
