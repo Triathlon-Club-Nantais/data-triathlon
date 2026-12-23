@@ -86,7 +86,8 @@ def translate(db: Session, event_url: str, results: list[ScrapedResult]) -> None
             published = {
                 identity for url, identity in reached[translated]
                 if not absorbing_course(
-                    db, url=url, published=identity, current=translated, batch=set(keys)
+                    db, url=url, published=identity, current=translated, batch=set(keys),
+                    unread=results[0].missed_heats,
                 )
             }
         if len(published) > 1:
@@ -117,13 +118,15 @@ def absorbing_course(
     published: Identity,
     current: Identity,
     batch: set[tuple[str, Identity]],
+    unread: frozenset[tuple[str, str]],
 ) -> Course | None:
     """La cible d'une fusion qui fait ignorer cette ligne (#983), sinon `None`.
 
     Sous la source active de la cible, une ligne qui viserait la cible elle-même
     n'est ignorée que si le lot (`batch`, les couples URL et identité publiés) publie
     aussi la cible sous son identité à elle : sans cela, l'ignorer figerait
-    l'épreuve (#1898).
+    l'épreuve (#1898). Une cible que ce lot n'a pas pu lire (`unread`, en `(nom, URL)`)
+    compte comme publiée (#1910).
     """
     name, event_date, event_type, is_relay = published
     targets = absorbed_course_repository.targets(
@@ -138,7 +141,8 @@ def absorbing_course(
             (row.url, identity_of(row))
             for row in published_identity_repository.list_for_course(db, target.id)
         }
-        if batch & (own - {(url, published)}):
+        lost = {(course_repository.clean_name(name), missed_url) for name, missed_url in unread}
+        if batch & (own - {(url, published)}) or lost & {(identity[0], u) for u, identity in own}:
             return target
     return None
 

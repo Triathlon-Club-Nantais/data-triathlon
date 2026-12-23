@@ -2,6 +2,8 @@
 
 Bout en bout sur le vrai scraper, client HTTP doublé.
 """
+import re
+
 import httpx
 import pytest
 
@@ -29,6 +31,8 @@ def event(monkeypatch):
         if path == "/events/ev-1/races":
             return httpx.Response(200, json=[{"slug": s, "title": t} for s, (t, _) in races.items()])
         slug = path.split("/")[2]
+        if path == f"/races/{slug}":
+            return httpx.Response(200, json={"slug": slug, "title": races[slug][0], "eventSlug": "ev-1"})
         bibs = races[slug][1]
         if bibs is None:
             raise httpx.ConnectTimeout("down", request=request)
@@ -134,3 +138,103 @@ def test_an_unread_race_is_not_replaced_by_a_sibling_with_the_same_bibs(db_sessi
     _import(db_session, force=True)
 
     assert _state(db_session) == {"Ev - Triathlon M": {"1", "2"}, "Ev - Triathlon S": {"1", "2"}}
+
+
+def test_a_merged_course_stays_out_of_its_unread_target(db_session, event):
+    event.update({"f": ("10 km F", ["1"]), "h": ("10 km", ["2"])})
+    _import(db_session)
+    admin = _admin(db_session)
+    course_merge.merge_courses(
+        db_session, course_id=_course(db_session, "Ev - 10 km F").id,
+        absorbed_id=_course(db_session, "Ev - 10 km").id, user_id=admin,
+    )
+    db_session.commit()
+    _correct(db_session, admin, _course(db_session, "Ev - 10 km F"), name="Ev - 10 km")
+
+    event["f"] = ("10 km F", None)
+    _import(db_session, force=True)
+
+    assert _state(db_session) == {"Ev - 10 km": {"1"}}
+
+
+def test_a_passive_import_does_not_hide_the_failed_race(db_session, event):
+    event.update({"s": ("Triathlon S", ["1"]), "m": ("Triathlon M", None)})
+    _import(db_session)
+    event["s-bis"] = event["s"]
+    import_service.import_event(db_session, "https://results.sportinnovation.fr/race/s", _settings())
+    del event["s-bis"]
+
+    event["m"] = ("Triathlon M", ["2"])
+    assert not _import(db_session).get("cached")
+    assert "Ev - Triathlon M" in _state(db_session)
+
+
+LEGACY = "https://sportinnovation.fr/Evenements/Resultats/"
+
+
+@pytest.fixture
+def legacy(monkeypatch):
+    """Site historique : `legacy[rid] = dict(name, date, rows_down, meta_down)`."""
+    races: dict[str, dict] = {}
+
+    def handler(request):
+        detail = re.search(r"/Detail/(\d+)/1", request.url.path)
+        if detail:
+            race = races[detail[1]]
+            if race.get("meta_down"):
+                raise httpx.ReadTimeout("down", request=request)
+            return httpx.Response(200, text=(
+                f'<h6>{race["name"]} ({race["date"]})</h6><a href="https://www.facebook.com/'
+                f'sharer.php?u=x&t=Résultats - {race["name"]} - Tri 2024">partager</a>'
+            ))
+        rid = request.url.path.rsplit("/", 1)[1]
+        if request.method == "GET":
+            options = "".join(f'<option value="{k}">x</option>' for k in races)
+            return httpx.Response(200, text=f'<select name="raceSearch">{options}</select>')
+        race = races[rid]
+        if race.get("rows_down"):
+            raise httpx.ReadTimeout("down", request=request)
+        return httpx.Response(200, text=(
+            f'<meta property="og:title" content="Résultats : {race["name"]}">'
+            "<table><thead><tr><th>Place</th><th>Dossard</th><th>Nom</th><th>Temps</th></tr></thead>"
+            f"<tbody><tr><td>1</td><td>{rid}</td><td>NOM AnaF-S3F</td><td>01:20:00</td></tr></tbody></table>"
+        ))
+
+    transport = httpx.MockTransport(handler)
+    monkeypatch.setattr(sportinnovation.http, "client", lambda **kw: httpx.Client(transport=transport))
+    return races
+
+
+def _import_legacy(db, rid, *, force=False):
+    return import_service.import_event(db, LEGACY + rid, _settings(), force=force)
+
+
+def test_legacy_failed_race_is_read_again_through_its_own_url(db_session, legacy):
+    legacy.update({"11": {"name": "Triathlon S", "date": "05/10/2024"},
+                   "12": {"name": "Triathlon M", "date": "06/10/2024", "rows_down": True}})
+    assert _import_legacy(db_session, "11")["heats_failed"] == 1
+
+    legacy["12"]["rows_down"] = False
+    assert not _import_legacy(db_session, "12").get("cached")
+    assert set(_state(db_session)) == {"Tri 2024 - Triathlon S", "Tri 2024 - Triathlon M"}
+
+
+@pytest.mark.parametrize("sister_down", [
+    {"11": {"meta_down": True}},
+    {"12": {"meta_down": True, "rows_down": True}},
+])
+def test_legacy_unreadable_detail_page_never_duplicates(db_session, legacy, sister_down):
+    """La course 11, datée 2026 par la source, est corrigée par sa sœur (#1193)."""
+    legacy.update({"11": {"name": "Triathlon L", "date": "10/10/2026"},
+                   "12": {"name": "Triathlon M", "date": "06/10/2024"},
+                   "13": {"name": "Triathlon S", "date": "06/10/2024"}})
+    _import_legacy(db_session, "11")
+    before = _state(db_session)
+    dates = sorted(str(c.event_date) for c in db_session.query(Course))
+
+    for rid, down in sister_down.items():
+        legacy[rid].update(down)
+    _import_legacy(db_session, "11" if "12" in sister_down else "12", force=True)
+
+    assert _state(db_session) == before
+    assert sorted(str(c.event_date) for c in db_session.query(Course)) == dates

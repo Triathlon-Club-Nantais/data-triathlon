@@ -527,6 +527,18 @@ def test_scrape_event_api_course_en_erreur_nempeche_pas_les_autres(monkeypatch):
     assert results[0].event_name == "20Km de Paris - 20 km"
 
 
+def test_an_untitled_race_keeps_the_event_name(monkeypatch):
+    monkeypatch.setattr(_si, "_fetch_splits_parallel", lambda athletes, **kw: {})
+    client = _FakeClient({
+        "/events": [{"slug": "ev-1", "customUrl": "ev"}],
+        "/events/ev-1": {"title": "Ev", "eventDate": "2026-06-20"},
+        "/events/ev-1/races": [{"slug": "r-1", "title": ""}],
+        "/races/r-1/results": [{"lastName": "X", "bib": "1", "officialTime": "01:20:00"}],
+    })
+    results, _trace = _si._scrape_event_api("ev", "http://x", client)
+    assert [r.event_name for r in results] == ["Ev"]
+
+
 def test_an_event_with_no_readable_race_fails_the_import():
     client = _FakeClient({
         "/events": [{"slug": "ev-1", "customUrl": "ev"}],

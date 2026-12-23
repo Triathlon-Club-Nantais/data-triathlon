@@ -314,6 +314,7 @@ class _Persister:
         self._credits: dict[int, dict[str | None, int]] = {}
         self._updated_single: dict[int, set[str | None]] = {}
         self._courses: dict[int, Course] = {}
+        self._reached_by_active: set[int] = set()
         #: Changements de club et de genre, appliqués une fois par `finalize` (#980).
         self._athlete_updates: dict[int, tuple[Athlete, dict[str, str]]] = {}
         # Cache de résolution de course par lot (#759) : sans lui, `add()`
@@ -541,6 +542,8 @@ class _Persister:
         course = resolution.course
         if resolution.passive_source is not None:
             self._note_passive(course, resolution.passive_source)
+        else:
+            self._reached_by_active.add(course.id)
         if course.id not in self._courses:
             # Constat de la machine, réécrit à chaque passage (#993).
             course.ranked_by_laps = scraped.ranked_by_laps
@@ -1273,7 +1276,9 @@ class _Persister:
             self.db, course_ids=list(self._courses), athlete_ids=self._previous_athlete_ids
         )
         for course_id, course in self._courses.items():
-            course_repository.touch_scraped_at(self.db, course)
+            # Une source passive ne ranime pas un cache périmé par un import incomplet (#1910).
+            if course_id in self._reached_by_active or course.scraped_at != course_repository.EXPIRED:
+                course_repository.touch_scraped_at(self.db, course)
             course_source_repository.touch_active_scraped_at(self.db, course_id)
             # Réutilise la liste déjà chargée par `_index_course` (#706), tenue à
             # jour par `_resolve_pending`, au lieu d'un second `list_for_course`.

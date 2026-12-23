@@ -54,6 +54,9 @@ fait échouer l'import : son classement serait tronqué.
 - Une course illisible (réseau, erreur du fournisseur, absence d'adresse, plus de
   5 % de fiches sans temps intermédiaires) n'empêche pas les autres : elle remonte
   dans les échecs de l'import. Une fiche en 404 n'est pas une perte.
+- Site historique : une page de détail illisible (hors 404) met sa course en
+  échec, et une course dont la date ne se corrige que d'après une sœur illisible
+  aussi. Importer quand même renommerait ou redaterait l'épreuve, donc un doublon.
 - Toutes les courses d'un événement gardent **l'URL de l'événement** en source,
   celle que la base connaît. Une URL par course dupliquerait au réimport les
   épreuves renommées, retypées ou fusionnées par un administrateur.
