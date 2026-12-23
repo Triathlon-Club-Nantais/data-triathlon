@@ -179,6 +179,14 @@ export const PRIVACY_POLICY: LegalDocument = {
             ["Mémorisation du code d'accès au site", "90 jours"],
             ["École de triathlon", "Durée de l'adhésion, plus une saison"],
             [
+              "Notes de séance de l'école de triathlon",
+              "Vidées quand la séance est antérieure au début de la saison précédente ; la séance reste",
+            ],
+            [
+              "Mesure d'audience (PostHog)",
+              "Événements : 1 an ; enregistrements de session : 30 jours (le site n'en produit pas aujourd'hui)",
+            ],
+            [
               "Demandes d'adhésion (prénom, nom, date de naissance ou téléphone, adresse e-mail)",
               "Supprimées à la validation ou à l'annulation ; 30 jours après un refus ; 6 mois sans décision. Elles servent à vérifier la demande et à recontacter la personne.",
             ],
@@ -211,6 +219,11 @@ export const PRIVACY_POLICY: LegalDocument = {
               ["Supabase Inc.", "Base de données de test, avant mise en ligne", "Non précisé par le prestataire"],
               ["GitHub, Inc.", "Connexion au back-office, mises à jour des résultats et nettoyages planifiés de la base", "États-Unis"],
               ["PostHog Inc.", "Mesure d'audience", "Union européenne"],
+              [
+                "OpenStreetMap Foundation",
+                "Fond des cartes, chargé par votre navigateur : elle reçoit votre adresse IP quand une carte s'affiche",
+                "Non précisé (fondation britannique)",
+              ],
               [
                 "Slack Technologies, LLC",
                 "Messagerie du bureau : récapitulatif des résultats du week-end, avec le prénom, le nom et la place des athlètes du club sur un podium",
