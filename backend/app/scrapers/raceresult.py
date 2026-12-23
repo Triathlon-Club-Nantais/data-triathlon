@@ -2045,12 +2045,7 @@ def _run_pipeline(
             try:
                 payload = _fetch_list(event_id, key, listname, contest, client)
             except Exception as exc:  # noqa: BLE001 — même filet fan-out
-                # Sans sous-unité propre, les lignes portent l'URL d'événement : les
-                # garder incomplètes figerait l'événement entier (#1909).
-                isolated = contest in explicit_contests or all(
-                    target_contest(r.source_url) for r in merged.values()
-                )
-                if not _is_contest_zero(contest) and isolated:
+                if not _is_contest_zero(contest):
                     logger.warning(
                         "RaceResult %s : liste hidden %r (contest %s) en échec — %s",
                         event_id, listname, contest, exc,
@@ -2160,6 +2155,11 @@ def _run_pipeline(
     results = [
         r for r in merged.values() if target_contest(r.source_url) not in failed_contests
     ]
+    # Une ligne gardée sous l'URL d'événement mettrait l'événement entier en cache :
+    # le contest en échec ne serait plus relu pendant 30 jours (#1909).
+    if failed_contests and any(not target_contest(r.source_url) for r in results):
+        reasons = "; ".join(f"{f['heat_slug']} : {f['reason']}" for f in trace.failures)
+        raise ScraperError(f"Contests RaceResult en échec : {reasons}")
     _anonymise_identities(results, event_id=event_id)
     return results, trace
 
