@@ -98,12 +98,12 @@ Rattachements, résultats réclamés, fournisseurs signalés et demandes
 d'adhésion partagent quatre règles :
 
 - **Le focus va à la file après une décision** : la ligne qui le portait
-  disparaît. La file est un `role="group"` nommé, en `tabIndex={-1}`, qui
+  disparaît. Il n'est repris que s'il est perdu ou resté dans la file, sans
+  faire défiler la page (`useQueueFocus`). La file est un `role="group"` nommé, en `tabIndex={-1}`, qui
   survit à l'état vide (`QUEUE_FOCUS`, `queue-cards.ts`).
 - **Le toast nomme ce qui vient d'être décidé**, la ligne n'étant plus là pour
   le dire.
-- **Sous `sm`, chaque ligne est une carte** (`QUEUE_CARDS`), sauf pour les
-  demandes d'adhésion, dont la colonne des gestes reste collée à droite. Un seul arbre, donc
+- **Sous `sm`, chaque ligne est une carte** (`QUEUE_CARDS`). Un seul arbre, donc
   des `role` de tableau explicites (`tableaux.md`).
 - **Refuser une adhésion se confirme** : le serveur bloque toute nouvelle
   demande du compte pendant 30 jours. Refuser un rattachement, non : il se

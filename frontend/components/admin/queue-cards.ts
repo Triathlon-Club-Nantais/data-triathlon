@@ -1,3 +1,5 @@
+import { useCallback, useRef } from "react";
+
 /**
  * Classes communes aux files de décision du back-office.
  *
@@ -16,3 +18,18 @@ export const QUEUE_CARDS =
 /** La file reçoit le focus après une décision : la ligne qui le portait disparaît. */
 export const QUEUE_FOCUS =
   "rounded-xl focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--tcn-orange)]";
+
+/**
+ * `ref` de la file et rappel à appeler après une décision. La réponse du serveur
+ * peut arriver quand la personne tape déjà ailleurs : le focus n'est repris que
+ * s'il est perdu ou resté dans la file. Sans `preventScroll`, la page saute et la
+ * barre mobile masque le premier nom.
+ */
+export function useQueueFocus() {
+  const ref = useRef<HTMLDivElement>(null);
+  const refocus = useCallback(() => {
+    const active = document.activeElement;
+    if (active === document.body || ref.current?.contains(active)) ref.current?.focus({ preventScroll: true });
+  }, []);
+  return [ref, refocus] as const;
+}
