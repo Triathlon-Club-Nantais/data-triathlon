@@ -154,6 +154,7 @@ describe("AccountPage: export my data (#1674)", () => {
     const lien = screen.getByRole("link", { name: "Télécharger mes données (JSON)" });
     expect(lien).toHaveAttribute("href", "/api/v1/auth/me/export");
     expect(lien).toHaveAttribute("download");
+    expect(lien).toHaveClass("tcn-btn--md");
     expect(screen.getByText(/signalements et résultats de votre fiche/)).toBeInTheDocument();
     expect(screen.getByText("Si le téléchargement échoue, reconnectez-vous puis réessayez.")).toBeInTheDocument();
   });
@@ -192,7 +193,7 @@ describe("AccountPage: athlete record section", () => {
   });
 
   it("says a claim was rejected, without any gesture", async () => {
-    afficher({ ...SESSION, athlete_claim: claim("rejected") });
+    afficher({ ...SESSION, is_member: true, athlete_claim: claim("rejected") });
 
     expect(await screen.findByText("Demande refusée : Jean Dupont")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Annuler la demande" })).not.toBeInTheDocument();
@@ -201,12 +202,19 @@ describe("AccountPage: athlete record section", () => {
   });
 
   it("points to Mon espace to link a record when there is neither record nor claim", async () => {
-    afficher(SESSION);
+    afficher({ ...SESSION, is_member: true });
 
     const lien = await screen.findByRole("link", { name: /rattacher/i });
     expect(lien).toHaveAttribute("href", "/mon-espace");
     expect(screen.queryByRole("button", { name: "Me détacher de ma fiche" })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Annuler la demande" })).not.toBeInTheDocument();
+  });
+
+  it.each([null, claim("rejected")])("sends no non-member to Mon espace, which would turn them away (claim: %o)", async (athlete_claim) => {
+    afficher({ ...SESSION, athlete_claim });
+
+    expect(await screen.findByText(/Le rattachement s'ouvre une fois votre adhésion validée\./)).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: /Mon espace/ })).toBeNull();
   });
 });
 
