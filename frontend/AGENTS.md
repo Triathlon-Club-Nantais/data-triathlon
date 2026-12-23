@@ -1,6 +1,6 @@
 <!-- BEGIN:nextjs-agent-rules -->
 
-# This is NOT the Next.js you know
+## This is NOT the Next.js you know
 
 This version has breaking changes — APIs, conventions, and file structure may all differ from your training data. Read the relevant guide in `node_modules/next/dist/docs/` (resolved from this file's directory; in monorepos the `next` package may not be visible from the repo root) before writing any code. Heed deprecation notices.
 
@@ -30,6 +30,7 @@ de la ligne concernée **avant** de toucher à ce qu'elle nomme.
 | Un paramètre d'URL (`?rank=`, `?scope`…), `/club`, `lib/api/server.ts` et ses cookies | `docs/frontend/donnees-serveur.md` |
 | `TcnScrapeForm`, `useImportStream`, `ImportStreamProvider`, `ManualResultForm`, `ProviderDetector` | `docs/frontend/import.md` |
 | Une des six listes publiques (`.tcn-table`, `.tcn-rowlink`), une bascule grille/cartes (`LigneCarte`), `test/setup.ts` (`defaultIgnore`), `test/cartes.ts` | `docs/frontend/tableaux.md` |
+| `/calendrier`, `lib/calendar/`, `components/calendar/` | `docs/frontend/calendrier.md` |
 | Un graphique SVG (`Histogram`, `RankingEvolutionChart`), `lib/sport-colors.ts` | `docs/frontend/graphiques.md` |
 | `next.config.ts` (`headers()`), `proxy.ts`, la CSP, `await connection()` d'`app/layout.tsx` | `docs/frontend/securite-entetes.md` |
 
