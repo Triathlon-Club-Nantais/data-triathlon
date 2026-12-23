@@ -11,6 +11,13 @@ STATUS_DNS = "DNS"  # non-partant (Did Not Start)
 STATUS_DSQ = "DSQ"  # disqualifié
 
 
+class UnhandledUrlError(ValueError):
+    """Fournisseur reconnu, mais cette forme d'URL n'est pas gérée (#1869).
+
+    Tout autre `ValueError` d'un scraper dit que les résultats manquent.
+    """
+
+
 @dataclass
 class ScrapedResult:
     source_url: str

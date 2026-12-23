@@ -45,6 +45,7 @@ from .base import (
     STATUS_FINISHER,
     FanoutTrace,
     ScrapedResult,
+    UnhandledUrlError,
 )
 from .classify import classify_event_type
 from .utils import (
@@ -411,7 +412,7 @@ def _parse_url(url: str) -> tuple[str, str]:
             # bundle, expiré depuis le 2025-04-07. Le message doit dire ce qu'est
             # l'URL, sinon `import_service` la traduit en « fournisseur non
             # supporté » — trompeur, ProLiveSport *est* supporté.
-            raise ValueError(
+            raise UnhandledUrlError(
                 f"L'URL prolivesport.fr « {parsed.path} » désigne une page de "
                 "série (un Grand Prix et ses étapes), pas une épreuve : son "
                 "contenu est rendu par le navigateur et ne porte aucun "
@@ -420,7 +421,7 @@ def _parse_url(url: str) -> tuple[str, str]:
             )
 
     if not event_id:
-        raise ValueError("URL prolivesport.fr sans identifiant d'événement.")
+        raise UnhandledUrlError("URL prolivesport.fr sans identifiant d'événement.")
     return event_id, race
 
 

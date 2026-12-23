@@ -45,7 +45,14 @@ from app.core import http
 from app.core.exceptions import ScraperError
 from app.core.text import strip_accents
 
-from .base import STATUS_DNF, STATUS_DNS, STATUS_DSQ, STATUS_FINISHER, ScrapedResult
+from .base import (
+    STATUS_DNF,
+    STATUS_DNS,
+    STATUS_DSQ,
+    STATUS_FINISHER,
+    ScrapedResult,
+    UnhandledUrlError,
+)
 from .classify import classify_event_type
 from .utils import (
     DEFAULT_HEADERS,
@@ -96,7 +103,7 @@ def _resolve_event_id(url: str, client: httpx.Client) -> str:
         for segment in parsed.path.strip("/").split("/"):
             if segment.isdigit():
                 return segment
-        raise ValueError(f"Aucun identifiant d'épreuve dans l'URL RaceResult : {url}")
+        raise UnhandledUrlError(f"Aucun identifiant d'épreuve dans l'URL RaceResult : {url}")
 
     resp = client.get(url, headers=HEADERS)
     resp.raise_for_status()
@@ -106,7 +113,7 @@ def _resolve_event_id(url: str, client: httpx.Client) -> str:
     if (
         final_host == "raceresult.com" or final_host.endswith(".raceresult.com")
     ) and resp.url.path.startswith("/timers/"):
-        raise ValueError(
+        raise UnhandledUrlError(
             f"Le site du chronométreur renvoie vers RaceResult ({resp.url}) : "
             "collez l'URL my.raceresult.com/<id>/ de l'épreuve plutôt que "
             f"{url}"
@@ -115,7 +122,7 @@ def _resolve_event_id(url: str, client: httpx.Client) -> str:
         found = pattern.search(resp.text)
         if found:
             return found.group(1)
-    raise ValueError(
+    raise UnhandledUrlError(
         f"Identifiant d'épreuve RaceResult introuvable dans la page : {url}"
     )
 

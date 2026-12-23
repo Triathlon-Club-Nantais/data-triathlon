@@ -39,6 +39,7 @@ from .base import (
     STATUS_FINISHER,
     FanoutTrace,
     ScrapedResult,
+    UnhandledUrlError,
 )
 from .classify import classify_event_type
 from .utils import (
@@ -83,12 +84,12 @@ def _parse_url(url: str) -> tuple[str, str]:
     if m:
         return "", m.group("slug")
     if any(path.startswith(prefix) for prefix in _OBSOLETE_PREFIXES):
-        raise ValueError(
+        raise UnhandledUrlError(
             f"URL ok-time.fr obsolète : {url} — les préfixes /course/ et "
             "/competition/ ont été retirés du site, qui publie sous "
             "/evenement/<slug>/. Lien à corriger à la source."
         )
-    raise ValueError(f"URL ok-time.fr non reconnue : {url}")
+    raise UnhandledUrlError(f"URL ok-time.fr non reconnue : {url}")
 
 
 # Le lien de classement d'une page `/evenement/<slug>/`. Cherché à la regex sur

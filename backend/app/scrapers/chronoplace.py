@@ -34,7 +34,7 @@ from bs4 import BeautifulSoup
 from app.core import http
 from app.core.exceptions import ScraperError
 
-from .base import STATUS_DNF, FanoutTrace, ScrapedResult
+from .base import STATUS_DNF, FanoutTrace, ScrapedResult, UnhandledUrlError
 from .classify import classify_event_type
 from .utils import (
     DEFAULT_HEADERS,
@@ -92,7 +92,7 @@ def _parse_url(url: str) -> tuple[str, str]:
     """(slug, id d'épreuve). L'id est "" si l'URL ne pointe que l'événement."""
     m = _URL_RE.match(urlparse(url).path)
     if not m:
-        raise ValueError(f"URL chronoplace.fr non reconnue : {url}")
+        raise UnhandledUrlError(f"URL chronoplace.fr non reconnue : {url}")
     return m.group("slug"), m.group("id") or ""
 
 

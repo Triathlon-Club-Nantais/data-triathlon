@@ -178,9 +178,13 @@ Premier jet d'instrumentation — la liste des événements métier à suivre re
 partent des deux routes d'import, la bloquante et le flux SSE (celle de
 l'interface), une fois par import, d'où un taux d'échec par chronométreur.
 `provider` est le slug du registre (vide si aucun ne reconnaît l'URL), jamais
-l'URL. `error_kind` vaut `invalid_url`, `unsupported_provider`, `scraper`,
-`persistence` ou `unexpected`, jamais le message, qui peut citer une URL ou un
-nom. `cached` signale un court-circuit du cache TTL, qui n'a rien scrapé et
+l'URL. `error_kind` ne porte jamais le message, qui peut citer une URL ou un
+nom. Ses valeurs (#1869) :
+`invalid_url` (adresse mal formée), `unsupported_provider` (aucun fournisseur ne
+la reconnaît), `unsupported_url` (fournisseur reconnu, forme d'URL non gérée),
+`results_unavailable` (résultats introuvables, pas encore publiés ou illisibles
+chez le fournisseur), `scraper` (autre échec de lecture, réseau compris),
+`persistence` (enregistrement) et `unexpected`. `cached` signale un court-circuit du cache TTL, qui n'a rien scrapé et
 ne compte donc pas dans un taux de succès. Les deux routes émettent sous
 l'utilisateur quand l'accord est donné, sous `ANONYMOUS_DISTINCT_ID` sinon. Le
 flux SSE lit l'accord dans la requête et le transmet à son thread. Un refus du

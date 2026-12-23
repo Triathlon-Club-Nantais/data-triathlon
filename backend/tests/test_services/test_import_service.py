@@ -1,3 +1,4 @@
+import json
 from collections import Counter
 from datetime import date, timedelta
 from types import SimpleNamespace
@@ -7,8 +8,13 @@ import pytest
 from sqlalchemy import event
 from sqlalchemy.exc import OperationalError
 
-from app.core.config import Settings
-from app.core.exceptions import ProviderNotSupportedError, ScraperError
+from app.core.config import Settings, get_settings
+from app.core.exceptions import (
+    DomainError,
+    ProviderNotSupportedError,
+    ResultsUnavailableError,
+    ScraperError,
+)
 from app.core.time import utcnow
 from app.models.course import Course
 from app.models.participation import Participation
@@ -20,7 +26,7 @@ from app.repositories import (
     tcn_count_repository,
     user_repository,
 )
-from app.scrapers.base import FanoutTrace, ScrapedResult
+from app.scrapers.base import FanoutTrace, ScrapedResult, UnhandledUrlError
 from app.services import (
     admin_actions,
     deadlock,
@@ -711,12 +717,12 @@ def test_reimport_sans_dossard_ambigu_ne_met_pas_a_jour(db_session, patch_scrape
     assert times == ["01:20:00", "01:20:00"]  # inchangés : on ne devine pas l'appariement
 
 
-def test_unsupported_provider_raises(db_session, monkeypatch):
+def test_scraper_value_error_raises_a_domain_error(db_session, monkeypatch):
     def _raise(url, **kwargs):
-        raise ValueError("Import non supporté")
+        raise ValueError("Course introuvable.")
 
     monkeypatch.setattr(import_dispatch, "registry_scrape_event_all", _raise)
-    with pytest.raises(ProviderNotSupportedError):
+    with pytest.raises(ResultsUnavailableError):
         import_service.import_event(db_session, URL, _settings())
 
 
@@ -762,8 +768,8 @@ def _lever(exc):
     [
         pytest.param(RuntimeError("boom"), "Erreur lors de l'import : boom", "scraper", id="scrape-failure"),
         pytest.param(
-            ValueError("Import non supporté"), "Import non supporté", "unsupported_provider",
-            id="value-error-is-unsupported-provider",
+            ValueError("Course introuvable."), "Course introuvable.", "results_unavailable",
+            id="value-error-is-results-unavailable",
         ),
     ],
 )
@@ -3014,3 +3020,53 @@ def test_cache_probe_ends_its_read_transaction_after_each_heat(db_session):
     probe("https://www.klikego.com/resultats/inconnu/1")
 
     assert db_session.in_transaction() is False
+
+
+@pytest.mark.parametrize(
+    ("url", "exc", "error_kind", "message"),
+    [
+        (
+            "https://example.org/resultats", ValueError("Aucun provider ne reconnaît cette URL : x"),
+            "unsupported_provider", "Aucun fournisseur de chronométrage ne reconnaît cette adresse.",
+        ),
+        (
+            "https://www.klikego.com/x", UnhandledUrlError("Forme d'adresse non gérée."),
+            "unsupported_url", "Forme d'adresse non gérée.",
+        ),
+        (
+            "https://www.klikego.com/x", ValueError("Course introuvable."),
+            "results_unavailable", "Course introuvable.",
+        ),
+        (
+            "https://www.klikego.com/x", json.JSONDecodeError("Expecting value", "<html>", 0),
+            "results_unavailable", "Résultats introuvables ou indisponibles chez le chronométreur.",
+        ),
+    ],
+)
+def test_value_error_cause_is_told_apart(db_session, monkeypatch, url, exc, error_kind, message):
+    def boom(*args, **kwargs):
+        raise exc
+
+    monkeypatch.setattr(import_dispatch, "registry_scrape_event_all", boom)
+
+    phases = list(import_service.iter_import_event(db_session, url, get_settings()))
+    assert phases[-1] == {"phase": "error", "message": message, "error_kind": error_kind}
+
+    with pytest.raises(DomainError) as raised:
+        import_service.import_event(db_session, url, get_settings())
+    assert (raised.value.status_code, raised.value.error_kind) == (422, error_kind)
+
+
+@pytest.mark.parametrize(
+    "url",
+    [
+        "https://fftri.t2area.com/autre",
+        "https://chronoplace.fr/autre",
+        "https://www.sportinnovation.fr/autre",
+    ],
+)
+def test_scraper_url_shape_refusal_is_unsupported_url(db_session, url):
+    """Sans bouchon : le refus de forme des scrapers, avant tout réseau."""
+    phases = list(import_service.iter_import_event(db_session, url, get_settings()))
+
+    assert phases[-1]["error_kind"] == "unsupported_url"
