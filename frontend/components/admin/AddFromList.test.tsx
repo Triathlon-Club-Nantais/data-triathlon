@@ -53,6 +53,20 @@ describe("AddFromList (#1922)", () => {
     expect(onAdd).not.toHaveBeenCalled();
   });
 
+  it("keeps the focus on the button once nothing is left to add", async () => {
+    const list = (options: { value: number; label: string }[]) => (
+      <AddFromList label="Ajouter un jeune" placeholder="Choisir…" options={options} success="Ajouté." onAdd={onAdd} />
+    );
+    const { rerender } = render(list([{ value: 1, label: "Alix" }]));
+    const button = screen.getByRole("button", { name: "Ajouter" });
+    button.focus();
+    rerender(list([]));
+    expect(button).toHaveFocus();
+    expect(button).toHaveAttribute("aria-disabled", "true");
+    await userEvent.keyboard("{Enter}");
+    expect(onAdd).not.toHaveBeenCalled();
+  });
+
   it("sends a single request while one is pending", async () => {
     onAdd.mockReturnValue(new Promise(() => {}));
     show();
