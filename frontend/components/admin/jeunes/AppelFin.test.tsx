@@ -49,6 +49,14 @@ describe("AppelFin", () => {
     expect(screen.getByText(/rien à vérifier/i)).toBeInTheDocument();
   });
 
+  it("rend toute la carte cochable : la marge est dans le libellé", () => {
+    render(<AppelFin participants={PARTICIPANTS} profils={[ALIX, ZOE]} />);
+
+    const libelle = screen.getByRole("checkbox", { name: /alix martin/i }).closest("label");
+    expect(libelle).toHaveClass("min-h-11", "p-4");
+    expect(libelle?.parentElement).toHaveClass("p-0");
+  });
+
   it("coche un jeune sans écrire aucune donnée", async () => {
     render(<AppelFin participants={PARTICIPANTS} profils={[ALIX, ZOE]} />);
 

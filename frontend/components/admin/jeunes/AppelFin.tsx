@@ -67,10 +67,11 @@ export function AppelFin({
             : `Jeune n° ${participant.profile_id}`;
           const retrouve = retrouves.has(participant.profile_id);
           return (
-            <Card key={participant.profile_id} className="p-4">
-              <label className="flex items-center gap-2">
+            <Card key={participant.profile_id} className="p-0">
+              <label className="flex min-h-11 cursor-pointer items-center gap-3 p-4">
                 <input
                   type="checkbox"
+                  className="size-5 shrink-0 accent-[var(--tcn-orange)]"
                   checked={retrouve}
                   onChange={() => basculer(participant.profile_id)}
                   aria-label={nom}
