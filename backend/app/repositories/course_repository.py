@@ -353,6 +353,15 @@ def touch_scraped_at(db: Session, course: Course) -> None:
     course.scraped_at = utcnow()
 
 
+def expire_by_source_urls(db: Session, source_urls: list[str]) -> None:
+    """Périme le cache TTL des épreuves de ces URL. Une date ancienne et non `NULL`,
+    que `iter_all(older_than_days=...)` ne retrouverait pas.
+    """
+    for course in list_by_source_urls(db, source_urls):
+        course.scraped_at = datetime(1970, 1, 1)
+    db.flush()
+
+
 def reset_scraped_at_all(db: Session) -> int:
     """Remet `scraped_at` à `NULL` sur **toutes** les épreuves. Rend le nombre touché (#384).
 

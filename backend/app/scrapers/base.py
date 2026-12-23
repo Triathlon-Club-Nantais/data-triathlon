@@ -26,6 +26,8 @@ class ScrapedResult:
     # `event_date` lue pour ce heat précis (index live Klikego, #972), et non
     # la date d'événement en repli : elle seule redate une épreuve rapprochée.
     heat_dated: bool = False
+    #: Courses de l'événement que ce scrape n'a pas pu lire, en `(nom, URL)` (#1910).
+    missed_heats: frozenset[tuple[str, str]] = frozenset()
     event_type: str = ""
     rank_overall: int | None = None
     rank_category: int | None = None

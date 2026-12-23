@@ -9,6 +9,7 @@ ligne HTML, détection du type d'épreuve, et extraction des métadonnées
 from datetime import date
 from pathlib import Path
 
+import httpx
 import pytest
 
 from app.core.exceptions import ScraperError
@@ -475,7 +476,8 @@ def test_scrape_event_api_ignore_les_courses_sans_slug(monkeypatch):
     })
 
     # Le helper est testé directement : `scrape_event_all` ouvre son propre client.
-    results = si._scrape_event_api("mon_event", "https://results.sportinnovation.fr/mon_event", client)
+    results, trace = si._scrape_event_api("mon_event", "https://results.sportinnovation.fr/mon_event", client)
+    assert [f["heat_slug"] for f in trace.failures] == ["Joëlettes"]
     assert len(results) == 1
     assert results[0].event_name == "Mon Event - Marathon"
 
@@ -518,9 +520,22 @@ def test_scrape_event_api_course_en_erreur_nempeche_pas_les_autres(monkeypatch):
         "/races/r-ko/results": {"error": "More than one result was found"},
     })
 
-    results = si._scrape_event_api("paris", "http://x", client)
+    results, trace = si._scrape_event_api("paris", "http://x", client)
+    assert [f["heat_slug"] for f in trace.failures] == ["r-ko"]
+    assert trace.heats_enumerated == 2
     assert len(results) == 1
     assert results[0].event_name == "20Km de Paris - 20 km"
+
+
+def test_an_event_with_no_readable_race_fails_the_import():
+    client = _FakeClient({
+        "/events": [{"slug": "ev-1", "customUrl": "ev"}],
+        "/events/ev-1": {"title": "Ev", "eventDate": "2026-06-20"},
+        "/events/ev-1/races": [{"slug": "r-1", "title": "S"}],
+        "/races/r-1/results": {"error": "down"},
+    })
+    with pytest.raises(ScraperError, match="Aucune course lisible : r-1"):
+        _si._scrape_event_api("ev", "http://x", client)
 
 
 def test_scrape_event_api_reponse_races_en_erreur():
@@ -748,6 +763,64 @@ def test_legacy_event_discovers_every_race_and_dedupes_bibs_per_race(monkeypatch
 
     base = "https://sportinnovation.fr/Evenements/Resultats"
     assert resultats == [(f"{base}/11", "1"), (f"{base}/11", "2"), (f"{base}/12", "1")]
+
+
+def _split_client(monkeypatch, handler):
+    transport = httpx.MockTransport(handler)
+    monkeypatch.setattr(_si.http, "client", lambda **kw: httpx.Client(transport=transport))
+
+
+def test_athlete_splits_are_retried_once_on_a_network_error(monkeypatch):
+    calls = []
+
+    def handler(request):
+        calls.append(request.url.path)
+        if len(calls) == 1:
+            raise httpx.ConnectTimeout("boom", request=request)
+        return httpx.Response(200, json={"intermediates": [{"location": "IN1", "officialTime": "00:19:49"}]})
+
+    _split_client(monkeypatch, handler)
+
+    assert _si._fetch_athlete_splits("a") == {"swim": "00:19:49"}
+    assert len(calls) == 2
+
+
+@pytest.mark.parametrize("status, lost, fails", [(403, 6, True), (403, 5, False), (404, 100, False)])
+def test_a_notable_loss_of_splits_fails_the_race(monkeypatch, status, lost, fails):
+    """100 fiches : jusqu'à 5 perdues sont tolérées, une fiche absente (404) n'est pas une perte."""
+    _split_client(monkeypatch, lambda request: (
+        httpx.Response(status) if int(request.url.path.rsplit("/", 1)[1]) < lost
+        else httpx.Response(200, json={"intermediates": []})
+    ))
+    athletes = [{"id": i, "bib": f"b{i}"} for i in range(100)]
+
+    if fails:
+        with pytest.raises(ScraperError, match="6 participants sur 100"):
+            _si._fetch_splits_parallel(athletes)
+    else:
+        _si._fetch_splits_parallel(athletes)
+
+
+def test_legacy_race_in_error_is_reported_and_isolated(monkeypatch):
+    html = '<select name="raceSearch"><option value="11">S</option><option value="12">M</option></select>'
+    _legacy(monkeypatch, html, {"12": [["d", "1"]]})
+    read = _si._fetch_all_pages
+
+    def failing(rid, client):
+        if rid == "11":
+            raise ScraperError("le classement serait tronqué")
+        return read(rid, client)
+
+    monkeypatch.setattr(_si, "_fetch_all_pages", failing)
+    monkeypatch.setattr(_si, "_flag_missed", lambda results, missed, trace: ((results, missed), trace))
+
+    (rows, missed), trace = _si.scrape_event_fanout("https://sportinnovation.fr/Evenements/Resultats/11")
+
+    base = "https://sportinnovation.fr/Evenements/Resultats"
+    assert rows == [(f"{base}/12", "1")]
+    assert missed == {("", f"{base}/11")}
+    assert trace.heats_enumerated == 2
+    assert trace.failures == [{"heat_slug": "11", "reason": "le classement serait tronqué"}]
 
 
 def test_legacy_event_without_race_select_falls_back_on_the_event_id(monkeypatch):
