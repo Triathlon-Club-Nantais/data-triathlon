@@ -2,7 +2,7 @@
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import Link from "next/link";
-import { useId, useState } from "react";
+import { useId, useRef, useState } from "react";
 import { AnnonceStatut, Button, Card, Input } from "@/components/tcn";
 import { Skeleton } from "@/components/ui/skeleton";
 import { apiClient } from "@/lib/api/client";
@@ -75,6 +75,8 @@ function Formulaire({ athleteId, initial }: { athleteId: number; initial: Public
   const [liens, setLiens] = useState(() => Array.from({ length: NB_LIENS }, (_, i) => initial.links[i] ?? ""));
   const [epingle, setEpingle] = useState(initial.pinned_participation_id);
   const [annonce, setAnnonce] = useState("");
+  // Compte les modifications : un envoi ne confirme que ce qu'il a emporté.
+  const version = useRef(0);
 
   // Pas de filtre : toute la carrière, comme la fiche publique.
   const carriere = useQuery({
@@ -91,9 +93,12 @@ function Formulaire({ athleteId, initial }: { athleteId: number; initial: Public
         links: liens.map((l) => l.trim()).filter(Boolean),
         pinned_participation_id: epingle,
       }),
-    onMutate: () => setAnnonce(""),
-    onSuccess: () => {
-      setAnnonce("Réglages enregistrés.");
+    onMutate: () => {
+      setAnnonce("");
+      return version.current;
+    },
+    onSuccess: (_reglages, _variables, envoyee) => {
+      if (version.current === envoyee) setAnnonce("Réglages enregistrés.");
       return qc.invalidateQueries({ queryKey: queryKeys.publicPageSettings() });
     },
   });
@@ -111,7 +116,7 @@ function Formulaire({ athleteId, initial }: { athleteId: number; initial: Public
         </p>
       )}
       <form
-        onChange={() => setAnnonce("")}
+        onChange={() => { version.current += 1; setAnnonce(""); }}
         onSubmit={(e) => { e.preventDefault(); if (!enregistrer.isPending) enregistrer.mutate(); }}
         // Colonne à plancher nul : sinon le `<select>` prend la largeur de son plus long intitulé et élargit tous les champs hors de la carte.
         style={{ marginTop: 16, display: "grid", gridTemplateColumns: "minmax(0, 1fr)", gap: 12, maxWidth: 420 }}

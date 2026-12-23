@@ -77,6 +77,20 @@ describe("MaFichePublique (#1692)", () => {
     expect(screen.queryByText("Réglages enregistrés.")).toBeNull();
   });
 
+  it("does not confirm a save when a field changed while it was sent", async () => {
+    let repondre: (r: PublicPageSettings) => void = () => {};
+    savePublicPageSettings.mockReturnValue(new Promise((resolve) => { repondre = resolve; }));
+    afficher();
+
+    await userEvent.click(await screen.findByRole("button", { name: "Enregistrer" }));
+    await userEvent.click(screen.getByLabelText("Masquer mes records"));
+    repondre(REGLAGES);
+
+    // La relecture des réglages suit le succès.
+    await waitFor(() => expect(getPublicPageSettings).toHaveBeenCalledTimes(2));
+    expect(screen.queryByText("Réglages enregistrés.")).toBeNull();
+  });
+
   it("shows the server message on a refused link", async () => {
     savePublicPageSettings.mockRejectedValue(new ApiError(422, "Ce lien n'est pas accepté."));
     afficher();
