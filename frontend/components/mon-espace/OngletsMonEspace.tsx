@@ -5,6 +5,7 @@ import { usePathname, useSearchParams } from "next/navigation";
 import { EventsTable } from "@/components/athletes/EventsTable";
 import { AthleteChallenges } from "@/components/challenges/AthleteChallenges";
 import { SeasonGoals } from "@/components/dashboard/SeasonGoals";
+import { IncludeOtherDisciplinesLink } from "@/components/layout/DisciplineToggle";
 import { Card } from "@/components/tcn";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -117,7 +118,13 @@ export function OngletsMonEspace({
         <OngletDisciplines participations={participations} federalOnly={federalOnly} seasons={seasons} />
       </TabsContent>
       <TabsContent value="epreuves" className="space-y-6">
-        <EventsTable participations={participations} athleteId={athleteId} athleteName={athleteName} titreVide={`Aucune épreuve ${seasonPeriodLabel(seasons)}`} />
+        <EventsTable
+          participations={participations}
+          athleteId={athleteId}
+          athleteName={athleteName}
+          titreVide={`Aucune épreuve ${seasonPeriodLabel(seasons)}${federalOnly ? ", sans compter les autres disciplines" : ""}`}
+          actionVide={federalOnly && <IncludeOtherDisciplinesLink />}
+        />
         <AthleteChallenges challenges={challenges} />
       </TabsContent>
       <TabsContent value="benevolat">

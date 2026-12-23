@@ -4,6 +4,8 @@ import { useQuery } from "@tanstack/react-query";
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
 import type { ReactNode } from "react";
+import { AddEventLink } from "@/components/dashboard/SeasonEmptyState";
+import { IncludeOtherDisciplinesLink } from "@/components/layout/DisciplineToggle";
 import { apiClient } from "@/lib/api/client";
 import { messageDeRefus } from "@/lib/api/refus";
 import { chiffresSaison, fenetreSaisonPrecedente } from "@/lib/mon-espace";
@@ -46,14 +48,21 @@ function SaisonVide({ athleteId, seasons, federalOnly }: { athleteId: number; se
   const derniere = remplies.length > 0 ? Math.max(...remplies) : null;
   params.set("seasons", String(derniere));
   return (
-    <p>
-      Pas d&apos;épreuve {seasonPeriodLabel(seasons)}.{" "}
-      {derniere !== null && (
-        <Link href={`${pathname}?${params.toString()}`} className="font-semibold text-accent-ink underline underline-offset-2">
-          Voir {seasonAbsenceLabel([derniere])}
-        </Link>
-      )}
-    </p>
+    <div>
+      <p>
+        Pas d&apos;épreuve {seasonPeriodLabel(seasons)}
+        {federalOnly && ", sans compter les autres disciplines"}.{" "}
+        {derniere !== null && (
+          <Link href={`${pathname}?${params.toString()}`} className="whitespace-nowrap font-semibold text-accent-ink underline underline-offset-2">
+            Voir {seasonAbsenceLabel([derniere])}
+          </Link>
+        )}
+      </p>
+      <div className="flex flex-wrap items-center gap-x-4">
+        {federalOnly && <IncludeOtherDisciplinesLink />}
+        {carriere.data?.participations.length === 0 && <AddEventLink />}
+      </div>
+    </div>
   );
 }
 

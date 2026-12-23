@@ -1,4 +1,5 @@
 "use client";
+import Link from "next/link";
 import { useRouter, useSearchParams, usePathname } from "next/navigation";
 import { useTransition } from "react";
 
@@ -48,5 +49,17 @@ export function DisciplineToggle() {
       />
       Inclure les autres disciplines
     </label>
+  );
+}
+
+/** Même geste que la case, offert dans un état vide que le filtre explique peut-être. */
+export function IncludeOtherDisciplinesLink() {
+  const pathname = usePathname();
+  const params = new URLSearchParams(useSearchParams().toString());
+  params.set(SPORTS_PARAM, SPORTS_ALL);
+  return (
+    <Link href={`${pathname}?${params.toString()}`} className="tcn-cible-tactile inline-flex items-center text-sm font-semibold text-accent-ink underline underline-offset-2">
+      Inclure les autres disciplines
+    </Link>
   );
 }
