@@ -79,6 +79,10 @@ une `Error` nue.
 
 ## Saisie manuelle (#1019)
 
+**Les entrées de la saisie manuelle** : sous le champ vide, sur une adresse
+non reconnue et après une lecture impossible. Un clic donne le focus au titre
+de la carte et l'y amène (sur mobile elle s'ouvre hors de l'écran).
+
 **La saisie manuelle suit le contrat de `POST /participations`** (#1019) :
 `ManualResultForm` vérifie avant l'envoi ce que le serveur refuserait en 422
 (temps `H:MM:SS` ou vide, nom et épreuve non vides une fois nettoyés, date

@@ -894,9 +894,10 @@ describe("TcnScrapeForm — accusé de réception de la saisie manuelle (ACT-1)"
     await ouvrirSaisieManuelle();
     await saisirEtEnregistrer();
 
-    await userEvent.click(
-      await screen.findByRole("button", { name: "Saisir une autre participation" }),
-    );
+    const autre = await screen.findByRole("button", { name: "Saisir une autre participation" });
+    // jsdom ne mesure rien : seul le style qui laisse le libellé passer à la ligne se vérifie.
+    expect(autre.style.whiteSpace).toBe("normal");
+    await userEvent.click(autre);
 
     expect(
       await screen.findByRole("button", { name: "Enregistrer votre participation" }),
@@ -1043,5 +1044,16 @@ describe("TcnScrapeForm — après un import", () => {
     const bandeau = screen.getByText("Résultats déjà enregistrés").parentElement!.parentElement!.parentElement!;
     expect(bandeau.style.background).toBe("var(--tcn-success-bg)");
     expect(screen.getByRole("link", { name: /Voir les résultats/ })).toHaveAttribute("href", "/courses/42");
+  });
+});
+
+describe("TcnScrapeForm — accès à la saisie manuelle", () => {
+  it("l'offre au repos et donne le focus au titre du formulaire", async () => {
+    renderForm();
+    expect(screen.getByText(/Pas de page de résultats/)).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Saisir à la main" }));
+
+    expect(screen.getByText("Saisie manuelle de votre participation")).toHaveFocus();
+    expect(screen.queryByText(/Pas de page de résultats/)).not.toBeInTheDocument();
   });
 });
