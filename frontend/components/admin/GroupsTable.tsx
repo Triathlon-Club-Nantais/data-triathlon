@@ -16,6 +16,7 @@ import { Label } from "@/components/ui/label";
 import { Skeleton } from "@/components/ui/skeleton";
 import { EmptyState } from "@/components/ui/empty-state";
 import { GroupDetailDialog } from "@/components/admin/GroupDetailDialog";
+import { slugifier } from "@/components/admin/CreateRoleDialog";
 import { useDangerConfirm } from "@/components/admin/DangerConfirm";
 import { useCreateGroup, useDeleteGroup, useGroups } from "@/lib/queries/admin";
 import { useSession } from "@/lib/queries/auth";
@@ -39,6 +40,8 @@ export function GroupsTable() {
   const confirmerLeDanger = useDangerConfirm();
   const [nom, setNom] = useState("");
   const [slug, setSlug] = useState("");
+  // Corrigé à la main, l'identifiant cesse de suivre le nom (`CreateRoleDialog`).
+  const [slugCorrige, setSlugCorrige] = useState(false);
   const [description, setDescription] = useState("");
   // Le groupe dont on regarde la composition. `null` = aucune modale ouverte ;
   // l'objet plutôt que l'identifiant, pour intituler la modale avant que son
@@ -60,6 +63,7 @@ export function GroupsTable() {
       });
       setNom("");
       setSlug("");
+      setSlugCorrige(false);
       setDescription("");
       toast.success("Groupe créé. Il naît vide.");
     } catch (e) {
@@ -100,23 +104,30 @@ export function GroupsTable() {
               required
               placeholder="Comité de direction"
               value={nom}
-              onChange={(e) => setNom(e.target.value)}
+              onChange={(e) => {
+                setNom(e.target.value);
+                if (!slugCorrige) setSlug(slugifier(e.target.value));
+              }}
             />
           </div>
           <div className="space-y-1.5">
             <Label htmlFor="groupe-slug">Identifiant</Label>
             {/* Fixé une fois pour toutes à la création : il ne se renomme pas.
                 Le `pattern` est celui du backend — la validation native évite un
-                aller-retour pour un 422 prévisible. */}
+                aller-retour pour un 422 prévisible. Tiret échappé : le navigateur
+                compile le motif avec `v`, et ignore sans rien dire un motif invalide. */}
             <Input
               id="groupe-slug"
               className="w-40"
               required
               placeholder="codir"
-              pattern="[a-z][a-z0-9-]*"
+              pattern="[a-z][a-z0-9\-]*"
               title="Minuscules, chiffres et tirets, commençant par une lettre."
               value={slug}
-              onChange={(e) => setSlug(e.target.value)}
+              onChange={(e) => {
+                setSlug(e.target.value);
+                setSlugCorrige(true);
+              }}
             />
           </div>
           <div className="flex-1 space-y-1.5">

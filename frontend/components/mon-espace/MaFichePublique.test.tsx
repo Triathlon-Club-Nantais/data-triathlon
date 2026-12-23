@@ -69,6 +69,26 @@ describe("MaFichePublique (#1692)", () => {
       }),
     );
     await waitFor(() => expect(annonce).toHaveTextContent("Réglages enregistrés."));
+    const visible = screen.getAllByText("Réglages enregistrés.").find((e) => e !== annonce);
+    expect(visible).toHaveAttribute("aria-hidden", "true");
+    expect(visible).not.toHaveClass("sr-only");
+
+    await userEvent.click(screen.getByLabelText("Masquer mes records"));
+    expect(screen.queryByText("Réglages enregistrés.")).toBeNull();
+  });
+
+  it("does not confirm a save when a field changed while it was sent", async () => {
+    let repondre: (r: PublicPageSettings) => void = () => {};
+    savePublicPageSettings.mockReturnValue(new Promise((resolve) => { repondre = resolve; }));
+    afficher();
+
+    await userEvent.click(await screen.findByRole("button", { name: "Enregistrer" }));
+    await userEvent.click(screen.getByLabelText("Masquer mes records"));
+    repondre(REGLAGES);
+
+    // La relecture des réglages suit le succès.
+    await waitFor(() => expect(getPublicPageSettings).toHaveBeenCalledTimes(2));
+    expect(screen.queryByText("Réglages enregistrés.")).toBeNull();
   });
 
   it("shows the server message on a refused link", async () => {
@@ -113,6 +133,7 @@ describe("MaFichePublique (#1692)", () => {
     afficher();
 
     const champ = await screen.findByLabelText("Lien 1");
+    expect(champ.parentElement?.getAttribute("style")).toContain("solid var(--tcn-text-faint)");
     expect(champ).toHaveAccessibleDescription("Profils Strava, Garmin Connect, Polar Flow ou Suunto, en https.");
   });
 

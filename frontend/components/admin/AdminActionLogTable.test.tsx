@@ -12,6 +12,13 @@ vi.mock("@/lib/api/client", async (importOriginal) => {
   return { ...original, apiClient: { getActionLog } };
 });
 
+let searchParams = new URLSearchParams();
+vi.mock("next/navigation", () => ({
+  usePathname: () => "/admin/journal",
+  useSearchParams: () => searchParams,
+}));
+const push = vi.spyOn(window.history, "pushState").mockImplementation(() => {});
+
 import { AdminActionLogTable } from "./AdminActionLogTable";
 import { rendreAvecRelanceSuspendue } from "@/test/requete-suspendue";
 
@@ -33,7 +40,8 @@ function page(overrides: Partial<AdminActionLogPage> = {}): AdminActionLogPage {
   };
 }
 
-function afficher() {
+function afficher(numero?: string) {
+  searchParams = new URLSearchParams(numero ? { page: numero } : {});
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return { client, ...render(
     <QueryClientProvider client={client}>
@@ -56,6 +64,17 @@ describe("AdminActionLogTable", () => {
 
   beforeEach(() => {
     getActionLog.mockReset();
+    push.mockClear();
+  });
+
+  it("shows a dash when a single-instance setting has no detail", async () => {
+    getActionLog.mockResolvedValue(page({
+      entries: [{ ...page().entries[0], action: "site_access.update", entity_type: "site_access_config", entity_id: 1, payload: null }],
+    }));
+
+    afficher();
+
+    expect(await screen.findByRole("cell", { name: "—" })).toBeInTheDocument();
   });
 
   it("affiche une entrée traduite", async () => {
@@ -104,7 +123,7 @@ describe("AdminActionLogTable", () => {
     expect(await screen.findByText(/accès refusé/i)).toBeInTheDocument();
   });
 
-  it("désactive « Précédent » sur la première page et pagine vers la suivante", async () => {
+  it("désactive « Précédent » sur la première page et écrit la suivante dans l'URL", async () => {
     getActionLog.mockResolvedValue(page({ total: 45 }));
 
     afficher();
@@ -114,6 +133,34 @@ describe("AdminActionLogTable", () => {
 
     await userEvent.click(screen.getByRole("button", { name: /suivant/i }));
 
-    await waitFor(() => expect(getActionLog).toHaveBeenCalledWith(2, expect.any(Number)));
+    expect(push).toHaveBeenCalledWith(null, "", "/admin/journal?page=2");
+  });
+
+  it("reads the page it is given, so that Back returns to it", async () => {
+    getActionLog.mockResolvedValue(page({ total: 45 }));
+
+    afficher("2");
+    await screen.findByText(/Page 2 sur/);
+    expect(getActionLog).toHaveBeenCalledWith(2, expect.any(Number));
+
+    await userEvent.click(screen.getByRole("button", { name: /précédent/i }));
+    expect(push).toHaveBeenCalledWith(null, "", "/admin/journal");
+  });
+
+  it("falls back to page 1 on an unreadable page number", async () => {
+    getActionLog.mockResolvedValue(page());
+
+    afficher("abc");
+    await waitFor(() => expect(getActionLog).toHaveBeenCalledWith(1, expect.any(Number)));
+  });
+
+  it("does not call the log empty when only the page is", async () => {
+    getActionLog.mockResolvedValue(page({ entries: [], total: 45 }));
+
+    afficher("99");
+    await userEvent.click(await screen.findByRole("button", { name: "Revenir à la première page" }));
+
+    expect(push).toHaveBeenCalledWith(null, "", "/admin/journal");
+    expect(screen.queryByText(/aucune entrée/i)).not.toBeInTheDocument();
   });
 });

@@ -125,6 +125,15 @@ describe("ics", () => {
     expect(ics.endsWith("END:VCALENDAR\r\n")).toBe(true);
   });
 
+  it("marks a cancelled race as cancelled, and only that one", () => {
+    const cancelled = entry({ id: "off", registrationStatus: "annule" });
+    const exported = buildIcs(parse(cancelled, entry({ id: "on" })), new Date("2026-12-23T10:00:00Z"));
+    const [, off, on] = exported.split("BEGIN:VEVENT");
+
+    expect(off).toContain("\r\nSTATUS:CANCELLED\r\n");
+    expect(on).not.toContain("STATUS:");
+  });
+
   it("folds lines at 75 octets without splitting a character", () => {
     const folded = foldLine(`SUMMARY:${"é".repeat(100)}`);
     for (const line of folded.split("\r\n")) expect(new TextEncoder().encode(line).length).toBeLessThanOrEqual(75);

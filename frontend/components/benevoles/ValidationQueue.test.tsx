@@ -61,6 +61,22 @@ describe("ValidationQueue", () => {
     expect(screen.getAllByText(/Course/)).toHaveLength(2);
   });
 
+  it("tells two editions of a race apart by date and format", () => {
+    const course = { ...p({ id: 1 }).course, name: "Triathlon de Nantes" };
+    render(
+      <ValidationQueue
+        participations={[
+          p({ id: 1, course }),
+          p({ id: 2, course: { ...course, id: 2, event_date: null, event_type: "triathlon", format_label: "Découverte" } }),
+        ]}
+        selectedId={null}
+        onSelect={vi.fn()}
+      />,
+    );
+    expect(screen.getByText("10/05/2026 · Triathlon M")).toBeInTheDocument();
+    expect(screen.getByText("Date inconnue · Triathlon · Découverte")).toBeInTheDocument();
+  });
+
   it("distingue un résultat collectif par son nom d'équipe", () => {
     render(
       <ValidationQueue

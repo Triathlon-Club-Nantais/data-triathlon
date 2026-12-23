@@ -60,7 +60,9 @@ class SheetOutcome:
         Propriété (et non champ) : `asdict()` ne sérialise que les champs, la
         charge utile `--json` reste inchangée.
         """
-        return batch.is_total_failure(events=self.unique_supported, errors=self.errors)
+        return batch.is_total_failure(
+            events=self.unique_supported, errors=self.errors, failures=self.failures
+        )
 
 
 def run_import_sheet(

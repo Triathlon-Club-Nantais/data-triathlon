@@ -167,12 +167,8 @@ function BilanDuLancement({ runId }: { runId: number }) {
 
 export function BatchRunList() {
   const session = useSession();
-  const peutLire = session.data?.permissions.includes("batch:read") ?? false;
-  // L'écran est annoncé sur `batch:run` : cette liste-ci est la part que ce
-  // pouvoir-là n'ouvre pas. Sans la garde, elle partait en 403 et s'affichait en
-  // « Lancements indisponibles » avec le message serveur brut — un état d'erreur
-  // comme rendu par défaut d'un visiteur légitime (ADM-2).
-  const { data, isPending, error } = useBatchRuns(peutLire);
+  // Monté sous `batch:read` seulement (`PermissionSections`, page).
+  const { data, isPending, error } = useBatchRuns();
   const [ouvert, setOuvert] = useState<number | null>(null);
   const maintenant = useMaintenant();
 
@@ -188,16 +184,7 @@ export function BatchRunList() {
         description="Vos pouvoirs n'ont pas pu être lus. Rechargez la page."
       />
     );
-  // La conséquence — le lancement à l'aveugle, et le 409 qui l'arrête — est
-  // dite une seule fois, par `BatchLauncher`. Ici, le seul fait.
-  if (!peutLire && !session.isPending)
-    return (
-      <EmptyState
-        title="Lancements non affichés"
-        description="Demande le pouvoir « Consulter les batches »."
-      />
-    );
-  if (isPending || session.isPending) return <Skeleton className="h-40 w-full" />;
+  if (isPending) return <Skeleton className="h-40 w-full" />;
   // Un refus n'est pas une liste vide : « aucun lancement » se lirait comme une
   // information, alors qu'elle est seulement indisponible.
   if (error)

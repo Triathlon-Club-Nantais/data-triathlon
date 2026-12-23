@@ -73,7 +73,8 @@ function downloadIcs(races: Race[]) {
   link.href = url;
   link.download = "calendrier-tcn.ics";
   link.click();
-  URL.revokeObjectURL(url);
+  // Révoquée au tour suivant : Safari perd le téléchargement si l'URL tombe dans le même tour.
+  setTimeout(() => URL.revokeObjectURL(url), 0);
 }
 
 const externalLink = { target: "_blank", rel: "noopener noreferrer" };

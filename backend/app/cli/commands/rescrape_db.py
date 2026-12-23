@@ -33,7 +33,7 @@ def _passive_source_redirect(target: rescrape_service.PassiveTarget) -> str:
 
 def rescrape_db(
     dry_run: bool = typer.Option(
-        False, "--dry-run", help="Liste les épreuves sans scraper ni persister."
+        False, "--dry-run", help="Scrape les épreuves sans rien enregistrer."
     ),
     older_than: int | None = typer.Option(
         None, "--older-than",
@@ -102,7 +102,7 @@ def rescrape_db(
     urls = load_urls(url, urls_from)
 
     settings = get_settings()
-    reporter = select_reporter(no_progress=no_progress or dry_run, plain=plain)
+    reporter = select_reporter(no_progress=no_progress, plain=plain, dry_run=dry_run)
 
     with session_scope() as db:
         # Le seul redressement de cette commande qui exige la base, et il ne

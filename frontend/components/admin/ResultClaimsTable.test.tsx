@@ -19,6 +19,8 @@ vi.mock("@/lib/api/client", async (importOriginal) => {
 });
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 
+import { toast } from "sonner";
+import { DangerConfirmProvider } from "./DangerConfirm";
 import { ResultClaimsTable } from "./ResultClaimsTable";
 
 const RECLAMATION: ResultClaimReview = {
@@ -41,7 +43,9 @@ function afficher(permissions: string[] = ["athlete_claims:review"]) {
   client.setQueryData(queryKeys.session(), { id: 1, permissions, athlete: null });
   return render(
     <QueryClientProvider client={client}>
-      <ResultClaimsTable />
+      <DangerConfirmProvider>
+        <ResultClaimsTable />
+      </DangerConfirmProvider>
     </QueryClientProvider>,
   );
 }
@@ -75,6 +79,17 @@ describe("ResultClaimsTable (#1637)", () => {
     await waitFor(() => expect(approveResultClaim).toHaveBeenCalledWith(4));
     await userEvent.click(screen.getByRole("button", { name: "Refuser la réclamation de Léa M." }));
     await waitFor(() => expect(rejectResultClaim).toHaveBeenCalledWith(4));
+  });
+
+  it("names what was decided and moves the focus to the queue", async () => {
+    getResultClaims.mockResolvedValueOnce([RECLAMATION]).mockResolvedValue([]);
+    rejectResultClaim.mockResolvedValue(null);
+    afficher();
+
+    await userEvent.click(await screen.findByRole("button", { name: /Refuser/ }));
+    await screen.findByText(/aucun résultat réclamé/i);
+    expect(toast.success).toHaveBeenLastCalledWith("Réclamation de Léa M. refusée.");
+    expect(screen.getByRole("group", { name: "Résultats réclamés" })).toHaveFocus();
   });
 
   it("says the queue is empty", async () => {

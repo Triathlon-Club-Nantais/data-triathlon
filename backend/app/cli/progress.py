@@ -48,8 +48,9 @@ class PlainReporter:
     produiraient des lignes indiscernables l'une de l'autre dans le log.
     """
 
-    def __init__(self, write: Callable[[str], None] | None = None) -> None:
+    def __init__(self, write: Callable[[str], None] | None = None, *, dry_run: bool = False) -> None:
         self._write = write or _stderr
+        self._dry_run = dry_run
         self._total = 0
         self._in_progress: dict[str, tuple[int, str, float]] = {}
         self._lock = threading.Lock()
@@ -72,7 +73,8 @@ class PlainReporter:
         with self._lock:
             index, short_label, started = self._in_progress.pop(host, (0, "", time.monotonic()))
         elapsed = time.monotonic() - started
-        issue = f"ERREUR : {error}" if error else f"{imported} importés, {skipped} ignorés"
+        verb = "à importer" if self._dry_run else "importés"
+        issue = f"ERREUR : {error}" if error else f"{imported} {verb}, {skipped} ignorés"
         self._write(f"[{index + 1}/{self._total}] ({host}) {short_label} → {issue} ({elapsed:.1f}s)")
 
     def batch_end(self) -> None:
@@ -88,7 +90,8 @@ class RichReporter:
     à son `item_done`, indépendamment des autres hôtes en cours.
     """
 
-    def __init__(self, console: Console | None = None) -> None:
+    def __init__(self, console: Console | None = None, *, dry_run: bool = False) -> None:
+        self._dry_run = dry_run
         self._progress = Progress(
             SpinnerColumn(),
             TextColumn("[progress.description]{task.description}"),
@@ -127,7 +130,7 @@ class RichReporter:
             task_id,
             completed=done,
             total=total,
-            description=f"  ({host}) {short_label} · enregistrement",
+            description=f"  ({host}) {short_label} · {'simulation' if self._dry_run else 'enregistrement'}",
         )
 
     def item_done(self, imported: int, skipped: int, error: str | None, host: str) -> None:
@@ -146,11 +149,11 @@ class RichReporter:
 
 
 def select_reporter(
-    *, no_progress: bool = False, plain: bool = False
+    *, no_progress: bool = False, plain: bool = False, dry_run: bool = False
 ) -> ProgressReporter:
     """Rich en terminal, lignes simples ailleurs (cron, redirection), rien si --no-progress."""
     if no_progress:
         return NullReporter()
     if plain or not _stderr_is_tty():
-        return PlainReporter()
-    return RichReporter()
+        return PlainReporter(dry_run=dry_run)
+    return RichReporter(dry_run=dry_run)

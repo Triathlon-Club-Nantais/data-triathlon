@@ -136,7 +136,10 @@ export function GroupDetailDialog({
               // peut pas être choisie sciemment.
               options={ajoutables.map((utilisateur) => ({
                 value: utilisateur.id,
-                label: utilisateur.display_name || utilisateur.email,
+                // L'adresse distingue deux homonymes.
+                label: utilisateur.display_name
+                  ? `${utilisateur.display_name} (${utilisateur.email})`
+                  : utilisateur.email,
               }))}
               success="Membre ajouté."
               onAdd={(userId) => ajouter.mutateAsync({ groupId: group.id, userId })}

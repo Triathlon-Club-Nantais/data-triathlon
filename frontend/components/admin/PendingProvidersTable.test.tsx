@@ -1,5 +1,7 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { toast } from "sonner";
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { ApiError } from "@/lib/api/client";
 import type { PendingProvider, SessionUser } from "@/lib/types";
@@ -17,6 +19,8 @@ vi.mock("@/lib/api/client", async (importOriginal) => {
     apiClient: { listPendingProviders, markProviderHandled, getSession },
   };
 });
+
+vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 
 import { PendingProvidersTable } from "./PendingProvidersTable";
 import { rendreAvecRelanceSuspendue } from "@/test/requete-suspendue";
@@ -135,6 +139,17 @@ describe("PendingProvidersTable", () => {
     afficher();
 
     expect(await screen.findByRole("button", { name: /traité/i })).toBeInTheDocument();
+  });
+
+  it("names the handled report and moves the focus to the queue", async () => {
+    listPendingProviders.mockResolvedValueOnce([SIGNALEMENT]).mockResolvedValue([]);
+    markProviderHandled.mockResolvedValue(null);
+    afficher();
+
+    await userEvent.click(await screen.findByRole("button", { name: /traité/i }));
+    await screen.findByText(/aucun fournisseur signalé/i);
+    expect(toast.success).toHaveBeenLastCalledWith("Signalement n° 1 (inconnu.example) marqué comme traité.");
+    expect(screen.getByRole("group", { name: "Fournisseurs signalés" })).toHaveFocus();
   });
 
   it("n'offre pas « Marquer comme traité » sans pending_providers:handle", async () => {

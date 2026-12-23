@@ -1,4 +1,5 @@
 "use client";
+import { useState } from "react";
 import { toast } from "sonner";
 import {
   Table,
@@ -11,6 +12,8 @@ import {
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 import { Skeleton } from "@/components/ui/skeleton";
 import { EmptyState } from "@/components/ui/empty-state";
 import { useAdminUsers, useGrantRole, useRevokeRole } from "@/lib/queries/admin";
@@ -20,6 +23,8 @@ import { AddFromList } from "@/components/admin/AddFromList";
 import { useDangerConfirm } from "@/components/admin/DangerConfirm";
 import { messageDeRefus } from "@/lib/api/refus";
 import { formatDate } from "@/lib/utils/date";
+import { motCompte } from "@/lib/utils/format";
+import { foldAccents } from "@/lib/utils/text";
 import type { AdminUser, SessionRole } from "@/lib/types";
 
 /**
@@ -39,6 +44,7 @@ export function UserRolesTable() {
   const retirer = useRevokeRole();
   const confirmerLeDanger = useDangerConfirm();
   const session = useSession();
+  const [recherche, setRecherche] = useState("");
 
   async function oter(utilisateur: AdminUser, role: SessionRole) {
     // Un retrait de rôle ôte des pouvoirs : il se confirme, nommément, comme le
@@ -87,6 +93,11 @@ export function UserRolesTable() {
     );
   }
 
+  const terme = foldAccents(recherche.trim());
+  const visibles = data.filter((utilisateur) =>
+    foldAccents(`${utilisateur.display_name} ${utilisateur.email}`).includes(terme),
+  );
+
   return (
     <div className="space-y-4">
       {/* Un écran privé de ses deux contrôles ressemble à un écran cassé : la
@@ -99,6 +110,21 @@ export function UserRolesTable() {
           « Attribuer les rôles ».
         </p>
       )}
+      <div className="space-y-1.5">
+        <Label htmlFor="recherche-utilisateur">Rechercher un utilisateur</Label>
+        <Input
+          id="recherche-utilisateur"
+          type="search"
+          className="tcn-cible-tactile"
+          placeholder="Nom ou adresse"
+          value={recherche}
+          onChange={(e) => setRecherche(e.target.value)}
+        />
+      </div>
+      <p role="status" className="text-sm">
+        {motCompte(visibles.length, "utilisateur")}
+        {terme && ` sur ${data.length}`}
+      </p>
       <Card className="p-0">
         <Table>
           <TableHeader>
@@ -110,7 +136,19 @@ export function UserRolesTable() {
             </TableRow>
           </TableHeader>
           <TableBody>
-            {data.map((utilisateur) => {
+            {visibles.length === 0 && (
+              <TableRow>
+                <TableCell colSpan={peutAttribuer ? 4 : 3} className="text-[var(--tcn-text-faint)]">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span>Aucun utilisateur ne correspond à cette recherche.</span>
+                    <Button size="sm" variant="outline" className="tcn-cible-tactile" onClick={() => setRecherche("")}>
+                      Effacer la recherche
+                    </Button>
+                  </div>
+                </TableCell>
+              </TableRow>
+            )}
+            {visibles.map((utilisateur) => {
               const disponibles = roles.filter(
                 (role) => !utilisateur.roles.some((porte) => porte.id === role.id),
               );

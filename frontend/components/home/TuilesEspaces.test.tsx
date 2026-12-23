@@ -13,12 +13,6 @@ vi.mock("next/navigation", async (importOriginal) => ({
   ...(await importOriginal<typeof import("next/navigation")>()),
   useSearchParams: () => new URLSearchParams(search.current),
 }));
-const athlete = vi.hoisted(() => ({ current: null as null | { id: number; prenom: string; nom: string } }));
-vi.mock("@/components/layout/AthletePicker", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("@/components/layout/AthletePicker")>()),
-  useSelectedAthlete: () => athlete.current,
-}));
-
 import { currentSeason } from "@/lib/utils/season";
 import { ClubPodiumKpi } from "@/components/club/ClubPodiumKpi";
 import { TuilesEspaces } from "./TuilesEspaces";
@@ -27,6 +21,8 @@ const BASE: SessionUser = {
   id: 1, email: "moi@exemple.fr", display_name: "Moi", created_at: "2026-01-01T00:00:00Z",
   permissions: [], roles: [], groups: [], can_administer: false, can_supervise: false, is_member: false, athlete: null, athlete_claim: null, member_request: null,
 };
+
+const LEA = { id: 7, prenom: "Léa", nom: "Écuyer" };
 
 function afficher(query = "", seasons = [currentSeason()]) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
@@ -40,7 +36,6 @@ function afficher(query = "", seasons = [currentSeason()]) {
 describe("TuilesEspaces", () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    athlete.current = null;
     getAdminBadgeCounts.mockResolvedValue({});
   });
 
@@ -49,7 +44,7 @@ describe("TuilesEspaces", () => {
     afficher();
     expect(screen.getByRole("link", { name: /Résultats.*Toutes les épreuves du club/ })).toHaveAttribute("href", "/resultats");
     expect(screen.getByRole("link", { name: /Club.*27 podiums/ })).toHaveAttribute("href", "/club?rank=all");
-    expect(screen.getByRole("link", { name: /Mon espace.*Choisissez votre nom/ })).toHaveAttribute("href", "/mon-espace");
+    expect(await screen.findByRole("link", { name: /Mon espace.*Connectez-vous pour voir vos résultats/ })).toHaveAttribute("href", "/mon-espace");
   });
 
   it("opens the Club page on the podium count it announces (#1884)", () => {
@@ -77,17 +72,34 @@ describe("TuilesEspaces", () => {
     expect(titres).toEqual(["Résultats", "Club", "Mon espace"]);
   });
 
-  it("names the selected athlete on the Mon espace tile", () => {
-    getSession.mockResolvedValue(null);
-    athlete.current = { id: 7, prenom: "Léa", nom: "Écuyer" };
+  it("names the linked athlete on the Mon espace tile", async () => {
+    getSession.mockResolvedValue({ ...BASE, athlete: LEA });
     getAthlete.mockReturnValue(new Promise(() => {}));
     afficher();
-    expect(screen.getByRole("link", { name: "Mon espace Léa Écuyer" })).toBeInTheDocument();
+    expect(await screen.findByRole("link", { name: "Mon espace Léa Écuyer" })).toBeInTheDocument();
+  });
+
+  it("claims nothing on the Mon espace tile while the session is read", () => {
+    getSession.mockReturnValue(new Promise(() => {}));
+    afficher();
+    expect(screen.getByRole("link", { name: "Mon espace Vos chiffres et vos résultats" })).toBeInTheDocument();
+  });
+
+  const claim = (status: "pending" | "rejected") => ({ id: 1, athlete: LEA, status, created_at: "2026-01-01T00:00:00Z" });
+
+  it.each<[string, Partial<SessionUser>, string]>([
+    ["a pending claim", { is_member: true, athlete_claim: claim("pending") }, "Rattachement en attente de validation"],
+    ["a member with no athlete", { is_member: true }, "Rattachez votre fiche d'athlète pour l'ouvrir"],
+    ["a member whose claim was rejected", { is_member: true, athlete_claim: claim("rejected") }, "Rattachez votre fiche d'athlète pour l'ouvrir"],
+    ["a non-member", {}, "Réservé aux adhérents du club"],
+  ])("tells %s what stands before Mon espace", async (_case, session, line) => {
+    getSession.mockResolvedValue({ ...BASE, ...session });
+    afficher();
+    expect(await screen.findByRole("link", { name: `Mon espace ${line}` })).toBeInTheDocument();
   });
 
   it("adds the season's épreuves count once loaded", async () => {
-    getSession.mockResolvedValue(null);
-    athlete.current = { id: 7, prenom: "Léa", nom: "Écuyer" };
+    getSession.mockResolvedValue({ ...BASE, athlete: LEA });
     const part = (id: number) => ({ course: { id }, is_pending_validation: false });
     getAthlete.mockResolvedValue({ participations: [part(1), part(2), part(2)] });
     afficher();
@@ -126,8 +138,7 @@ describe("TuilesEspaces", () => {
   });
 
   it("words the counts per period and requests the selected seasons", async () => {
-    getSession.mockResolvedValue(null);
-    athlete.current = { id: 7, prenom: "Léa", nom: "Écuyer" };
+    getSession.mockResolvedValue({ ...BASE, athlete: LEA });
     getAthlete.mockResolvedValue({ participations: [{ course: { id: 1 }, is_pending_validation: false }] });
     afficher("?seasons=2024,2025", [2024, 2025]);
     expect(await screen.findByRole("link", { name: /Mon espace.*1 épreuve sur les 2 saisons sélectionnées/ })).toBeInTheDocument();

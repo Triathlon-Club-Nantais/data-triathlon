@@ -142,7 +142,6 @@ describe("GroupsTable", () => {
     afficher();
     await screen.findByText(/aucun groupe/i);
     await userEvent.type(screen.getByLabelText(/^nom/i), "Codir");
-    await userEvent.type(screen.getByLabelText(/identifiant/i), "codir");
     await userEvent.click(screen.getByRole("button", { name: /créer le groupe/i }));
 
     await waitFor(() =>
@@ -152,6 +151,31 @@ describe("GroupsTable", () => {
         description: "",
       }),
     );
+  });
+
+  it("prefills the identifier from the name until it is corrected by hand", async () => {
+    listGroups.mockResolvedValue([]);
+    afficher();
+
+    const nom = await screen.findByLabelText("Nom du groupe");
+    const identifiant = screen.getByLabelText("Identifiant");
+    await userEvent.type(nom, "Équipe été");
+    expect(identifiant).toHaveValue("equipe-ete");
+
+    await userEvent.clear(identifiant);
+    await userEvent.type(identifiant, "ete");
+    await userEvent.type(nom, " 2027");
+    expect(identifiant).toHaveValue("ete");
+  });
+
+  it("carries a pattern browsers accept, compiled with the `v` flag", async () => {
+    listGroups.mockResolvedValue([]);
+    afficher();
+
+    const motif = (await screen.findByLabelText("Identifiant")).getAttribute("pattern")!;
+    const regle = new RegExp(`^(?:${motif})$`, "v");
+    expect(regle.test("officiels-2026")).toBe(true);
+    expect(regle.test("Officiels 2026")).toBe(false);
   });
 
   it("annonce avant le clic, en texte visible, qu'un groupe peuplé ne peut pas être supprimé", async () => {

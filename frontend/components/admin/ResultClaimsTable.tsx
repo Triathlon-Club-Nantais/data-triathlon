@@ -1,5 +1,4 @@
 "use client";
-import { useState } from "react";
 import Link from "next/link";
 import { toast } from "sonner";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
@@ -8,9 +7,10 @@ import { Card } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { EmptyState } from "@/components/ui/empty-state";
 import { ClaimKind } from "@/components/admin/ClaimKind";
-import { DangerConfirm } from "@/components/admin/DangerConfirm";
+import { useDangerConfirm } from "@/components/admin/DangerConfirm";
 import { nomComplet } from "@/components/layout/AthletePicker";
 import { useDecideResultClaim, useResultClaims } from "@/lib/queries/admin";
+import { QUEUE_CARDS, QUEUE_FOCUS, useQueueFocus } from "@/components/admin/queue-cards";
 import { messageDeRefus } from "@/lib/api/refus";
 import { formatDate } from "@/lib/utils/date";
 import type { ResultClaimReview } from "@/lib/types";
@@ -27,9 +27,18 @@ const REFUS = { sujet: "réclamations de résultat", action: "valider les rattac
  * d'équipe (porteur sans prénom), avec confirmation si celle-ci est supprimée.
  */
 export function ResultClaimsTable() {
+  const [file, refocus] = useQueueFocus();
+  return (
+    <div ref={file} tabIndex={-1} role="group" aria-label="Résultats réclamés" className={QUEUE_FOCUS}>
+      <ResultClaims onDecided={refocus} />
+    </div>
+  );
+}
+
+function ResultClaims({ onDecided }: { onDecided: () => void }) {
   const { data, isPending, error } = useResultClaims();
   const decider = useDecideResultClaim();
-  const [aConfirmer, setAConfirmer] = useState<ResultClaimReview | null>(null);
+  const confirmer = useDangerConfirm();
 
   if (isPending) return <Skeleton className="h-32 w-full" />;
   if (error) return <EmptyState {...messageDeRefus(error, REFUS)} />;
@@ -43,47 +52,62 @@ export function ResultClaimsTable() {
   }
 
   async function decide(reclamation: ResultClaimReview, decision: "approve" | "reject") {
+    const qui = reclamation.user.display_name || reclamation.user.email;
     try {
       await decider.mutateAsync({ id: reclamation.id, decision });
       const valide = dejaDansLEquipe(reclamation)
-        ? "Réclamation validée."
+        ? `Réclamation de ${qui} validée.`
         : reclamation.participation.is_relay
-          ? "Fiche ajoutée à l'équipe."
-          : "Résultat déplacé.";
-      toast.success(decision === "approve" ? valide : "Réclamation refusée.");
+          ? `Fiche de ${qui} ajoutée à l'équipe.`
+          : `Résultat déplacé sur la fiche de ${qui}.`;
+      toast.success(decision === "approve" ? valide : `Réclamation de ${qui} refusée.`);
     } catch (e) {
       toast.error((e as Error).message);
+    } finally {
+      // Le bouton, désactivé pendant la requête, a déjà perdu le focus.
+      onDecided();
     }
+  }
+
+  async function ajouterALEquipe(reclamation: ResultClaimReview) {
+    const confirme = await confirmer({
+      titre: `Ajouter à l'équipe la fiche de ${reclamation.user.display_name || reclamation.user.email} ?`,
+      description: `La fiche « ${nomComplet(reclamation.current_athlete)} » n'a plus d'autre résultat : elle sera supprimée si rien d'autre ne la retient.`,
+      libelleAction: "Ajouter à l'équipe",
+    });
+    if (confirme) await decide(reclamation, "approve");
   }
 
   return (
     <Card className="p-0">
-      <Table>
-        <TableHeader>
-          <TableRow>
-            <TableHead>Sorte</TableHead>
-            <TableHead>Compte</TableHead>
-            <TableHead>Résultat réclamé</TableHead>
-            <TableHead>Déplacement</TableHead>
-            <TableHead></TableHead>
+      <Table role="table" className={QUEUE_CARDS}>
+        <TableHeader role="rowgroup">
+          <TableRow role="row">
+            <TableHead role="columnheader">Sorte</TableHead>
+            <TableHead role="columnheader">Compte</TableHead>
+            <TableHead role="columnheader">Résultat réclamé</TableHead>
+            <TableHead role="columnheader">Déplacement</TableHead>
+            <TableHead role="columnheader">
+              <span className="sr-only">Actions</span>
+            </TableHead>
           </TableRow>
         </TableHeader>
-        <TableBody>
+        <TableBody role="rowgroup">
           {data.map((r) => {
             const qui = r.user.display_name || r.user.email;
             const p = r.participation;
             const etiquette = p.is_relay && p.teammates.length === 0 && !r.current_athlete.prenom;
             const ficheSupprimee = r.current_athlete_results === 1 && (!p.is_relay || etiquette);
             return (
-              <TableRow key={r.id}>
-                <TableCell>
+              <TableRow role="row" key={r.id}>
+                <TableCell role="cell">
                   <ClaimKind kind="result" />
                 </TableCell>
-                <TableCell>
+                <TableCell role="cell">
                   {r.user.display_name && <div className="font-semibold">{r.user.display_name}</div>}
                   <div className="text-sm text-muted-foreground">{r.user.email}</div>
                 </TableCell>
-                <TableCell>
+                <TableCell role="cell">
                   <Link href={`/courses/${p.course_id}/participations/${p.id}`} className="underline underline-offset-2">
                     {p.course_name}
                   </Link>
@@ -94,7 +118,7 @@ export function ResultClaimsTable() {
                   </div>
                   {p.is_relay && <div className="text-sm">Équipe : {p.team_name || "nom inconnu"}</div>}
                 </TableCell>
-                <TableCell>
+                <TableCell role="cell" className="whitespace-normal">
                   <ul className="space-y-1 text-sm">
                     {p.teammates.length > 0 ? (
                       <li>
@@ -128,7 +152,7 @@ export function ResultClaimsTable() {
                     </li>
                   </ul>
                 </TableCell>
-                <TableCell>
+                <TableCell role="cell">
                   <div className="flex flex-wrap gap-2">
                     {dejaDansLEquipe(r) ? (
                       <Button
@@ -142,7 +166,7 @@ export function ResultClaimsTable() {
                     ) : (
                       <Button
                         size="sm"
-                        onClick={() => (etiquette && ficheSupprimee ? setAConfirmer(r) : decide(r, "approve"))}
+                        onClick={() => (etiquette && ficheSupprimee ? ajouterALEquipe(r) : decide(r, "approve"))}
                         disabled={decider.isPending || r.claimant_athlete === null}
                         aria-label={
                           p.is_relay ? `Ajouter à l'équipe la fiche de ${qui}` : `Déplacer le résultat réclamé par ${qui}`
@@ -167,18 +191,6 @@ export function ResultClaimsTable() {
           })}
         </TableBody>
       </Table>
-      <DangerConfirm
-        open={aConfirmer !== null}
-        onOpenChange={(ouvert) => !ouvert && setAConfirmer(null)}
-        titre={`Ajouter à l'équipe la fiche de ${aConfirmer ? aConfirmer.user.display_name || aConfirmer.user.email : ""} ?`}
-        description={`La fiche « ${aConfirmer ? nomComplet(aConfirmer.current_athlete) : ""} » n'a plus d'autre résultat : elle sera supprimée si rien d'autre ne la retient.`}
-        libelleAction="Ajouter à l'équipe"
-        enAttente={decider.isPending}
-        onConfirm={async () => {
-          if (aConfirmer) await decide(aConfirmer, "approve");
-          setAConfirmer(null);
-        }}
-      />
     </Card>
   );
 }

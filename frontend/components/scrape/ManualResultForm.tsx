@@ -4,6 +4,7 @@ import { useForm, useWatch } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "@/lib/zod";
 import { captureEvent } from "@/lib/posthog";
+import { useSession } from "@/lib/queries/auth";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -125,6 +126,8 @@ export function ManualResultForm({
     handleSubmit,
     control,
     setError,
+    getValues,
+    setValue,
     formState: { errors },
   } = useForm({
     resolver: zodResolver(schema),
@@ -139,6 +142,17 @@ export function ManualResultForm({
       status: "finisher",
     },
   });
+
+  // La fiche rattachée (#1325) préremplit le nom, modifiable : on peut saisir pour
+  // un autre. La session peut arriver après la première frappe, qui prime alors.
+  const athlete = useSession().data?.athlete;
+  const prenom = athlete?.prenom;
+  const nom = athlete?.nom;
+  useEffect(() => {
+    if (!prenom || !nom || getValues("athlete_firstname") || getValues("athlete_name")) return;
+    setValue("athlete_firstname", prenom, { shouldValidate: true });
+    setValue("athlete_name", nom, { shouldValidate: true });
+  }, [prenom, nom, getValues, setValue]);
 
   // `useWatch` plutôt que `watch()` : compatible avec le React Compiler
   // (`watch()` ne peut pas être mémoïsé en toute sécurité).

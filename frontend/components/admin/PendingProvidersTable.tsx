@@ -14,8 +14,10 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { EmptyState } from "@/components/ui/empty-state";
 import { usePendingProviders, useMarkProviderHandled } from "@/lib/queries/admin";
 import { useSession } from "@/lib/queries/auth";
+import { QUEUE_CARDS, QUEUE_FOCUS, useQueueFocus } from "@/components/admin/queue-cards";
 import { messageDeRefus } from "@/lib/api/refus";
 import { formatDate } from "@/lib/utils/date";
+import type { PendingProvider } from "@/lib/types";
 
 /**
  * Ce que dit un refus ici (#115) : le composant ne lisait que `isLoading` et
@@ -26,6 +28,15 @@ import { formatDate } from "@/lib/utils/date";
 const REFUS = { sujet: "signalements", action: "consulter les chronométreurs signalés" };
 
 export function PendingProvidersTable() {
+  const [file, refocus] = useQueueFocus();
+  return (
+    <div ref={file} tabIndex={-1} role="group" aria-label="Fournisseurs signalés" className={QUEUE_FOCUS}>
+      <PendingProviders onDecided={refocus} />
+    </div>
+  );
+}
+
+function PendingProviders({ onDecided }: { onDecided: () => void }) {
   const { data, isPending, error } = usePendingProviders();
   const mark = useMarkProviderHandled();
   const session = useSession();
@@ -47,12 +58,15 @@ export function PendingProvidersTable() {
     );
   }
 
-  async function handle(id: number) {
+  async function handle(signalement: PendingProvider) {
     try {
-      await mark.mutateAsync(id);
-      toast.success("Marqué comme traité.");
+      await mark.mutateAsync(signalement.id);
+      toast.success(`Signalement n° ${signalement.id} (${signalement.provider_hint}) marqué comme traité.`);
     } catch (e) {
       toast.error((e as Error).message);
+    } finally {
+      // Le bouton, désactivé pendant la requête, a déjà perdu le focus.
+      onDecided();
     }
   }
 
@@ -68,29 +82,36 @@ export function PendingProvidersTable() {
         </p>
       )}
       <Card className="p-0">
-        <Table>
-          <TableHeader>
-            <TableRow>
-              <TableHead>URL</TableHead>
-              <TableHead>Indice</TableHead>
-              <TableHead>Signalé le</TableHead>
-              {peutTraiter && <TableHead></TableHead>}
+        <Table role="table" className={QUEUE_CARDS}>
+          <TableHeader role="rowgroup">
+            <TableRow role="row">
+              <TableHead role="columnheader">URL</TableHead>
+              <TableHead role="columnheader">Indice</TableHead>
+              <TableHead role="columnheader">Signalé le</TableHead>
+              {peutTraiter && (
+                <TableHead role="columnheader">
+                  <span className="sr-only">Actions</span>
+                </TableHead>
+              )}
             </TableRow>
           </TableHeader>
-          <TableBody>
+          <TableBody role="rowgroup">
             {data.map((p) => (
-              <TableRow key={p.id}>
-                <TableCell className="max-w-xs truncate">
+              <TableRow role="row" key={p.id}>
+                <TableCell role="cell" className="max-w-xs truncate">
                   <span className="tabular-nums text-xs text-muted-foreground">n° {p.id}</span>{" "}
                   <a href={p.url} target="_blank" rel="noopener noreferrer" className="hover:underline">
                     {p.url}
                   </a>
                 </TableCell>
-                <TableCell>{p.provider_hint}</TableCell>
-                <TableCell>{formatDate(p.reported_at)}</TableCell>
+                <TableCell role="cell">{p.provider_hint}</TableCell>
+                <TableCell role="cell">
+                  <span className="sm:hidden">Signalé le </span>
+                  {formatDate(p.reported_at)}
+                </TableCell>
                 {peutTraiter && (
-                  <TableCell>
-                    <Button size="sm" variant="outline" onClick={() => handle(p.id)} disabled={mark.isPending}>
+                  <TableCell role="cell">
+                    <Button size="sm" variant="outline" onClick={() => handle(p)} disabled={mark.isPending}>
                       Marquer comme traité
                     </Button>
                   </TableCell>

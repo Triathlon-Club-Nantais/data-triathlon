@@ -24,6 +24,7 @@ divergence avec le code se tranche en re-mesurant.
 | Jeunes de l'école de triathlon | identité, date de naissance, contact d'urgence, notes, groupes d'entraînement, présence aux séances, tests chronométrés (épreuve, date, temps), fermé derrière `jeunes:read` | `models/personal_profile.py`, `training_group.py`, `training_participant.py`, `profile_measurement.py` |
 | Athlète du club sur un podium du week-end | prénom, nom et place, postés le lundi dans le Slack du bureau (Slack Technologies, société américaine) | `services/weekend_digest.py` (#1363) |
 | Tout visiteur | mesure d'audience PostHog (région UE), en production : pages vues, interactions (autocapture), erreurs ; pour un utilisateur connecté, `identify()` transmet e-mail, nom affiché et rôles (`frontend/app/providers.tsx`) | `frontend/instrumentation-client.ts`, `backend/app/core/analytics.py` |
+| Tout visiteur qui affiche une carte | adresse IP, reçue par les serveurs de tuiles d'OpenStreetMap | `frontend/components/map/touch-lock.tsx` |
 
 Provenance des résultats : 15 chronométreurs (`backend/app/scrapers/AGENTS.md`),
 atteints par le lien d'une épreuve collé par un membre ou par un fichier de
@@ -123,6 +124,7 @@ appliquent dès #334.
 | Cookie du code d'accès | 90 jours | tenu (`site_access_session_ttl_days`) |
 | Profils jeunes | durée de l'adhésion, plus une saison | tenu dès qu'un encadrant saisit la fin d'adhésion (`purge-retention`, #1158) |
 | Notes de séance de l'école de triathlon (#1965) | même borne que les profils : vidées quand la séance est antérieure au début de la saison précédente ; la séance reste | tenu (`purge-retention`) |
+| Mesure d'audience PostHog (#1908) | événements 1 an, enregistrements de session 30 jours (aucun n'est produit : `disable_session_recording`) | réglage du projet PostHog, vérifié le 2026-12-23 |
 | Liste des licenciés du club (#1202) | saison en cours et précédente ; ensuite, seuls la saison et le rattachement à une fiche, sans numéro de licence ni sexe | tenu (`purge-retention`) |
 | Adresses d'adhérents (#1334) | saison en cours et précédente | tenu (`purge-retention`) |
 

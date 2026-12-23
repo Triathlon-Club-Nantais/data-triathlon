@@ -238,6 +238,23 @@ describe("CoursesAdminTable", () => {
     expect(countCourses).toHaveBeenCalledWith(expect.objectContaining({ id: "12" }));
   });
 
+  it.each([
+    ["", "false"],
+    ["name=nantes", "false"],
+    ["name=nantes&event_type=triathlon-m", "true"],
+  ])("with ?%s, the secondary filters start with aria-expanded=%s on a phone", async (url, expanded) => {
+    listCourses.mockResolvedValue([]);
+    afficher(url);
+    const toggle = await screen.findByRole("button", { name: /(Plus|Moins) de filtres/ });
+    expect(toggle).toHaveAttribute("aria-expanded", expanded);
+    const secondary = document.getElementById(toggle.getAttribute("aria-controls")!)!;
+    expect(secondary).toContainElement(screen.getByLabelText("Discipline"));
+    expect(secondary).not.toContainElement(screen.getByLabelText("Épreuve"));
+
+    await userEvent.click(toggle);
+    expect(toggle).toHaveAttribute("aria-expanded", String(expanded === "false"));
+  });
+
   it("filtre par identifiant d'épreuve et revient en page 1", async () => {
     listCourses.mockResolvedValue(pleine());
     countCourses.mockResolvedValue({ total: 45 });
@@ -397,5 +414,30 @@ describe("CoursesAdminTable", () => {
     expect(await screen.findByText(/aucun résultat/i)).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /réinitialiser/i })).toBeInTheDocument();
     expect(screen.getByPlaceholderText(/rechercher une épreuve/i)).toHaveValue("introuvable");
+  });
+});
+
+describe("CoursesAdminTable: folded filters on a phone", () => {
+  beforeEach(() => {
+    listCourses.mockResolvedValue([EPREUVE]);
+  });
+
+  it("says how many filters are active once folded, with touch targets", async () => {
+    afficher("name=vertou&id=12&date_from=2026-01-01");
+    await userEvent.click(await screen.findByRole("button", { name: "Moins de filtres" }));
+
+    const more = screen.getByRole("button", { name: "Plus de filtres (2 actifs)" });
+    expect(more).toHaveClass("tcn-cible-tactile");
+    expect(screen.getByRole("button", { name: "Filtrer" })).toHaveClass("tcn-cible-tactile");
+  });
+
+  it("counts a single active filter in the singular, and none without", async () => {
+    const { unmount } = afficher("id=12");
+    await userEvent.click(await screen.findByRole("button", { name: "Moins de filtres" }));
+    expect(screen.getByRole("button", { name: "Plus de filtres (1 actif)" })).toBeInTheDocument();
+    unmount();
+
+    afficher("name=vertou");
+    expect(await screen.findByRole("button", { name: "Plus de filtres" })).toBeInTheDocument();
   });
 });

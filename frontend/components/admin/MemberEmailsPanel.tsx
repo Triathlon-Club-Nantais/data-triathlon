@@ -37,6 +37,9 @@ export function MemberEmailsPanel({
   data: MemberEmailsSeason | undefined;
   isLoading: boolean;
 }) {
+  const [recherche, setRecherche] = useState("");
+  const terme = recherche.trim().toLowerCase();
+  const visibles = (data?.entries ?? []).filter((entry) => entry.email.toLowerCase().includes(terme));
   const saisons = Array.from(new Set([season, ...(data?.seasons ?? [])])).sort((a, b) => b - a);
 
   return (
@@ -78,12 +81,27 @@ export function MemberEmailsPanel({
           <Skeleton data-testid="member-emails-loading" className="h-24 w-full" />
         ) : data && data.entries.length > 0 ? (
           <>
-            <p className="text-sm">{adresses(data.entries.length)}</p>
-            <ul className="divide-y">
-              {data.entries.map((entry) => (
-                <MemberEmailRow key={entry.id} entry={entry} />
-              ))}
-            </ul>
+            <div className="space-y-1.5">
+              <Label htmlFor="recherche-adresse">Rechercher une adresse</Label>
+              <Input
+                id="recherche-adresse"
+                type="search"
+                value={recherche}
+                onChange={(e) => setRecherche(e.target.value)}
+              />
+            </div>
+            <p role="status" className="text-sm">
+              {terme ? `${adresses(visibles.length)} sur ${data.entries.length}` : adresses(data.entries.length)}
+            </p>
+            {visibles.length > 0 ? (
+              <ul className="divide-y">
+                {visibles.map((entry) => (
+                  <MemberEmailRow key={entry.id} entry={entry} />
+                ))}
+              </ul>
+            ) : (
+              <p className="text-sm text-[var(--tcn-text-faint)]">Aucune adresse ne correspond à cette recherche.</p>
+            )}
           </>
         ) : data ? (
           <p className="text-sm text-[var(--tcn-text-faint)]">

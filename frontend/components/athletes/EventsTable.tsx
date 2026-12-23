@@ -173,10 +173,15 @@ export function EventsTable({
   participations,
   athleteId,
   athleteName,
+  titreVide = "Aucun résultat pour cet athlète",
+  actionVide,
 }: {
   participations: Participation[];
   athleteId: number;
   athleteName: string;
+  titreVide?: string;
+  /** Sortie de plus de l'état vide, avant « Ajouter un résultat ». */
+  actionVide?: React.ReactNode;
 }) {
   const pathname = usePathname();
   const sp = useSearchParams();
@@ -324,12 +329,15 @@ export function EventsTable({
       {participations.length === 0 ? (
         <EmptyState
           bare
-          title="Aucun résultat pour cet athlète"
+          title={titreVide}
           description="Un résultat que vous venez de saisir apparaîtra ici une fois validé par un bénévole."
           action={
-            <Link href="/ajouter" className="text-sm font-semibold text-accent-ink hover:underline">
-              Ajouter un résultat →
-            </Link>
+            <div className="flex flex-wrap items-center justify-center gap-x-4">
+              {actionVide}
+              <Link href="/ajouter" className="text-sm font-semibold text-accent-ink hover:underline">
+                Ajouter un résultat →
+              </Link>
+            </div>
           }
         />
       ) : ordered.length === 0 ? (

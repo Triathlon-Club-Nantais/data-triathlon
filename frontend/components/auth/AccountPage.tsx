@@ -24,6 +24,7 @@ import { motCompte, plural } from "@/lib/utils/format";
 const TITRE = { fontFamily: "var(--tcn-font-display)", fontSize: 22, fontWeight: 400, color: "var(--tcn-ink)", margin: "0 0 12px" } as const;
 const DISCRET = { margin: 0, color: "var(--tcn-text-muted)" } as const;
 const ERREUR = { margin: 0, color: "var(--tcn-danger-text)" } as const;
+const RATTACHEMENT_FERME = "Le rattachement s'ouvre une fois votre adhésion validée.";
 const LIEN = "font-semibold text-accent-ink hover:underline";
 
 function messageAnonymise(resultats: number): string {
@@ -191,12 +192,20 @@ function Compte({
         ) : demande ? (
           <div className="space-y-3">
             <p style={{ margin: 0 }}>Demande refusée : {nomComplet(demande.athlete)}</p>
-            <Link href="/mon-espace" className={LIEN}>Faire une nouvelle demande depuis Mon espace</Link>
+            {session.is_member ? (
+              <Link href="/mon-espace" className={LIEN}>Faire une nouvelle demande depuis Mon espace</Link>
+            ) : (
+              <p style={DISCRET}>{RATTACHEMENT_FERME}</p>
+            )}
           </div>
         ) : (
           <p style={DISCRET}>
             Aucune fiche athlète n&apos;est rattachée à votre compte.{" "}
-            <Link href="/mon-espace" className="underline underline-offset-2">Rattacher ma fiche depuis Mon espace</Link>
+            {session.is_member ? (
+              <Link href="/mon-espace" className="underline underline-offset-2">Rattacher ma fiche depuis Mon espace</Link>
+            ) : (
+              RATTACHEMENT_FERME
+            )}
           </p>
         )}
       </Card>
@@ -208,7 +217,7 @@ function Compte({
           objectifs, déclarations de bénévolat, signalements et résultats de votre fiche. Fichier au format JSON,
           lisible par un logiciel.
         </p>
-        <a href="/api/v1/auth/me/export" download className="tcn-btn tcn-btn--secondary tcn-cible-tactile">
+        <a href="/api/v1/auth/me/export" download className="tcn-btn tcn-btn--md tcn-btn--secondary">
           Télécharger mes données (JSON)
         </a>
         <p style={{ ...DISCRET, marginTop: 12, fontSize: 14 }}>

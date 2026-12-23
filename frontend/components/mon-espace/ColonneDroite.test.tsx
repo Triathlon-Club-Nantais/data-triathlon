@@ -86,7 +86,7 @@ describe("ColonneDroite team result card (#1773)", () => {
     afficher(<ColonneDroite athleteId={42} selection={[]} seasons={[currentSeason()]} federalOnly />);
 
     const carte = await screen.findByText("Un résultat d'équipe manque ?");
-    const rappel = await screen.findByText("Objectif majeur");
+    const rappel = await screen.findByText(/^Objectif majeur, Saison/);
     expect(rappel.compareDocumentPosition(carte) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 });
@@ -179,6 +179,7 @@ describe("MaPlaceAuClub", () => {
 
     expect(await screen.findByText("7e sur 90")).toBeInTheDocument();
     expect(await screen.findByText(/3 places gagnées/)).toBeInTheDocument();
+    expect(screen.getByText("Classement au nombre d'épreuves, puis de podiums")).toBeInTheDocument();
   });
 
   it("shows no evolution on several seasons", async () => {

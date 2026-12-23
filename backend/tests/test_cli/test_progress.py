@@ -1,6 +1,7 @@
 import io
 import sys
 
+import pytest
 from rich.console import Console
 
 from app.cli import progress as cli_reporters
@@ -194,3 +195,34 @@ def test_select_reporter_rich_en_tty(monkeypatch):
 def test_select_reporter_plain_force_meme_en_tty(monkeypatch):
     monkeypatch.setattr(cli_reporters, "_stderr_is_tty", lambda: True)
     assert isinstance(select_reporter(plain=True), PlainReporter)
+
+
+def test_plain_reporter_dry_run_claims_no_import():
+    lines: list[str] = []
+    reporter = PlainReporter(write=lines.append, dry_run=True)
+
+    reporter.batch_start(1)
+    reporter.item_start(0, "A", "k")
+    reporter.item_done(12, 3, None, "k")
+
+    assert "12 à importer, 3 ignorés" in lines[-1]
+    assert "importés" not in lines[-1]
+
+
+def test_rich_reporter_dry_run_does_not_say_it_is_saving():
+    reporter = RichReporter(dry_run=True)
+    reporter.batch_start(1)
+    reporter.item_start(0, "A", "k")
+    reporter.item_progress(1, 2, "k")
+    descriptions = [task.description for task in reporter._progress.tasks]
+    reporter.batch_end()
+
+    assert any("simulation" in d for d in descriptions)
+    assert not any("enregistrement" in d for d in descriptions)
+
+
+@pytest.mark.parametrize("plain", [True, False])
+def test_select_reporter_passes_dry_run_on(monkeypatch, plain):
+    monkeypatch.setattr("app.cli.progress._stderr_is_tty", lambda: True)
+
+    assert select_reporter(plain=plain, dry_run=True)._dry_run

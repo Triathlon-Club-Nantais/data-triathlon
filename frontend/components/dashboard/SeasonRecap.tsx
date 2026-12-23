@@ -6,6 +6,7 @@ import { BestTimesCard } from "@/components/athletes/BestTimesCard";
 import { Card, Eyebrow } from "@/components/tcn";
 import { apiClient } from "@/lib/api/client";
 import { RecapObjectifs } from "@/components/dashboard/RecapObjectifs";
+import { InvitationMonEspace } from "@/components/mon-espace/InvitationMonEspace";
 import { useHydratedSession, useSeasonGoals } from "@/lib/queries/auth";
 import { isPodium } from "@/lib/utils/club-aggregate";
 import { formatDate } from "@/lib/utils/date";
@@ -32,12 +33,10 @@ export function SeasonRecap({ season, lastClosed }: { season: number; lastClosed
   if (session.data === undefined) return null;
   if (athlete === null) {
     return (
-      <Card>
-        <p style={{ margin: 0 }}>
-          Pour relire votre saison, rattachez votre fiche : « C&apos;est moi » sur votre fiche athlète, puis le club
-          valide la demande.
-        </p>
-      </Card>
+      <InvitationMonEspace
+        session={session.data}
+        intro="Le récap de saison est réservé aux membres du club dont le compte est rattaché à leur fiche d'athlète."
+      />
     );
   }
 

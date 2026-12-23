@@ -5,6 +5,7 @@ import { usePathname, useSearchParams } from "next/navigation";
 import { EventsTable } from "@/components/athletes/EventsTable";
 import { AthleteChallenges } from "@/components/challenges/AthleteChallenges";
 import { SeasonGoals } from "@/components/dashboard/SeasonGoals";
+import { IncludeOtherDisciplinesLink } from "@/components/layout/DisciplineToggle";
 import { Card } from "@/components/tcn";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -13,6 +14,7 @@ import { messageDeRefus } from "@/lib/api/refus";
 import { useMyVolunteerActions } from "@/lib/queries/auth";
 import type { AthleteChallenge, Participation } from "@/lib/types";
 import { formatDate } from "@/lib/utils/date";
+import { seasonPeriodLabel } from "@/lib/utils/season";
 import { OngletDisciplines } from "./OngletDisciplines";
 import { OngletProgression } from "./OngletProgression";
 import { OngletRecords } from "./OngletRecords";
@@ -98,7 +100,8 @@ export function OngletsMonEspace({
 
   return (
     <Tabs value={courant} onValueChange={choisir}>
-      <TabsList variant="line" aria-label="Mon espace" activateOnFocus className="h-auto group-data-horizontal/tabs:h-auto max-w-full pb-2 justify-start overflow-x-auto overflow-y-hidden">
+      {/* Bord droit estompé : la suite de la barre se devine. Le retrait de même largeur dégage le dernier onglet en fin de défilement. */}
+      <TabsList variant="line" aria-label="Mon espace" activateOnFocus className="h-auto group-data-horizontal/tabs:h-auto max-w-full pb-2 justify-start overflow-x-auto overflow-y-hidden pr-7 scroll-pr-7 [mask-image:linear-gradient(to_right,#000_calc(100%-28px),transparent)]">
         {onglets.map((o) => (
           <TabsTrigger key={o.value} value={o.value} className="min-h-11">
             {o.label}
@@ -115,7 +118,13 @@ export function OngletsMonEspace({
         <OngletDisciplines participations={participations} federalOnly={federalOnly} seasons={seasons} />
       </TabsContent>
       <TabsContent value="epreuves" className="space-y-6">
-        <EventsTable participations={participations} athleteId={athleteId} athleteName={athleteName} />
+        <EventsTable
+          participations={participations}
+          athleteId={athleteId}
+          athleteName={athleteName}
+          titreVide={`Aucune épreuve ${seasonPeriodLabel(seasons)}${federalOnly ? ", sans compter les autres disciplines" : ""}`}
+          actionVide={federalOnly && <IncludeOtherDisciplinesLink />}
+        />
         <AthleteChallenges challenges={challenges} />
       </TabsContent>
       <TabsContent value="benevolat">
