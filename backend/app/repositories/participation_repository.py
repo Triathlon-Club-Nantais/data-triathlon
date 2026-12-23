@@ -6,7 +6,7 @@ from typing import Literal, NamedTuple
 from sqlalchemy import and_, case, exists, func, literal, literal_column, or_, select, union_all
 from sqlalchemy import update as sql_update
 from sqlalchemy.exc import IntegrityError
-from sqlalchemy.orm import Session, aliased, contains_eager, joinedload, undefer
+from sqlalchemy.orm import Session, aliased, contains_eager, joinedload, selectinload, undefer
 
 from app.core import counter_scope
 
@@ -1584,15 +1584,17 @@ def club_best_time_rows(db: Session, *, season: int | None = None, federal_only:
 
 
 def club_split_rows(db: Session, *, event_type: str, federal_only: bool = False, seasons: list[int] | None = None):
-    """Participations du club avec splits, d'un format donné (#1699), pour la médiane des inters.
+    """`(id, course_id, total_time, splits, Course)` des résultats du club d'un format (#1699).
 
     Mêmes exclusions de ligne que `club_best_time_rows`. La fiabilité du fournisseur
-    (`Course.provider` n'a pas d'expression SQL) se juge côté service, sur l'entité.
+    (`Course.provider` n'a pas d'expression SQL) se juge côté service, sur l'épreuve.
     """
     q = (
-        db.query(Participation)
+        db.query(
+            Participation.id, Participation.course_id, Participation.total_time, Participation.splits, Course
+        )
         .join(Course, Participation.course_id == Course.id)
-        .options(contains_eager(Participation.course).selectinload(Course.sources))
+        .options(selectinload(Course.sources))
         .filter(validated_clause(Participation.is_pending_validation))
         .filter(Participation.counts_for_tcn.is_(True))
         .filter(Participation.is_relay.is_(False), func.coalesce(Course.is_relay, False).is_(False))
