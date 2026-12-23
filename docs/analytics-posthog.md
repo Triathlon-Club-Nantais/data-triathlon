@@ -48,6 +48,9 @@ qu'il compte une seule fois et hors de portée des bloqueurs (#1033).
   chargement suivant. **Prérequis** : le mode sans cookie doit être activé dans
   les réglages du projet PostHog, sinon les événements sans cookie sont
   ignorés.
+- **Web vitals** (#1318) : LCP, INP, CLS et FCP, attribution comprise pour CLS,
+  INP et LCP (#1874) : l'élément en cause arrive sous forme de sélecteur CSS
+  (`attribution.largestShiftTarget` pour le CLS), sans texte.
 - **Écrans réservés** (#1904) : sous `/admin`, `/benevoles` et `/encadrement`,
   le `before_send` de `lib/posthog.ts` jette tout événement dont les propriétés
   portent un élément (`$elements`, `$elements_chain` ou `$el_text` : clics,

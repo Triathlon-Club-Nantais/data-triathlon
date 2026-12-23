@@ -1,54 +1,16 @@
-"use client";
-import { useLayoutEffect, useRef, type CSSProperties, type ReactNode } from "react";
-
-const MIN_VALUE_FONT_SIZE = 24;
+import type { CSSProperties, ReactNode } from "react";
 
 /**
- * Réduit la police de la valeur tant qu'elle déborde de la tuile (#1540) :
- * « F 123 H 145 » (227 px en Anton 68) dans une colonne de 131 px utiles. Les
- * grilles figent leurs colonnes, et aucune règle CSS ne sait comparer la
- * largeur d'un texte à celle de sa boîte. Une estimation proportionnelle, puis
- * pixel par pixel : les libellés F / H de `GenderPair` et leurs marges ne
- * suivent pas la police, l'estimation reste donc un peu trop grande.
+ * Taille de la valeur décidée dès le rendu serveur (#1874) : plafonnée par la largeur de la tuile
+ * (`cqi`), pour que le mot le plus long tienne (#1540). Les poids sont les chasses d'Anton, en em.
  */
-function useFittedValue(base: number, value: ReactNode) {
-  const ref = useRef<HTMLDivElement>(null);
-  useLayoutEffect(() => {
-    const valueEl = ref.current;
-    const card = valueEl?.parentElement;
-    if (!valueEl || !card) return;
-    let cancelled = false;
-    let lastWidth = -1;
-    const fit = () => {
-      if (cancelled) return;
-      lastWidth = card.clientWidth;
-      const { paddingLeft, paddingRight } = getComputedStyle(card);
-      const available = lastWidth - parseFloat(paddingLeft) - parseFloat(paddingRight);
-      valueEl.style.fontSize = `${base}px`;
-      // Carte masquée (pas encore mise en page) : l'observateur reprendra à son affichage.
-      if (available <= 0 || valueEl.scrollWidth <= available) return;
-      let size = Math.max(MIN_VALUE_FONT_SIZE, Math.floor((base * available) / valueEl.scrollWidth));
-      valueEl.style.fontSize = `${size}px`;
-      while (valueEl.scrollWidth > available && size > MIN_VALUE_FONT_SIZE) {
-        size -= 1;
-        valueEl.style.fontSize = `${size}px`;
-      }
-    };
-    fit();
-    // Seule la largeur compte : la hauteur change à chaque ajustement. Et l'ajustement
-    // sort du rappel, sinon le navigateur lève « ResizeObserver loop completed ».
-    const observer = new ResizeObserver(() => {
-      if (card.clientWidth !== lastWidth) requestAnimationFrame(fit);
-    });
-    observer.observe(card);
-    // Anton arrive après le premier rendu : la largeur mesurée en police de repli est fausse.
-    document.fonts?.ready.then(fit);
-    return () => {
-      cancelled = true;
-      observer.disconnect();
-    };
-  }, [base, value]);
-  return ref;
+function fittedFontSize(base: number, value: ReactNode): number | string {
+  if (typeof value !== "string" && typeof value !== "number") return base;
+  // Coupure aux seules espaces sécables : « 12 345 » groupé par `formatCount` reste un mot.
+  const ems = String(value)
+    .split(" ")
+    .map((word) => [...word].reduce((sum, char) => sum + (char === "M" || char === "W" ? 0.75 : 0.5), 0));
+  return `max(24px, min(${base}px, ${Number((100 / Math.max(...ems, 0.5)).toFixed(1))}cqi))`;
 }
 
 /** Tuile KPI TCN. `hero` utilise le dégradé orange ; `hint` ajoute une sous-ligne, variant `default` uniquement (silencieusement ignoré en `hero`). */
@@ -76,8 +38,6 @@ export function StatCard({
   /** Override ciblé de la taille du `value` en variant `default` (voir `TuileResume.valueFontSize`). */
   valueFontSize?: number;
 }) {
-  const baseFontSize = valueFontSize ?? 68;
-  const valueRef = useFittedValue(baseFontSize, value);
   if (variant === "hero") {
     return (
       <div
@@ -166,8 +126,10 @@ export function StatCard({
           </div>
         ) : null}
       </div>
-      <div ref={valueRef} className="tcn-stat-value" style={{ fontFamily: "var(--tcn-font-display)", fontSize: baseFontSize, lineHeight: 1, color: valueColor, marginTop: 10 }}>
-        {value}
+      <div style={{ containerType: "inline-size" }}>
+        <div className="tcn-stat-value" style={{ fontFamily: "var(--tcn-font-display)", fontSize: fittedFontSize(valueFontSize ?? 68, value), lineHeight: 1, color: valueColor, marginTop: 10 }}>
+          {value}
+        </div>
       </div>
       {accent ? (
         <div style={{ height: 4, width: 48, background: "var(--tcn-orange)", borderRadius: 999, marginTop: 8 }} />
