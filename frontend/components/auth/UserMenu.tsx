@@ -3,6 +3,7 @@ import { useEffect, useRef, type Ref } from "react";
 import Link from "next/link";
 import dynamic from "next/dynamic";
 import { usePathname, useRouter } from "next/navigation";
+import { toast } from "sonner";
 import { Avatar, Button } from "@/components/tcn";
 import { RETOUR_CONNEXION_KEY } from "@/lib/constants";
 import { nomComplet } from "@/components/layout/AthletePicker";
@@ -130,6 +131,7 @@ export function UserMenu({
         router.push("/");
         onNavigate?.();
       },
+      onError: (erreur) => toast.error(`Déconnexion impossible. ${erreur.message}`),
     });
   };
 
