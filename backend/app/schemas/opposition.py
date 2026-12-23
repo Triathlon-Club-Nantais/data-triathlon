@@ -36,6 +36,12 @@ class OppositionPreviewRead(BaseModel):
     already_opposed: bool
 
 
+class AdminOppositionPreviewRead(OppositionPreviewRead):
+    """Les noms ne sortent que sur la route d'administration : l'adhérent n'a pas à les lire."""
+
+    variant_athletes: list[str]
+
+
 class OppositionRead(BaseModel):
     id: int
     requested_on: date

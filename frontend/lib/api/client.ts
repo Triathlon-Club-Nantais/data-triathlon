@@ -15,6 +15,7 @@ import type {
   AdminAthleteUpdate,
   Opposition,
   OppositionIdentity,
+  AdminOppositionPreview,
   OppositionPreview,
   AdminCourseUpdate,
   AdminUser,
@@ -545,7 +546,7 @@ export const apiClient = {
   // Droit d'opposition (#334), pouvoir `oppositions:manage`.
   listOppositions: () => request<Opposition[]>("/admin/oppositions"),
   previewOpposition: (identity: OppositionIdentity) =>
-    request<OppositionPreview>("/admin/oppositions/preview", {
+    request<AdminOppositionPreview>("/admin/oppositions/preview", {
       method: "POST",
       body: JSON.stringify(identity),
     }),
