@@ -108,6 +108,17 @@ describe("ResultatsPage", () => {
     expect(filters.sort).toBeUndefined();
   });
 
+  it.each([
+    [0, false],
+    [3, true],
+  ])("avec %i épreuve(s) trouvée(s), rend la frise de couverture : %s", async (total_events, shown) => {
+    listEvents.mockResolvedValue({ ...FIRST_PAGE, total_events });
+
+    render(await ResultatsPage({ searchParams: Promise.resolve({ name: "zzz" }) }));
+
+    expect(!!screen.queryByText("Pas encore de données de couverture.")).toBe(shown);
+  });
+
   it("sépare les milliers des compteurs de l'en-tête (#1080)", async () => {
     listEvents.mockResolvedValue({ ...FIRST_PAGE, total_events: 792, total_participations: 161225 });
 
