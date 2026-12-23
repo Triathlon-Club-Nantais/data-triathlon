@@ -84,6 +84,9 @@ module à l'importer, donc aucun import statique de `ManualResultForm.tsx`
 (constante comprise) ne doit revenir dans `TcnScrapeForm`.
 `TcnScrapeForm.lazy.test.tsx` le tient.
 
+Le prénom et le nom se préremplissent depuis la fiche rattachée au compte et
+restent modifiables ; une saisie commencée avant l'arrivée de la session prime.
+
 ## Le champ URL et son verdict (#492)
 
 **Le champ URL et le verdict qui vit sous lui** (#492) — trois points à ne pas
