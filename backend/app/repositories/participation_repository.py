@@ -6,7 +6,15 @@ from typing import Literal, NamedTuple
 from sqlalchemy import and_, case, exists, func, literal, literal_column, or_, select, union_all
 from sqlalchemy import update as sql_update
 from sqlalchemy.exc import IntegrityError
-from sqlalchemy.orm import Session, aliased, contains_eager, joinedload, selectinload, undefer
+from sqlalchemy.orm import (
+    Session,
+    aliased,
+    contains_eager,
+    joinedload,
+    lazyload,
+    selectinload,
+    undefer,
+)
 
 from app.core import counter_scope
 
@@ -837,9 +845,12 @@ def list_for_course(db: Session, course_id: int) -> list[Participation]:
 def list_ranking_for_course(db: Session, course_id: int) -> list[Participation]:
     """Classement de référence des statistiques détaillées (#938) : sans les
     résultats en attente, qui n'en reçoivent pas non plus (#1281).
+
+    Les statistiques ne lisent pas les équipiers : pas de chargement par tranche (#2005).
     """
     return (
         db.query(Participation)
+        .options(lazyload(Participation.teammate_links))
         .filter(
             Participation.course_id == course_id,
             validated_clause(Participation.is_pending_validation),

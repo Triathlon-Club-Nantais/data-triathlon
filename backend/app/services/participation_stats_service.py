@@ -9,6 +9,7 @@ recalculé à la lecture ne peut pas diverger de celui qu'affichent les autres
 écrans de l'application.
 """
 import statistics
+from functools import lru_cache
 
 from sqlalchemy.orm import Session
 
@@ -78,6 +79,12 @@ def published_segments(ranking: list[Participation]) -> list[str]:
     return split_gap.chronological(segments)
 
 
+@lru_cache(maxsize=1 << 16)
+def _seconds(value: str | None) -> int | None:
+    """`to_seconds` strict, une fois par temps : chaque bloc relit le classement (#2005)."""
+    return to_seconds(value, strict=True)
+
+
 def _segment_seconds(participation: Participation, segment: str) -> int | None:
     """Durée d'un segment, ou du temps final pour la clé `total`.
 
@@ -85,8 +92,8 @@ def _segment_seconds(participation: Participation, segment: str) -> int | None:
     permissif la ramènerait à zéro, et un zéro se lit comme un temps parfait.
     """
     if segment == TOTAL_KEY:
-        return to_seconds(participation.total_time, strict=True)
-    return to_seconds((participation.splits or {}).get(segment), strict=True)
+        return _seconds(participation.total_time)
+    return _seconds((participation.splits or {}).get(segment))
 
 
 def _comparison(
