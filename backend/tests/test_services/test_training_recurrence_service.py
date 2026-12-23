@@ -6,7 +6,7 @@ from app.core.exceptions import DomainError
 from app.models.organisation import Organisation
 from app.models.training_session import TrainingSession
 from app.repositories import profile_repository, user_repository
-from app.services import training_group_service, training_session_service
+from app.services import profile_service, training_group_service, training_session_service
 from app.services import training_recurrence_service as service
 
 WEDNESDAY = 2
@@ -277,3 +277,76 @@ def test_the_recurrence_list_counts_only_governed_sessions(db_session, actor, or
 
     assert counts == {mixed.id: 2, plain.id: 2, single.id: 1}
     assert service.recurrence_view(db_session, mixed)["upcoming_session_count"] == 2
+
+
+# --- Fin d'adhésion et séances déjà créées (#1967) -----------------------------
+
+
+@pytest.fixture
+def enrolled(db_session, actor, organisation):
+    """A group member enrolled in five weekly sessions; returns the profile and the sessions."""
+    young = profile_repository.create(db_session, organisation_id=organisation.id, first_name="A", last_name="B")
+    group = training_group_service.create_group(db_session, actor, name="Benjamins")
+    training_group_service.add_member(db_session, actor, group, profile_id=young.id)
+    recurrence, _ = _create(db_session, actor, weeks=5, group_ids=[group.id])
+    return young, _sessions(db_session, recurrence.id)
+
+
+def _attended(db_session, sessions, profile):
+    db_session.expire_all()
+    return [any(p.profile_id == profile.id for p in session.participants) for session in sessions]
+
+
+def _end(db_session, actor, profile, day):
+    profile_service.update_profile(db_session, actor, profile, membership_ended_on=day)
+
+
+def test_the_membership_end_can_be_set_postponed_and_cleared(db_session, actor, enrolled):
+    young, sessions = enrolled
+
+    _end(db_session, actor, young, sessions[1].date)
+    assert _attended(db_session, sessions, young) == [True, True, False, False, False]
+    _end(db_session, actor, young, sessions[3].date)
+    assert _attended(db_session, sessions, young) == [True, True, True, True, False]
+    _end(db_session, actor, young, sessions[1].date - timedelta(days=1))
+    assert _attended(db_session, sessions, young) == [True, False, False, False, False]
+    _end(db_session, actor, young, None)
+    assert _attended(db_session, sessions, young) == [True] * 5
+
+
+def test_past_sessions_and_recorded_attendance_do_not_change(db_session, actor, enrolled):
+    young, sessions = enrolled
+    past, pointed, upcoming = sessions[0], sessions[1], sessions[2]
+    past.date = date.today() - timedelta(days=1)
+    training_session_service.set_presence(db_session, actor, pointed, profile_id=young.id, present=True)
+
+    _end(db_session, actor, young, date.today() - timedelta(days=30))
+
+    assert _attended(db_session, [past, pointed, upcoming], young) == [True, True, False]
+
+
+def test_a_youth_removed_by_hand_from_an_unaffected_session_stays_out(db_session, actor, enrolled):
+    young, sessions = enrolled
+    training_session_service.remove_participant(db_session, actor, sessions[0], profile_id=young.id)
+
+    _end(db_session, actor, young, sessions[3].date)
+
+    assert _attended(db_session, sessions, young) == [False, True, True, True, False]
+
+
+def test_a_manual_enrolment_survives_the_membership_end(db_session, actor, enrolled):
+    young, sessions = enrolled
+    training_session_service.add_participant(db_session, actor, sessions[4], profile_id=young.id)
+
+    _end(db_session, actor, young, sessions[0].date)
+
+    assert _attended(db_session, sessions, young) == [True, False, False, False, True]
+
+
+def test_updating_another_field_leaves_the_sessions_alone(db_session, actor, enrolled):
+    young, sessions = enrolled
+    training_session_service.remove_participant(db_session, actor, sessions[0], profile_id=young.id)
+
+    profile_service.update_profile(db_session, actor, young, notes="Asthme")
+
+    assert _attended(db_session, sessions, young) == [False, True, True, True, True]
