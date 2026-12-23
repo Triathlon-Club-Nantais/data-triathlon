@@ -20,6 +20,7 @@ from app.core.season import season_bounds, season_of
 from app.core.text import deaccent
 from app.core.validation import awaiting_validation_clause, validated_clause
 from app.core.youth import is_youth
+from app.models.admin_action_log import AdminActionLog
 from app.models.athlete import Athlete
 from app.models.course import Course
 from app.models.participation import Participation, ParticipationTeammate
@@ -193,6 +194,53 @@ def count_for_course(db: Session, course_id: int) -> int:
 def count_all(db: Session) -> int:
     """Nombre total de participations en base (#384)."""
     return db.query(func.count(Participation.id)).scalar() or 0
+
+
+def manual_work_clauses() -> dict:
+    """Ce qu'un humain a posé et qu'aucune source ne republie (#1972, #1897)."""
+    return {
+        "manual_entries": and_(
+            Participation.is_rejected.is_(False),
+            or_(
+                Participation.is_pending_validation.is_(True),
+                Participation.validated_at.is_not(None),
+                Participation.evidence_url.is_not(None),
+            ),
+        ),
+        "locked_results": Participation.athlete_locked.is_(True),
+        # L'import compose aussi des relais (#895), et la source les republie : seul le journal dit
+        # lesquels un admin a posés.
+        # shortcut: un relais composé il y a plus de 12 mois n'est plus compté (journal purgé), à
+        # marquer sur la participation si cela arrive.
+        "composed_relays": and_(
+            Participation.teammate_links.any(),
+            Participation.id.in_(
+                select(AdminActionLog.entity_id).where(AdminActionLog.action == "participation.set_teammates")
+            ),
+        ),
+    }
+
+
+def count_manual_work(db: Session, *, course_id: int | None = None) -> dict[str, int]:
+    """Lignes de chaque sorte, d'une épreuve ou de toute la base."""
+    query = select(*(func.count().filter(clause).label(kind) for kind, clause in manual_work_clauses().items()))
+    query = query.select_from(Participation)
+    if course_id is not None:
+        query = query.where(Participation.course_id == course_id)
+    return dict(db.execute(query).one()._mapping)
+
+
+def list_manual_work(db: Session, course_id: int) -> dict[str, list[Participation]]:
+    """Les lignes que `count_manual_work` compte sur cette épreuve."""
+    return {
+        kind: list(db.scalars(
+            select(Participation)
+            .options(joinedload(Participation.athlete))
+            .where(Participation.course_id == course_id, clause)
+            .order_by(Participation.id)
+        ))
+        for kind, clause in manual_work_clauses().items()
+    }
 
 
 def delete(db: Session, participation: Participation) -> None:

@@ -7,11 +7,13 @@ from app.models.athlete_alias import AthleteAlias
 from app.models.athlete_claim import AthleteClaim
 from app.models.athlete_known_club import AthleteKnownClub
 from app.models.athlete_opposition import AthleteOpposition
+from app.models.athlete_opposition_variant import AthleteOppositionVariant
 from app.models.challenge import Challenge, ChallengeCourse, ChallengeResult
 from app.models.club_alias import ClubAlias
 from app.models.club_member import ClubMember
 from app.models.counter_scope_entry import CounterScopeEntry
 from app.models.course import Course
+from app.models.course_published_identity import CoursePublishedIdentity
 from app.models.course_source import CourseSource
 from app.models.group import Group
 from app.models.identity import Identity
@@ -47,9 +49,11 @@ from app.models.volunteer_action import VolunteerAction
 
 __all__ = [
     "AbsorbedCourse",
+    "CoursePublishedIdentity",
     "AdminActionLog",
     "AllowedEmail",
     "AthleteOpposition",
+    "AthleteOppositionVariant",
     "Athlete",
     "AthleteAlias",
     "AthleteClaim",

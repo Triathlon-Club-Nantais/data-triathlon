@@ -8,7 +8,9 @@ vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh }), unstable_ret
 
 import BenevolatLayout from "./layout";
 
-const session = (permissions: string[]) => ({
+const FICHE = { id: 42, nom: "DURAND", prenom: "Camille" };
+
+const session = (permissions: string[], extra: object = {}) => ({
   id: 1,
   email: "membre@exemple.fr",
   display_name: "Membre",
@@ -17,6 +19,11 @@ const session = (permissions: string[]) => ({
   roles: [],
   groups: [],
   can_administer: false,
+  is_member: true,
+  athlete: null,
+  athlete_claim: null,
+  member_request: null,
+  ...extra,
 });
 
 let journal: ReturnType<typeof vi.spyOn>;
@@ -26,8 +33,6 @@ beforeEach(() => {
 });
 afterEach(() => journal.mockRestore());
 
-// #879 : les déclarations de crédit passent derrière `pages:preview`, comme la
-// Carte ; rien n'est supprimé.
 describe("BenevolatLayout", () => {
   it("invite un anonyme à se connecter, sous le vrai en-tête de la page", async () => {
     getSession.mockResolvedValue(null);
@@ -39,17 +44,34 @@ describe("BenevolatLayout", () => {
       screen.getByRole("heading", { level: 1, name: "Créditer un athlète pour le quota de saison" }),
     ).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Se connecter" })).toHaveAttribute("href", "/login");
-    expect(screen.queryByText(/votre rôle/)).not.toBeInTheDocument();
   });
 
-  it("dit à un connecté sans pages:preview de demander le pouvoir", async () => {
+  it("ouvre la page à un adhérent rattaché à sa fiche, sans aucun pouvoir (#1976)", async () => {
+    getSession.mockResolvedValue(session([], { athlete: FICHE }));
+
+    render(await BenevolatLayout({ children: <p>formulaire</p> }));
+
+    expect(screen.getByText("formulaire")).toBeInTheDocument();
+  });
+
+  it("dit à un adhérent sans fiche comment se rattacher", async () => {
     getSession.mockResolvedValue(session(["courses:write"]));
 
     render(await BenevolatLayout({ children: <p>formulaire</p> }));
 
     expect(screen.queryByText("formulaire")).not.toBeInTheDocument();
-    expect(screen.getByText("Vous n'avez pas la permission nécessaire")).toBeInTheDocument();
+    expect(screen.getByText(/La déclaration de bénévolat est réservée/)).toBeInTheDocument();
+    expect(screen.queryByText(/Recherchez un athlète et décrivez/)).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /Trouvez votre fiche/ })).toBeInTheDocument();
     expect(screen.queryByRole("link", { name: "Se connecter" })).not.toBeInTheDocument();
+  });
+
+  it("mène un connecté non adhérent à la demande d'adhésion", async () => {
+    getSession.mockResolvedValue(session([], { is_member: false }));
+
+    render(await BenevolatLayout({ children: <p>formulaire</p> }));
+
+    expect(screen.getByRole("link", { name: "Demander à rejoindre le club" })).toBeInTheDocument();
   });
 
   it.each([
@@ -66,7 +88,7 @@ describe("BenevolatLayout", () => {
     expect(refresh).toHaveBeenCalled();
   });
 
-  it("rend la page à qui porte pages:preview", async () => {
+  it("garde la page ouverte à qui porte pages:preview, même sans fiche", async () => {
     getSession.mockResolvedValue(session(["pages:preview"]));
 
     render(await BenevolatLayout({ children: <p>formulaire</p> }));

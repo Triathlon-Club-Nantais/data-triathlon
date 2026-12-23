@@ -46,7 +46,9 @@ from app.repositories import (
 from app.scrapers.base import STATUS_FINISHER
 from app.scrapers.utils import MAX_RELAY_TEAMMATES, MIN_RELAY_TEAMMATES
 from app.services import (
+    manual_work,
     opposition_service,
+    published_identity,
     scrape_service,
 )
 from app.services.course_locks import (
@@ -145,6 +147,7 @@ def wipe_impact(db: Session) -> dict:
     return {
         "participations": participation_repository.count_all(db),
         "athletes": athlete_repository.count_unreferenced(db),
+        **manual_work.count(db),
     }
 
 
@@ -219,6 +222,7 @@ def courses_wipe_impact(db: Session) -> dict:
         "courses": course_repository.count_all(db, hide_pending_only=False),
         "participations": participation_repository.count_all(db),
         "athletes": athlete_repository.count_unreferenced(db),
+        **manual_work.count(db),
     }
 
 
@@ -795,6 +799,7 @@ def update_course(db: Session, *, course_id: int, fields: dict, user_id: int) ->
     elif "event_type" in requested and course.event_type_origin == EVENT_TYPE_ORIGIN_FALLBACK:
         # Enregistrer le type inchangé confirme un type déduit par défaut (#1744).
         requested["event_type_origin"] = EVENT_TYPE_ORIGIN_MANUAL
+    previous = published_identity.identity_of(course)
     course_repository.update_identity(db, course, **requested)
     after = snapshot(course, COURSE_FIELDS)
     # shortcut: une confirmation pure n'est pas consignée (l'origine est hors COURSE_FIELDS, donc le retour anticipé la passe), à consigner si les confirmations doivent être auditées
@@ -812,6 +817,7 @@ def update_course(db: Session, *, course_id: int, fields: dict, user_id: int) ->
         entity_id=course_id,
         payload={"before": before, "after": after},
     )
+    published_identity.remember(db, course, previous)
     logger.info("Admin %s updated course %s", user_id, course_id)
     return course
 

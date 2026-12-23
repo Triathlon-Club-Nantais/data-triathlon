@@ -32,6 +32,7 @@ import {
   TAILLE_PAGE_ADMIN,
   type FiltresCourses,
 } from "@/lib/queries/admin";
+import { useLeaveEmptyPage } from "@/hooks/useLeaveEmptyPage";
 import { useSession } from "@/lib/queries/auth";
 import { cn } from "@/lib/utils";
 import { formatDate } from "@/lib/utils/date";
@@ -82,8 +83,10 @@ export function CoursesAdminTable({
   // que de rendre une tranche vide sans rien dire.
   const page = Math.max(1, Math.trunc(pageDemandee) || 1);
 
-  const { data, isPending, error } = useAdminCourses(page, filtres);
-  const { data: comptage } = useAdminCoursesCount(filtres);
+  const liste = useAdminCourses(page, filtres);
+  const { data, isPending, error } = liste;
+  const decompte = useAdminCoursesCount(filtres);
+  const comptage = decompte.data;
   const session = useSession();
   const [aSupprimer, setASupprimer] = useState<CourseBrief | null>(null);
   const [aDetailler, setADetailler] = useState<CourseBrief | null>(null);
@@ -94,7 +97,7 @@ export function CoursesAdminTable({
   const peutSupprimer = session.data?.permissions.includes("courses:delete") ?? false;
   const peutCorriger = session.data?.permissions.includes("courses:write") ?? false;
 
-  function naviguer(valeurs: FiltresCourses, versLaPage: number) {
+  function adresse(valeurs: FiltresCourses, versLaPage: number) {
     const qs = new URLSearchParams();
     Object.entries(valeurs).forEach(([cle, valeur]) => {
       if (!valeur) return;
@@ -103,8 +106,15 @@ export function CoursesAdminTable({
     });
     // La page 1 ne s'écrit pas : `?page=1` est du bruit dans une URL partagée.
     if (versLaPage > 1) qs.set("page", String(versLaPage));
-    router.push(qs.size ? `${chemin}?${qs}` : chemin);
+    return qs.size ? `${chemin}?${qs}` : chemin;
   }
+
+  const naviguer = (valeurs: FiltresCourses, versLaPage: number) =>
+    router.push(adresse(valeurs, versLaPage));
+
+  const pageQuittee = useLeaveEmptyPage(page, liste, decompte, (versLaPage) =>
+    router.replace(adresse(filtres, versLaPage)),
+  );
 
   // Filtrer remet en page 1 : rester en page 4 d'un catalogue qui vient de
   // tomber à trois lignes n'afficherait rien, sans dire pourquoi.
@@ -120,7 +130,7 @@ export function CoursesAdminTable({
     <CatalogueFilters key={JSON.stringify(filtres)} valeurs={filtres} onFiltrer={filtrer} />
   );
 
-  if (isPending) {
+  if (isPending || pageQuittee) {
     return (
       <div className="space-y-4">
         {barre}
@@ -139,7 +149,7 @@ export function CoursesAdminTable({
       </div>
     );
   }
-  if (!data || (data.length === 0 && page === 1)) {
+  if (!data || data.length === 0) {
     return (
       <div className="space-y-4">
         {barre}

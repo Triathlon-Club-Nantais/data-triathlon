@@ -1,5 +1,6 @@
 import { describe, it, expect } from "vitest";
-import { BOTTOM_BAR_MAX, NAV, ROLE, SPACES, TO_HANDLE, ecran, estVisible, spaceOf, type SpaceId } from "./nav.config";
+import { BOTTOM_BAR_MAX, NAV, ROLE, SPACES, TO_HANDLE, destinationVisible, ecran, estVisible, rankOf, spaceOf, type SpaceId } from "./nav.config";
+import type { SessionUser } from "@/lib/types";
 import { GUIDE_ADMIN } from "@/components/guide/guide-content.admin";
 
 /** Les destinations du back-office : celles que le sommaire `/admin` annonce. */
@@ -62,6 +63,18 @@ describe("nav.config", () => {
   });
 });
 
+describe("nav.config — screens serving several permissions (#1975)", () => {
+  it.each([
+    ["/admin/adresses-adherents", ["member_emails:manage", "member_requests:review"]],
+    ["/admin/acces", ["allowed_emails:manage", "site_access:manage", "benevole_access:manage", "sessions:revoke"]],
+  ])("%s opens to each of its permissions alone", (href, codes) => {
+    for (const code of codes) {
+      expect(destinationVisible(href, new Set([code]), ROLE.CONNECTED), code).toBe(true);
+    }
+    expect(destinationVisible(href, new Set(["courses:write"]), ROLE.CONNECTED)).toBe(false);
+  });
+});
+
 describe("nav.config — Guide membre (#865, #878)", () => {
   it("ne porte pas d'entrée pour le guide membre", () => {
     // Volontairement hors de cette table depuis #878 — même arbitrage que le
@@ -112,18 +125,19 @@ describe("nav.config — pages en avant-première (#811)", () => {
   });
 });
 
-describe("nav.config — écrans bénévolat derrière pages:preview (#879)", () => {
+describe("nav.config — écrans bénévolat", () => {
   const entree = (id: string) => NAV.flatMap((s) => s.items).find((i) => i.id === id)!;
 
-  it("masque « Bénévolat » (/benevolat) sans pages:preview, anonyme ou connecté", () => {
-    const item = entree("benevolat");
-    expect(item.href).toBe("/benevolat");
-    expect(estVisible(item, new Set(), ROLE.ANON)).toBe(false);
-    expect(estVisible(item, new Set(["courses:write"]), ROLE.CONNECTED)).toBe(false);
-    expect(estVisible(item, new Set(["pages:preview"]), ROLE.CONNECTED)).toBe(true);
+  it("ouvre « Bénévolat » au compte rattaché à sa fiche, ou à pages:preview (#1976)", () => {
+    const ouvert = (codes: string[], session: Parameters<typeof rankOf>[0]) =>
+      destinationVisible("/benevolat", new Set(codes), rankOf(session));
+    const fiche = { id: 42, nom: "DURAND", prenom: "Camille" } as SessionUser["athlete"];
+    expect(ouvert([], null)).toBe(false);
+    expect(ouvert(["courses:write"], { athlete: null })).toBe(false);
+    expect(ouvert([], { athlete: fiche })).toBe(true);
+    expect(ouvert(["pages:preview"], { athlete: null })).toBe(true);
   });
 
-  // « Précision (29/09) » : la validation bénévole (#271) reste hors du masque.
   it("laisse « Validation des épreuves » (/benevoles) visible sans pouvoir (#882)", () => {
     const item = entree("benevoles");
     expect(item.label).toBe("Validation des épreuves");
@@ -131,13 +145,61 @@ describe("nav.config — écrans bénévolat derrière pages:preview (#879)", ()
     expect(estVisible(item, new Set(), ROLE.ANON)).toBe(true);
   });
 
-  it("exige pages:preview **et** le pouvoir de validation pour l'écran d'admin", () => {
+  it("n'exige que le pouvoir de validation pour l'écran de traitement (#1977)", () => {
     const item = entree("a-benevolat-validation");
-    expect(estVisible(item, new Set(["athletes:volunteer_validate"]), ROLE.CONNECTED)).toBe(false);
     expect(estVisible(item, new Set(["pages:preview"]), ROLE.CONNECTED)).toBe(false);
-    expect(
-      estVisible(item, new Set(["pages:preview", "athletes:volunteer_validate"]), ROLE.CONNECTED),
-    ).toBe(true);
+    expect(estVisible(item, new Set(["athletes:volunteer_validate"]), ROLE.CONNECTED)).toBe(true);
+  });
+});
+
+describe("nav.config — shipped roles reach the screens of their permissions (#1977)", () => {
+  // Composition des migrations `2901789fc3c8` et `c84cbf6533c4`.
+  it.each([
+    {
+      role: "Bureau",
+      codes: [
+        "users:read", "roles:read", "admin_log:read", "allowed_emails:manage", "site_access:manage",
+        "benevole_access:manage", "groups:read", "groups:write", "groups:assign", "member_emails:manage",
+        "member_requests:review", "club_members:manage", "athlete_claims:review", "oppositions:manage",
+        "feedback:read", "feedback:manage", "pages:preview",
+      ],
+      screens: [
+        "/admin/retours-utilisateurs", "/admin/membres", "/admin/adresses-adherents", "/admin/rattachements",
+        "/admin/journal", "/admin/oppositions", "/admin/acces", "/admin/groupes",
+      ],
+    },
+    {
+      role: "Bénévole data",
+      codes: [
+        "quality:override", "pending_providers:read", "pending_providers:handle", "courses:write",
+        "courses:sources", "athletes:read", "athletes:write", "participations:reassign", "club_aliases:manage",
+        "counter_scope:manage", "batch:read", "feedback:read", "athlete_claims:review", "pages:preview",
+      ],
+      screens: [
+        "/admin/fournisseurs", "/admin/doublons", "/admin/identites", "/admin/quality",
+        "/admin/retours-utilisateurs", "/admin/courses", "/admin/rattachements", "/admin/portee-compteurs",
+        "/admin/variantes-club",
+      ],
+    },
+    {
+      role: "Validation",
+      codes: ["athletes:season_validate", "athletes:volunteer_validate", "benevole_access:manage"],
+      screens: ["/admin/acces", "/encadrement/benevolat"],
+    },
+    {
+      role: "Encadrant jeunes",
+      codes: ["jeunes:read", "jeunes:write"],
+      screens: [
+        "/encadrement/jeunes", "/encadrement/jeunes/groupes", "/encadrement/jeunes/calendrier",
+        "/encadrement/jeunes/appel",
+      ],
+    },
+  ])("$role", ({ codes, screens }) => {
+    const reached = NAV.filter((s) => s.space !== "public")
+      .flatMap((s) => s.items)
+      .filter((i) => estVisible(i, new Set(codes), ROLE.CONNECTED))
+      .map((i) => i.href);
+    expect(reached).toEqual(screens);
   });
 });
 

@@ -1285,6 +1285,14 @@ export interface CourseDeletionImpact {
   athletes: number;
 }
 
+/** Le travail humain détruit avec les résultats, qu'aucune source ne republie (#1972, #1897). */
+export interface ManualWorkImpact {
+  manual_entries: number;
+  locked_results: number;
+  composed_relays: number;
+  pending_claims: number;
+}
+
 /**
  * Ce qu'une purge totale des résultats détruirait (#384).
  *
@@ -1293,7 +1301,7 @@ export interface CourseDeletionImpact {
  * la seule FK vers `Athlete` jamais peuplée — donc c'est le compte de la table
  * entière, pas seulement des coureurs inscrits quelque part.
  */
-export interface ParticipationsWipeImpact {
+export interface ParticipationsWipeImpact extends ManualWorkImpact {
   participations: number;
   athletes: number;
 }
@@ -1305,7 +1313,7 @@ export interface ParticipationsWipeImpact {
  * épreuves elles-mêmes et leurs sources — `courses` s'ajoute donc aux deux
  * compteurs déjà connus.
  */
-export interface CoursesWipeImpact {
+export interface CoursesWipeImpact extends ManualWorkImpact {
   courses: number;
   participations: number;
   athletes: number;
@@ -1910,6 +1918,11 @@ export interface OppositionPreview {
   athletes: number;
   results: number;
   already_opposed: boolean;
+}
+
+export interface AdminOppositionPreview extends OppositionPreview {
+  /** Fiches atteintes par une variante de fusion, sous un autre nom que celui saisi (#1905). */
+  variant_athletes: string[];
 }
 
 /** Une opposition appliquée, sans aucun nom (#334). */

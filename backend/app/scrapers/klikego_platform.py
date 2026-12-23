@@ -139,20 +139,19 @@ def decode_data_block(html: str) -> list[list[str]]:
     """Décode le `<script id="data">` d'une page course-result.jsp.
 
     Retourne une liste de lignes, chaque ligne = liste de ses champs (str).
-    `[]` si le bloc est absent ou vide.
+    `[]` si le bloc est présent et vide, seule fin de pagination mesurée. Un
+    bloc absent ou illisible lève `ScraperError` : c'est une page de panne
+    servie en 200, qui tronquerait le heat en silence (#1918).
     """
     el = BeautifulSoup(html, "lxml").find(id="data")
     if not el:
-        return []
-    raw_b64 = el.get_text().strip()
-    if not raw_b64:
-        return []
+        raise ScraperError("Page de résultats sans bloc de données")
+    raw_b64 = "".join(el.get_text().split())
     try:
-        raw = base64.b64decode(raw_b64)
+        raw = base64.b64decode(raw_b64, validate=True)
         text = bytes(b ^ _XOR_KEY for b in raw).decode("utf-8")
-    except (ValueError, UnicodeDecodeError):
-        # HTML externe : un bloc corrompu ne doit pas faire échouer l'import.
-        return []
+    except (ValueError, UnicodeDecodeError) as exc:
+        raise ScraperError("Bloc de données de la page de résultats illisible") from exc
     return [line.split("|") for line in text.split("\n") if line.strip()]
 
 
@@ -343,8 +342,12 @@ def fetch_heat_rows(
     page = 0
     prev_first: str | None = None
     while True:
-        resp = get_page(client, _course_result_url(base, event_id, heat, inter, page))
-        rows = decode_data_block(resp.text)
+        url = _course_result_url(base, event_id, heat, inter, page)
+        html = get_page(client, url).text
+        try:
+            rows = decode_data_block(html)
+        except ScraperError as exc:
+            raise ScraperError(f"{exc.message} : {url}") from exc
         if not rows:
             break
         first_bib = rows[0][0] if rows[0] else ""

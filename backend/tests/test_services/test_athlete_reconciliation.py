@@ -3,7 +3,7 @@ from datetime import date
 
 import psycopg
 import pytest
-from sqlalchemy.exc import OperationalError
+from sqlalchemy.exc import OperationalError, SQLAlchemyError
 
 from app.models.admin_action_log import AdminActionLog
 from app.models.athlete import Athlete
@@ -429,3 +429,16 @@ def test_a_pair_set_aside_after_the_simulation_is_not_merged(db_session, admin):
     assert report["done"] == 0
     assert [error["operation"] for error in report["errors"]] == simulated["operations"]
     assert db_session.get(Athlete, homonym.id) is not None
+
+
+def test_a_database_error_is_reported_without_the_row(db_session, admin, monkeypatch):
+    def _fail(*args):
+        raise SQLAlchemyError("duplicate key\nDETAIL:  Key (nom)=(SECRET) already exists.")
+
+    monkeypatch.setattr(athlete_reconciliation, "_rename", _fail)
+    _athlete(db_session, "HOFMANN,", "Patrick")
+    db_session.commit()
+
+    report = athlete_reconciliation.apply(db_session, athlete_reconciliation.plan(db_session), user_id=admin.id)
+
+    assert len(report["errors"]) == 1 and "SECRET" not in report["errors"][0]["error"]

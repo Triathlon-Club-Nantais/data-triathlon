@@ -356,3 +356,12 @@ def test_an_ambiguous_member_lists_its_candidate_records_with_their_latest_resul
             athlete_id=homonym.id, nom="DURAND", prenom="Paul", course_name=None, event_date=None, club=None,
         ),
     ]}
+
+
+def test_import_file_skips_an_opposed_identity_under_a_spaced_spelling(db_session, admin):
+    _oppose(db_session, admin, "LETESTEC", "Alix")
+    content = b"Nom,Prenom\nLE TESTEC,Alix\nDURAND,Paul\n"
+
+    club_members_service.import_file(db_session, season=2024, content=content, filename="l.csv", user_id=admin.id)
+
+    assert [m.nom for m in club_member_repository.list_season(db_session, 2024)] == ["DURAND"]

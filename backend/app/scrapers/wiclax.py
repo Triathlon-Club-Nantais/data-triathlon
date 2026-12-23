@@ -303,7 +303,8 @@ def _fetch_clax(url: str) -> tuple[ET.Element, str, str, str, object]:
 
         resp = client.get(clax_url, headers=HEADERS)
         resp.raise_for_status()
-        xml_content = resp.text
+        # Les octets : le parseur lit l'encodage déclaré par le fichier (#1913).
+        xml_content = resp.content
 
     root = parse_xml(xml_content)
     event_elem = next(

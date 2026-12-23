@@ -26,6 +26,8 @@ vi.mock("@/lib/api/client", async (importOriginal) => {
 
 import { WipeParticipationsCard } from "./WipeParticipationsCard";
 
+const NO_MANUAL_WORK = { manual_entries: 0, locked_results: 0, composed_relays: 0, pending_claims: 0 };
+
 function session(permissions: string[]): SessionUser {
   return {
     id: 1,
@@ -85,7 +87,7 @@ describe("WipeParticipationsCard (#384)", () => {
 
   it("ne chiffre rien tant que la modale n'est pas ouverte", async () => {
     getSession.mockResolvedValue(session(["participations:wipe_all"]));
-    getParticipationsWipeImpact.mockResolvedValue({ participations: 412, athletes: 37 });
+    getParticipationsWipeImpact.mockResolvedValue({ participations: 412, athletes: 37, ...NO_MANUAL_WORK });
 
     afficher();
     const ouvrir = await screen.findByRole("button", { name: /purger tous les résultats/i });
@@ -106,7 +108,7 @@ describe("WipeParticipationsCard (#384)", () => {
     "accorde le verbe avec le nombre annoncé (%i, %i)",
     async (participations, athletes, phraseResultats, phraseCoureurs) => {
       getSession.mockResolvedValue(session(["participations:wipe_all"]));
-      getParticipationsWipeImpact.mockResolvedValue({ participations, athletes });
+      getParticipationsWipeImpact.mockResolvedValue({ participations, athletes, ...NO_MANUAL_WORK });
 
       afficher();
       await userEvent.click(
@@ -132,7 +134,7 @@ describe("WipeParticipationsCard (#384)", () => {
 
   it("le bouton de confirmation reste désactivé sans avoir tapé SUPPRIMER", async () => {
     getSession.mockResolvedValue(session(["participations:wipe_all"]));
-    getParticipationsWipeImpact.mockResolvedValue({ participations: 412, athletes: 37 });
+    getParticipationsWipeImpact.mockResolvedValue({ participations: 412, athletes: 37, ...NO_MANUAL_WORK });
 
     afficher();
     await userEvent.click(await screen.findByRole("button", { name: /purger tous les résultats/i }));
@@ -143,7 +145,7 @@ describe("WipeParticipationsCard (#384)", () => {
 
   it("s'active une fois SUPPRIMER tapé, et purge à la confirmation en annonçant le décompte réel", async () => {
     getSession.mockResolvedValue(session(["participations:wipe_all"]));
-    getParticipationsWipeImpact.mockResolvedValue({ participations: 412, athletes: 37 });
+    getParticipationsWipeImpact.mockResolvedValue({ participations: 412, athletes: 37, ...NO_MANUAL_WORK });
     wipeAllParticipations.mockResolvedValue({
       participations_deleted: 412,
       athletes_purged: 37,
@@ -169,7 +171,7 @@ describe("WipeParticipationsCard (#384)", () => {
     [2, "2 résultats supprimés, 2 fiches athlète purgées."],
   ])("accorde le bilan de la purge à %i (#1142)", async (n, bilan) => {
     getSession.mockResolvedValue(session(["participations:wipe_all"]));
-    getParticipationsWipeImpact.mockResolvedValue({ participations: 412, athletes: 37 });
+    getParticipationsWipeImpact.mockResolvedValue({ participations: 412, athletes: 37, ...NO_MANUAL_WORK });
     wipeAllParticipations.mockResolvedValue({
       participations_deleted: n,
       athletes_purged: n,
@@ -187,7 +189,7 @@ describe("WipeParticipationsCard (#384)", () => {
 
   it("une saisie approximative ne suffit pas", async () => {
     getSession.mockResolvedValue(session(["participations:wipe_all"]));
-    getParticipationsWipeImpact.mockResolvedValue({ participations: 412, athletes: 37 });
+    getParticipationsWipeImpact.mockResolvedValue({ participations: 412, athletes: 37, ...NO_MANUAL_WORK });
 
     afficher();
     await userEvent.click(await screen.findByRole("button", { name: /purger tous les résultats/i }));
@@ -199,7 +201,7 @@ describe("WipeParticipationsCard (#384)", () => {
 
   it("dit en français qu'un refus de droits a bloqué la purge", async () => {
     getSession.mockResolvedValue(session(["participations:wipe_all"]));
-    getParticipationsWipeImpact.mockResolvedValue({ participations: 3, athletes: 1 });
+    getParticipationsWipeImpact.mockResolvedValue({ participations: 3, athletes: 1, ...NO_MANUAL_WORK });
     wipeAllParticipations.mockRejectedValue(
       new ApiError(403, "Vous n'avez pas les droits nécessaires."),
     );
@@ -217,7 +219,7 @@ describe("WipeParticipationsCard (#384)", () => {
 
   it("oublie le mot tapé si on renonce puis rouvre", async () => {
     getSession.mockResolvedValue(session(["participations:wipe_all"]));
-    getParticipationsWipeImpact.mockResolvedValue({ participations: 412, athletes: 37 });
+    getParticipationsWipeImpact.mockResolvedValue({ participations: 412, athletes: 37, ...NO_MANUAL_WORK });
 
     afficher();
     await userEvent.click(await screen.findByRole("button", { name: /Purger tous les résultats/ }));
@@ -231,7 +233,7 @@ describe("WipeParticipationsCard (#384)", () => {
 
   it("n'offre aucune annulation : le geste est irréversible", async () => {
     getSession.mockResolvedValue(session(["participations:wipe_all"]));
-    getParticipationsWipeImpact.mockResolvedValue({ participations: 3, athletes: 1 });
+    getParticipationsWipeImpact.mockResolvedValue({ participations: 3, athletes: 1, ...NO_MANUAL_WORK });
 
     afficher();
     await userEvent.click(await screen.findByRole("button", { name: /purger tous les résultats/i }));
@@ -240,5 +242,31 @@ describe("WipeParticipationsCard (#384)", () => {
     expect(
       screen.queryByRole("button", { name: /annuler la purge|rétablir|restaurer/i }),
     ).not.toBeInTheDocument();
+  });
+
+  it("annonce ce qu'aucune source ne republiera, et tait ce qui vaut zéro (#1972)", async () => {
+    getSession.mockResolvedValue(session(["participations:wipe_all"]));
+    getParticipationsWipeImpact.mockResolvedValue({
+      participations: 5,
+      athletes: 1,
+      manual_entries: 3,
+      locked_results: 1,
+      composed_relays: 0,
+      pending_claims: 2,
+    });
+
+    afficher();
+    await userEvent.click(await screen.findByRole("button", { name: /purger tous les résultats/i }));
+
+    expect(await screen.findByText(/ne seront pas réimportés/i)).toBeInTheDocument();
+    const lignes = screen.getAllByRole("listitem").map((ligne) => ligne.textContent);
+    expect(lignes).toEqual(
+      expect.arrayContaining([
+        "3 saisies manuelles",
+        "1 résultat rattaché à la main",
+        "2 réclamations en attente",
+      ]),
+    );
+    expect(lignes.join()).not.toMatch(/relais/);
   });
 });

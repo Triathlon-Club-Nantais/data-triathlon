@@ -10,8 +10,7 @@ export const metadata: Metadata = { title: "Bénévolat" };
 /**
  * Crédit du quota de saison d'un athlète (#778/#809) — seul chemin de
  * déclaration de bénévolat depuis le retrait de l'auto-déclaration (#751,
- * #816). Aucune garde de session individuelle : le mot de passe partagé du
- * site (`(public_restricted)`) suffit.
+ * #816). La garde est dans `layout.tsx` (#1976).
  */
 export default function BenevolatPage() {
   return (

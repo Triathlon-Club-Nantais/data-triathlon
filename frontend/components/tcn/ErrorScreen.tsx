@@ -1,6 +1,7 @@
 "use client";
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { Button } from "./Button";
+import { nightlySleepReturnTime } from "@/lib/nightly-sleep";
 import { captureEvent } from "@/lib/posthog";
 
 /**
@@ -19,7 +20,8 @@ import { captureEvent } from "@/lib/posthog";
  * d'incident que **s'il existe** : une erreur de rendu client et les builds de
  * développement n'en portent pas, et « signalez-la avec le code ci-dessous »
  * pointerait alors sur rien. Sans code, elle nomme la bulle de signalement, qui
- * est à l'écran dans les deux cas.
+ * est à l'écran dans les deux cas. Pendant la veille nocturne du backend, elle
+ * donne l'heure du retour : réessayer avant ne servirait à rien (#1877).
  *
  * La mesure PostHog vit ici, et non dans les deux frontières : `global-error`
  * est la panne la plus grave et c'est celle qu'on comptait le moins. Elle est
@@ -40,9 +42,15 @@ import { captureEvent } from "@/lib/posthog";
  * garde une navigation, l'utilise).
  */
 export function ErrorScreen({ onRetry, digest }: { onRetry: () => void; digest?: string }) {
+  const [returnTime] = useState(() => nightlySleepReturnTime(new Date()));
+  const duringNightlySleep = returnTime !== null;
+
   useEffect(() => {
-    captureEvent("error_screen_shown", { digest: digest ?? null });
-  }, [digest]);
+    captureEvent("error_screen_shown", {
+      digest: digest ?? null,
+      during_nightly_sleep: duringNightlySleep,
+    });
+  }, [digest, duringNightlySleep]);
 
   return (
     <div role="alert" className="mx-auto flex max-w-lg flex-col items-center gap-4 py-16 text-center">
@@ -50,8 +58,9 @@ export function ErrorScreen({ onRetry, digest }: { onRetry: () => void; digest?:
         Cette page n&apos;a pas pu s&apos;afficher
       </h1>
       <p className="text-sm text-[var(--tcn-text-body)]">
-        Le plus souvent, le serveur du club sortait de veille et un nouvel essai suffit. Si
-        l&apos;erreur revient, signalez-la
+        {returnTime
+          ? `Le site est en veille chaque nuit. Il revient vers ${returnTime}, heure de Paris. Si l'erreur persiste ensuite, signalez-la`
+          : "Le plus souvent, le serveur du club sortait de veille et un nouvel essai suffit. Si l'erreur revient, signalez-la"}
         {digest
           ? " avec le code ci-dessous."
           : " avec la bulle de signalement, en bas de l'écran."}

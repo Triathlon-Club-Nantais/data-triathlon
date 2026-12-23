@@ -1400,7 +1400,7 @@ def test_fanout_garde_mono_parcours_sans_p_attribute(monkeypatch):
     assert len(results) == 2
 
 
-def _sert_clax(monkeypatch, xml: str) -> None:
+def _sert_clax(monkeypatch, xml: str | bytes) -> None:
     """Bouchonne la sortie HTTP réelle de `_fetch_clax` sur un contenu `.clax` fixe."""
     from app.core import http
     from app.scrapers import wiclax
@@ -1411,7 +1411,7 @@ def _sert_clax(monkeypatch, xml: str) -> None:
         wiclax.http,
         "client",
         lambda **kwargs: vraie_fabrique(
-            transport=httpx.MockTransport(lambda request: httpx.Response(200, text=xml)),
+            transport=httpx.MockTransport(lambda request: httpx.Response(200, content=xml)),
             **kwargs,
         ),
     )
@@ -1430,6 +1430,23 @@ def test_fetch_clax_lit_le_nom_de_l_epreuve_et_non_le_nom_du_fichier(monkeypatch
     assert event_name == "RED OUF Swimrun 2026"
     assert event_type == "swimrun"
     assert event_date == date(2026, 6, 28)
+
+
+@pytest.mark.parametrize("encoding", ["iso-8859-1", "utf-8", "utf-8-sig"])
+def test_fetch_clax_honours_the_declared_encoding(monkeypatch, encoding):
+    """#1913 : sans charset HTTP, c'est la déclaration du fichier qui fait foi."""
+    from app.scrapers.wiclax import _fetch_clax
+
+    declared = "ISO-8859-1" if encoding == "iso-8859-1" else "utf-8"
+    xml = f'<?xml version="1.0" encoding="{declared}"?><Epreuve nom="Forêt"><E n="LEFÈVRE Zoé"/></Epreuve>'
+    _sert_clax(monkeypatch, xml.encode(encoding))
+
+    root, _, event_name, _, _ = _fetch_clax(
+        "https://chronowest.fr/wp-content/glive/g-live.html?f=/export.clax"
+    )
+
+    assert event_name == "Forêt"
+    assert root.find("E").get("n") == "LEFÈVRE Zoé"
 
 
 def test_fetch_clax_lit_un_element_event_sans_enfant(monkeypatch):

@@ -10,6 +10,7 @@ from pathlib import Path
 import httpx
 import pytest
 
+from app.core.exceptions import ScraperError
 from app.scrapers import breizhchrono
 from app.scrapers.breizhchrono import (
     _parse_bc_url,
@@ -18,6 +19,8 @@ from app.scrapers.breizhchrono import (
     _parse_live_url,
 )
 from app.scrapers.klikego_platform import course_name, parse_live_index, parse_page_date
+
+_EMPTY_PAGE = (Path(__file__).parent / "fixtures" / "klikego_datablock_last_page.html").read_text()
 
 
 def test_parse_bc_url_standard():
@@ -102,7 +105,7 @@ def test_bc_import_one_heat_returns_dnf(monkeypatch):
         def get(self, url):
             if "course-result.jsp" in url and "inter=&page=0" in url:
                 return FakeResp(page0)
-            return FakeResp("<html></html>")
+            return FakeResp(_EMPTY_PAGE)
 
     results = breizhchrono._import_one_heat(
         "1488071608761-572", "triathlon-s-light", "Triathlon S LIGHT",
@@ -118,8 +121,6 @@ def test_bc_import_one_heat_returns_dnf(monkeypatch):
 def test_bc_import_one_heat_raises_when_heat_page_fails():
     """#943 : une page heat en 503 persistant lève, au lieu de rendre un heat
     sans aucun split inter."""
-    from app.core.exceptions import ScraperError
-
     class FakeResp:
         def __init__(self, t, code=200): self.text, self.status_code = t, code
 
@@ -239,6 +240,77 @@ def test_fetch_all_heats_sans_redirection_reste_couvert():
 
     heats = breizhchrono._fetch_all_heats("evt-1", _Client())
     assert heats == [("triathlon-m", "Triathlon M")]
+
+
+class _DownRootClient:
+    """`failure` sur `down_url` (statut HTTP ou exception), page vide ailleurs."""
+
+    def __init__(self, down_url, failure):
+        self.down_url, self.failure = down_url, failure
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *a):
+        return False
+
+    def get(self, url, follow_redirects=True):
+        request = httpx.Request("GET", url)
+        if url != self.down_url:
+            return httpx.Response(200, text=_EMPTY_PAGE, request=request)
+        if isinstance(self.failure, Exception):
+            raise self.failure
+        return httpx.Response(self.failure, request=request)
+
+
+_ROOT_FAILURES = pytest.mark.parametrize(
+    ("failure", "expected"),
+    [(503, ScraperError), (404, ScraperError), (httpx.ConnectError("down"), httpx.ConnectError)],
+    ids=["503", "404", "network"],
+)
+
+
+@_ROOT_FAILURES
+@pytest.mark.parametrize("scrape", [
+    lambda: breizhchrono.scrape_event_fanout("42", "Tri", "tri"),
+    lambda: breizhchrono.scrape_event_all("42", "", "Tri", "tri"),
+], ids=["fanout", "all"])
+def test_an_unavailable_event_root_fails_the_import(monkeypatch, scrape, failure, expected):
+    """#1920 : le repli sur un heat vide rendait une épreuve partielle en succès."""
+    root = f"{breizhchrono.BASE}/resultats-courses/tri-42"
+    monkeypatch.setattr(breizhchrono.http, "client", lambda **k: _DownRootClient(root, failure))
+
+    with pytest.raises(expected):
+        scrape()
+
+
+@_ROOT_FAILURES
+@pytest.mark.parametrize("scrape", [
+    lambda: breizhchrono.scrape_live_event_fanout("42"),
+    lambda: breizhchrono.scrape_live_event_all("42", "heat-a"),
+], ids=["fanout", "single-heat"])
+def test_an_unavailable_live_heat_list_fails_the_import(monkeypatch, scrape, failure, expected):
+    root = f"{breizhchrono.LIVE_BASE}/external/live5/classements.jsp?reference=42"
+    monkeypatch.setattr(breizhchrono.http, "client", lambda **k: _DownRootClient(root, failure))
+
+    with pytest.raises(expected):
+        scrape()
+
+
+def test_fetch_all_heats_retries_a_transient_root_error():
+    class _Client:
+        calls = 0
+
+        def get(self, url, follow_redirects=True):
+            self.calls += 1
+            request = httpx.Request("GET", url)
+            if self.calls == 1:
+                return httpx.Response(503, request=request)
+            return httpx.Response(
+                200, text='<a href="/resultats-courses/evt-1/triathlon-m">Triathlon M</a>', request=request,
+            )
+
+    assert breizhchrono._fetch_all_heats("evt-1", _Client()) == [("triathlon-m", "Triathlon M")]
 
 
 def test_fetch_all_heats_exclut_le_classement_durable():
@@ -438,7 +510,7 @@ def test_live_import_one_heat_route_sur_lhote_live(monkeypatch):
             calls["urls"].append(url)
             if "course-result.jsp" in url and "inter=&page=0" in url:
                 return FakeResp(page0)
-            return FakeResp("<html></html>")
+            return FakeResp(_EMPTY_PAGE)
 
     results = breizhchrono._import_one_heat(
         "1488071608761-688", "triathlon-distance-olympique", "Triathlon Distance Olympique",
@@ -546,11 +618,11 @@ def test_live_mode_heat_unique_conserve_le_libelle_pour_le_relais(monkeypatch):
             if "course-result.jsp" in url and "inter=&page=0" in url:
                 return FakeResp(page0)
             if "course-result.jsp" in url:
-                return FakeResp("<html></html>")
+                return FakeResp(_EMPTY_PAGE)
             # Page racine classements.jsp (sans heat=) → liste des heats + libellés.
             if "classements.jsp" in url and "heat=" not in url:
                 return FakeResp(_LIVE_CLASSEMENTS)
-            return FakeResp("<html></html>")
+            return FakeResp(_EMPTY_PAGE)
 
     monkeypatch.setattr(breizhchrono.httpx, "Client", lambda *a, **k: FakeClient())
 
@@ -587,7 +659,7 @@ class _FakeLiveClient:
             return self._Resp(_LIVE_INDEX)
         if "classements.jsp" in url and "heat=" not in url:
             return self._Resp(_LIVE_CLASSEMENTS)
-        return self._Resp("<html></html>")
+        return self._Resp(_EMPTY_PAGE)
 
 
 def test_live_chaque_heat_a_son_nom_et_sa_date(monkeypatch):
@@ -673,6 +745,24 @@ def test_les_splits_fins_ne_sont_cherches_que_pour_le_club(monkeypatch):
     assert "dossard=1" in demandes[0]
 
 
+def test_a_detail_page_without_splits_keeps_the_checkpoint_splits():
+    """#1919 : même repli que Klikego, via la fonction partagée."""
+    from app.scrapers.base import ScrapedResult
+
+    class _Client:
+        def get(self, url):
+            return httpx.Response(200, text="<html></html>", request=httpx.Request("GET", url))
+
+    member = ScrapedResult(
+        source_url="https://live.breizhchrono.com/evt", provider="breizhchrono",
+        club="TRI CLUB NANTAIS", bib_number="1", swim_time="00:10:00", bike_time="00:35:00",
+    )
+
+    breizhchrono._fetch_tcn_fine_splits(breizhchrono.BASE, "evt", "heat", [member], _Client())
+
+    assert (member.swim_time, member.bike_time) == ("00:10:00", "00:35:00")
+
+
 def test_une_date_d_epreuve_injoignable_est_journalisee(monkeypatch, caplog):
     """Un échec sur la page de date ne doit pas être avalé en silence.
 
@@ -681,7 +771,7 @@ def test_une_date_d_epreuve_injoignable_est_journalisee(monkeypatch, caplog):
     d'une épreuve qui n'en publie pas.
     """
     class _Resp:
-        text, status_code = "<html></html>", 200
+        text, status_code = _EMPTY_PAGE, 200
 
     class _Client:
         def __enter__(self):
@@ -691,8 +781,9 @@ def test_une_date_d_epreuve_injoignable_est_journalisee(monkeypatch, caplog):
             return False
 
         def get(self, url, follow_redirects=True):
-            # Seule la page racine — celle qui porte la date — est injoignable.
-            if url.endswith("/resultats-courses/tri-test-42"):
+            # Panne passagère : la lecture de la date échoue, celle des heats
+            # (même page, sans suivi de redirection) aboutit (#1920).
+            if url.endswith("/resultats-courses/tri-test-42") and follow_redirects:
                 raise httpx.ConnectError("breizhchrono injoignable")
             return _Resp()
 
@@ -756,12 +847,12 @@ def test_scrape_event_all_heats_de_meme_type_restent_distincts(monkeypatch):
             if "course-result.jsp" in url:
                 if "inter=&" in url and "page=0" in url:
                     return FakeResp(page0)
-                return FakeResp("<html></html>")
+                return FakeResp(_EMPTY_PAGE)
             if url.endswith("triathlon-poussins-6-9-ans"):
                 return FakeResp(heat_title_html("Triathlon Poussins (6-9 ans)"))
             if url.endswith("triathlon-pupilles-10-11-ans"):
                 return FakeResp(heat_title_html("Triathlon Pupilles (10-11 ans)"))
-            return FakeResp("<html></html>")
+            return FakeResp(_EMPTY_PAGE)
 
     monkeypatch.setattr(breizhchrono.http, "client", lambda **k: FakeClient())
 
@@ -827,9 +918,9 @@ def _make_bc_fanout_fake_client(monkeypatch, root_html=_MESQUER_ROOT_HTML):
                 return FakeResp(root_html)
             if "resultat-participant.jsp" in url:
                 calls["detail"].append(url)
-                return FakeResp("<html></html>")
+                return FakeResp(_EMPTY_PAGE)
             calls["heat_pages"].append(url)
-            return FakeResp("<html></html>")
+            return FakeResp(_EMPTY_PAGE)
 
     monkeypatch.setattr(breizhchrono.http, "client", lambda **k: FakeClient())
     return calls
@@ -1039,7 +1130,7 @@ def test_scrape_event_fanout_survives_fine_split_timeout(monkeypatch, caplog):
                 return FakeResp(_MESQUER_ROOT_HTML)
             if "resultat-participant.jsp" in url and "dossard=1" in url:
                 raise httpx.ReadTimeout("timeout", request=httpx.Request("GET", url))
-            return FakeResp("<html></html>")
+            return FakeResp(_EMPTY_PAGE)
 
     monkeypatch.setattr(breizhchrono.http, "client", lambda **k: FakeClient())
 
@@ -1140,10 +1231,10 @@ def _scrape_dinard_heat(monkeypatch, url: str):
         def get(self, url: str, follow_redirects: bool = True):
             requested.append(url)
             if "course-result.jsp" in url:
-                return FakeResp(page0 if "inter=&" in url and "page=0" in url else "<html></html>")
+                return FakeResp(page0 if "inter=&" in url and "page=0" in url else _EMPTY_PAGE)
             if url.endswith(f"-{_DINARD_ID}/swimrun-court-duo"):
                 return FakeResp(_DINARD_HEAT_PAGE)
-            return FakeResp("<html></html>")
+            return FakeResp(_EMPTY_PAGE)
 
     monkeypatch.setattr(breizhchrono.http, "client", lambda **k: FakeClient())
     results, _trace = BreizhChronoProvider().scrape_event_all(url)
@@ -1206,7 +1297,7 @@ def test_a_heat_page_that_names_nothing_keeps_the_previous_import(monkeypatch):
         def get(self, url: str, follow_redirects: bool = True):
             if "course-result.jsp" in url and "inter=&" in url and "page=0" in url:
                 return FakeResp(page0)
-            return FakeResp("<html></html>")
+            return FakeResp(_EMPTY_PAGE)
 
     monkeypatch.setattr(breizhchrono.http, "client", lambda **k: FakeClient())
     results, _trace = BreizhChronoProvider().scrape_event_all(

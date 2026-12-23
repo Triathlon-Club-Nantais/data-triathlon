@@ -48,7 +48,7 @@ import json
 import logging
 import re
 from datetime import date, datetime
-from urllib.parse import quote, urlparse
+from urllib.parse import quote, unquote, urlparse
 
 import httpx
 
@@ -118,8 +118,8 @@ _SPLIT_FIELDS = {
     "wtc_runtimeformatted": "run_time",
 }
 
-# Garde-fou de boucle : la source pagine par 2000. 50 pages = 100 000
-# participants, très au-delà de la plus grosse épreuve de la marque.
+# Garde-fou de boucle : la source pagine par 500 (2000 en juillet 2026).
+# 50 pages = 25 000 participants, très au-delà de la plus grosse épreuve de la marque.
 _MAX_PAGES = 50
 
 
@@ -209,6 +209,10 @@ def _fetch_proxy(client: httpx.Client, odata_url: str) -> dict:
     import tronqué dans le cache 30 jours.
     """
     target = odata_url.replace("/web/wtc_results?", "/web/results?")
+    # Le `nextLink` arrive déjà encodé : réencodé tel quel, son filtre est refusé
+    # (403). Le jeton, lui, doit garder son encodage (« Malformed XML » sinon).
+    query, separator, token = target.partition("&$skiptoken=")
+    target = unquote(query) + separator + token
     response = client.get(f"{LABS_BASE}/api/results-proxy?url={quote(target, safe='')}")
     response.raise_for_status()
     return response.json()
@@ -231,7 +235,7 @@ def _rows(client: httpx.Client, edition_id: str) -> list[dict]:
     if next_url:
         # Même raison que dans `_fetch_proxy` : rendre les pages déjà lues
         # figerait un classement tronqué dans le cache 30 jours. Atteindre le
-        # garde-fou n'est pas une épreuve trop grosse (100 000 participants),
+        # garde-fou n'est pas une épreuve trop grosse (25 000 participants),
         # c'est un `nextLink` qui boucle — donc une panne, pas une limite.
         raise ValueError(
             f"Pagination Competitor interrompue après {_MAX_PAGES} pages pour "

@@ -47,6 +47,7 @@ describe("app/error", () => {
 
     expect(captureEvent).toHaveBeenCalledExactlyOnceWith("error_screen_shown", {
       digest: "4f3c9a12",
+      during_nightly_sleep: expect.any(Boolean),
     });
   });
 });

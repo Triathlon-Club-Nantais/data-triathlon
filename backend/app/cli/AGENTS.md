@@ -48,7 +48,7 @@ avant** la sortie :
 | Code | Sens |
 | --- | --- |
 | `0` | Succès, y compris **partiel** (quelques épreuves en échec sur N) ou « rien à faire » (zéro épreuve ciblée). Un dry-run sort toujours en 0. |
-| `1` | **Échec total** : aucune des épreuves ciblées n'a abouti (`batch.is_total_failure` : `errors >= events > 0`, `events` comptant les épreuves). Sinon un cron dont les 53 épreuves échouent n'alerterait jamais. |
+| `1` | **Erreur SQL non rattrapée** (`cli.run` : journalisée sur stderr, `DETAIL` masqué, sans bilan), ou **échec total** : aucune des épreuves ciblées n'a abouti (`batch.is_total_failure` : `errors >= events > 0`, `events` comptant les épreuves). Sinon un cron dont les 53 épreuves échouent n'alerterait jamais. |
 | `2` | **Erreur d'usage** (convention Click) : option invalide — notamment `--provider` / `--only-provider` inconnu, rejeté avant tout travail par `cli/validators`. Une `--url` **passive** n'en fait plus partie : elle est redirigée, pas refusée (voir plus bas). |
 | `130` | Ctrl-C. **Prioritaire sur 1** : une interruption est une action de l'opérateur, pas une panne. |
 
@@ -103,8 +103,9 @@ graphie stockée a divergé de la graphie corrigée, **réassigne
 `participation.athlete_id`** — puis supprime en fin de batch les fiches d'athlète
 ainsi vidées (`athlete_repository.delete_orphans`, no-op sur une base sans
 orphelin). Le bilan compte, unités nommées : « Participations réconciliées »,
-« Athlètes fusionnés », « Athlètes orphelins supprimés », avec le détail
-`ancien -> nouveau (N participations)` — repris dans `--json`.
+« Athlètes fusionnés », « Athlètes orphelins supprimés ». **Aucun détail
+nominatif**, ni dans le rapport ni dans `--json` : ce bilan part dans les
+journaux publics du workflow de batch.
 
 Il ne réconcilie **que** l'identité : temps, rangs, statuts et splits d'une
 participation existante restent intouchés. Ce silence sur les valeurs est
@@ -113,6 +114,6 @@ Garde structurante : une correction qui **viderait le prénom** n'est jamais
 appliquée (cas « JP ROUX » / prénoms stockés en majuscules).
 
 `--dry-run` a changé de nature : il **scrape désormais** (le prix d'un aperçu
-véritable) et **ne persiste rien** (rollback au lieu de commit). Il rend le détail
-`avant -> après` sans écrire. `--limit` / `--url` le bornent. Un dry-run sort
+véritable) et **ne persiste rien** (rollback au lieu de commit). Il rend les
+mêmes compteurs sans écrire. `--limit` / `--url` le bornent. Un dry-run sort
 toujours en code 0.

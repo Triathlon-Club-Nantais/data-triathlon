@@ -136,7 +136,7 @@ describe("instrumentation-client", () => {
   });
 
   describe("écrans jeunes exclus de l'autocapture (#1307)", () => {
-    type Event = { event: string; properties?: Record<string, unknown> };
+    type Event = { event: string; properties?: Record<string, unknown>; timestamp?: Date };
     type BeforeSend = (event: Event | null) => Event | null;
 
     async function beforeSendAt(path: string): Promise<BeforeSend> {
@@ -179,7 +179,27 @@ describe("instrumentation-client", () => {
       expect(beforeSend(null)).toBeNull();
     });
 
-    it.each(["/", "/admin/courses", "/encadrement/jeunesse"])("ne jette rien sous %s", async (path) => {
+    it("drops a dead click made on a staff screen but sent after leaving it (#1904)", async () => {
+      const beforeSend = await beforeSendAt("/admin/adresses-adherents");
+      const clickedAt = new Date(Date.now() - 2700);
+      beforeSend({ event: "$pageview", timestamp: new Date() });
+      window.history.pushState({}, "", "/resultats");
+      const pageview = { event: "$pageview", timestamp: new Date() };
+      expect(beforeSend(pageview)).toEqual(pageview);
+
+      const deadClick = { event: "$dead_click", properties: { $elements: elements } };
+      expect(beforeSend({ ...deadClick, timestamp: clickedAt })).toBeNull();
+      const later = { ...deadClick, timestamp: new Date(Date.now() + 1000) };
+      expect(beforeSend(later)).toEqual(later);
+    });
+
+    it("keeps errors but no element on a path that only starts like the youth one", async () => {
+      const beforeSend = await beforeSendAt("/encadrement/jeunesse");
+      const passed = carriesAName.filter((event) => beforeSend(event) !== null);
+      expect(passed.map((event) => event.event)).toEqual(["$exception"]);
+    });
+
+    it.each(["/", "/resultats", "/administration"])("ne jette rien sous %s", async (path) => {
       const beforeSend = await beforeSendAt(path);
       for (const event of carriesAName) {
         expect(beforeSend(event), event.event).toEqual(event);

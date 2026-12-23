@@ -166,6 +166,50 @@ describe("before_send (#1307, #1530)", () => {
   });
 });
 
+describe("before_send, écrans réservés (#1904)", () => {
+  const CLICK = {
+    event: "$autocapture",
+    properties: { $elements_chain: 'button:attr__aria-label="Retirer camille@example.org"', $el_text: "Retirer" },
+  };
+
+  async function sendFrom(pathname: string) {
+    vi.stubEnv("NEXT_PUBLIC_POSTHOG_PROJECT_TOKEN", "test-token");
+    vi.stubEnv("NEXT_PUBLIC_POSTHOG_HOST", "https://eu.posthog.com");
+    vi.stubGlobal("window", { location: { pathname } });
+    init.mockClear();
+    const { withPostHog } = await freshModule();
+    withPostHog(() => {});
+    await vi.waitFor(() => expect(init).toHaveBeenCalled());
+    return init.mock.calls[0][1].before_send as (event: unknown) => unknown;
+  }
+
+  beforeEach(() => {
+    vi.unstubAllEnvs();
+    vi.unstubAllGlobals();
+  });
+
+  it.each(["/admin", "/admin/adresses-adherents", "/benevoles", "/encadrement", "/encadrement/benevolat"])(
+    "jette clics et copies sur %s, garde pages vues et erreurs",
+    async (pathname) => {
+      const send = await sendFrom(pathname);
+
+      expect(send(CLICK)).toBeNull();
+      expect(send({ event: "$rageclick", properties: { $elements: [{ $el_text: "Camille" }] } })).toBeNull();
+      expect(send({ event: "$copy_autocapture", properties: { $selected_content: "Camille" } })).toBeNull();
+      expect(send({ event: "$pageview", properties: {} })).not.toBeNull();
+      expect(send({ event: "$exception", properties: {} })).not.toBeNull();
+    },
+  );
+
+  it("jette aussi les erreurs sur les écrans jeunes", async () => {
+    expect((await sendFrom("/encadrement/jeunes/7"))({ event: "$exception", properties: {} })).toBeNull();
+  });
+
+  it.each(["/resultats", "/benevolat", "/administration"])("garde les clics sur %s", async (pathname) => {
+    expect((await sendFrom(pathname))(CLICK)).not.toBeNull();
+  });
+});
+
 describe("posthog-js hors du JS initial (#1394)", () => {
   const root = join(__dirname, "..");
   const SKIP = new Set(["node_modules", ".next", "coverage"]);
