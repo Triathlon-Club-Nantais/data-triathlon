@@ -28,6 +28,7 @@ decode_data_block = plat.decode_data_block
 parse_data_row = plat.parse_data_row
 
 FIXTURES = Path(__file__).parent / "fixtures"
+_EMPTY_PAGE = (FIXTURES / "klikego_datablock_last_page.html").read_text()
 
 # ── Helper ───────────────────────────────────────────────────────────────────
 
@@ -763,14 +764,22 @@ def test_decode_data_block_returns_split_rows():
     assert rows[1][2] == "DNF"
 
 
-def test_decode_data_block_empty_when_no_element():
-    assert decode_data_block("<html><body>rien</body></html>") == []
+def test_decode_data_block_is_empty_on_the_last_page():
+    assert decode_data_block(_EMPTY_PAGE) == []
 
 
-def test_decode_data_block_tolerant_on_invalid_payload():
-    # Bloc présent mais base64 corrompu : on ne casse pas l'import, on renvoie [].
-    html = '<script type="text/plain" id="data">!!!pas-du-base64!!!</script>'
-    assert decode_data_block(html) == []
+@pytest.mark.parametrize("html", [
+    "<html><body>Maintenance en cours</body></html>",
+    '<script type="text/plain" id="data">!!!pas-du-base64!!!</script>',
+    '<script type="text/plain" id="data">Maintenance</script>',
+    '<script type="text/plain" id="data">tLS0</script>',  # base64 valide, UTF-8 invalide
+], ids=["absent", "not-base64", "text", "not-utf8"])
+def test_decode_data_block_raises_on_a_missing_or_unreadable_block(html):
+    """#1918 : ni l'un ni l'autre n'est la fin de la pagination."""
+    from app.core.exceptions import ScraperError
+
+    with pytest.raises(ScraperError):
+        decode_data_block(html)
 
 
 # ── parse_data_row — transformation d'une ligne du data block en dict ────────
@@ -978,7 +987,7 @@ class _ScriptedClient:
 
     def get(self, url):
         self.urls.append(url)
-        return self.script.pop(0) if self.script else _StatusResp("<html></html>")
+        return self.script.pop(0) if self.script else _StatusResp(_EMPTY_PAGE)
 
 
 def test_fetch_heat_rows_raises_when_a_page_keeps_failing():
@@ -1010,6 +1019,17 @@ def test_get_page_backs_off_between_5xx_retries_only(monkeypatch):
     with pytest.raises(ScraperError):
         plat.get_page(_ScriptedClient([_StatusResp("", 404)]), "https://x")
     assert waits == []
+
+
+def test_fetch_heat_rows_raises_on_a_200_page_without_data_block():
+    """#1918 : une page de maintenance en 200 ne termine pas la pagination."""
+    from app.core.exceptions import ScraperError
+
+    page0 = (FIXTURES / "klikego_datablock_page0.html").read_text()
+    client = _ScriptedClient([_StatusResp(page0), _StatusResp("<html>Maintenance</html>")])
+
+    with pytest.raises(ScraperError, match="page=1"):
+        plat.fetch_heat_rows("https://x", "evt", "heat", client)
 
 
 def test_fetch_heat_rows_retries_a_transient_5xx():
@@ -1115,7 +1135,7 @@ def test_build_heat_results_prefers_page_title_over_url_name(monkeypatch):
         def get(self, url):
             if "inter=&page=0" in url:
                 return FakeResp(page0)
-            return FakeResp("<html></html>")
+            return FakeResp(_EMPTY_PAGE)
 
     results = build_heat_results(
         base="https://resultats.breizhchrono.com",
@@ -1148,7 +1168,7 @@ def test_build_heat_results_falls_back_to_url_name_without_title():
 
     class FakeClient:
         def get(self, url):
-            return FakeResp(page0 if "inter=&page=0" in url else "<html></html>")
+            return FakeResp(page0 if "inter=&page=0" in url else _EMPTY_PAGE)
 
     results = build_heat_results(
         base="https://x", provider="klikego", event_id="1", heat="triathlon-m",
@@ -1178,7 +1198,7 @@ def test_build_heat_results_sets_is_relay_on_relay_heats():
 
     class FakeClient:
         def get(self, url):
-            return FakeResp(page0 if "inter=&page=0" in url else "<html></html>")
+            return FakeResp(page0 if "inter=&page=0" in url else _EMPTY_PAGE)
 
     relais = build_heat_results(
         base="https://x", provider="klikego", event_id="1",
@@ -1216,7 +1236,7 @@ def test_build_heat_results_sets_is_relay_on_duo_heats():
 
     class FakeClient:
         def get(self, url):
-            return FakeResp(page0 if "inter=&page=0" in url else "<html></html>")
+            return FakeResp(page0 if "inter=&page=0" in url else _EMPTY_PAGE)
 
     duo = build_heat_results(
         base="https://x", provider="klikego", event_id="1",
@@ -1469,7 +1489,7 @@ def test_build_heat_results_includes_dnf_and_total_times(monkeypatch):
             # Liste : page 0 pleine puis page vide pour arrêter
             if "inter=&page=0" in url:
                 return FakeResp(page0)
-            return FakeResp("<html></html>")
+            return FakeResp(_EMPTY_PAGE)
 
     # Pas de checkpoints inter dans ce test -> heat_page_html sans select
     results = build_heat_results(
@@ -1575,10 +1595,10 @@ def test_klikego_scrape_event_all_returns_dnf(monkeypatch):
             if "course-result.jsp" in url and "inter=&page=0" in url:
                 return FakeResp(page0)
             if "course-result.jsp" in url:
-                return FakeResp("<html></html>")
+                return FakeResp(_EMPTY_PAGE)
             if "resultats-search.jsp" in url:  # phase TCN city=nantais -> vide
-                return FakeResp("<html></html>")
-            return FakeResp("<html></html>")
+                return FakeResp(_EMPTY_PAGE)
+            return FakeResp(_EMPTY_PAGE)
 
     monkeypatch.setattr(klikego.httpx, "Client", FakeClient)
     monkeypatch.setattr(klikego, "_parse_event_date", lambda *a, **k: None)
@@ -1706,15 +1726,15 @@ def test_scrape_event_all_tcn_detail_overrides_inter_splits(monkeypatch):
                 return FakeResp(natation_inter_block)
             # course-result.jsp : autres pages → stop pagination
             if "course-result.jsp" in url:
-                return FakeResp("<html></html>")
+                return FakeResp(_EMPTY_PAGE)
             # TCN search city=nantais : bib 422 à la 1ère page, vide ensuite
             if "resultats-search.jsp" in url and "city=nantais" in url:
                 nantais_calls["n"] += 1
-                return FakeResp(nantais_search_html if nantais_calls["n"] == 1 else "<html></html>")
+                return FakeResp(nantais_search_html if nantais_calls["n"] == 1 else _EMPTY_PAGE)
             # Page détail bib 422 : split natation FIN = 00:06:24
             if "resultat-participant.jsp" in url and "dossard=422" in url:
                 return FakeResp(detail_html)
-            return FakeResp("<html></html>")
+            return FakeResp(_EMPTY_PAGE)
 
     monkeypatch.setattr(klikego.httpx, "Client", FakeClient)
     monkeypatch.setattr(klikego, "_parse_event_date", lambda *a, **k: None)
@@ -1770,13 +1790,13 @@ def test_scrape_event_all_fetches_detail_for_non_tcn(monkeypatch):
             if "course-result.jsp" in url and "inter=&page=0" in url:
                 return FakeResp(page0)
             if "course-result.jsp" in url:
-                return FakeResp("<html></html>")
+                return FakeResp(_EMPTY_PAGE)
             if "resultat-participant.jsp" in url:
                 detail_calls.append(url)
                 if "dossard=182" in url:
                     return FakeResp(detail_182)
-                return FakeResp("<html></html>")
-            return FakeResp("<html></html>")
+                return FakeResp(_EMPTY_PAGE)
+            return FakeResp(_EMPTY_PAGE)
 
     monkeypatch.setattr(klikego.httpx, "Client", FakeClient)
     monkeypatch.setattr(klikego, "_parse_event_date", lambda *a, **k: None)
@@ -1829,14 +1849,14 @@ def test_scrape_event_all_reclasse_course_a_pied_en_triathlon_si_splits_complets
             if "course-result.jsp" in url and "inter=&page=0" in url:
                 return FakeResp(page0)
             if "course-result.jsp" in url:
-                return FakeResp("<html></html>")
+                return FakeResp(_EMPTY_PAGE)
             if "resultats-search.jsp" in url:
-                return FakeResp("<html></html>")
+                return FakeResp(_EMPTY_PAGE)
             if "resultat-participant.jsp" in url and "dossard=422" in url:
                 return FakeResp(detail_422)
             if "resultat-participant.jsp" in url:  # autres bibs : détail sans splits
-                return FakeResp("<html></html>")
-            return FakeResp("<html></html>")
+                return FakeResp(_EMPTY_PAGE)
+            return FakeResp(_EMPTY_PAGE)
 
     monkeypatch.setattr(klikego.httpx, "Client", FakeClient)
     monkeypatch.setattr(klikego, "_parse_event_date", lambda *a, **k: None)
@@ -1894,14 +1914,14 @@ def test_scrape_event_all_phase_c_paralleles_avec_plafond(monkeypatch):
                 time.sleep(0.05)
                 with lock:
                     concurrency["current"] -= 1
-                return FakeResp("<html></html>")
+                return FakeResp(_EMPTY_PAGE)
             if "course-result.jsp" in url and "inter=&page=0" in url:
                 return FakeResp(page0)
             if "course-result.jsp" in url:
-                return FakeResp("<html></html>")
+                return FakeResp(_EMPTY_PAGE)
             if "resultats-search.jsp" in url:
-                return FakeResp("<html></html>")
-            return FakeResp("<html></html>")
+                return FakeResp(_EMPTY_PAGE)
+            return FakeResp(_EMPTY_PAGE)
 
     monkeypatch.setattr(klikego.httpx, "Client", FakeClient)
     monkeypatch.setattr(klikego, "_parse_event_date", lambda *a, **k: None)
@@ -1966,8 +1986,8 @@ def test_scrape_event_all_phase_b_checkpoints_paralleles(monkeypatch):
                 time.sleep(0.05)
                 with lock:
                     concurrency["current"] -= 1
-                return FakeResp("<html></html>")  # data block vide : stoppe après 1 page
-            return FakeResp("<html></html>")
+                return FakeResp(_EMPTY_PAGE)  # data block vide : stoppe après 1 page
+            return FakeResp(_EMPTY_PAGE)
 
     monkeypatch.setattr(klikego.httpx, "Client", FakeClient)
     monkeypatch.setattr(klikego, "_parse_event_date", lambda *a, **k: None)
@@ -2023,14 +2043,14 @@ def test_scrape_event_all_phase_c_ignore_les_echecs_reseau_par_participant(monke
             if "resultat-participant.jsp" in url and "dossard=220" in url:
                 return FakeResp(detail_220)
             if "resultat-participant.jsp" in url:
-                return FakeResp("<html></html>")
+                return FakeResp(_EMPTY_PAGE)
             if "course-result.jsp" in url and "inter=&page=0" in url:
                 return FakeResp(page0)
             if "course-result.jsp" in url:
-                return FakeResp("<html></html>")
+                return FakeResp(_EMPTY_PAGE)
             if "resultats-search.jsp" in url:
-                return FakeResp("<html></html>")
-            return FakeResp("<html></html>")
+                return FakeResp(_EMPTY_PAGE)
+            return FakeResp(_EMPTY_PAGE)
 
     monkeypatch.setattr(klikego.httpx, "Client", FakeClient)
     monkeypatch.setattr(klikego, "_parse_event_date", lambda *a, **k: None)
@@ -2073,13 +2093,13 @@ def test_scrape_event_fanout_on_detail_progress_notifie_pendant_la_phase_c(monke
             if "course-result.jsp" in url:
                 if "inter=&page=0" in url:
                     return FakeResp(page0)
-                return FakeResp("<html></html>")
+                return FakeResp(_EMPTY_PAGE)
             if "resultats-search.jsp" in url:
-                return FakeResp("<html></html>")
+                return FakeResp(_EMPTY_PAGE)
             if "resultat-participant.jsp" in url:
-                return FakeResp("<html></html>")
+                return FakeResp(_EMPTY_PAGE)
             if "?heat=" in url:
-                return FakeResp("<html></html>")
+                return FakeResp(_EMPTY_PAGE)
             return FakeResp(event_html)
 
     monkeypatch.setattr(klikego.httpx, "Client", FakeClient)
@@ -2185,6 +2205,8 @@ def _make_fanout_fake_client(monkeypatch, event_html: str, heat_bibs: dict | Non
             pass
 
         def get(self, url: str, *a, **k):
+            if "course-result.jsp" in url:
+                return FakeResp(_EMPTY_PAGE)
             if "resultats" in url and "?heat=" not in url:
                 # Page événement
                 calls["event_page"] += 1
@@ -2192,10 +2214,10 @@ def _make_fanout_fake_client(monkeypatch, event_html: str, heat_bibs: dict | Non
             if "?heat=" in url and "resultat-participant" not in url:
                 # Page heat — on renvoie vide, la logique de parsing se contentera d'une liste vide
                 calls["heat_page"].append(url)
-                return FakeResp("<html></html>")
+                return FakeResp(_EMPTY_PAGE)
             if "resultat-participant.jsp" in url:
                 calls["detail"].append(url)
-                return FakeResp("<html></html>")
+                return FakeResp(_EMPTY_PAGE)
             return FakeResp("", 404)
 
     monkeypatch.setattr(klikego.httpx, "Client", FakeClient)
@@ -2450,13 +2472,13 @@ def test_scrape_event_fanout_heats_de_meme_type_restent_distincts(monkeypatch):
                 # Toute autre page/inter : liste vide → coupe la pagination.
                 if "inter=&" in url and "page=0" in url:
                     return FakeResp(page0)
-                return FakeResp("<html></html>")
+                return FakeResp(_EMPTY_PAGE)
             if "resultat-participant.jsp" in url:
-                return FakeResp("<html></html>")
+                return FakeResp(_EMPTY_PAGE)
             if "?heat=" in url:
                 # Page heat : ni titre ni options inter, pour isoler le libellé
                 # de heat comme seule source du suffixe testé ici.
-                return FakeResp("<html></html>")
+                return FakeResp(_EMPTY_PAGE)
             return FakeResp(event_html)  # page événement (racine)
 
     monkeypatch.setattr(klikego.httpx, "Client", FakeClient)
