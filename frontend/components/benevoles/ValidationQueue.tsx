@@ -3,7 +3,9 @@
 import { useState } from "react";
 import { Card, SegmentedControl } from "@/components/tcn";
 import { EmptyState } from "@/components/ui/empty-state";
+import { eventTypeLabel } from "@/lib/constants";
 import type { Participation } from "@/lib/types";
+import { formatDate } from "@/lib/utils/date";
 import { formatEventName } from "@/lib/utils/event";
 import { motCompte } from "@/lib/utils/format";
 
@@ -95,6 +97,16 @@ export function ValidationQueue({
                 </span>
                 <span style={{ fontSize: 13, color: "var(--tcn-text-faint)" }}>
                   {formatEventName(participation.course.name, participation.course.is_relay)}
+                </span>
+                {/* Sans la date ni le format, deux éditions d'une épreuve se confondent. */}
+                <span style={{ fontSize: 13, color: "var(--tcn-text-faint)" }}>
+                  {[
+                    formatDate(participation.course.event_date) || "Date inconnue",
+                    eventTypeLabel(participation.course.event_type),
+                    participation.course.format_label,
+                  ]
+                    .filter(Boolean)
+                    .join(" · ")}
                 </span>
                 {participation.team_name && (
                   <span style={{ fontSize: 12, color: "var(--tcn-text-body)" }}>
