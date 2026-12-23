@@ -9,6 +9,7 @@ OData. Aucun réseau : `httpx.Client` est remplacé par un client factice
 import json
 from datetime import date
 from pathlib import Path
+from urllib.parse import parse_qs, urlparse
 
 import httpx
 import pytest
@@ -359,6 +360,24 @@ def test_pagination_suivie_via_le_proxy(monkeypatch):
     # Le front réécrit `/web/wtc_results?` en `/web/results?` : on fait pareil.
     assert "web%2Fresults" in appels[1]
     assert "wtc_results" not in appels[1]
+
+
+def test_fetch_proxy_does_not_encode_the_next_link_twice():
+    """Mesuré le 23/12/2026 : filtre encodé deux fois → 403, jeton décodé → 400 (#1878)."""
+    client = FakeClient({"results-proxy": '{"value": []}'})
+    token = "%3Ccookie%20pagenumber=%222%22%20pagingcookie=%22%253ccookie%2520page%22%20/%3E"
+
+    competitor._fetch_proxy(
+        client,
+        "https://api.competitor.com/web/wtc_results?$filter=(_wtc_eventid_value%20eq%20abc"
+        f"%20and%20statecode%20eq%200)&$orderby=wtc_finishrankoverall&$skiptoken={token}",
+    )
+
+    target = parse_qs(urlparse(client.calls[0]).query)["url"][0]
+    assert target == (
+        "https://api.competitor.com/web/results?$filter=(_wtc_eventid_value eq abc"
+        f" and statecode eq 0)&$orderby=wtc_finishrankoverall&$skiptoken={token}"
+    )
 
 
 def test_pagination_bornee_puis_en_echec(monkeypatch):

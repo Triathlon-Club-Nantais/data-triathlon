@@ -48,7 +48,7 @@ import json
 import logging
 import re
 from datetime import date, datetime
-from urllib.parse import quote, urlparse
+from urllib.parse import quote, unquote, urlparse
 
 import httpx
 
@@ -209,6 +209,10 @@ def _fetch_proxy(client: httpx.Client, odata_url: str) -> dict:
     import tronqué dans le cache 30 jours.
     """
     target = odata_url.replace("/web/wtc_results?", "/web/results?")
+    # Le `nextLink` arrive déjà encodé : réencodé tel quel, son filtre est refusé
+    # (403). Le jeton, lui, doit garder son encodage (« Malformed XML » sinon).
+    query, separator, token = target.partition("&$skiptoken=")
+    target = unquote(query) + separator + token
     response = client.get(f"{LABS_BASE}/api/results-proxy?url={quote(target, safe='')}")
     response.raise_for_status()
     return response.json()

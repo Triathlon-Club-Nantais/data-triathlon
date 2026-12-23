@@ -15,6 +15,11 @@ sauts, page → uuid → JSON. Trois particularités structurantes :
   redemandé au proxy `labs-v2.competitor.com/api/results-proxy?url=…` sans
   filtre de catégorie. `api.competitor.com` n'est **pas** joignable en direct
   (401, clé APIM) et le proxy n'accepte que `/web/results` ;
+- **le lien de page suivante arrive déjà encodé** (mesuré le 23/12/2026, #1878) :
+  son filtre se décode avant d'être réencodé pour le proxy, sinon 403 ; son
+  `$skiptoken` se transmet tel quel, sinon 400 « Malformed XML ». Le proxy refuse
+  aussi (403), dès la première page, les runners GitHub : le test d'intégration
+  y échoue alors qu'il peut passer en local ;
 - **la source ne publie aucun club** : une participation Competitor sort avec
   `club = ""` et n'est donc jamais marquée TCN. Limite assumée, pas un bug.
 
