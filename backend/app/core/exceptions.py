@@ -60,12 +60,22 @@ class PersistenceError(ScraperError):
     error_kind = "persistence"
 
 
+class UnsupportedUrlError(ScraperError):
+    message = "Cette forme d'adresse n'est pas prise en charge."
+    error_kind = "unsupported_url"
+
+
+class ResultsUnavailableError(ScraperError):
+    message = "Résultats introuvables ou indisponibles chez le chronométreur."
+    error_kind = "results_unavailable"
+
+
 class BlockedTargetError(DomainError):
     """Destination réseau refusée par le garde de `core/http` (SSRF, #101).
 
     Ne dérive **pas** de `ValueError` : `import_dispatch.scrape_all` attrape
-    `ValueError` pour dire « fournisseur non supporté », et une destination
-    refusée s'y afficherait comme un problème de fournisseur. Elle tombe donc
+    `ValueError` pour dire « fournisseur, URL ou résultats non exploitables », et
+    une destination refusée s'y afficherait comme tel. Elle tombe donc
     dans le `except Exception` qui suit, et ressort en `ScraperError` avec sa
     cause — visible dans le détail des épreuves en erreur des bilans CLI.
     """

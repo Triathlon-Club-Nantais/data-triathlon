@@ -47,7 +47,7 @@ import httpx
 
 from app.core import http
 
-from .base import STATUS_DNF, STATUS_FINISHER, FanoutTrace, ScrapedResult
+from .base import STATUS_DNF, STATUS_FINISHER, FanoutTrace, ScrapedResult, UnhandledUrlError
 from .classify import classify_event_type
 from .utils import (
     DEFAULT_HEADERS,
@@ -122,10 +122,10 @@ def _parse_url(url: str) -> str:
     try:
         path = urlparse(url).path or ""
     except ValueError:
-        raise ValueError(_UNREADABLE_URL_MESSAGE) from None
+        raise UnhandledUrlError(_UNREADABLE_URL_MESSAGE) from None
     matched = _PATH_RE.match(path)
     if not matched:
-        raise ValueError(_UNREADABLE_URL_MESSAGE)
+        raise UnhandledUrlError(_UNREADABLE_URL_MESSAGE)
     return matched.group("event_id")
 
 

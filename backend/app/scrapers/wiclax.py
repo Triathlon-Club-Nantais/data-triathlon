@@ -30,7 +30,7 @@ from app.core.athlete_identity import athlete_identity_keys
 from app.core.text import strip_accents
 from app.core.youth import is_youth
 
-from .base import STATUS_DNF, STATUS_DNS, STATUS_DSQ, FanoutTrace, ScrapedResult
+from .base import STATUS_DNF, STATUS_DNS, STATUS_DSQ, FanoutTrace, ScrapedResult, UnhandledUrlError
 from .classify import classify_event_type
 from .utils import (
     DEFAULT_HEADERS,
@@ -274,13 +274,13 @@ def _clax_url(glive_url: str) -> str:
     """
     f_param = parse_qs(urlparse(glive_url).query).get("f", [""])[0]
     if not f_param:
-        raise ValueError(f"Paramètre f= absent de l'URL G-Live : {glive_url}")
+        raise UnhandledUrlError(f"Paramètre f= absent de l'URL G-Live : {glive_url}")
     clax_url = urljoin(glive_url, f_param)
     # `httpx.URL` et non `urlparse` : c'est lui qui choisit le host contacté.
     try:
         clax_host, glive_host = httpx.URL(clax_url).host, httpx.URL(glive_url).host
     except httpx.InvalidURL as exc:
-        raise ValueError(f"Paramètre f= illisible dans l'URL G-Live : {glive_url}") from exc
+        raise UnhandledUrlError(f"Paramètre f= illisible dans l'URL G-Live : {glive_url}") from exc
     if clax_host != glive_host and not _is_results_host(clax_host):
         raise ValueError(f"Fichier de résultats hébergé hors du chronométreur : {glive_url}")
     return clax_url

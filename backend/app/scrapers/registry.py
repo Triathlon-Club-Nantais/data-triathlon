@@ -44,7 +44,7 @@ from app.scrapers import (
     timepulse,
     wiclax,
 )
-from app.scrapers.base import FanoutTrace, ScrapedResult
+from app.scrapers.base import FanoutTrace, ScrapedResult, UnhandledUrlError
 
 logger = logging.getLogger(__name__)
 
@@ -363,7 +363,7 @@ class BreizhChronoProvider(FanoutProvider):
         if _uses_breizhchrono_live_engine(url):
             reference, heat = self.platform_identity(url)
             if not reference:
-                raise ValueError(
+                raise UnhandledUrlError(
                     "URL live.breizhchrono.com sans paramètre 'reference' exploitable."
                 )
             if heat or single_heat:

@@ -60,6 +60,7 @@ from .base import (
     STATUS_DSQ,
     STATUS_FINISHER,
     ScrapedResult,
+    UnhandledUrlError,
 )
 from .classify import classify_event_type
 from .utils import anonymous_identity, normalize_rank, normalize_time, split_athlete_name
@@ -135,7 +136,7 @@ def _resolve_uuid(client: httpx.Client, url: str) -> str:
     response.raise_for_status()
     match = _RE_IFRAME.search(response.text)
     if not match:
-        raise ValueError(
+        raise UnhandledUrlError(
             "Aucune iframe de résultats Competitor dans la page : "
             f"{url} — pointez la page « Results » de l'épreuve "
             "(ex. https://www.ironman.com/races/<slug>/results)."

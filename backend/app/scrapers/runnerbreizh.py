@@ -26,7 +26,7 @@ from urllib.parse import parse_qs, urlencode, urlparse
 from bs4 import BeautifulSoup
 
 from app.core import http
-from app.scrapers.base import ScrapedResult
+from app.scrapers.base import ScrapedResult, UnhandledUrlError
 from app.scrapers.classify import classify_event_type
 from app.scrapers.utils import heat_is_relay, normalize_rank, normalize_time
 from app.scrapers.utils import split_athlete_name as _split_name
@@ -106,7 +106,7 @@ def canonical_url(url: str) -> str:
     query = parse_qs(urlparse(url).query)
     event_id = (query.get(EVENT_PARAM) or [""])[0].strip()
     if not event_id:
-        raise ValueError(
+        raise UnhandledUrlError(
             "URL runnerbreizh.fr non supportée : elle ne désigne pas une épreuve. "
             f"Forme attendue : {BASE_URL}{RESULTS_PATH}?{EVENT_PARAM}=<identifiant> "
             "(une page de résultats, pas une fiche athlète)."

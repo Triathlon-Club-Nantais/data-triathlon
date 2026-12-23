@@ -35,7 +35,7 @@ from app.core import http
 from app.core.exceptions import ScraperError
 from app.core.youth import is_youth
 
-from .base import STATUS_DNF, STATUS_DNS, STATUS_DSQ, FanoutTrace, ScrapedResult
+from .base import STATUS_DNF, STATUS_DNS, STATUS_DSQ, FanoutTrace, ScrapedResult, UnhandledUrlError
 from .classify import classify_event_type
 from .utils import (
     DEFAULT_HEADERS,
@@ -395,7 +395,7 @@ def _classify_results_url(url: str) -> tuple[str, str]:
     """
     parts = [p for p in urlparse(url).path.strip("/").split("/") if p]
     if not parts:
-        raise ValueError(f"URL results.sportinnovation.fr sans identifiant : {url}")
+        raise UnhandledUrlError(f"URL results.sportinnovation.fr sans identifiant : {url}")
     if parts[0] == "race" and len(parts) >= 2:
         return "race", parts[1]
     if parts[0] == "detail" and len(parts) >= 2:
@@ -859,7 +859,7 @@ def scrape_event_fanout(url: str, **_unused) -> tuple[list[ScrapedResult], Fanou
 
         m = re.search(r"/Resultats/(?:DetailMobile/)?(\d+)", parsed.path)
         if not m:
-            raise ValueError(f"URL Sportinnovation non reconnue : {url}")
+            raise UnhandledUrlError(f"URL Sportinnovation non reconnue : {url}")
         event_id = m.group(1)
 
         # Discover all races in the event group via the <select name=raceSearch>

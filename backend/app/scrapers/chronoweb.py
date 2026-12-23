@@ -34,7 +34,7 @@ from urllib.parse import parse_qs, urlparse
 from bs4 import BeautifulSoup
 
 from app.core import http
-from app.scrapers.base import FanoutTrace, ScrapedResult
+from app.scrapers.base import FanoutTrace, ScrapedResult, UnhandledUrlError
 from app.scrapers.classify import classify_event_type
 from app.scrapers.utils import (
     fmt_seconds,
@@ -166,7 +166,7 @@ def canonical_url(url: str) -> str:
     """
     event_id = (parse_qs(urlparse(url).query).get("event") or [""])[0].strip()
     if not event_id:
-        raise ValueError(
+        raise UnhandledUrlError(
             "URL chronoweb non exploitable : aucun identifiant d'événement. "
             f"Forme attendue : {BASE_URL}{EVENT_PATH}?event=<id>"
         )

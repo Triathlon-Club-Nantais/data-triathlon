@@ -16,7 +16,14 @@ from zoneinfo import ZoneInfo
 
 from app.core import http
 
-from .base import STATUS_DNF, STATUS_DNS, STATUS_DSQ, STATUS_FINISHER, ScrapedResult
+from .base import (
+    STATUS_DNF,
+    STATUS_DNS,
+    STATUS_DSQ,
+    STATUS_FINISHER,
+    ScrapedResult,
+    UnhandledUrlError,
+)
 from .classify import classify_event_type
 from .utils import (
     DEFAULT_HEADERS,
@@ -110,7 +117,7 @@ def scrape_event_all(url: str) -> list[ScrapedResult]:
     """Tous les participants des courses publiées de l'édition visée par l'URL."""
     match = _RE_EDITION.search(urlparse(url).path)
     if not match:
-        raise ValueError(
+        raise UnhandledUrlError(
             f"URL nextrun sans édition : {url} (forme attendue "
             "https://nextrun.fr/events/<épreuve>/editions/<édition>/results)."
         )

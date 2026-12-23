@@ -142,8 +142,8 @@ mais est derrière un **JWT codé en dur dans le bundle, expiré depuis le
 
 La résolution slug → `eventId` n'est donc **pas atteignable**, et le seul livrable
 honnête est un message d'erreur qui dit ce qu'est l'URL. `_parse_url` lève une
-`ValueError` explicite, que `import_service` traduit en
-`ProviderNotSupportedError` **en conservant le message** — sans elle, l'opérateur
+`UnhandledUrlError` explicite, que `import_dispatch` traduit en
+`UnsupportedUrlError` **en conservant le message** — sans elle, l'opérateur
 lisait « Fournisseur de chronométrage non supporté » alors que ProLiveSport
 *est* supporté. La correction des 3 lignes se fait **dans le Sheet**, en pointant
 l'étape voulue.

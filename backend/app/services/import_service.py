@@ -141,7 +141,8 @@ def iter_import_event(
 
     `error_kind` (#1367) range l'échec pour l'analytics, sans le texte du
     message, qui peut citer une URL ou un nom : `invalid_url`,
-    `unsupported_provider`, `scraper` ou `persistence`.
+    `unsupported_provider`, `unsupported_url`, `results_unavailable`, `scraper`
+    ou `persistence`.
 
     La phase `done` porte un contrat stable — `imported`, `updated`, `skipped`,
     `reconciled`, `reassignments`, `passive_sources`, `total`, `courses` — sur
