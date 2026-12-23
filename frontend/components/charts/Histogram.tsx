@@ -185,6 +185,9 @@ export function Histogram({
               color: "var(--tcn-ink)",
               fontFamily: "var(--tcn-font-body)",
               whiteSpace: "nowrap",
+              maxWidth: "100%",
+              overflow: "hidden",
+              textOverflow: "ellipsis",
             }}
           >
             {markerLabel}
