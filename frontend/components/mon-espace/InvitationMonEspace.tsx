@@ -31,7 +31,7 @@ export function InvitationMonEspace({
           </Link>
         ) : demande?.status === "pending" ? (
           <p role="status" style={{ margin: 0, color: "var(--tcn-text-muted)" }}>
-            Votre demande de rattachement à la fiche de {nomComplet(demande.athlete)} est en attente : le club la valide. Revenez sur cette page pour connaître la réponse : elle s&apos;ouvrira une fois la demande validée.
+            Votre demande de rattachement à la fiche de {nomComplet(demande.athlete)} est en attente : le club la valide. Revenez sur cette page pour connaître la réponse. Elle affichera vos résultats si la demande est validée.
           </p>
         ) : !session.is_member ? (
           <>
@@ -50,7 +50,7 @@ export function InvitationMonEspace({
             <button
               type="button"
               onClick={() => window.dispatchEvent(new Event(OPEN_PICKER_EVENT))}
-              className="tcn-cible-tactile inline-flex items-center font-semibold text-accent-ink hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--tcn-orange)]"
+              className="tcn-cible-tactile inline-flex items-center text-left font-semibold text-accent-ink hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--tcn-orange)]"
             >
               Trouvez votre fiche, puis demandez le rattachement avec « C&apos;est moi » →
             </button>

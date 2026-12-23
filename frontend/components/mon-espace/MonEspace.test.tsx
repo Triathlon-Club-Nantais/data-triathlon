@@ -36,11 +36,11 @@ function resultat(date: string, extra: Partial<Participation> = {}): Participati
 }
 const detail = (participations: Participation[]) => ({ athlete: LEA, participations, challenges: [] }) as unknown as AthleteDetail;
 
-function afficher(seasons = [2026]) {
+function afficher(seasons = [2026], federalOnly = true) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
     <QueryClientProvider client={client}>
-      <MonEspace seasons={seasons} federalOnly />
+      <MonEspace seasons={seasons} federalOnly={federalOnly} />
     </QueryClientProvider>,
   );
 }
@@ -85,14 +85,16 @@ describe("MonEspace access", () => {
     getSession.mockResolvedValue(session({ is_member: false, athlete_claim: { id: 1, athlete: LEA, status: "pending", created_at: "" } }));
     afficher();
 
-    expect(await screen.findByText(/demande de rattachement.*en attente/i)).toBeInTheDocument();
+    expect(await screen.findByText(/demande de rattachement.*en attente/i)).toHaveTextContent(
+      "Revenez sur cette page pour connaître la réponse. Elle affichera vos résultats si la demande est validée.",
+    );
   });
 
   it("invites a logged-in member without a linked athlete to claim a profile", async () => {
     getSession.mockResolvedValue(session({ is_member: true }));
     afficher();
 
-    expect(await screen.findByRole("button", { name: /Trouvez votre fiche/ })).toBeInTheDocument();
+    expect(await screen.findByRole("button", { name: /Trouvez votre fiche/ })).toHaveClass("text-left");
     expect(screen.queryByRole("link", { name: "Se connecter" })).toBeNull();
     await waitFor(() => expect(getAthlete).not.toHaveBeenCalled());
   });
@@ -163,7 +165,43 @@ describe("MonEspace access", () => {
 
     const lien = await screen.findByRole("link", { name: "Voir la saison 2024 — 2025" });
     expect(lien).toHaveAttribute("href", "/mon-espace?sports=all&seasons=2024");
-    expect(lien.parentElement).toHaveTextContent("Pas d'épreuve cette saison.");
+    expect(lien).toHaveClass("whitespace-nowrap");
+    expect(lien.parentElement).toHaveTextContent("Pas d'épreuve cette saison, sans compter les autres disciplines.");
+  });
+
+  it("names the federal filter on an empty season and offers the other disciplines", async () => {
+    getSession.mockResolvedValue(session({ athlete: LEA }));
+    getAthlete.mockResolvedValue(detail([]));
+    afficher();
+
+    expect(await screen.findByRole("link", { name: "Inclure les autres disciplines" })).toHaveAttribute("href", "/mon-espace?sports=all&seasons=2026");
+    expect(screen.getByText(/sans compter les autres disciplines/)).toBeInTheDocument();
+  });
+
+  it("offers to add a race only once the career is read and empty", async () => {
+    getSession.mockResolvedValue(session({ athlete: LEA }));
+    let lire: (d: AthleteDetail) => void = () => {};
+    getAthlete.mockImplementation((_id: number, filters: { seasons?: string }) =>
+      filters.seasons === undefined ? new Promise((resolve) => { lire = resolve; }) : Promise.resolve(detail([])),
+    );
+    afficher([2026], false);
+
+    await screen.findByText("Pas d'épreuve cette saison.");
+    expect(screen.queryByRole("link", { name: /Ajouter une épreuve/ })).toBeNull();
+    expect(screen.queryByRole("link", { name: "Inclure les autres disciplines" })).toBeNull();
+    lire(detail([]));
+    expect(await screen.findByRole("link", { name: /Ajouter une épreuve/ })).toHaveAttribute("href", "/ajouter");
+  });
+
+  it("does not offer to add a race to an athlete with a career", async () => {
+    getSession.mockResolvedValue(session({ athlete: LEA }));
+    getAthlete.mockImplementation(async (_id: number, filters: { seasons?: string }) =>
+      detail(filters.seasons === undefined ? [resultat("2023-10-01")] : []),
+    );
+    afficher();
+
+    await screen.findByRole("link", { name: /^Voir la saison/ });
+    expect(screen.queryByRole("link", { name: /Ajouter une épreuve/ })).toBeNull();
   });
 
   it("does not offer another season when the selected one has races", async () => {
