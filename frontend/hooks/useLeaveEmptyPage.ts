@@ -14,7 +14,9 @@ export function useLeaveEmptyPage(
   goTo: (page: number) => void,
 ): boolean {
   const empty = list.data?.length === 0;
-  const settled = !list.isFetching && !count.isFetching && !list.error;
+  // `isPlaceholderData` : une relance suspendue n'est plus `isFetching`, et `data`
+  // est encore celle de la page quittée.
+  const settled = !list.isFetching && !list.isPlaceholderData && !count.isFetching && !list.error;
   const total = count.data?.total ?? 0;
   const leaving = empty && settled && page > 1;
   // `page - 1` borne un total périmé, qui renverrait sur la même page vide.
@@ -26,5 +28,5 @@ export function useLeaveEmptyPage(
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [leaving, target]);
 
-  return empty && (page > 1 || list.isPlaceholderData);
+  return empty && !list.error && (page > 1 || list.isPlaceholderData);
 }
