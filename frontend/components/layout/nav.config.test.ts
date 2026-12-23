@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { BOTTOM_BAR_MAX, NAV, ROLE, SPACES, TO_HANDLE, ecran, estVisible, spaceOf, type SpaceId } from "./nav.config";
+import { BOTTOM_BAR_MAX, NAV, ROLE, SPACES, TO_HANDLE, destinationVisible, ecran, estVisible, spaceOf, type SpaceId } from "./nav.config";
 import { GUIDE_ADMIN } from "@/components/guide/guide-content.admin";
 
 /** Les destinations du back-office : celles que le sommaire `/admin` annonce. */
@@ -59,6 +59,18 @@ describe("nav.config", () => {
     // Volontairement hors de cette table — voir le commentaire sur `a-flags`
     // dans nav.config.ts et `app/admin/layout.tsx`.
     expect(NAV.flatMap((s) => s.items).find((i) => i.id === "a-guide")).toBeUndefined();
+  });
+});
+
+describe("nav.config — screens serving several permissions (#1975)", () => {
+  it.each([
+    ["/admin/adresses-adherents", ["member_emails:manage", "member_requests:review"]],
+    ["/admin/acces", ["allowed_emails:manage", "site_access:manage", "benevole_access:manage", "sessions:revoke"]],
+  ])("%s opens to each of its permissions alone", (href, codes) => {
+    for (const code of codes) {
+      expect(destinationVisible(href, new Set([code]), ROLE.CONNECTED), code).toBe(true);
+    }
+    expect(destinationVisible(href, new Set(["courses:write"]), ROLE.CONNECTED)).toBe(false);
   });
 });
 
