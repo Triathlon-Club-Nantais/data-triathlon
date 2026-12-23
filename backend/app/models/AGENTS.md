@@ -88,7 +88,10 @@ page de la ligne concernée **avant** de toucher à ce qu'elle nomme.
   l'option. Quatre colonnes, pas trois — la
   vérité est dans `backend/app/models/course.py`. `source_url` et `provider`
   n'en font **plus** partie (#279) : deux `hybrid_property` lisant la source
-  active, cf. plus bas. `source_url` reste la clé du cache TTL.
+  active, cf. plus bas. `source_url` reste la clé du cache TTL. Une identité
+  corrigée par un admin reste retrouvée par celle que publie la source
+  (`course_published_identities`, #1898,
+  `docs/models/courses-et-participations.md`).
 
 - **ParticipationTeammate** (#894) — les équipiers d'un relais attribué, table
   `participation_teammates`, PK `(participation_id, athlete_id)`, ordonnée par

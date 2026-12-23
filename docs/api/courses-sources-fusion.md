@@ -259,6 +259,10 @@ Sept choses à ne pas défaire :
   `duplicate_bib` à chaque rescrape d'une fusion à URL commune (revue de #1145).
   Une seconde fusion qui absorbe la cible reporte ces identités sur la nouvelle
   survivante ; supprimer la cible les oublie.
+- **L'identité retenue est celle que publie la source** (#1898), pas la
+  correction d'un admin, et la ligne reste acceptée si la cible porte aujourd'hui
+  cette identité : voir CoursePublishedIdentity dans
+  `docs/models/courses-et-participations.md`.
 - **Le repointage passe par la relation, et précède le `delete`.** `move_to` écrit
   `source.course = target`, seule écriture qui retire aussi la ligne de
   `absorbed.sources` : sans elle le `delete-orphan` de la collection supprimerait

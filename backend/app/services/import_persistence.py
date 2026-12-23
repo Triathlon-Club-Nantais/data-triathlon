@@ -38,6 +38,7 @@ from app.repositories import (
     lock_repository,
     opposition_repository,
     participation_repository,
+    published_identity_repository,
     tcn_count_repository,
 )
 from app.repositories.athlete_repository import IdentityKey
@@ -56,6 +57,7 @@ from app.services import (
     course_reconciliation,
     mapping,
     opposition_service,
+    published_identity,
     quality,
 )
 from app.services.challenge_service import ChallengeRow
@@ -490,9 +492,10 @@ class _Persister:
             scraped.event_type,
             scraped.is_relay,
         )
-        absorbed = self._absorbed.get(cache_key)
+        absorbed_key = (*cache_key, scraped.published_identity)
+        absorbed = self._absorbed.get(absorbed_key)
         if absorbed is None:
-            absorbed = self._absorbed[cache_key] = mapping.is_absorbed(
+            absorbed = self._absorbed[absorbed_key] = mapping.is_absorbed(
                 self.db, scraped, self.event_url
             )
             if absorbed:
@@ -1278,6 +1281,12 @@ def _flag_fallback(db: Session, course: Course, rows: list[Participation]) -> No
 
 
 def _date_corrected(db: Session, course: Course) -> bool:
+    # Le journal est purgé à 12 mois, l'identité publiée reste (#1898).
+    if any(
+        "event_date" in row.corrected_fields
+        for row in published_identity_repository.list_for_course(db, course.id)
+    ):
+        return True
     return any(
         entry.action == "course.update"
         and (entry.payload or {}).get("before", {}).get("event_date")
@@ -1314,6 +1323,13 @@ def _redate_heats(db: Session, results: list[ScrapedResult]) -> None:
             course_repository.redate(db, course, event_date)
 
 
+def _corrected_ids(db: Session, course_ids: list[int]) -> set[int]:
+    """Les épreuves dont un admin a corrigé l'identité."""
+    return admin_action_log_repository.entity_ids_with_action(
+        db, action="course.update", entity_ids=course_ids
+    ) | published_identity_repository.course_ids_with_identity(db, course_ids)
+
+
 def _relay_heats(db: Session, results: list[ScrapedResult]) -> None:
     """Type relais l'épreuve rapprochée par la règle R dont tout le heat est relais (#1263).
 
@@ -1341,9 +1357,7 @@ def _relay_heats(db: Session, results: list[ScrapedResult]) -> None:
             or course_repository.get_by_identity(
                 db, course.name, course.event_date, course.event_type, True
             )
-            or admin_action_log_repository.entity_ids_with_action(
-                db, action="course.update", entity_ids=[course.id]
-            )
+            or _corrected_ids(db, [course.id])
         ):
             continue
         logger.info("Course %s typed relay by its source %s", course.id, url)
@@ -1468,7 +1482,7 @@ def _reidentify_heats(db: Session, event_url: str, results: list[ScrapedResult])
             for identity, bibs in identities.items()
             if bibs
             and course_repository.get_by_identity(db, *identity) is None
-            and not absorbed_course_repository.is_absorbed(
+            and not absorbed_course_repository.targets(
                 db, url=url, name=identity[0], event_date=identity[1],
                 event_type=identity[2], is_relay=identity[3],
             )
@@ -1480,9 +1494,7 @@ def _reidentify_heats(db: Session, event_url: str, results: list[ScrapedResult])
             for course in course_repository.list_by_source_url(db, url)
             if (course.name, course.event_date, course.event_type, course.is_relay) not in identities
         ]
-        corrected = admin_action_log_repository.entity_ids_with_action(
-            db, action="course.update", entity_ids=[c.id for c in orphans]
-        )
+        corrected = _corrected_ids(db, [c.id for c in orphans])
         orphans = [course for course in orphans if course.id not in corrected]
         if not orphans:
             continue
@@ -1558,15 +1570,21 @@ def _renumber_relay_split_ranks(db: Session, results: list[ScrapedResult]) -> No
     ligne, cf. `finalize()` plus bas) — la garde reste donc sûre dans le cas
     dominant.
     """
+    # La scission se lit sur l'identité publiée : un seul des deux côtés peut avoir
+    # été renommé par un admin (#1898).
     groups: dict[tuple[str, object, str], dict[bool, list[ScrapedResult]]] = {}
     for scraped in results:
-        key = (scraped.event_name, scraped.event_date, scraped.event_type)
-        groups.setdefault(key, {}).setdefault(bool(scraped.is_relay), []).append(scraped)
+        name, event_date, event_type, is_relay = published_identity.published_of(scraped)
+        groups.setdefault((name, event_date, event_type), {}).setdefault(is_relay, []).append(scraped)
 
-    for (name, event_date, event_type), by_relay in groups.items():
+    for by_relay in groups.values():
         if len(by_relay) < 2:
             continue  # pas de scission is_relay pour cette épreuve dans ce lot
-        for is_relay, subgroup in by_relay.items():
+        for subgroup in by_relay.values():
+            name, event_date, event_type, is_relay = (
+                subgroup[0].event_name, subgroup[0].event_date,
+                subgroup[0].event_type, bool(subgroup[0].is_relay),
+            )
             course = course_repository.get_by_identity(db, name, event_date, event_type, is_relay)
             if course is not None and len(subgroup) < course.participation_count:
                 logger.warning(
@@ -1717,6 +1735,7 @@ def _drop_course_twin(db: Session, name: str, event_date, urls: set[str]) -> Non
 
 def _prepare_batch(db: Session, url: str, results: list[ScrapedResult]) -> None:
     """Les rattrapages de lot, dans leur ordre, avant la première ligne écrite."""
+    published_identity.translate(db, url, results)
     _redate_heats(db, results)
     _relay_heats(db, results)
     _reclassify_heats(db, url, results)

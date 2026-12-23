@@ -28,6 +28,7 @@ from app.services import (
     import_dispatch,
     import_persistence,
     not_found,
+    published_identity,
     sse_relay,
 )
 from app.services.course_locks import lock_courses_or_409
@@ -195,6 +196,7 @@ def _stream_switch_course_source(
                 ),
                 emit,
             )
+            published_identity.translate(db, source_url, results)
             _adopt_manual_event_type(db, course_id, results)
             _require_same_event(results, expected)
             for attempt in deadlock_retries(db, label=f"bascule de source de l'épreuve {course_id}"):
@@ -217,6 +219,11 @@ def _stream_switch_course_source(
 
                     emit({"phase": "saving", "total": len(results)})
                     outcome = import_persistence.persist_results(db, source_url, results)
+                    if deleted_count and not participation_repository.count_for_course(db, course_id):
+                        raise DomainError(
+                            "Aucun résultat de cette source n'a rejoint cette épreuve : "
+                            "rien n'a été modifié."
+                        )
                     tcn_count_repository.recompute_counts_for_tcn(db, athlete_ids=previous_athlete_ids)
                     purges = athlete_repository.delete_orphans_among(db, candidates)
 
@@ -417,6 +424,7 @@ def _stream_rescrape(
                 ),
                 emit,
             )
+            published_identity.translate(db, source_url, results)
             _adopt_manual_event_type(db, course_id, results)
             _require_same_event(results, expected)
             for attempt in deadlock_retries(db, label=f"re-scrape de l'épreuve {course_id}"):

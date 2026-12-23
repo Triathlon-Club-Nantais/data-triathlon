@@ -17,14 +17,13 @@ from app.models.athlete import Athlete
 from app.models.course import Course
 from app.models.course_source import CourseSource
 from app.repositories import (
-    absorbed_course_repository,
     athlete_repository,
     course_repository,
     course_source_repository,
 )
 from app.scrapers.base import STATUS_DNF, STATUS_FINISHER, ScrapedResult
 from app.scrapers.classify import extract_distance_km
-from app.services import course_reconciliation
+from app.services import course_reconciliation, published_identity
 
 logger = logging.getLogger(__name__)
 
@@ -275,13 +274,14 @@ def is_absorbed(db: Session, scraped: ScrapedResult, event_url: str) -> bool:
     règle qu'à la fusion.
     """
     url = scraped.source_url or event_url
-    return bool(url) and absorbed_course_repository.is_absorbed(
+    return bool(url) and published_identity.is_ignored(
         db,
         url=url,
-        name=scraped.event_name,
-        event_date=scraped.event_date,
-        event_type=scraped.event_type,
-        is_relay=scraped.is_relay,
+        published=published_identity.published_of(scraped),
+        current=(
+            course_repository.clean_name(scraped.event_name), scraped.event_date,
+            scraped.event_type, bool(scraped.is_relay),
+        ),
     )
 
 
