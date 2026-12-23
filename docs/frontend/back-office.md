@@ -129,9 +129,10 @@ chaque page, et importer `GUIDE_ADMIN` y faisait entrer tout le texte du
 guide. `nav.config.test.ts` échoue tant qu'une entrée vers `/admin`, quelle
 que soit sa section, n'a pas d'ancre existante dans le guide. Corollaire du même lot : plus aucune entrée d'administration sans
 `permission`, « Épreuves » ayant été la dernière — donc la seule proposée à
-qui n'y peut rien faire. Enfin, `/admin/batches` **est** l'écran de
-`batch:run`, et c'est `BatchRunList` qui porte la garde de `batch:read` : sans
-ce pouvoir, la liste dit ce qui manque au lieu de partir en 403, et
+qui n'y peut rien faire. Enfin, `batch:read`, `users:read` et `roles:read` ouvrent chacun
+leur écran à eux seuls, en consultation (#2026). `/admin/batches` monte ses
+formulaires pour `batch:run` et son historique pour `batch:read`
+(`PermissionSections`) ; sans ce dernier,
 `BatchLauncher` **dit** qu'il lance à l'aveugle plutôt que de laisser
 `enCours` valoir silencieusement `false` — le refus du second lancement reste
 au serveur (409). Trois points relevés en `ui-ux-review` du même lot, valables

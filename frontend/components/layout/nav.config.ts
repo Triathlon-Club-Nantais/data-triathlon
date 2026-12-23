@@ -379,9 +379,8 @@ export const NAV: NavSection[] = [
         badge: "members",
         group: "Données",
       },
-      // L'écran promis par cette entrée existe depuis #47. `batch:run` et non
-      // `batch:read` : `permission` ne porte qu'un code, et c'est le lancement
-      // qui donne son nom à l'écran — même arbitrage que `u-roles`.
+      // La lecture seule ouvre aussi l'écran (#2026), qui n'offre alors aucun
+      // lancement. Même règle pour `u-roles` et `u-droits`.
       {
         id: "a-scrape",
         label: "Batches",
@@ -389,7 +388,7 @@ export const NAV: NavSection[] = [
           "Relancer la récupération des épreuves déjà enregistrées, importer une liste d'épreuves depuis un fichier, et relire le bilan des lancements précédents.",
         href: "/admin/batches",
         helpAnchor: "batches",
-        permission: "batch:run",
+        permission: ["batch:run", "batch:read"],
         group: "Données",
       },
       // ── Paramétrage ──
@@ -500,10 +499,6 @@ export const NAV: NavSection[] = [
         helpAnchor: "acces-backoffice",
         permission: ["allowed_emails:manage", "site_access:manage", "benevole_access:manage", "sessions:revoke"],
       },
-      // `roles:assign` seul, alors que l'écran lit aussi `users:read` et
-      // `roles:read` : `permission` reste un code unique, faute d'un rôle
-      // réaliste qui porterait l'écriture sans les deux lectures. Et l'écran
-      // dirait « accès refusé » plutôt que « aucun utilisateur » s'il arrivait.
       {
         id: "u-roles",
         label: "Rôles des utilisateurs",
@@ -511,12 +506,10 @@ export const NAV: NavSection[] = [
           "Qui s'est connecté au moins une fois, et ce que chacun porte. Un rôle prend effet à la requête suivante, sans reconnexion.",
         href: "/admin/utilisateurs",
         helpAnchor: "utilisateurs",
-        permission: "roles:assign",
+        permission: ["roles:assign", "users:read"],
       },
-      // Composer un rôle (#240). Le pouvoir annoncé est celui d'écriture, mais
-      // l'écran ne demande que `roles:read` pour s'afficher : qui porte la
-      // lecture sans l'écriture y arrive par l'URL et le trouve en consultation,
-      // sans aucun geste offert. La navigation n'est pas une garde.
+      // Composer un rôle (#240). Avec `roles:read` seul, l'écran est en
+      // consultation, sans aucun geste offert.
       {
         id: "u-droits",
         label: "Droits des rôles",
@@ -524,11 +517,11 @@ export const NAV: NavSection[] = [
           "Un rôle porte des pouvoirs ; les personnes portent des rôles. Une recomposition s'applique dès la requête suivante de chaque porteur, sans reconnexion.",
         href: "/admin/droits",
         helpAnchor: "droits",
-        permission: "roles:write",
+        permission: ["roles:write", "roles:read"],
       },
       // `groups:assign` plutôt que `groups:read` : l'écran se **consulte** avec
       // la seule lecture, mais annoncer une destination où l'on ne pourrait
-      // rien faire n'a pas d'intérêt, et `permission` reste un code unique.
+      // rien faire n'a pas d'intérêt.
       {
         id: "u-groupes",
         label: "Groupes d'appartenance",
