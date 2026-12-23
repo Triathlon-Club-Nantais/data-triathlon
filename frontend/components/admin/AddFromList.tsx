@@ -45,7 +45,8 @@ export function AddFromList({
     setPending(true);
     try {
       await onAdd(Number(value));
-      setChoice("");
+      // Un choix fait pendant l'envoi reste en place.
+      setChoice((current) => (current === value ? "" : current));
       toast.success(success);
     } catch (e) {
       toast.error((e as Error).message);

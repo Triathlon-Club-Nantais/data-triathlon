@@ -61,6 +61,19 @@ describe("AddFromList (#1922)", () => {
     expect(onAdd).toHaveBeenCalledTimes(1);
   });
 
+  it("keeps a choice made while the previous one is being sent", async () => {
+    let finish = () => {};
+    onAdd.mockReturnValue(new Promise<void>((resolve) => (finish = resolve)));
+    show();
+    const list = screen.getByLabelText("Ajouter un jeune");
+    await userEvent.selectOptions(list, "1");
+    await userEvent.click(screen.getByRole("button", { name: "Ajouter" }));
+    await userEvent.selectOptions(list, "2");
+    finish();
+    await waitFor(() => expect(toast.success).toHaveBeenCalled());
+    expect(list).toHaveValue("2");
+  });
+
   it("keeps the choice when the request fails", async () => {
     onAdd.mockRejectedValue(new Error("Refusé."));
     show();
