@@ -67,6 +67,19 @@ describe("MemberEmailsPanel", () => {
     expect(screen.getByText(/saison qui compte aujourd'hui : saison 2026/i)).toBeInTheDocument();
   });
 
+  it("filters the addresses in place, whatever the case", async () => {
+    afficher();
+
+    const recherche = screen.getByLabelText("Rechercher une adresse");
+    await userEvent.type(recherche, " PAUL");
+    expect(screen.queryByText("anne@exemple.fr")).not.toBeInTheDocument();
+    expect(screen.getByText("paul@exemple.fr")).toBeInTheDocument();
+    expect(screen.getByText("1 adresse sur 2")).toBeInTheDocument();
+
+    await userEvent.type(recherche, "zz");
+    expect(screen.getByText("Aucune adresse ne correspond à cette recherche.")).toBeInTheDocument();
+  });
+
   it("explains that the previous season still counts while the current one is empty", () => {
     afficher({ data: { ...SAISON, counting_season: 2025, entries: [] } });
 
