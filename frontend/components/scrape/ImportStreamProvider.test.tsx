@@ -183,7 +183,7 @@ describe("ImportStreamProvider — l'import survit à la navigation", () => {
 
   it("page illisible : signale le fournisseur et propose la saisie manuelle", async () => {
     const { terminer, naviguer } = await lancerPuisQuitter();
-    await act(async () => terminer({ phase: "error", message: "Page illisible" } as ImportProgressEvent));
+    await act(async () => terminer({ phase: "error", message: "Page illisible", error_kind: "unsupported_provider" } as ImportProgressEvent));
 
     await waitFor(() => expect(toast.error).toHaveBeenCalledTimes(1));
     const [titre, options] = dernier(toast.error);
@@ -338,6 +338,56 @@ describe("ImportStreamProvider — télémétrie d'échec", () => {
     await waitFor(() => expect(echecs()).toHaveLength(1));
     await act(async () => {});
     expect(echecs()).toHaveLength(1);
+  });
+});
+
+// #1868 : un import abouti se compte une fois, avec la même forme, écran monté ou non.
+describe("ImportStreamProvider — télémétrie de fin", () => {
+  const fins = () => captureEvent.mock.calls.filter(([nom]) => nom === "results_import_completed");
+  const DOUBLON = { ...FIN, imported: 0, updated: 0, skipped: 120, cached: true };
+  const IGNORE = {
+    ...FIN, imported: 0, updated: 0, skipped: 0,
+    passive_sources: [{ url: URL_KLIKEGO, message: "Adresse non enregistrée." }],
+  };
+
+  describe.each([["écran monté", false], ["écran quitté", true]])("%s", (_nom, quitter) => {
+    it.each([
+      ["import", FIN, false],
+      ["doublon", DOUBLON, true],
+      ["import ignoré", IGNORE, false],
+    ])("%s : un seul results_import_completed", async (_cas, fin, cached) => {
+      const pilote = fluxPilote();
+      importEventStream.mockReturnValue(pilote.flux());
+      const { naviguer } = monter();
+      await lancer();
+      if (quitter) naviguer(false);
+
+      await act(async () => pilote.terminer(fin as ImportProgressEvent));
+      await waitFor(() => expect(fins()).toHaveLength(1));
+      naviguer(true);
+      await act(async () => {});
+
+      expect(fins()).toEqual([[
+        "results_import_completed",
+        { imported_count: fin.imported, skipped_count: fin.skipped, course_count: 1, cached },
+      ]]);
+    });
+  });
+});
+
+// #1869 : on ne signale un fournisseur que quand c'est lui, ou l'adresse, qui manque.
+describe("ImportStreamProvider — signalement du fournisseur", () => {
+  it.each([
+    ["unsupported_provider", 1],
+    ["unsupported_url", 1],
+    ["results_unavailable", 0],
+    ["scraper", 0],
+  ])("écran quitté, %s : %i signalement", async (error_kind, appels) => {
+    const { terminer } = await lancerPuisQuitter();
+    await act(async () => terminer({ phase: "error", message: "x", error_kind } as ImportProgressEvent));
+
+    await waitFor(() => expect(toast.error).toHaveBeenCalledTimes(1));
+    expect(reportPendingProvider).toHaveBeenCalledTimes(appels);
   });
 });
 

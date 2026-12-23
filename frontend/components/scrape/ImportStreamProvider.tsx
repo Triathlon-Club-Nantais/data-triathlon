@@ -11,7 +11,7 @@ import {
   useImportStreamController,
   type ImportState,
 } from "@/hooks/useImportStream";
-import { avisSources, bilanResultats, echecImport, estDoublon, estIgnore, estPartiel, motifEchec } from "@/lib/import-outcome";
+import { aSignaler, avisSources, bilanResultats, echecImport, estDoublon, estIgnore, estPartiel, motifEchec } from "@/lib/import-outcome";
 
 /** Un seul import à la fois, donc un seul toast de bilan : un identifiant fixe. */
 const TOAST_ID = "import-outcome";
@@ -21,8 +21,8 @@ const DUREE_SUCCES = 10_000;
  * L'import de résultats, tenu au niveau du layout (#1062). Une navigation
  * interne démonte `TcnScrapeForm` mais ne coupe pas la SSE : l'import va au
  * bout. S'il finit **sans écran attaché**, ce provider fait ce que l'écran
- * aurait fait (signalement du fournisseur sur page illisible, rafraîchissement,
- * télémétrie) et l'annonce par un toast global. Le bilan reste dans l'état tant
+ * aurait fait (signalement d'un fournisseur inconnu, rafraîchissement,
+ * télémétrie des échecs) et l'annonce par un toast global. Le bilan reste dans l'état tant
  * que ce toast est affiché : revenir sur `/ajouter` le montre en entier, séries
  * perdues comprises. Le verrou « un import à la fois » vit ici aussi.
  */
@@ -56,9 +56,18 @@ export function ImportStreamProvider({ children }: { children: ReactNode }) {
     const avant = phasePrecedente.current;
     phasePrecedente.current = state.phase;
     if (avant === state.phase || (state.phase !== "done" && state.phase !== "error")) return;
+    // Avant la garde : la fin d'un import se compte ici, écran monté ou non (#1868).
+    if (state.phase === "done") {
+      captureEvent("results_import_completed", {
+        imported_count: state.imported,
+        skipped_count: state.skipped,
+        course_count: state.courses.length,
+        cached: estDoublon(state),
+      });
+    }
     if (attaches.current > 0) return;
 
-    if (motifEchec(state) === "lecture") apiClient.reportPendingProvider(url).catch(() => {});
+    if (aSignaler(state)) apiClient.reportPendingProvider(url).catch(() => {});
     if (state.phase === "done" && !estDoublon(state) && !estIgnore(state)) router.refresh();
 
     const fermer = () => {
@@ -133,11 +142,6 @@ function annoncer(
     return;
   }
 
-  captureEvent("results_import_completed", {
-    imported_count: state.imported,
-    skipped_count: state.skipped,
-    course_count: state.courses.length,
-  });
   const nom = nomDesEpreuves(state);
   const [seule] = state.courses;
   const voir =

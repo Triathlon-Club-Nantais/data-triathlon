@@ -29,6 +29,7 @@ const importMock = vi.hoisted(() => {
     passiveSources: [] as { url: string; course_name: string; message: string }[],
     error: null as string | null,
     errorStatus: null as number | null,
+    errorKind: null as string | null,
     retryAfter: null as number | null,
     heatIndex: 0,
     heatsScrapingTotal: 0,
@@ -136,6 +137,7 @@ beforeEach(() => {
     passiveSources: [],
     error: null,
     errorStatus: null,
+    errorKind: null,
     retryAfter: null,
     heatIndex: 0,
     heatsScrapingTotal: 0,
@@ -559,7 +561,7 @@ describe("TcnScrapeForm — repli sur échec d'import", () => {
       "http://x.test/ev",
     );
     await userEvent.click(screen.getByRole("button", { name: /Enregistrer les résultats/ }));
-    importMock.set({ phase: "error", error: "boom" });
+    importMock.set({ phase: "error", error: "boom", errorKind: "unsupported_provider" });
     rerenderForm();
 
     await waitFor(() =>
@@ -751,7 +753,7 @@ describe("TcnScrapeForm — suites des revues (#491)", () => {
     const champ = champUrl();
     await userEvent.type(champ, "http://x.test/ev");
     await userEvent.click(screen.getByRole("button", { name: /Enregistrer les résultats/ }));
-    importMock.set({ phase: "error", error: "boom", errorStatus: null });
+    importMock.set({ phase: "error", error: "boom", errorStatus: null, errorKind: "unsupported_url" });
     rerenderForm();
     await waitFor(() => expect(apiClient.reportPendingProvider).toHaveBeenCalledTimes(1));
 
@@ -1025,7 +1027,20 @@ describe("TcnScrapeForm — télémétrie sans URL ni message (#1528)", () => {
 });
 
 describe("TcnScrapeForm — après un import", () => {
-  it("un seul rafraîchissement et un seul événement, quelle que soit la saisie ensuite (#1901)", async () => {
+  it("résultats indisponibles : saisie manuelle proposée, sans signaler le fournisseur (#1869)", async () => {
+    const { rerenderForm } = renderForm();
+    await userEvent.type(champUrl(), "https://www.klikego.com/a");
+    await userEvent.click(screen.getByRole("button", { name: /Enregistrer les résultats/ }));
+    importMock.set({ phase: "error", error: "Pas encore publiés", errorKind: "results_unavailable" });
+    rerenderForm();
+
+    expect(
+      await screen.findByRole("button", { name: "Enregistrer votre participation" }),
+    ).toBeInTheDocument();
+    expect(apiClient.reportPendingProvider).not.toHaveBeenCalled();
+  });
+
+  it("un seul rafraîchissement, quelle que soit la saisie ensuite (#1901)", async () => {
     const { rerenderForm } = renderForm();
     await userEvent.type(champUrl(), "https://www.klikego.com/a");
     await userEvent.click(screen.getByRole("button", { name: /Enregistrer les résultats/ }));
@@ -1034,7 +1049,6 @@ describe("TcnScrapeForm — après un import", () => {
     await userEvent.type(champUrl(), "bcd");
 
     expect(refreshMock).toHaveBeenCalledTimes(1);
-    expect(captureEvent.mock.calls.filter(([nom]) => nom === "results_import_completed")).toHaveLength(1);
   });
 
   it("un doublon n'a pas le statut d'une erreur et garde le lien (#1927)", () => {

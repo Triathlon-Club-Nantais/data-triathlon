@@ -14,7 +14,7 @@ import { formatAttente, motCompte, plural } from "@/lib/utils/format";
 import { isHttpUrl } from "@/lib/utils/url";
 import { useSaveParticipation } from "@/lib/queries/participations";
 import { useImportStream, type ImportState } from "@/hooks/useImportStream";
-import { avisSources, echecImport, estDoublon, estIgnore, estPartiel, motifEchec as motifEchecDe } from "@/lib/import-outcome";
+import { aSignaler, avisSources, echecImport, estDoublon, estIgnore, estPartiel, motifEchec as motifEchecDe } from "@/lib/import-outcome";
 import { ProviderDetector, ID_VERDICT } from "./ProviderDetector";
 import { Skeleton } from "@/components/ui/skeleton";
 import type { ImportedCourse, ParticipationSubmitted, ScrapedPreview } from "@/lib/types";
@@ -175,15 +175,15 @@ export function TcnScrapeForm() {
     importStream.start(v, singleHeat);
   }, [url, running, providerUnsupported, singleHeat, importStream, providerSlug]);
 
-  // Sur échec de lecture **avéré** : signaler le fournisseur + proposer la
-  // saisie manuelle. Un plafond de débit ou un service muet ne disent rien de
+  // Sur échec de lecture **avéré** : proposer la saisie manuelle, et signaler le
+  // fournisseur si c'est lui qui manque (`aSignaler`). Un plafond de débit ou un service muet ne disent rien de
   // l'URL, et n'ouvrent donc ni l'un ni l'autre.
   useEffect(() => {
     const soumise = soumiseRef.current;
     if (motifEchec !== "lecture" || !soumise || reportedRef.current === soumise) return;
     reportedRef.current = soumise;
     toastEchec(importStream.state);
-    apiClient.reportPendingProvider(soumise).catch(() => {});
+    if (aSignaler(importStream.state)) apiClient.reportPendingProvider(soumise).catch(() => {});
     setManual(true);
     captureEvent("results_import_failed", { reason: motifEchec });
   }, [motifEchec, importStream.state]);
@@ -208,15 +208,7 @@ export function TcnScrapeForm() {
     if (refreshedRef.current === soumiseRef.current) return;
     refreshedRef.current = soumiseRef.current;
     router.refresh();
-    // Même garde `refreshedRef` que router.refresh() ci-dessus : un seul tir
-    // par import, malgré les 3 dépendances ajoutées pour satisfaire
-    // exhaustive-deps.
-    captureEvent("results_import_completed", {
-      imported_count: imported,
-      skipped_count: skipped,
-      course_count: courses.length,
-    });
-  }, [phase, isDuplicate, ignore, router, imported, skipped, courses.length]);
+  }, [phase, isDuplicate, ignore, router]);
 
   // Une horloge, deux usages : le temps passé sur l'import en cours, et le
   // temps écoulé depuis un refus pour plafond de débit. Sans le second, le

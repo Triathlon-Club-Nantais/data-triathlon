@@ -491,7 +491,8 @@ export type ImportProgressEvent =
       failures?: HeatFailure[];
       passive_sources?: PassiveSource[];
     }
-  | { phase: "error"; message: string };
+  // `error_kind` (#1869) : absent d'un flux d'avant, d'où l'optionnel.
+  | { phase: "error"; message: string; error_kind?: string };
 
 export interface PendingProvider {
   id: number;
@@ -950,6 +951,7 @@ export type SwitchSourceProgressEvent =
       participations_imported: number;
       athletes_purged: number;
       sources: CourseSource[];
+      failures?: HeatFailure[];
     }
   | { phase: "error"; message: string };
 
