@@ -41,10 +41,15 @@ constantes `STATUS_*`) ; `utils.py` = helpers de normalisation (dont
   redirection** : #49 avait fermé le routage, un `302 → http://169.254.169.254/`
   restait ouvert (#101). Un méta-test refuse tout `httpx` nu dans `app/`. Deux
   conséquences à connaître : le refus lève `BlockedTargetError`, qui ne dérive
-  pas de `ValueError` (sinon `import_service` la classerait en « fournisseur non
-  supporté ») ; et une redirection vers un **autre domaine** reste autorisée —
+  pas de `ValueError` (sinon `import_service` la classerait en échec de
+  lecture) ; et une redirection vers un **autre domaine** reste autorisée —
   l'export CSV du Google Sheet en dépend. Design :
   `docs/superpowers/specs/2026-07-31-ssrf-redirection-design.md`.
+- **Deux refus à ne pas confondre** (#1869) : une forme d'URL non gérée lève
+  `UnhandledUrlError` (`base.py`, `error_kind = unsupported_url`), des résultats
+  absents ou incomplets `MissingResultsError` (`results_unavailable`). Un
+  `ValueError` nu est un échec du scraper (`scraper`, message générique, trace
+  journalisée).
 - **Breizh Chrono réutilise la logique Klikego** (`klikego.apply_detail`) — ne
   pas dupliquer, factoriser dans `klikego.py`. Le type d'épreuve, lui, vient de
   `classify.classify_event_type`, appelé directement par chaque scraper.

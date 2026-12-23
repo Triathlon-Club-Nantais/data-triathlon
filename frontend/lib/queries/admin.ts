@@ -1342,6 +1342,9 @@ export function useUpdateProfile() {
     onSuccess: (_donnees, { id }) => {
       qc.invalidateQueries({ queryKey: queryKeys.profiles() });
       qc.invalidateQueries({ queryKey: queryKeys.profile(id) });
+      // La fin d'adhésion change les inscrits des séances à venir (#1967).
+      qc.invalidateQueries({ queryKey: queryKeys.trainingSessions() });
+      qc.invalidateQueries({ queryKey: ["admin-training-session"] });
     },
   });
 }

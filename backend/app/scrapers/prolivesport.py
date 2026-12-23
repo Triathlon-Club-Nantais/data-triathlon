@@ -44,7 +44,9 @@ from .base import (
     STATUS_DSQ,
     STATUS_FINISHER,
     FanoutTrace,
+    MissingResultsError,
     ScrapedResult,
+    UnhandledUrlError,
 )
 from .classify import classify_event_type
 from .utils import (
@@ -255,7 +257,7 @@ def _fetch_indiv(event_id: str, race: str, client: httpx.Client) -> list[dict]:
         r.raise_for_status()
         data = r.json()
         if not data.get("success"):
-            raise ValueError(
+            raise MissingResultsError(
                 f"Prolivesport API erreur pour event {event_id} / race {race}: "
                 f"{data.get('message')}"
             )
@@ -411,7 +413,7 @@ def _parse_url(url: str) -> tuple[str, str]:
             # bundle, expiré depuis le 2025-04-07. Le message doit dire ce qu'est
             # l'URL, sinon `import_service` la traduit en « fournisseur non
             # supporté » — trompeur, ProLiveSport *est* supporté.
-            raise ValueError(
+            raise UnhandledUrlError(
                 f"L'URL prolivesport.fr « {parsed.path} » désigne une page de "
                 "série (un Grand Prix et ses étapes), pas une épreuve : son "
                 "contenu est rendu par le navigateur et ne porte aucun "
@@ -420,7 +422,7 @@ def _parse_url(url: str) -> tuple[str, str]:
             )
 
     if not event_id:
-        raise ValueError("URL prolivesport.fr sans identifiant d'événement.")
+        raise UnhandledUrlError("URL prolivesport.fr sans identifiant d'événement.")
     return event_id, race
 
 
@@ -449,12 +451,12 @@ def _resolve_race(race: str, races: list[dict]) -> str:
     """
     if not race:
         if not races:
-            raise ValueError("Aucune course disponible pour cet événement.")
+            raise MissingResultsError("Aucune course disponible pour cet événement.")
         return races[0].get("race", "")
     if race.isdigit():
         idx = int(race)
         if not 0 <= idx < len(races):
-            raise ValueError(
+            raise MissingResultsError(
                 f"Index de course {idx} hors limites ({len(races)} courses)."
             )
         return races[idx].get("race", "")
@@ -681,7 +683,7 @@ def scrape_event_all(url: str) -> list[ScrapedResult]:
         races = r.json().get("result", [])
         race = _resolve_race(race_token, races)
         if not race:
-            raise ValueError(
+            raise MissingResultsError(
                 f"Aucune épreuve trouvée pour l'événement prolivesport {event_id}."
             )
 

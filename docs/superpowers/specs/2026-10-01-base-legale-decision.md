@@ -122,6 +122,7 @@ appliquent dès #334.
 | Session de connexion | 7 jours | tenu (`auth_session_ttl_days`) |
 | Cookie du code d'accès | 90 jours | tenu (`site_access_session_ttl_days`) |
 | Profils jeunes | durée de l'adhésion, plus une saison | tenu dès qu'un encadrant saisit la fin d'adhésion (`purge-retention`, #1158) |
+| Notes de séance de l'école de triathlon (#1965) | même borne que les profils : vidées quand la séance est antérieure au début de la saison précédente ; la séance reste | tenu (`purge-retention`) |
 | Liste des licenciés du club (#1202) | saison en cours et précédente ; ensuite, seuls la saison et le rattachement à une fiche, sans numéro de licence ni sexe | tenu (`purge-retention`) |
 | Adresses d'adhérents (#1334) | saison en cours et précédente | tenu (`purge-retention`) |
 

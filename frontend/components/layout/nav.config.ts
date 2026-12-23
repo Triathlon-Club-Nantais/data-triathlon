@@ -1,6 +1,7 @@
 import type { LucideIcon } from "lucide-react";
 import {
   Briefcase,
+  CalendarClock,
   CalendarDays,
   ClipboardCheck,
   Fingerprint,
@@ -180,6 +181,8 @@ export const NAV: NavSection[] = [
       { id: "accueil", label: "Accueil", href: "/", icon: LayoutGrid, bottomBar: true },
       { id: "monespace", label: "Mon espace", href: "/mon-espace", icon: UserRound },
       { id: "resultats", label: "Résultats", href: "/resultats", icon: List, bottomBar: true },
+      // Sans `bottomBar` : la barre publique est pleine (`BOTTOM_BAR_MAX`), il vit sous « Plus ».
+      { id: "calendrier", label: "Calendrier", href: "/calendrier", icon: CalendarClock },
       // `MapView.tsx` existe déjà, et la route `/carte` répond déjà en
       // direct : `soon` ne masque que l'entrée du rail (#10, #28), pas la
       // page. `pages:preview` (#811) la débloque en avant-première, pour un
