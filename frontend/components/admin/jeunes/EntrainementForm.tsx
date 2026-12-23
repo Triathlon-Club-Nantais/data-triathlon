@@ -58,7 +58,8 @@ export function EntrainementForm({
       session_type: typeSeance.trim() ? typeSeance.trim() : null,
       ...(groupes ? { group_ids: groupIds } : {}),
     });
-    if (creee) setDate("");
+    // Une date tapée pendant l'envoi est celle de la séance suivante : la garder.
+    if (creee) setDate((courante) => (courante === date ? "" : courante));
   }
 
   return (

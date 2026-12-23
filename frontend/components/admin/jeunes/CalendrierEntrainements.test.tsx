@@ -301,6 +301,25 @@ describe("CalendrierEntrainements", () => {
     expect(screen.getByLabelText(/^lieu$/i)).toHaveValue("Piscine");
   });
 
+  it("garde la date saisie pendant la création de la séance précédente", async () => {
+    listTrainingSessions.mockResolvedValue([]);
+    let repondre!: (seance: typeof DETAIL) => void;
+    createTrainingSession.mockReturnValue(new Promise((resolve) => (repondre = resolve)));
+
+    afficher();
+    await screen.findByText(/aucun entraînement/i);
+    const champ = screen.getByLabelText(/^date$/i);
+    await userEvent.type(champ, "2026-09-20");
+    await userEvent.click(screen.getByRole("button", { name: /créer la séance/i }));
+    await waitFor(() => expect(createTrainingSession).toHaveBeenCalled());
+    await userEvent.clear(champ);
+    await userEvent.type(champ, "2026-09-27");
+    repondre(DETAIL);
+
+    await waitFor(() => expect(toast.success).toHaveBeenCalledWith("Entraînement créé."));
+    expect(champ).toHaveValue("2026-09-27");
+  });
+
   it("garde la date quand la création échoue", async () => {
     listTrainingSessions.mockResolvedValue([]);
     createTrainingSession.mockRejectedValue(new Error("Refusé"));

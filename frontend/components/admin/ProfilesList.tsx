@@ -1,5 +1,5 @@
 "use client";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
@@ -51,6 +51,7 @@ export function ProfilesList() {
   // Filtre par catégorie FFTri (#1291) : aide à constituer un groupe.
   const [categorie, setCategorie] = useState("");
   const [recherche, setRecherche] = useState("");
+  const champRecherche = useRef<HTMLInputElement>(null);
 
   // Confort d'affichage seul : chaque ressource porte sa garde côté API
   // (patron #496 — `GroupsTable`).
@@ -139,6 +140,7 @@ export function ProfilesList() {
           <div className="space-y-1.5 sm:max-w-xs">
             <Label htmlFor="jeunes-recherche">Rechercher un jeune</Label>
             <Input
+              ref={champRecherche}
               id="jeunes-recherche"
               type="search"
               className="tcn-cible-tactile"
@@ -170,7 +172,15 @@ export function ProfilesList() {
               <p className="text-[var(--tcn-text-faint)] text-sm">
                 Aucun jeune ne correspond à « {recherche.trim()} »{categorie && " dans cette catégorie"}.
               </p>
-              <Button size="sm" variant="outline" className="tcn-cible-tactile" onClick={() => setRecherche("")}>
+              <Button
+                size="sm"
+                variant="outline"
+                className="tcn-cible-tactile"
+                onClick={() => {
+                  setRecherche("");
+                  champRecherche.current?.focus();
+                }}
+              >
                 Effacer la recherche
               </Button>
             </div>

@@ -187,4 +187,18 @@ describe("EntrainementDetailDialog, saisie en cours", () => {
     await userEvent.keyboard("{Escape}");
     await waitFor(() => expect(onOpenChange).toHaveBeenCalledWith(false));
   });
+
+  it("demande encore tant que l'enregistrement n'a pas abouti", async () => {
+    updateTrainingSession.mockReturnValue(new Promise(() => {}));
+    const onOpenChange = vi.fn();
+    afficher(onOpenChange);
+    await userEvent.type(await screen.findByLabelText("Lieu"), " nord");
+    await userEvent.click(screen.getByRole("button", { name: "Enregistrer" }));
+    await waitFor(() => expect(updateTrainingSession).toHaveBeenCalled());
+
+    await userEvent.keyboard("{Escape}");
+
+    expect(await confirmation()).toBeInTheDocument();
+    expect(onOpenChange).not.toHaveBeenCalled();
+  });
 });
