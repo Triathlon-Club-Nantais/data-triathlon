@@ -616,7 +616,6 @@ export const NAV: NavSection[] = [
           "Déclarations de crédit d'athlète en attente, soumises par un membre depuis la page publique de bénévolat : accepter ou refuser.",
         href: "/encadrement/benevolat",
         permission: "athletes:volunteer_validate",
-        preview: true,
         badge: "volunteer",
       },
     ],

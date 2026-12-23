@@ -143,13 +143,61 @@ describe("nav.config — écrans bénévolat derrière pages:preview (#879)", ()
     expect(estVisible(item, new Set(), ROLE.ANON)).toBe(true);
   });
 
-  it("exige pages:preview **et** le pouvoir de validation pour l'écran d'admin", () => {
+  it("n'exige que le pouvoir de validation pour l'écran de traitement (#1977)", () => {
     const item = entree("a-benevolat-validation");
-    expect(estVisible(item, new Set(["athletes:volunteer_validate"]), ROLE.CONNECTED)).toBe(false);
     expect(estVisible(item, new Set(["pages:preview"]), ROLE.CONNECTED)).toBe(false);
-    expect(
-      estVisible(item, new Set(["pages:preview", "athletes:volunteer_validate"]), ROLE.CONNECTED),
-    ).toBe(true);
+    expect(estVisible(item, new Set(["athletes:volunteer_validate"]), ROLE.CONNECTED)).toBe(true);
+  });
+});
+
+describe("nav.config — shipped roles reach the screens of their permissions (#1977)", () => {
+  // Composition des migrations `2901789fc3c8` et `c84cbf6533c4`.
+  it.each([
+    {
+      role: "Bureau",
+      codes: [
+        "users:read", "roles:read", "admin_log:read", "allowed_emails:manage", "site_access:manage",
+        "benevole_access:manage", "groups:read", "groups:write", "groups:assign", "member_emails:manage",
+        "member_requests:review", "club_members:manage", "athlete_claims:review", "oppositions:manage",
+        "feedback:read", "feedback:manage", "pages:preview",
+      ],
+      screens: [
+        "/admin/retours-utilisateurs", "/admin/membres", "/admin/adresses-adherents", "/admin/rattachements",
+        "/admin/journal", "/admin/oppositions", "/admin/acces", "/admin/groupes",
+      ],
+    },
+    {
+      role: "Bénévole data",
+      codes: [
+        "quality:override", "pending_providers:read", "pending_providers:handle", "courses:write",
+        "courses:sources", "athletes:read", "athletes:write", "participations:reassign", "club_aliases:manage",
+        "counter_scope:manage", "batch:read", "feedback:read", "athlete_claims:review", "pages:preview",
+      ],
+      screens: [
+        "/admin/fournisseurs", "/admin/doublons", "/admin/identites", "/admin/quality",
+        "/admin/retours-utilisateurs", "/admin/courses", "/admin/rattachements", "/admin/portee-compteurs",
+        "/admin/variantes-club",
+      ],
+    },
+    {
+      role: "Validation",
+      codes: ["athletes:season_validate", "athletes:volunteer_validate", "benevole_access:manage"],
+      screens: ["/admin/acces", "/encadrement/benevolat"],
+    },
+    {
+      role: "Encadrant jeunes",
+      codes: ["jeunes:read", "jeunes:write"],
+      screens: [
+        "/encadrement/jeunes", "/encadrement/jeunes/groupes", "/encadrement/jeunes/calendrier",
+        "/encadrement/jeunes/appel",
+      ],
+    },
+  ])("$role", ({ codes, screens }) => {
+    const reached = NAV.filter((s) => s.space !== "public")
+      .flatMap((s) => s.items)
+      .filter((i) => estVisible(i, new Set(codes), ROLE.CONNECTED))
+      .map((i) => i.href);
+    expect(reached).toEqual(screens);
   });
 });
 
