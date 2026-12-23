@@ -1,4 +1,5 @@
 """The hand-made work a wipe or a source switch destroys for good (#1972, #1897)."""
+import json
 from datetime import date
 
 import pytest
@@ -8,8 +9,8 @@ from app.models.athlete import Athlete
 from app.models.course import Course
 from app.models.participation import Participation, ParticipationTeammate
 from app.models.result_claim import STATUS_REJECTED, ResultClaim
-from app.repositories import user_repository
-from app.services import admin_actions, manual_work, result_claims
+from app.repositories import admin_action_log_repository, participation_repository, user_repository
+from app.services import admin_actions, manual_work, opposition_service, result_claims
 
 NOTHING = {"manual_entries": 0, "locked_results": 0, "composed_relays": 0, "pending_claims": 0}
 
@@ -92,6 +93,7 @@ def test_a_plain_course_loses_nothing(db_session):
     _row(db_session, course, "SOURCE", "1")
 
     assert manual_work.count(db_session, course_id=course.id) == NOTHING
+    assert manual_work.describe(db_session, course_id=course.id) == {}
 
 
 def test_both_wipes_announce_the_same_loss(db_session, admin):
@@ -100,3 +102,40 @@ def test_both_wipes_announce_the_same_loss(db_session, admin):
 
     assert loss.items() <= admin_actions.wipe_impact(db_session).items()
     assert loss.items() <= admin_actions.courses_wipe_impact(db_session).items()
+
+
+def test_the_description_names_what_must_be_redone(db_session, admin):
+    course, rows = _course_with_everything(db_session, admin)
+
+    lost = manual_work.describe(db_session, course_id=course.id)
+
+    assert {kind: len(entries) for kind, entries in lost.items()} == manual_work.count(
+        db_session, course_id=course.id
+    )
+    assert [entry["participation_id"] for entry in lost["manual_entries"]] == [
+        rows["pending"].id, rows["validated"].id,
+    ]
+    assert lost["manual_entries"][0]["total_time"] == "02:00:00"
+    [moved] = lost["locked_results"]
+    assert (moved["bib_number"], moved["athlete_id"], moved["nom"]) == ("5", rows["moved"].athlete_id, "CIBLE")
+    assert [mate["nom"] for mate in lost["composed_relays"][0]["teammates"]] == ["UN", "DEUX"]
+    assert lost["pending_claims"][0]["claimed_by"]["nom"] == "DEMANDE"
+
+
+@pytest.mark.parametrize(
+    ("nom", "prenom"), [("CIBLE", "Jean"), ("DEUX", "Jean"), ("ATTENTE", "Jean"), ("DEMANDE", "Léa")]
+)
+def test_an_opposition_hides_the_name_in_the_logged_description(db_session, admin, nom, prenom):
+    course, _ = _course_with_everything(db_session, admin)
+    entry = admin_action_log_repository.create(
+        db_session, user_id=admin.id, action="course.source.switch", entity_type="course", entity_id=course.id,
+        payload={"name": course.name, **manual_work.describe(db_session, course_id=course.id)},
+    )
+    assert nom in json.dumps(entry.payload)
+
+    opposition_service.apply(
+        db_session, nom=nom, prenom=prenom, requested_on=date(2026, 6, 8), actor=admin
+    )
+
+    assert nom not in json.dumps(entry.payload)
+    assert participation_repository.count_for_course(db_session, course.id) == 8

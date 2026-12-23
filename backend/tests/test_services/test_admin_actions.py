@@ -12,6 +12,7 @@ import pytest
 from app.core.config import Settings
 from app.core.exceptions import DomainError, DuplicateError, NotFoundError
 from app.core.time import utcnow
+from app.models.result_claim import STATUS_PENDING, ResultClaim
 from app.repositories import (
     admin_action_log_repository,
     athlete_repository,
@@ -1160,6 +1161,52 @@ def test_switch_replaces_the_ranking_purges_orphans_and_logs_the_switch(
     assert entrees[0].payload["new_url"] == passive.url
     assert entrees[0].payload["participations_deleted"] == 2
     assert entrees[0].payload["athletes_purged"] == 2
+
+
+def test_switch_logs_the_manual_work_it_destroys(db_session, auteur, scrape):
+    """#1897: a moved result, a relay, a pending entry and a claim can all be redone from the log."""
+    course, passive = _epreuve_deux_sources(db_session)
+    moved = _inscrit(db_session, _coureur(db_session, "AVANT"), course, "1")
+    relay = _inscrit(db_session, _coureur(db_session, "EQUIPE"), course, "2")
+    relay.is_relay = True
+    pending = _inscrit(db_session, _coureur(db_session, "SAISIE"), course, "3")
+    pending.is_pending_validation = True
+    claimed = _inscrit(db_session, _coureur(db_session, "HOMONYME"), course, "4")
+    admin_actions.reassign_participation(
+        db_session, participation_id=moved.id, athlete_id=_coureur(db_session, "APRES").id, user_id=auteur.id
+    )
+    admin_actions.set_teammates(
+        db_session, participation_id=relay.id, user_id=auteur.id,
+        teammates=[_coureur(db_session, "UN").id, _coureur(db_session, "DEUX").id],
+    )
+    auteur.athlete_id = _coureur(db_session, "DEMANDE").id
+    db_session.add(ResultClaim(user_id=auteur.id, participation_id=claimed.id, status=STATUS_PENDING))
+    db_session.commit()
+    expected = {
+        "locked_results": [(moved.id, "1", moved.athlete_id, "APRES")],
+        "composed_relays": [(relay.id, "2", relay.athlete_id, "UN")],
+        "manual_entries": [(pending.id, "3", pending.athlete_id, "SAISIE")],
+        "pending_claims": [(claimed.id, "4", claimed.athlete_id, "HOMONYME")],
+    }
+    scrape([_resultat_bascule(course, passive, "9", "NOUVEAU")])
+
+    events = list(course_rescrape_service.iter_switch_course_source(
+        db_session, course_id=course.id, source_id=passive.id,
+        user_id=auteur.id, settings=_settings(),
+    ))
+
+    assert events[-1]["phase"] == "done", events[-1]
+    [entry] = _bascules(db_session, course.id)
+    logged = {
+        kind: [
+            (line["participation_id"], line["bib_number"], line["athlete_id"], line["nom"])
+            for line in entry.payload[kind]
+        ]
+        for kind in expected
+    }
+    assert logged == expected
+    assert [mate["nom"] for mate in entry.payload["composed_relays"][0]["teammates"]] == ["UN", "DEUX"]
+    assert entry.payload["pending_claims"][0]["claimed_by"]["nom"] == "DEMANDE"
 
 
 def test_switch_uncounts_the_bare_tcn_of_an_athlete_the_new_source_drops(
