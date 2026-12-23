@@ -56,6 +56,8 @@ export function MemberRequestCard({ session }: { session: SessionUser }) {
         <h2 ref={titre} tabIndex={-1} style={TITRE}>Adhésion au club</h2>
         <p role="status" style={DISCRET}>
           Votre demande d&apos;adhésion est en attente : un administrateur du club la valide.
+          Revenez sur cette page pour connaître la réponse. Une fois votre adhésion validée, vous pourrez rattacher
+          votre fiche athlète à votre compte.
         </p>
         <div style={{ marginTop: 12 }}>
           <Button
