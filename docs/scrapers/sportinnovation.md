@@ -49,10 +49,25 @@ laissait les splits vides. Ils sont pourtant dans la liste elle-même :
 Une course de `/Evenements/Resultats/{id}` qui atteint 20 pages (5000 lignes)
 fait échouer l'import : son classement serait tronqué.
 
+## Courses en échec (#1910)
+
+- Une course illisible (réseau, erreur du fournisseur, absence d'adresse, plus de
+  5 % de fiches sans temps intermédiaires) n'empêche pas les autres : elle remonte
+  dans les échecs de l'import. Une fiche en 404 n'est pas une perte.
+- Site historique : une page de détail illisible (hors 404) met sa course en
+  échec, et une course dont la date ne se corrige que d'après une sœur illisible
+  aussi. Importer quand même renommerait ou redaterait l'épreuve, donc un doublon.
+- Toutes les courses d'un événement gardent **l'URL de l'événement** en source,
+  celle que la base connaît. Une URL par course dupliquerait au réimport les
+  épreuves renommées, retypées ou fusionnées par un administrateur.
+- Un import incomplet périme le cache des épreuves qu'il couvre : le suivant relit
+  tout l'événement. Une course durablement illisible fait donc relire l'événement
+  à chaque import.
+
 ## Pare-feu après une rafale
 
 Juste après une passe complète des tests d'intégration (splits récupérés par
-20 requêtes parallèles), `sportinnovation.fr/api/*` a répondu **403 « Access
+20 requêtes parallèles, ramenées à 8 depuis), `sportinnovation.fr/api/*` a répondu **403 « Access
 forbidden! »** en HTML pendant quelques minutes, puis de nouveau normalement.
 Un 403 isolé sur cette API se re-sonde plus tard avant d'être pris pour une
 dérive.

@@ -16,6 +16,7 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { useAdminUsers, useGrantRole, useRevokeRole } from "@/lib/queries/admin";
 import { useSession } from "@/lib/queries/auth";
 import { useRolesAttribuables } from "@/lib/roles";
+import { AddFromList } from "@/components/admin/AddFromList";
 import { useDangerConfirm } from "@/components/admin/DangerConfirm";
 import { messageDeRefus } from "@/lib/api/refus";
 import { formatDate } from "@/lib/utils/date";
@@ -38,15 +39,6 @@ export function UserRolesTable() {
   const retirer = useRevokeRole();
   const confirmerLeDanger = useDangerConfirm();
   const session = useSession();
-
-  async function poser(utilisateur: AdminUser, roleId: number) {
-    try {
-      await attribuer.mutateAsync({ userId: utilisateur.id, roleId });
-      toast.success("Rôle attribué.");
-    } catch (e) {
-      toast.error((e as Error).message);
-    }
-  }
 
   async function oter(utilisateur: AdminUser, role: SessionRole) {
     // Un retrait de rôle ôte des pouvoirs : il se confirme, nommément, comme le
@@ -185,29 +177,20 @@ export function UserRolesTable() {
                           Aucun rôle possible
                         </span>
                       ) : (
-                        /* `<select>` natif : un rôle par ligne, clavier et lecteur
-                            d'écran compris, sans état local — la valeur retombe sur
-                            le libellé dès que la liste se rafraîchit. */
-                        <select
-                          aria-label={`Attribuer un rôle à ${utilisateur.display_name}`}
-                          className="border-input h-9 rounded-md border bg-transparent px-2 text-sm"
-                          value=""
-                          disabled={disponibles.length === 0}
-                          onChange={(e) => poser(utilisateur, Number(e.target.value))}
-                        >
-                          <option value="" disabled>
-                            Ajouter un rôle…
-                          </option>
-                          {disponibles.map((role) => (
-                            <option
-                              key={role.id}
-                              value={role.id}
-                              disabled={!accordable(role)}
-                            >
-                              {role.name}
-                            </option>
-                          ))}
-                        </select>
+                        <AddFromList
+                          label={`Attribuer un rôle à ${utilisateur.display_name}`}
+                          hideLabel
+                          placeholder="Choisir un rôle…"
+                          options={disponibles.map((role) => ({
+                            value: role.id,
+                            label: role.name,
+                            disabled: !accordable(role),
+                          }))}
+                          action="Attribuer"
+                          actionName={`Attribuer le rôle choisi à ${utilisateur.display_name}`}
+                          success="Rôle attribué."
+                          onAdd={(roleId) => attribuer.mutateAsync({ userId: utilisateur.id, roleId })}
+                        />
                       )}
                     </TableCell>
                   )}

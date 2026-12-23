@@ -44,7 +44,7 @@ describe("Placement des routes vis-à-vis de la garde d'accès au site (#509)", 
     },
   );
 
-  it.each(["mon-espace","resultats", "athletes", "courses", "challenges", "club", "carte", "ajouter", "guide", "benevolat"])(
+  it.each(["mon-espace","resultats", "athletes", "courses", "challenges", "club", "carte", "calendrier", "ajouter", "guide", "benevolat"])(
     "`%s` vit sous le groupe gardé",
     (route) => {
       expect(restreintes).toContain(route);

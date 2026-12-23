@@ -449,6 +449,29 @@ class RaceResultProvider(FanoutProvider):
         return bool(raceresult.target_contest(url))
 
 
+class SportinnovationProvider(FanoutProvider):
+    """Sportinnovation — une URL d'événement rend toutes ses courses, chacune isolée (#1910)."""
+
+    name = "sportinnovation"
+    _HOSTS = ("sportinnovation.fr",)
+
+    _module = sportinnovation
+
+    def targets_single_heat(self, url: str) -> bool:
+        """La forme de l'URL dit déjà la portée : aucun choix à proposer."""
+        return True
+
+    def scrape_event_all(
+        self, url: str,
+        *,
+        cache_probe: Callable[[str], bool] | None = None,
+        on_heat_start: Callable[[str, str, int, int], None] | None = None,
+        single_heat: bool = False,
+    ) -> tuple[list[ScrapedResult], FanoutTrace]:
+        """`single_heat` est sans effet : la trace doit toujours dire les échecs."""
+        return sportinnovation.scrape_event_fanout(url)
+
+
 class ChronoplaceProvider(FanoutProvider):
     """Chronoplace — fan-out par épreuve (cache TTL par sous-unité, épique #195).
 
@@ -643,7 +666,7 @@ PROVIDERS: list[ScraperProtocol] = [
     KlikegoProvider(),
     ModuleProvider("timepulse", ("timepulse.fr",), timepulse),
     ProLiveSportProvider(),
-    ModuleProvider("sportinnovation", ("sportinnovation.fr",), sportinnovation),
+    SportinnovationProvider(),
     RaceResultProvider(),
     ChronoplaceProvider(),
     OkTimeProvider(),

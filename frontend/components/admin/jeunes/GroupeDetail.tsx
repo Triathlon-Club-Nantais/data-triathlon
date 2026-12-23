@@ -13,6 +13,7 @@ import {
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Skeleton } from "@/components/ui/skeleton";
+import { AddFromList } from "@/components/admin/AddFromList";
 import { useDangerConfirm } from "@/components/admin/DangerConfirm";
 import {
   useAddTrainingGroupMember,
@@ -108,31 +109,16 @@ export function GroupeDetail({
             )}
 
             {peutEcrire && (
-              <div className="space-y-1.5">
-                <Label htmlFor="groupe-ajouter">Ajouter un jeune</Label>
-                <select
-                  id="groupe-ajouter"
-                  className="border-input h-9 min-h-11 w-full rounded-md border bg-transparent px-2 text-sm md:min-h-0"
-                  value=""
-                  disabled={ajouter.isPending || ajoutables.length === 0}
-                  onChange={(e) =>
-                    e.target.value &&
-                    agir(
-                      () => ajouter.mutateAsync({ groupId, profileId: Number(e.target.value) }),
-                      "Jeune ajouté au groupe.",
-                    )
-                  }
-                >
-                  <option value="" disabled>
-                    Choisir un jeune…
-                  </option>
-                  {ajoutables.map((profil) => (
-                    <option key={profil.id} value={profil.id}>
-                      {profil.first_name} {profil.last_name}
-                    </option>
-                  ))}
-                </select>
-              </div>
+              <AddFromList
+                label="Ajouter un jeune"
+                placeholder="Choisir un jeune…"
+                options={ajoutables.map((profil) => ({
+                  value: profil.id,
+                  label: `${profil.first_name} ${profil.last_name}`,
+                }))}
+                success="Jeune ajouté au groupe."
+                onAdd={(profileId) => ajouter.mutateAsync({ groupId, profileId })}
+              />
             )}
 
             {membres.length === 0 ? (

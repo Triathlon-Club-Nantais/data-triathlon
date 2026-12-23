@@ -8,6 +8,11 @@ vi.mock("@/lib/api/client", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/api/client")>()),
   apiClient: { getSession, getAdminBadgeCounts, getAthlete },
 }));
+const search = vi.hoisted(() => ({ current: "" }));
+vi.mock("next/navigation", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("next/navigation")>()),
+  useSearchParams: () => new URLSearchParams(search.current),
+}));
 const athlete = vi.hoisted(() => ({ current: null as null | { id: number; prenom: string; nom: string } }));
 vi.mock("@/components/layout/AthletePicker", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/components/layout/AthletePicker")>()),
@@ -15,6 +20,7 @@ vi.mock("@/components/layout/AthletePicker", async (importOriginal) => ({
 }));
 
 import { currentSeason } from "@/lib/utils/season";
+import { ClubPodiumKpi } from "@/components/club/ClubPodiumKpi";
 import { TuilesEspaces } from "./TuilesEspaces";
 
 const BASE: SessionUser = {
@@ -42,8 +48,18 @@ describe("TuilesEspaces", () => {
     getSession.mockResolvedValue(null);
     afficher();
     expect(screen.getByRole("link", { name: /Résultats.*Toutes les épreuves du club/ })).toHaveAttribute("href", "/resultats");
-    expect(screen.getByRole("link", { name: /Club.*27 podiums/ })).toHaveAttribute("href", "/club");
+    expect(screen.getByRole("link", { name: /Club.*27 podiums/ })).toHaveAttribute("href", "/club?rank=all");
     expect(screen.getByRole("link", { name: /Mon espace.*Choisissez votre nom/ })).toHaveAttribute("href", "/mon-espace");
+  });
+
+  it("opens the Club page on the podium count it announces (#1884)", () => {
+    getSession.mockResolvedValue(null);
+    const bucket = (podiums: number) => ({ victories: 0, podiums, top10: 0 });
+    const { unmount } = afficher("?seasons=2025", [2025]);
+    search.current = screen.getByRole("link", { name: /Club.*27 podiums/ }).getAttribute("href")!.split("?")[1];
+    unmount();
+    render(<ClubPodiumKpi rankCounters={{ scratch: bucket(2), category: bucket(9), all: bucket(27), gender: { women: bucket(3), men: bucket(4) } }} />);
+    expect(screen.getByText("27")).toBeInTheDocument();
   });
 
   it("indexes each tile for the cascade entrance", () => {
@@ -99,7 +115,7 @@ describe("TuilesEspaces", () => {
     getSession.mockResolvedValue(null);
     afficher("?seasons=2025&sports=all", [2025]);
     expect(screen.getByRole("link", { name: /Résultats/ })).toHaveAttribute("href", "/resultats?seasons=2025&sports=all");
-    expect(screen.getByRole("link", { name: /Club/ })).toHaveAttribute("href", "/club?seasons=2025&sports=all");
+    expect(screen.getByRole("link", { name: /Club/ })).toHaveAttribute("href", "/club?seasons=2025&sports=all&rank=all");
     expect(screen.getByRole("link", { name: /Mon espace/ })).toHaveAttribute("href", "/mon-espace?seasons=2025&sports=all");
   });
 

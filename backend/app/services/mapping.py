@@ -287,6 +287,7 @@ def absorbing_course(
             scraped.event_type, bool(scraped.is_relay),
         ),
         batch=batch,
+        unread=scraped.missed_heats,
     )
 
 

@@ -84,6 +84,15 @@ describe("nav.config — Guide membre (#865, #878)", () => {
   });
 });
 
+describe("nav.config — calendar (#2023)", () => {
+  it("shows « Calendrier » to everyone, outside the full bottom bar", () => {
+    const item = NAV.find((s) => s.id === "consulter")!.items.find((i) => i.id === "calendrier")!;
+    expect(item.href).toBe("/calendrier");
+    expect(estVisible(item, new Set(), ROLE.ANON)).toBe(true);
+    expect(item.bottomBar).toBeUndefined();
+  });
+});
+
 describe("nav.config — Club (#487)", () => {
   it("annonce « Espace club » vers /club", () => {
     // PROF-1 : la page la plus riche du périmètre n'était atteignable qu'en

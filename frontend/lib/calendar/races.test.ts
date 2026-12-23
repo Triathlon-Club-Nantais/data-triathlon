@@ -1,0 +1,133 @@
+import { describe, expect, it } from "vitest";
+import { buildIcs, filterRaces, foldLine, NO_FILTERS, parisDay, parseFeed, statusLabel, upcomingRaces } from "./races";
+
+const entry = (over: Record<string, unknown> = {}) => ({
+  id: "r1",
+  department: "44",
+  date: "2027-05-15",
+  name: "Triathlon d’Angers",
+  formats: "S, M",
+  town: "Angers",
+  kind: "Triathlon",
+  transport: "D",
+  journey: "TER direct",
+  lastMile: "Bus",
+  registrationStatus: "ouvert",
+  registrationUrl: "https://example.org/inscription",
+  officialUrl: "https://example.org",
+  registrationEvidence: "Bouton « S’inscrire » présent",
+  lastCheckedAt: "2026-12-18T23:29:00+01:00",
+  coords: [47.47, -0.56],
+  ...over,
+});
+const parse = (...entries: unknown[]) => parseFeed({ events: entries })!;
+const one = (over: Record<string, unknown> = {}) => parse(entry(over))[0];
+
+describe("parseFeed", () => {
+  it("drops an invalid entry and keeps the others", () => {
+    const races = parse(entry(), entry({ id: "r2", date: "bientôt" }), null, entry({ id: "r3", name: "" }), entry({ id: "r4", date: "2027-02-31" }), entry({ id: "r5" }));
+    expect(races.map((r) => r.id)).toEqual(["r1", "r5"]);
+  });
+
+  it("keeps a single entry per id", () => {
+    expect(parse(entry(), entry())).toHaveLength(1);
+  });
+
+  it.each(["javascript:alert(1)", "http://example.org", "https:example.org"])("refuses the URL %s", (url) => {
+    const race = one({ registrationUrl: url, officialUrl: url });
+    expect(race.registrationUrl).toBeNull();
+    expect(race.status).toBe("non_verifie");
+  });
+
+  it("is not a calendar when the shape is wrong or every entry is invalid", () => {
+    expect(parseFeed({ error: "boom" })).toBeNull();
+    expect(parseFeed("<html>")).toBeNull();
+    expect(parseFeed({ events: [{}] })).toBeNull();
+    expect(parseFeed({ events: [] })).toEqual([]);
+  });
+});
+
+describe("registration status", () => {
+  it.each(["registrationEvidence", "lastCheckedAt"])("falls back to not verified without %s", (field) => {
+    expect(one({ [field]: null }).status).toBe("non_verifie");
+  });
+
+  it("falls back to not verified without any https link, and never reads as closed", () => {
+    const race = one({ registrationStatus: "ferme", registrationUrl: null, officialUrl: null });
+    expect(statusLabel(race)).toBe("Inscriptions non vérifiées");
+  });
+
+  it("treats an unknown status as not verified", () => {
+    expect(one({ registrationStatus: "peut-être" }).status).toBe("non_verifie");
+  });
+
+  it("offers registration only for a verified open one with a registration URL", () => {
+    expect(one().registrationUrl).toBe("https://example.org/inscription");
+    expect(one({ registrationUrl: null }).registrationUrl).toBeNull();
+    expect(one({ registrationStatus: "complet" }).registrationUrl).toBeNull();
+    expect(one({ registrationEvidence: null }).registrationUrl).toBeNull();
+  });
+
+  it("gives the announced date or period", () => {
+    expect(statusLabel(one({ registrationStatus: "annonce", registrationOpenAt: "2027-03-01" }))).toBe("Ouverture le 01/03/2027");
+    expect(statusLabel(one({ registrationStatus: "annonce", registrationOpenWindow: "décembre 2026" }))).toBe("Ouverture annoncée : décembre 2026");
+    expect(statusLabel(one({ registrationStatus: "annonce" }))).toBe("Ouverture annoncée");
+  });
+
+  it("says which formats are full on a partly open race", () => {
+    const race = one({ formatAvailability: [{ format: "L", status: "complet" }, { format: "M", status: "ouvert" }] });
+    expect(statusLabel(race)).toBe("Ouvert en partie · L complet");
+  });
+});
+
+describe("dates", () => {
+  it("reads the day in Paris, not in UTC", () => {
+    expect(parisDay(new Date("2027-05-14T22:30:00Z"))).toBe("2027-05-15");
+    expect(parisDay(new Date("2027-01-14T22:30:00Z"))).toBe("2027-01-14");
+  });
+
+  it("keeps today's races, drops past ones and sorts by date", () => {
+    const races = parse(entry({ id: "later", date: "2027-06-01" }), entry({ id: "past", date: "2027-05-14" }), entry({ id: "today" }));
+    expect(upcomingRaces(races, "2027-05-15").map((r) => r.id)).toEqual(["today", "later"]);
+  });
+});
+
+describe("filterRaces", () => {
+  const races = parse(
+    entry({ id: "a", name: "Triathlon d’Angers", town: "Angers" }),
+    entry({ id: "b", name: "Bike & Run", town: "Saint-Sébastien", department: "85", kind: "Bike & Run", registrationStatus: "non_verifie" }),
+  );
+  const ids = (over: Partial<typeof NO_FILTERS>) => filterRaces(races, { ...NO_FILTERS, ...over }).map((r) => r.id);
+
+  it("searches name and town without accents nor apostrophe style", () => {
+    expect(ids({ query: "sebastien" })).toEqual(["b"]);
+    expect(ids({ query: "d'angers" })).toEqual(["a"]);
+  });
+
+  it("combines department, discipline and status", () => {
+    expect(ids({})).toEqual(["a", "b"]);
+    expect(ids({ department: "85" })).toEqual(["b"]);
+    expect(ids({ kind: "Triathlon" })).toEqual(["a"]);
+    expect(ids({ status: "non_verifie" })).toEqual(["b"]);
+    expect(ids({ status: "ouvert", department: "85" })).toEqual([]);
+  });
+});
+
+describe("ics", () => {
+  const ics = buildIcs(parse(entry({ name: "Swim; Run, de\\test", date: "2027-12-31", town: null })), new Date("2026-12-23T10:00:00Z"));
+
+  it("writes all-day events with escaped text and a stable UID", () => {
+    expect(ics).toContain("UID:r1@tcn-calendrier-2027\r\n");
+    expect(ics).toContain("DTSTAMP:20261223T100000Z\r\n");
+    expect(ics).toContain("DTSTART;VALUE=DATE:20271231\r\nDTEND;VALUE=DATE:20280101\r\n");
+    expect(ics).toContain("SUMMARY:Swim\\; Run\\, de\\\\test\r\n");
+    expect(ics).not.toContain("LOCATION");
+    expect(ics.endsWith("END:VCALENDAR\r\n")).toBe(true);
+  });
+
+  it("folds lines at 75 octets without splitting a character", () => {
+    const folded = foldLine(`SUMMARY:${"é".repeat(100)}`);
+    for (const line of folded.split("\r\n")) expect(new TextEncoder().encode(line).length).toBeLessThanOrEqual(75);
+    expect(folded.replace(/\r\n /g, "")).toBe(`SUMMARY:${"é".repeat(100)}`);
+  });
+});
