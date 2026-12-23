@@ -73,6 +73,8 @@ une `Error` nue.
   Rien d'ajouté ni de mis à jour (`estIgnore`) : « Aucun résultat
   enregistré », jamais « déjà enregistrés », sans rafraîchissement. Sinon le
   message s'ajoute au bilan.
+- **Un formulaire remonté reprend la portée avec l'adresse** (#1902), tant que
+  l'adresse n'est pas retouchée.
 
 ## Saisie manuelle (#1019)
 

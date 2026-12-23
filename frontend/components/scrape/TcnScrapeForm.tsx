@@ -45,6 +45,7 @@ export function TcnScrapeForm() {
   const [montage] = useState(() => ({
     url: importStream.state.phase !== "idle" ? importStream.url : "",
     dejaTermine: importStream.state.phase === "done" || importStream.state.phase === "error",
+    singleHeat: importStream.state.phase !== "idle" ? importStream.singleHeat : null,
   }));
   const [url, setUrl] = useState(montage.url);
   const [manual, setManual] = useState(
@@ -70,7 +71,9 @@ export function TcnScrapeForm() {
   // nouvelle détection — le front ne recalcule jamais ce défaut lui-même,
   // même principe que `providerUnsupported`.
   const [fanout, setFanout] = useState(false);
-  const [singleHeat, setSingleHeat] = useState(true);
+  const [singleHeat, setSingleHeat] = useState(montage.singleHeat ?? true);
+  // La détection de l'adresse reprise ne doit pas rétablir la portée par défaut (#1902).
+  const porteeRepriseRef = useRef(montage.singleHeat);
   // Slug du fournisseur détecté, seule trace de l'URL envoyée à l'analytics :
   // l'URL brute peut porter une query string (#1528). Remis à `null` à chaque
   // saisie, sinon celui de l'adresse d'avant survit jusqu'à la détection
@@ -81,7 +84,7 @@ export function TcnScrapeForm() {
       setProviderSlug(detected?.provider || null);
       setProviderUnsupported(detected !== null && !detected.supported);
       setFanout(detected?.fanout ?? false);
-      setSingleHeat(detected?.default_single_heat ?? true);
+      setSingleHeat(porteeRepriseRef.current ?? detected?.default_single_heat ?? true);
     },
     [],
   );
@@ -130,6 +133,7 @@ export function TcnScrapeForm() {
   // Effacer puis rendre la main au champ : sans le focus, il faut le viser une
   // seconde fois au doigt pour recoller (ACT-5).
   const effacer = useCallback(() => {
+    porteeRepriseRef.current = null;
     setUrl("");
     setProviderSlug(null);
     setSaved(null);
@@ -143,6 +147,7 @@ export function TcnScrapeForm() {
     try {
       const texte = (await navigator.clipboard.readText()).trim();
       if (!texte) return;
+      porteeRepriseRef.current = null;
       setUrl(texte);
       setProviderSlug(null);
       setSaved(null);
@@ -304,7 +309,7 @@ export function TcnScrapeForm() {
               // de réception de la saisie précédente s'efface, sans quoi il
               // masquerait le préavis « fournisseur non reconnu » de la
               // nouvelle et refermerait la porte de la saisie manuelle.
-              onChange={(e) => { setUrl(e.target.value); setProviderSlug(null); setSaved(null); }}
+              onChange={(e) => { porteeRepriseRef.current = null; setUrl(e.target.value); setProviderSlug(null); setSaved(null); }}
               onKeyDown={(e) => e.key === "Enter" && submit()}
               placeholder="https://www.klikego.com/…"
               type="url"

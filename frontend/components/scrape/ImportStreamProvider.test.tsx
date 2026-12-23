@@ -28,7 +28,7 @@ vi.mock("@/lib/api/client", async (importOriginal) => {
   };
 });
 
-import { ApiError } from "@/lib/api/client";
+import { ApiError, apiClient } from "@/lib/api/client";
 import { ImportStreamProvider } from "./ImportStreamProvider";
 import { TcnScrapeForm } from "./TcnScrapeForm";
 
@@ -375,5 +375,30 @@ describe("ImportStreamProvider — import ignoré (#2018)", () => {
     const [, options] = dernier(toast.success);
     expect(options.description).toContain("118 résultats ajoutés");
     expect(options.description).toContain(NOTICE.message);
+  });
+});
+
+describe("ImportStreamProvider — portée d'un import repris (#1902)", () => {
+  it("réaffiche la portée choisie et relance avec elle", async () => {
+    vi.mocked(apiClient.detectProvider).mockResolvedValue({
+      provider: "klikego", supported: true, fanout: true, default_single_heat: true,
+    });
+    const pilote = fluxPilote();
+    importEventStream.mockReturnValueOnce(pilote.flux()).mockReturnValue(fluxPilote().flux());
+    const { naviguer } = monter();
+    fireEvent.change(screen.getByRole("textbox", { name: /Adresse des résultats/ }), {
+      target: { value: URL_KLIKEGO },
+    });
+    fireEvent.click(await screen.findByRole("radio", { name: /tout l'événement/ }));
+    fireEvent.click(screen.getByRole("button", { name: /Enregistrer les résultats/ }));
+    naviguer(false);
+    await act(async () => pilote.terminer(PARTIEL));
+    naviguer(true);
+
+    expect(await screen.findByRole("radio", { name: /tout l'événement/ })).toBeChecked();
+    fireEvent.click(screen.getByRole("button", { name: "Relancer l'import" }));
+
+    await waitFor(() => expect(importEventStream).toHaveBeenCalledTimes(2));
+    expect(importEventStream.mock.calls[1][2]).toBe(false);
   });
 });
