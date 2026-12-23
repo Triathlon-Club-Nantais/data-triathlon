@@ -77,11 +77,10 @@ export type NavItem = {
   minRole?: number;
   /**
    * Un code, ou plusieurs en **OU** : l'entrée est portée dès que la session en
-   * détient un. Le OU sert `/admin/maintenance`, dont les deux purges relèvent
-   * de pouvoirs distincts et attribuables séparément (`courses:wipe_all`,
-   * `participations:wipe_all`) — n'en nommer qu'un annoncerait l'écran à qui
-   * n'y peut rien faire, exactement le défaut que `a-courses` se reproche
-   * ci-dessous (ADM-6).
+   * détient un. Le OU sert les écrans dont les cartes relèvent de pouvoirs
+   * attribuables séparément (`/admin/maintenance`, `/admin/acces`,
+   * `/admin/adresses-adherents`, #1975) : n'en nommer qu'un cacherait l'écran
+   * à qui porte seulement l'autre.
    */
   permission?: string | string[];
   /**
@@ -355,7 +354,7 @@ export const NAV: NavSection[] = [
           "Les adresses e-mail des adhérents, saison par saison, importées de l'export AssoConnect ou ajoutées à la main. Elles reconnaissent un adhérent à la connexion.",
         href: "/admin/adresses-adherents",
         helpAnchor: "adresses-adherents",
-        permission: "member_emails:manage",
+        permission: ["member_emails:manage", "member_requests:review"],
         badge: "member_requests",
         group: "Données",
       },
@@ -491,7 +490,7 @@ export const NAV: NavSection[] = [
           "Adresses autorisées au back-office, code d'accès du site, mot de passe bénévoles et fermeture des sessions ouvertes.",
         href: "/admin/acces",
         helpAnchor: "acces-backoffice",
-        permission: "allowed_emails:manage",
+        permission: ["allowed_emails:manage", "site_access:manage", "benevole_access:manage", "sessions:revoke"],
       },
       // `roles:assign` seul, alors que l'écran lit aussi `users:read` et
       // `roles:read` : `permission` reste un code unique, faute d'un rôle
