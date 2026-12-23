@@ -1,5 +1,6 @@
 "use client";
 import { useRef, useState } from "react";
+import { usePathname, useSearchParams } from "next/navigation";
 import { toast } from "sonner";
 import {
   Table,
@@ -164,11 +165,14 @@ function BarreDeStatuts({
   );
 }
 
+/** Le filtre vit dans `?status=`, pour que le Retour le rende. `pushState` : aucun rendu serveur ne le lit. */
 export function FeedbackTable() {
+  const chemin = usePathname();
   const [sort, setSort] = useState<ColonneTriable>("created_at");
   const [order, setOrder] = useState<"asc" | "desc">("desc");
   // La file s'ouvre sur ce qui reste à traiter, pas sur l'historique (ADM-10).
-  const [statut, setStatut] = useState<Filtre>("nouveau");
+  const statutDemande = useSearchParams().get("status");
+  const statut: Filtre = ([...STATUTS, "tous"] as Filtre[]).find((f) => f === statutDemande) ?? "nouveau";
   const [ouvert, setOuvert] = useState<Feedback | null>(null);
   // Les lignes dont le changement de statut est en vol. Un `useMutation` est
   // **partagé** par tout le tableau et ses `variables` ne portent que le dernier
@@ -183,6 +187,10 @@ export function FeedbackTable() {
   // Le serveur reste seul juge : ce test n'autorise rien, il évite d'offrir un
   // contrôle qui rendrait 403.
   const peutInstruire = session.data?.permissions.includes("feedback:manage") ?? false;
+
+  function filtrer(vers: Filtre) {
+    window.history.pushState(null, "", vers === "nouveau" ? chemin : `${chemin}?status=${vers}`);
+  }
 
   function trier(colonne: ColonneTriable) {
     if (colonne === sort) {
@@ -216,7 +224,7 @@ export function FeedbackTable() {
     <BarreDeStatuts
       actif={statut}
       comptes={comptes}
-      onFiltrer={setStatut}
+      onFiltrer={filtrer}
       refActif={filtreActif}
     />
   );
@@ -273,7 +281,7 @@ export function FeedbackTable() {
             // La sortie est offerte plutôt que nommée : désigner « Tous »
             // laisserait à l'administrateur le soin de retrouver la puce.
             action={
-              <Button variant="outline" onClick={() => setStatut("tous")}>
+              <Button variant="outline" onClick={() => filtrer("tous")}>
                 Voir tous les signalements
               </Button>
             }

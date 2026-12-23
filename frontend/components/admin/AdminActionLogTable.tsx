@@ -1,6 +1,6 @@
 "use client";
-import { useState } from "react";
 import Link from "next/link";
+import { usePathname, useSearchParams } from "next/navigation";
 import {
   Table,
   TableBody,
@@ -22,13 +22,13 @@ import { actionLabel, actorLabel, detailLines } from "@/lib/admin-action-log";
 const REFUS = { sujet: "gestes d'administration", action: "consulter le journal" };
 
 /**
- * Le journal d'administration, en lecture (#501). Pagination locale, sans
- * refléter la page dans l'URL — patron de `QualityQueueTable`, plus simple
- * que la pagination `<Link>` du catalogue d'épreuves : rien ici n'a besoin
- * d'être partageable par URL.
+ * Le journal d'administration, en lecture (#501). La page vit dans l'URL : les
+ * lignes mènent aux fiches et aux épreuves, et le Retour doit rendre la page
+ * quittée. `pushState`, aucun rendu serveur ne lisant `?page=` (`donnees-serveur.md`).
  */
 export function AdminActionLogTable() {
-  const [page, setPage] = useState(1);
+  const chemin = usePathname();
+  const page = Math.max(1, Math.trunc(Number(useSearchParams().get("page"))) || 1);
   const { data, isPending, error } = useAdminActionLog(page);
 
   if (isPending) {
@@ -37,7 +37,24 @@ export function AdminActionLogTable() {
   if (error) {
     return <EmptyState {...messageDeRefus(error, REFUS)} />;
   }
-  if (!data || data.entries.length === 0) {
+
+  const allerPage = (vers: number) => 
+    window.history.pushState(null, "", vers > 1 ? `${chemin}?page=${vers}` : chemin);
+
+  if (data.entries.length === 0 && data.total > 0) {
+    return (
+      <EmptyState
+        title="Cette page du journal est vide"
+        description="Le journal compte moins de pages que le numéro demandé."
+        action={
+          <Button variant="outline" onClick={() => allerPage(1)}>
+            Revenir à la première page
+          </Button>
+        }
+      />
+    );
+  }
+  if (data.entries.length === 0) {
     return (
       <EmptyState
         title="Aucune entrée dans le journal"
@@ -101,7 +118,7 @@ export function AdminActionLogTable() {
               variant="outline"
               size="sm"
               disabled={page <= 1}
-              onClick={() => setPage((p) => p - 1)}
+              onClick={() => allerPage(page - 1)}
             >
               ‹ Précédent
             </Button>
@@ -109,7 +126,7 @@ export function AdminActionLogTable() {
               variant="outline"
               size="sm"
               disabled={page >= pages}
-              onClick={() => setPage((p) => p + 1)}
+              onClick={() => allerPage(page + 1)}
             >
               Suivant ›
             </Button>
