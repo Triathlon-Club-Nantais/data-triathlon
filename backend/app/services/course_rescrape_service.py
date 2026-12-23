@@ -450,7 +450,8 @@ def _stream_rescrape(
                                 "imported": persisted.imported, "updated": persisted.updated,
                                 "skipped": persisted.skipped, "progress": done,
                             })
-                    if not persisted.reached(course_id):
+                    # Une ancienne course « Challenge » est convertie, pas atteinte.
+                    if not persisted.reached(course_id) and not persisted.challenges:
                         raise DomainError(_nothing_reached(persisted.passive_sources))
                     purges = athlete_repository.delete_orphans_among(db, candidates)
 

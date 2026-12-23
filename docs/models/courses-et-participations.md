@@ -53,11 +53,11 @@ Renvoyé depuis `backend/app/models/AGENTS.md`.
     dans une épreuve.
   - Fusion : la cible n'hérite pas de la correction, `absorbed_courses` retient
     l'identité **publiée**. Une ligne absorbée dont la cible porte aujourd'hui
-    l'identité n'est ignorée que si le lot publie aussi la cible sous son identité à
-    elle. Une source passive venue d'une fusion ne reçoit pas l'identité d'une
+    l'identité est ignorée sous toute URL autre que la source active de la cible ; sous
+    celle-ci, seulement si le lot publie aussi la cible sous son identité à elle. Une source passive venue d'une fusion ne reçoit pas l'identité d'une
     correction qu'elle n'a jamais publiée.
-  - Rien ne se tait : un import dont toutes les lignes sont ignorées le dit dans
-    `passive_sources`, un re-scrape ou une bascule qui n'atteint pas l'épreuve est
+  - Rien ne se tait : `passive_sources` le dit quand toutes les lignes sont ignorées,
+    ou quand la cible dont c'est la source active n'est pas atteinte ; un re-scrape ou une bascule qui n'atteint pas l'épreuve est
     annulé avec un message.
   - Reprise des corrections antérieures depuis le journal `course.update`, par la
     migration `b1898c4d2a7f` (journal purgé à 12 mois). Les doublons déjà créés

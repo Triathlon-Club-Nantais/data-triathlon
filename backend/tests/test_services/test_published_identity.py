@@ -4,15 +4,17 @@ from datetime import date
 import pytest
 
 from app.models.absorbed_course import AbsorbedCourse
+from app.models.challenge import Challenge
 from app.models.course import Course
 from app.models.course_published_identity import CoursePublishedIdentity
 from app.repositories import course_repository, user_repository
-from app.scrapers.base import ScrapedResult
+from app.scrapers.base import FanoutTrace, ScrapedResult
 from app.services import (
     admin_actions,
     course_merge,
     course_rescrape_service,
     deadlock,
+    import_dispatch,
     import_persistence,
     import_service,
 )
@@ -494,3 +496,72 @@ def test_deleting_a_corrected_course_forgets_its_identity(db_session, patch_scra
     admin_actions.delete_course(db, course_id=course.id, user_id=admin)
     db.commit()
     assert not db.query(CoursePublishedIdentity).count()
+
+
+def test_a_partial_batch_from_another_url_stays_ignored(db_session, patch_scraper):
+    db = db_session
+    absorbed = _rows("8", "9", url=OTHER_URL)
+    _import(db, patch_scraper, _rows("1", "2", name="T"))
+    _import(db, patch_scraper, absorbed, url=OTHER_URL)
+    admin, t, x = _admin(db), _course(db, "T"), _course(db, "X")
+    course_merge.merge_courses(db, course_id=t.id, absorbed_id=x.id, user_id=admin)
+    db.commit()
+    _correct(db, admin, db.get(Course, t.id), name="X")
+    _import(db, patch_scraper, absorbed, url=OTHER_URL)
+    assert _state(db) == {"X": {"1", "2"}}
+
+
+def test_an_absorbed_contest_stays_ignored_when_the_target_contest_fails(db_session, monkeypatch):
+    db = db_session
+    event = "https://my.raceresult.com/300000/"
+    contest = "https://my1.raceresult.com/300000/results?contest={}".format
+    heats = {1: ("T", ("1", "2")), 2: ("X", ("1", "51"))}
+    failing = set()
+
+    def _scrape(url, **_):
+        trace = FanoutTrace(heats_enumerated=len(heats))
+        trace.failures = [{"heat_slug": str(n), "reason": "503"} for n in failing]
+        return [
+            _row(bib, name, url=contest(n), provider="raceresult")
+            for n, (name, bibs) in heats.items() if n not in failing for bib in bibs
+        ], trace
+
+    monkeypatch.setattr(import_dispatch, "registry_scrape_event_all", _scrape)
+
+    def _run():
+        assert list(import_service.iter_import_event(db, event, _settings(), force=True))[-1]["phase"] == "done"
+
+    _run()
+    admin, t, x = _admin(db), _course(db, "T"), _course(db, "X")
+    course_merge.merge_courses(db, course_id=t.id, absorbed_id=x.id, user_id=admin)
+    db.commit()
+    _correct(db, admin, db.get(Course, t.id), name="X")
+    failing.add(1)
+    _run()
+    assert _state(db) == {"X": {"1", "2"}}
+
+
+def test_a_frozen_target_is_reported_even_when_a_sibling_is_imported(db_session, patch_scraper):
+    db = db_session
+    _import(db, patch_scraper, _rows("1", name="T") + _rows("2") + _rows("30", name="Autre"))
+    admin, t, x = _admin(db), _course(db, "T"), _course(db, "X")
+    course_merge.merge_courses(db, course_id=t.id, absorbed_id=x.id, user_id=admin)
+    db.commit()
+    done = _import(db, patch_scraper, _rows("1", "2", "3") + _rows("30", name="Autre"))
+    assert [(n.url, n.course_name) for n in done["passive_sources"]] == [(WICLAX, "T")]
+
+
+def test_rescraping_an_old_challenge_course_converts_it(db_session, patch_scraper):
+    db = db_session
+    url = "https://www.chronosmetron.com/444-ch"
+    challenge = _rows("1", "2", "3", "4", name="Vertou - Challenge", url=url)
+    course = course_repository.get_or_create(
+        db, name="Vertou - Challenge", event_date=JOUR, event_type="triathlon-s",
+        source_url=url, provider="wiclax",
+    )
+    db.commit()
+    admin = _admin(db)
+    _import(db, patch_scraper, _rows("1", "2", "3", "4", name="A") + _rows("1", "2", "3", "4", name="B"))
+    last = _rescrape(db, patch_scraper, challenge, course, admin)
+    assert last["phase"] == "done", last
+    assert [c.name for c in db.query(Challenge)] == ["Vertou - Challenge"]

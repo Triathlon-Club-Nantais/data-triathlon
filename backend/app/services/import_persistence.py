@@ -328,7 +328,7 @@ class _Persister:
         self._course_resolutions: dict[tuple, mapping.CourseResolution] = {}
         # Identités d'épreuves absorbées par fusion, lues une fois par lot (#983).
         self._absorbed: dict[tuple, Course | None] = {}
-        self._ignored: dict[str, PassiveSource] = {}
+        self._ignored: dict[tuple[str, int], tuple[PassiveSource, Course]] = {}
         # Résolution par lot (#706) : lignes en attente et participations
         # connues d'une course, par `course_id` — `_participations` remplace
         # le second `list_for_course` de `finalize()` (cf. `_index_course`).
@@ -369,9 +369,13 @@ class _Persister:
         """Les sources passives rencontrées, dans l'ordre de première rencontre.
 
         S'y ajoutent les URL ignorées après fusion quand aucune ligne n'a rejoint
-        une épreuve : sans cela, un import qui n'écrit rien se tairait (#1898).
+        une épreuve, ou quand la cible dont c'est la source active n'est pas
+        atteinte : sans cela, elle se figerait sans un mot (#1898).
         """
-        silent = [] if self._courses else list(self._ignored.values())
+        silent = [
+            notice for (url, _), (notice, target) in self._ignored.items()
+            if not self._courses or (target.id not in self._courses and target.source_url == url)
+        ]
         return [*self._passive.values(), *silent]
 
     def reached(self, course_id: int) -> bool:
@@ -520,14 +524,14 @@ class _Persister:
             # Ni recréée, ni versée dans la cible (#983) : ni course résolue, ni
             # source rattachée. Le message ne sert que si le lot entier est ignoré.
             url = scraped.source_url or self.event_url
-            self._ignored.setdefault(url, PassiveSource(
+            self._ignored.setdefault((url, absorbed.id), (PassiveSource(
                 url=url,
                 course_name=absorbed.name,
                 message=(
-                    f"Les résultats publiés par cette URL appartiennent à une épreuve absorbée "
-                    f"dans « {absorbed.name} » par une fusion : rien n'a été enregistré."
+                    f"Des résultats publiés par cette URL appartiennent à une épreuve absorbée "
+                    f"dans « {absorbed.name} » par une fusion : ils n'ont pas été enregistrés."
                 ),
-            ))
+            ), absorbed))
             self.skipped += 1
             return
         resolution = self._course_resolutions.get(cache_key)

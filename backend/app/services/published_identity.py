@@ -120,16 +120,19 @@ def absorbing_course(
 ) -> Course | None:
     """La cible d'une fusion qui fait ignorer cette ligne (#983), sinon `None`.
 
-    Une ligne qui viserait la cible elle-même n'est ignorée que si le lot (`batch`,
-    les couples URL et identité publiés) publie aussi la cible sous son identité à
-    elle : sans cela, l'ignorer figerait l'épreuve (#1898).
+    Sous la source active de la cible, une ligne qui viserait la cible elle-même
+    n'est ignorée que si le lot (`batch`, les couples URL et identité publiés) publie
+    aussi la cible sous son identité à elle : sans cela, l'ignorer figerait
+    l'épreuve (#1898).
     """
     name, event_date, event_type, is_relay = published
     targets = absorbed_course_repository.targets(
         db, url=url, name=name, event_date=event_date, event_type=event_type, is_relay=is_relay
     )
     for target in targets:
-        if identity_of(target) != current:
+        # Sous une autre URL que sa source active, un lot sans la cible ne prouve rien :
+        # manche en échec ou en cache, import d'une seule source.
+        if identity_of(target) != current or target.source_url != url:
             return target
         own = {
             (row.url, identity_of(row))
