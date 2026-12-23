@@ -15,6 +15,7 @@ from app.core.config import Settings
 from app.core.exceptions import (
     DomainError,
     InvalidUrlError,
+    PersistenceError,
     ProviderNotSupportedError,
     ScraperError,
 )
@@ -82,7 +83,7 @@ def import_event(
     except Exception:
         db.rollback()
         logger.exception("Rollback de l'import %s", url)
-        raise ScraperError("Erreur lors de l'enregistrement des résultats.") from None
+        raise PersistenceError() from None
 
     return {
         **outcome,
@@ -159,7 +160,7 @@ def iter_import_event(
     try:
         url = import_dispatch.validate_url(url)
     except InvalidUrlError as exc:
-        yield {"phase": "error", "message": exc.message, "error_kind": "invalid_url"}
+        yield {"phase": "error", "message": exc.message, "error_kind": exc.error_kind}
         return
 
     if not force:
@@ -184,8 +185,7 @@ def iter_import_event(
             url, db, settings, single_heat=single_heat, use_cache_probe=not force,
         )
     except (ProviderNotSupportedError, ScraperError) as exc:
-        kind = "unsupported_provider" if isinstance(exc, ProviderNotSupportedError) else "scraper"
-        yield {"phase": "error", "message": exc.message, "error_kind": kind}
+        yield {"phase": "error", "message": exc.message, "error_kind": exc.error_kind}
         return
 
     total = len(results)

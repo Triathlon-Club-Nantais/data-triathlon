@@ -5,6 +5,13 @@ import pytest
 
 from app.core import analytics
 from app.core.analytics import ANALYTICS_CONSENT_COOKIE, ANONYMOUS_DISTINCT_ID
+from app.core.exceptions import (
+    InvalidUrlError,
+    PersistenceError,
+    ProviderNotSupportedError,
+    ScraperError,
+)
+from app.models.user import User
 from app.services import import_service
 
 URL = "https://www.klikego.com/resultats/x/42?nom=DUPONT"
@@ -107,9 +114,40 @@ def test_unknown_provider_is_reported_as_empty_slug(client, monkeypatch, posthog
     }
 
 
-def test_outcome_stays_anonymous_even_with_consent(client, monkeypatch, posthog):
+@pytest.mark.parametrize("route", ["/api/v1/scrape/event", "/api/v1/scrape/event/stream"])
+def test_outcome_is_tied_to_the_user_only_with_consent(client, db_session, monkeypatch, posthog, route):
+    monkeypatch.setattr(import_service, "iter_import_event", lambda *a, **k: iter([DONE]))
+    monkeypatch.setattr(import_service, "import_event", lambda *a, **k: {**DONE, "courses": []})
     client.cookies.set(ANALYTICS_CONSENT_COOKIE, "granted")
 
-    _stream(client, monkeypatch, DONE)
+    assert client.post(route, json={"url": URL}).status_code == 200
 
-    assert _captures(posthog)[0]["distinct_id"] == ANONYMOUS_DISTINCT_ID
+    user = db_session.query(User).filter_by(email="saisie@exemple.fr").one()
+    assert _captures(posthog)[0]["distinct_id"] == str(user.id)
+    assert "$process_person_profile" not in _captures(posthog)[0]["properties"]
+
+
+@pytest.mark.parametrize(
+    ("exc", "status", "error_kind"),
+    [
+        (InvalidUrlError(), 400, "invalid_url"),
+        (ProviderNotSupportedError(), 422, "unsupported_provider"),
+        (ScraperError("Erreur : DUPONT"), 422, "scraper"),
+        (PersistenceError(), 422, "persistence"),
+    ],
+)
+def test_blocking_route_emits_event_scrape_failed(client, monkeypatch, posthog, exc, status, error_kind):
+    def fail(*args, **kwargs):
+        raise exc
+
+    monkeypatch.setattr(import_service, "import_event", fail)
+
+    assert client.post("/api/v1/scrape/event", json={"url": URL}).status_code == status
+
+    assert _captures(posthog) == [{
+        "distinct_id": ANONYMOUS_DISTINCT_ID,
+        "event": "event_scrape_failed",
+        "properties": {
+            "provider": "klikego", "error_kind": error_kind, "$process_person_profile": False,
+        },
+    }]

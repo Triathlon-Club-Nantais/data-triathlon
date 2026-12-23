@@ -163,7 +163,7 @@ Premier jet d'instrumentation — la liste des événements métier à suivre re
 | `user_logged_out` | `auth.py` | — |
 | `feedback_submitted` | `feedback.py` | `feedback_type`, `has_page_url`, `is_authenticated` |
 | `event_scraped` | `scrape.py` | `provider`, `imported`, `updated`, `skipped`, `cached` |
-| `event_scrape_failed` | `scrape.py` (SSE) | `provider`, `error_kind` |
+| `event_scrape_failed` | `scrape.py` | `provider`, `error_kind` |
 | `participation_created` | `participations.py` | `event_type`, `is_relay` |
 | `participation_deleted` | `participations.py` | `participation_id` |
 | `participation_reassigned` | `admin_data.py` | `participation_id` |
@@ -174,17 +174,17 @@ Premier jet d'instrumentation — la liste des événements métier à suivre re
 | `batch_launched` | `admin_batches.py` | `mode`, `dry_run`, `has_limit` |
 | `batch_launched_from_file` | `admin_batches.py` | `url_count`, `dry_run` |
 
-**Issue d'un import** (#1367) : `event_scraped` part des deux routes d'import,
-la bloquante et le flux SSE (celle de l'interface), `event_scrape_failed` du
-flux SSE seul, une fois par import, d'où un taux d'échec par chronométreur.
+**Issue d'un import** (#1367, #1867) : `event_scraped` et `event_scrape_failed`
+partent des deux routes d'import, la bloquante et le flux SSE (celle de
+l'interface), une fois par import, d'où un taux d'échec par chronométreur.
 `provider` est le slug du registre (vide si aucun ne reconnaît l'URL), jamais
 l'URL. `error_kind` vaut `invalid_url`, `unsupported_provider`, `scraper`,
 `persistence` ou `unexpected`, jamais le message, qui peut citer une URL ou un
 nom. `cached` signale un court-circuit du cache TTL, qui n'a rien scrapé et
-ne compte donc pas dans un taux de succès. Les deux événements du flux SSE
-partent toujours sous
-`ANONYMOUS_DISTINCT_ID`, accord donné ou non : le travail tourne dans le thread
-de `sse_relay`, hors du contexte de la requête où l'accord a été lu. Côté front,
+ne compte donc pas dans un taux de succès. Les deux routes émettent sous
+l'utilisateur quand l'accord est donné, sous `ANONYMOUS_DISTINCT_ID` sinon. Le
+flux SSE lit l'accord dans la requête et le transmet à son thread. Un refus du
+plafond de débit (429) n'émet rien. Côté front,
 `results_import_failed` part une seule fois par import, écran monté ou non
 (`ImportStreamProvider.test.tsx`).
 
