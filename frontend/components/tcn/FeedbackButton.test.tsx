@@ -110,6 +110,33 @@ describe("FeedbackButton", () => {
     expect(screen.getByLabelText("Titre")).toHaveValue("Brouillon");
   });
 
+  it("shows a visible label above each field (#1926)", async () => {
+    const user = userEvent.setup();
+    render(<FeedbackButton />);
+    await user.click(screen.getByRole("button", { name: /signaler un bug/i }));
+
+    for (const label of ["Titre", "Description"]) {
+      expect(screen.getByText(label, { selector: "label" })).toBeVisible();
+      expect(screen.getByLabelText(label)).not.toHaveAttribute("aria-label");
+    }
+  });
+
+  it("announces the confirmation from a region that was already there (#1926)", async () => {
+    submitFeedback.mockResolvedValue({ id: 1, status: "nouveau" });
+    const user = userEvent.setup();
+    render(<FeedbackButton />);
+    await user.click(screen.getByRole("button", { name: /signaler un bug/i }));
+    const status = screen.getByRole("status");
+    expect(status).toBeEmptyDOMElement();
+
+    await user.type(screen.getByLabelText("Titre"), "Un titre");
+    await user.type(screen.getByLabelText("Description"), "Une description.");
+    await user.click(screen.getByRole("button", { name: "Envoyer" }));
+
+    await waitFor(() => expect(status).toHaveTextContent("Signalement envoyé."));
+    expect(screen.getByRole("status")).toBe(status);
+  });
+
   it("affiche une confirmation après envoi", async () => {
     submitFeedback.mockResolvedValue({ id: 1, status: "nouveau" });
     const user = userEvent.setup();

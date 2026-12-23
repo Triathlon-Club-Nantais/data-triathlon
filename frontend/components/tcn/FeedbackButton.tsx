@@ -1,9 +1,12 @@
 "use client";
 import { useState, type FormEvent } from "react";
+import { AnnonceStatut } from "./AnnonceStatut";
 import { Button } from "./Button";
 import { Input } from "./Input";
 import { Modal } from "./Modal";
 import { apiClient, ApiError } from "@/lib/api/client";
+
+const LABEL_STYLE = { display: "block", marginBottom: 6, fontSize: 13, fontWeight: 600, color: "var(--tcn-text-body)" };
 
 /**
  * Bouton flottant de signalement (#267) — accessible à tout visiteur, connecté
@@ -110,6 +113,7 @@ export function FeedbackButton() {
           width={440}
           dismissible={!saisieEnCours}
         >
+          <AnnonceStatut texte={envoye ? "Signalement envoyé." : ""} />
           {envoye ? (
             <div>
               <p style={{ color: "var(--tcn-text)" }}>
@@ -163,37 +167,49 @@ export function FeedbackButton() {
                 </p>
               )}
 
-              <Input
-                placeholder="Titre court"
-                value={title}
-                onChange={(e) => setTitle(e.target.value)}
-                maxLength={200}
-                aria-label="Titre"
-                aria-invalid={invalides.titre || undefined}
-                aria-describedby={invalides.titre ? "feedback-erreur" : undefined}
-              />
+              <div>
+                <label htmlFor="feedback-titre" style={LABEL_STYLE}>
+                  Titre
+                </label>
+                <Input
+                  id="feedback-titre"
+                  placeholder="Titre court"
+                  value={title}
+                  onChange={(e) => setTitle(e.target.value)}
+                  maxLength={200}
+                  aria-invalid={invalides.titre || undefined}
+                  aria-describedby={invalides.titre ? "feedback-erreur" : undefined}
+                />
+              </div>
 
-              <textarea
-                placeholder="Décrivez le problème ou votre retour"
-                value={body}
-                onChange={(e) => setBody(e.target.value)}
-                rows={5}
-                maxLength={10000}
-                aria-label="Description"
-                aria-invalid={invalides.description || undefined}
-                aria-describedby={[invalides.description && "feedback-erreur", type === "retrait" && "feedback-aide-retrait"].filter(Boolean).join(" ") || undefined}
-                style={{
-                  padding: "13px 16px",
-                  background: "var(--tcn-fill)",
-                  // Défaut d'`Input` : `--tcn-border` ne vaut que 1,10:1 sur `--tcn-fill` (#1609).
-                  border: "1.5px solid var(--tcn-text-faint)",
-                  borderRadius: "var(--tcn-radius-xl)",
-                  color: "var(--tcn-text)",
-                  fontFamily: "var(--tcn-font-body)",
-                  fontSize: 15,
-                  resize: "vertical",
-                }}
-              />
+              <div>
+                <label htmlFor="feedback-description" style={LABEL_STYLE}>
+                  Description
+                </label>
+                <textarea
+                  id="feedback-description"
+                  placeholder="Décrivez le problème ou votre retour"
+                  value={body}
+                  onChange={(e) => setBody(e.target.value)}
+                  rows={5}
+                  maxLength={10000}
+                  aria-invalid={invalides.description || undefined}
+                  aria-describedby={[invalides.description && "feedback-erreur", type === "retrait" && "feedback-aide-retrait"].filter(Boolean).join(" ") || undefined}
+                  style={{
+                    display: "block",
+                    width: "100%",
+                    padding: "13px 16px",
+                    background: "var(--tcn-fill)",
+                    // Défaut d'`Input` : `--tcn-border` ne vaut que 1,10:1 sur `--tcn-fill` (#1609).
+                    border: "1.5px solid var(--tcn-text-faint)",
+                    borderRadius: "var(--tcn-radius-xl)",
+                    color: "var(--tcn-text)",
+                    fontFamily: "var(--tcn-font-body)",
+                    fontSize: 15,
+                    resize: "vertical",
+                  }}
+                />
+              </div>
 
               {/* Honeypot — invisible et hors du parcours clavier (research.md §D2) */}
               <input
