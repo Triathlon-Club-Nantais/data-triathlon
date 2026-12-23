@@ -89,9 +89,11 @@ function PendingProviders({ onDecided }: { onDecided: () => void }) {
               <TableHead role="columnheader">URL</TableHead>
               <TableHead role="columnheader">Indice</TableHead>
               <TableHead role="columnheader">Signalé le</TableHead>
-              {peutTraiter && <TableHead role="columnheader">
-              <span className="sr-only">Actions</span>
-            </TableHead>}
+              {peutTraiter && (
+                <TableHead role="columnheader">
+                  <span className="sr-only">Actions</span>
+                </TableHead>
+              )}
             </TableRow>
           </TableHeader>
           <TableBody role="rowgroup">
