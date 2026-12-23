@@ -38,11 +38,10 @@ elle ne peut pas verrouiller).
 uv run python -m app.cli allow-email --email <adresse>
 ```
 
-La liste des adresses autorisées à ouvrir une session vit en base et s'édite
-depuis `/admin/acces`. Cette commande est la **voie d'amorçage**, jumelle de
-`grant-role` : sur une base neuve la liste est vide, donc personne ne peut se
-connecter, donc personne ne peut ouvrir l'écran qui inscrirait la première
-adresse.
+La liste des adresses autorisées vit en base et s'édite depuis `/admin/acces`.
+Cette commande est la **voie d'amorçage**, jumelle de `grant-role` : elle
+l'alimente sans session. La liste ne conditionne plus la connexion (#1322) : une
+adresse hors liste ouvre un compte sans rôle.
 
 Idempotente. Codes de sortie : `0` (inscrite **ou** déjà présente), `2` sur une
 adresse mal formée — rien n'est alors écrit. Pas de `--json` : ce n'est pas un

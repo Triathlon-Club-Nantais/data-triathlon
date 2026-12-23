@@ -175,9 +175,8 @@ de la garde pour cette raison) :
 
 1. **Créer une application OAuth GitHub locale** (callback
    `http://127.0.0.1:3000/api/v1/auth/github/callback`) :
-   [`specs/20260801-145428-auth-socle-sso/quickstart.md`](specs/20260801-145428-auth-socle-sso/quickstart.md) § 1.
-   Le SSO ne fonctionne que depuis le dépôt principal, frontend sur `:3000`
-   (même guide, avertissement en tête).
+   [`docs/auth/demarrage-local.md`](docs/auth/demarrage-local.md).
+   Le SSO ne fonctionne que depuis le dépôt principal, frontend sur `:3000`.
 2. **Renseigner les variables `AUTH_*`** dans `backend/.env`, puis redémarrer le
    backend : tableau « Configuration » de [`backend/README.md`](backend/README.md).
 3. **Autoriser son adresse** :
