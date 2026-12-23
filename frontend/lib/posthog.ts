@@ -21,9 +21,17 @@ const STAFF_PATH = /^\/(admin|benevoles|encadrement)(\/|$)/;
 const YOUTH_PATH = /^\/encadrement\/jeunes(\/|$)/;
 const ELEMENT_PROPERTIES = ["$elements", "$elements_chain", "$el_text"];
 
-function leaksStaffData({ event, properties }: CaptureResult): boolean {
+// posthog-js envoie un clic mort jusqu'à 3 s après le geste : la page a pu changer entre-temps. La
+// page vue émise à chaque navigation passe ici et date la sortie de l'écran réservé.
+let lastPathname = "";
+let leftStaffAt = 0;
+
+function leaksStaffData({ event, properties, timestamp }: CaptureResult): boolean {
   const { pathname } = window.location;
-  if (!STAFF_PATH.test(pathname)) return false;
+  if (STAFF_PATH.test(lastPathname) && !STAFF_PATH.test(pathname)) leftStaffAt = Date.now();
+  lastPathname = pathname;
+  const capturedOnStaffPath = STAFF_PATH.test(pathname) || (timestamp !== undefined && timestamp.getTime() < leftStaffAt);
+  if (!capturedOnStaffPath) return false;
   if (event === "$exception") return YOUTH_PATH.test(pathname);
   return event === "$copy_autocapture" || ELEMENT_PROPERTIES.some((key) => key in (properties ?? {}));
 }

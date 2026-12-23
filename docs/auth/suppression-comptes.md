@@ -50,8 +50,9 @@ confidentialité le dit. L'effacement se fait à la main, sur demande adressée 
 club. Il n'est pas automatisé : il faudrait donner au serveur une clé
 personnelle PostHog capable de supprimer des données, pour un geste rare.
 
-Seul un compte qui a accepté la mesure détaillée a un profil. Son `distinct_id`
-est l'identifiant du compte (`users.id`), et il porte la propriété `email`.
+Un compte a un profil s'il a accepté la mesure détaillée, ou s'il s'est connecté
+avant la v0.8.0 (#1159) : l'accord n'était alors pas demandé. Toujours chercher.
+Son `distinct_id` est l'identifiant du compte (`users.id`), et il porte la propriété `email`.
 
 1. Retrouver la personne dans PostHog par l'adresse donnée dans la demande, ou
    par l'identifiant du compte, que la ligne `account.delete` du journal garde
@@ -62,4 +63,6 @@ est l'identifiant du compte (`users.id`), et il porte la propriété `email`.
 4. Répondre au demandeur dans le mois (délai annoncé par la politique).
 
 Supprimer le compte avant le profil : une visite avec accord recréerait sinon
-le profil.
+le profil. Demander aussi à la personne de retirer son accord sur ses autres
+appareils : un navigateur qui garde l'ancien identifiant PostHog continue
+d'envoyer des événements sous ce compte supprimé.

@@ -54,7 +54,9 @@ qu'il compte une seule fois et hors de portée des bloqueurs (#1033).
   clics morts, glissés morts, et ceux qu'une version future de posthog-js
   ajoutera), parce que l'élément emporte son texte et ses `aria-label`, qui
   citent des noms et des adresses, ainsi que `$copy_autocapture` (texte copié).
-  Le tri suit la forme de l'événement, pas une liste de noms. Pages vues,
+  Le tri suit la forme de l'événement, pas une liste de noms. Un clic mort part
+  jusqu'à 3 s après le geste : son horodatage est comparé à la sortie de l'écran
+  réservé, sans quoi il échapperait au tri après un changement de page. Pages vues,
   événements métier, erreurs et cartes de chaleur (des coordonnées, sans texte)
   restent mesurés. Sous `/encadrement/jeunes` (#1307), `$exception` est jeté
   aussi : un message d'erreur peut citer un nom de mineur.

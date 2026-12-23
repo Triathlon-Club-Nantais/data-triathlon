@@ -239,7 +239,7 @@ describe("Politique de confidentialité (#333)", () => {
   });
 
   it("dit que supprimer son compte n'efface pas la mesure déjà transmise (#1908)", () => {
-    expect(rendre()).toMatch(/supprimer votre compte, arrête cette mesure détaillée, sans effacer ce qui a déjà été transmis/);
+    expect(rendre()).toMatch(/Ni ce retrait ni la suppression de votre compte n.effacent ce qui a déjà été transmis/);
   });
 
   it("cite les groupes d'entraînement et les tests chronométrés de l'école (#1968)", () => {
