@@ -264,12 +264,15 @@ def _parse_detail(html: str, result: ScrapedResult, raw: dict):
         splits_raw.append((stage, time_norm, field))
 
     # --- Detect cumulative times ---
-    # If times for mapped stages are strictly increasing → they are cumulative
-    # (checkpoints like KM42 are skipped for this check)
+    # Strictly increasing mapped times whose sum exceeds the total → cumulative
+    # (checkpoints like KM42 are skipped for this check). Increasing alone also
+    # fits plain durations, e.g. a short swim then a longer run (#1917). One
+    # second of slack per stage: published durations are rounded one by one.
     mapped_secs = [to_seconds(t) for _, t, f in splits_raw if f and t]
     is_cumulative = (
         len(mapped_secs) >= 2
         and all(mapped_secs[i] < mapped_secs[i + 1] for i in range(len(mapped_secs) - 1))
+        and sum(mapped_secs) > to_seconds(result.total_time) + len(mapped_secs)
     )
     raw["cumulative"] = is_cumulative
 
