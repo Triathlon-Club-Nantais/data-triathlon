@@ -41,6 +41,8 @@ describe("nav.config", () => {
       "a-identites",
       "a-quality",
       "a-feedback",
+      "a-adresses-adherents",
+      "a-rattachements",
     ]);
     for (const item of files) expect(item.badge, item.id).toBeTruthy();
   });
@@ -173,7 +175,7 @@ describe("nav.config — shipped roles reach the screens of their permissions (#
         "feedback:read", "feedback:manage", "pages:preview",
       ],
       screens: [
-        "/admin/retours-utilisateurs", "/admin/membres", "/admin/adresses-adherents", "/admin/rattachements",
+        "/admin/retours-utilisateurs", "/admin/adresses-adherents", "/admin/rattachements", "/admin/membres",
         "/admin/journal", "/admin/oppositions", "/admin/acces", "/admin/groupes",
       ],
     },
@@ -186,7 +188,7 @@ describe("nav.config — shipped roles reach the screens of their permissions (#
       ],
       screens: [
         "/admin/fournisseurs", "/admin/doublons", "/admin/identites", "/admin/quality",
-        "/admin/retours-utilisateurs", "/admin/courses", "/admin/rattachements", "/admin/portee-compteurs",
+        "/admin/retours-utilisateurs", "/admin/rattachements", "/admin/courses", "/admin/portee-compteurs",
         "/admin/variantes-club",
       ],
     },
