@@ -132,3 +132,24 @@ describe("GUIDE_ADMIN results verification (#1162)", () => {
     expect(texte).toMatch(/« Valider ce résultat »/);
   });
 });
+
+describe("GUIDE_ADMIN member requests, type review, youth tests (#1935)", () => {
+  const etapes = (id: string) => GUIDE_ADMIN.find((s) => s.id === id)!.etapes.join(" ");
+
+  it("covers the membership request review", () => {
+    const texte = etapes("adresses-adherents");
+    expect(texte).toContain("« Demandes d'adhésion »");
+    expect(texte).toContain("« Valider »");
+    expect(texte).toContain("« Refuser »");
+    expect(texte).toMatch(/30 jours/);
+  });
+
+  it("covers the event type to check", () => {
+    expect(etapes("epreuves")).toContain("« Type à vérifier »");
+  });
+
+  it("covers timed tests and attendance", () => {
+    expect(etapes("jeunes")).toContain("« Enregistrer le test »");
+    expect(etapes("jeunes")).toContain("Assiduité");
+  });
+});

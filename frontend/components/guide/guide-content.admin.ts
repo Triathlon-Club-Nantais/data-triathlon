@@ -9,6 +9,7 @@ export const GUIDE_ADMIN: GuideSection[] = [
       "Ouvrir « Épreuves » depuis la navigation admin.",
       "Retrouver l'épreuve par recherche, puis ouvrir sa fiche de correction.",
       "Corriger les champs nécessaires, ou retirer l'épreuve si elle est en doublon.",
+      "Une épreuve marquée « Type à vérifier » porte un type déduit par défaut. Pour les retrouver, cocher « Type à vérifier » (au téléphone, sous « Plus de filtres »), puis « Filtrer ». Sur la ligne, « Corriger l'épreuve » : choisir la bonne discipline, ou garder celle affichée si elle est juste, puis « Enregistrer ». La marque disparaît dans les deux cas.",
     ],
     captures: [{ src: "/guide/admin/epreuves.jpg", alt: "Écran de gestion des épreuves" }],
   },
@@ -177,9 +178,12 @@ export const GUIDE_ADMIN: GuideSection[] = [
     id: "adresses-adherents",
     titre: "Adresses d'adhérents",
     casUsage:
-      "Les adresses e-mail des adhérents, saison par saison. Elles reconnaissent un adhérent à la connexion. Distinctes des adresses autorisées au back-office : y figurer ne donne aucun pouvoir d'administration.",
+      "Les demandes d'adhésion, et les adresses e-mail des adhérents saison par saison. Ces adresses reconnaissent un adhérent à la connexion. Distinctes des adresses autorisées au back-office : y figurer ne donne aucun pouvoir d'administration.",
     etapes: [
-      "Ouvrir « Adresses d'adhérents » depuis la navigation admin, puis choisir la saison.",
+      "Ouvrir « Adresses d'adhérents » depuis la navigation admin. La pastille compte les demandes d'adhésion en attente.",
+      "« Demandes d'adhésion », en tête d'écran : chaque ligne donne le nom, la date de naissance, le téléphone, l'adresse du compte et la date de la demande.",
+      "« Valider » ajoute l'adresse du compte à la liste de la saison en cours : le compte est reconnu adhérent et peut demander le rattachement à sa fiche. « Refuser », après confirmation, bloque toute nouvelle demande pendant 30 jours.",
+      "Pour la liste, choisir la saison. « Rechercher une adresse » la filtre sur place.",
       "Exporter les contacts depuis AssoConnect (.xlsx ou .csv), choisir le fichier puis « Importer ». Seule la colonne « Email » (ou « E-mail », « Courriel ») est lue. L'import remplace les adresses importées de la saison : une adresse absente du fichier est retirée, les adresses ajoutées à la main restent. Le compte rendu donne les adresses ajoutées, retirées, inchangées et les lignes ignorées.",
       "Un adhérent dont l'adresse de connexion diffère de celle d'AssoConnect : saisir son adresse dans « Adresse à ajouter », puis « Ajouter ». Elle survit aux imports suivants.",
       "« Retirer » ôte une adresse, après confirmation, quelle que soit son origine.",
@@ -222,7 +226,7 @@ export const GUIDE_ADMIN: GuideSection[] = [
       "Déclarations de crédit d'athlète en attente, soumises par un membre depuis la page publique de bénévolat : accepter ou refuser. L'écran vit dans l'espace Encadrement.",
     etapes: [
       "Ouvrir « Crédits bénévoles » depuis l'espace Encadrement.",
-      "Examiner une déclaration en attente, puis l'accepter ou la refuser.",
+      "Examiner une déclaration en attente, puis l'accepter ou la refuser. Un refus se confirme : il est définitif.",
     ],
     captures: [{ src: "/guide/admin/benevolat-validation.jpg", alt: "File des déclarations de bénévolat en attente" }],
   },
@@ -265,8 +269,10 @@ export const GUIDE_ADMIN: GuideSection[] = [
     casUsage:
       "Dans l'espace Encadrement, le suivi des jeunes triathlètes : leurs profils, leurs groupes, le calendrier des entraînements et l'appel de présence. Données personnelles de mineurs : la lecture suffit pour consulter, les gestes d'écriture demandent un pouvoir de plus.",
     etapes: [
-      "« Profils » : saisir prénom, nom et date de naissance, puis « Créer le profil ». Ouvrir un profil, puis « Modifier le profil » pour le contact d'urgence, les notes et la fin d'adhésion. « Ajouter au journal » consigne une entrée datée. Le numéro du contact d'urgence s'y appelle d'un toucher.",
+      "« Profils » : saisir prénom, nom et date de naissance, puis « Créer le profil » : la fiche créée s'ouvre. La liste se cherche par nom. Sur un profil, « Modifier le profil » pour le contact d'urgence, les notes et la fin d'adhésion. « Ajouter au journal » consigne une entrée datée. Le numéro du contact d'urgence s'y appelle d'un toucher.",
       "Fin d'adhésion : à renseigner quand le jeune quitte le club. Le profil, son journal et ses présences sont alors supprimés définitivement à la fin de la saison suivante, par la purge hebdomadaire.",
+      "« Tests chronométrés », sur la fiche d'un profil : saisir la date, l'épreuve et la durée (la ligne « Compris » montre la valeur lue), rattacher au besoin une séance de ce jour, puis « Enregistrer le test ». Les tests sont groupés par épreuve, avec une courbe à partir de trois ; « Supprimer » retire un test après confirmation.",
+      "Assiduité : la carte « Présence » d'un profil donne le taux de la saison FFTri en cours, sur les seules séances pointées, et signale la dernière séance manquée ou les absences d'affilée. La liste des groupes affiche l'assiduité de chacun.",
       "Chaque profil affiche sa catégorie FFTri de la saison en cours (« Catégorie inconnue » sans date de naissance), et la liste se filtre par catégorie, pratique pour constituer un groupe.",
       "« Groupes d'entraînement » : saisir un nom, puis « Créer le groupe ». Ouvrir un groupe pour le renommer, « Ajouter un jeune » ou « Retirer » un membre ; « Supprimer le groupe » demande confirmation. La fiche d'un profil liste aussi ses groupes, avec « Ajouter à un groupe » et « Retirer ». Un jeune dont l'adhésion est terminée y reste signalé, mais n'est plus inscrit d'office.",
       "Inscription d'office : cocher des « Groupes visés » à la création ou à la modification d'une séance inscrit leurs membres. Les séances à venir dont l'appel n'a pas commencé suivent ensuite les changements de composition des groupes ; une séance passée ou déjà pointée ne bouge plus, et un jeune inscrit à la main n'est jamais désinscrit par un groupe.",
