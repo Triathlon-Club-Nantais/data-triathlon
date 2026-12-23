@@ -1456,6 +1456,7 @@ def weekend_digest_rows(db: Session, course_ids: list[int]):
         return []
     return (
         db.query(
+            Participation.id,
             Participation.course_id,
             Participation.status,
             Participation.rank_overall,

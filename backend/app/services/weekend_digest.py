@@ -44,7 +44,9 @@ def collect(db: Session, saturday: date, sunday: date) -> list[DigestCourse]:
         db, club_only=True, date_from=saturday, date_to=sunday, page_size=500, hide_pending_only=True
     )
     rows_by_course = defaultdict(list)
-    for row in participation_repository.weekend_digest_rows(db, [course.id for course in courses]):
+    rows = participation_repository.weekend_digest_rows(db, [course.id for course in courses])
+    teams = participation_repository.teammate_names(db, [row.id for row in rows])
+    for row in rows:
         rows_by_course[row.course_id].append(row)
 
     digest = []
@@ -60,12 +62,16 @@ def collect(db: Session, saturday: date, sunday: date) -> list[DigestCourse]:
                 "category": row.rank_category,
             })
             # Opposition (#1172) et jeunes : comptés, jamais nommés.
-            if best is None or is_anonymous(row.prenom, row.nom):
+            if best is None:
+                continue
+            team = teams.get(row.id) or [f"{row.prenom} {row.nom}".strip()]
+            names = [name for name in team if not is_anonymous(None, name)]
+            if not names:
                 continue
             if is_youth(course.name, row.category, event_year=course.event_date.year):
                 continue
             scope, rank = best
-            podiums.append(DigestPodium(f"{row.prenom} {row.nom}".strip(), rank, scope))
+            podiums.append(DigestPodium(", ".join(names), rank, scope))
         podiums.sort(key=lambda podium: (podium.rank, podium.name))
         digest.append(DigestCourse(course.id, course.name, finishers, podiums))
     return digest

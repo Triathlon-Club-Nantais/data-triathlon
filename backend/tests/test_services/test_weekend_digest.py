@@ -5,6 +5,7 @@ import httpx
 import pytest
 
 from app.core import http
+from app.models.participation import Participation
 from app.repositories import athlete_repository, course_repository, participation_repository
 from app.services.weekend_digest import (
     DigestCourse,
@@ -196,3 +197,49 @@ def test_send_raises_on_a_network_error(no_dns):
         send("x", "https://hooks.slack.com/services/T/B/S", transport=httpx.MockTransport(handler))
 
     assert "hooks.slack.com" not in str(error.value)
+
+
+def _relay(db_session, course, names, **fields):
+    _result(db_session, course, *names[0], **fields)
+    row = db_session.query(Participation).filter_by(course_id=course.id, bib_number=fields.get("bib", "1")).one()
+    team = [athlete_repository.get_or_create(db_session, nom=nom, prenom=prenom) for prenom, nom in names]
+    participation_repository.replace_teammates(db_session, row, [athlete.id for athlete in team])
+
+
+def test_a_relay_podium_names_the_whole_team(db_session):
+    course = _course(db_session)
+    _relay(db_session, course, [("Alice", "Martin"), ("Bea", "Durand"), ("Carl", "Petit")], rank_overall=2)
+
+    (digest,) = collect(db_session, SAT, SUN)
+
+    assert digest.podiums == [DigestPodium("Alice Martin, Bea Durand, Carl Petit", 2, "overall")]
+    assert digest.finishers == 1
+
+
+def test_an_opposed_teammate_is_left_out_of_the_relay(db_session):
+    course = _course(db_session)
+    _relay(db_session, course, [("Alice", "Martin"), ("", "Anonyme 12-34")], bib="1", rank_overall=1)
+    _relay(db_session, course, [("", "Anonyme 56-78"), ("Bea", "Durand")], bib="2", rank_overall=2)
+    _relay(db_session, course, [("", "Anonyme 90-12"), ("", "Anonyme 34-56")], bib="3", rank_overall=3)
+
+    (digest,) = collect(db_session, SAT, SUN)
+
+    assert [podium.name for podium in digest.podiums] == ["Alice Martin", "Bea Durand"]
+
+
+def test_a_youth_relay_is_never_named(db_session):
+    course = _course(db_session)
+    _relay(db_session, course, [("Jules", "Jeune"), ("Lou", "Petit")], category="MIH", rank_overall=1)
+
+    (digest,) = collect(db_session, SAT, SUN)
+
+    assert digest.podiums == []
+
+
+def test_a_relay_without_known_team_keeps_its_carrier(db_session):
+    course = _course(db_session)
+    _result(db_session, course, "Alice", "Martin", is_relay=True, rank_overall=1)
+
+    (digest,) = collect(db_session, SAT, SUN)
+
+    assert [podium.name for podium in digest.podiums] == ["Alice Martin"]
