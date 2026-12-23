@@ -79,13 +79,23 @@ describe("TuilesEspaces", () => {
     expect(await screen.findByRole("link", { name: "Mon espace Léa Écuyer" })).toBeInTheDocument();
   });
 
-  it("tells an unlinked account what Mon espace requires, and claims nothing while the session is read", async () => {
-    let resolveSession: (s: SessionUser) => void = () => {};
-    getSession.mockReturnValue(new Promise<SessionUser>((resolve) => (resolveSession = resolve)));
+  it("claims nothing on the Mon espace tile while the session is read", () => {
+    getSession.mockReturnValue(new Promise(() => {}));
     afficher();
     expect(screen.getByRole("link", { name: "Mon espace Vos chiffres et vos résultats" })).toBeInTheDocument();
-    resolveSession(BASE);
-    expect(await screen.findByRole("link", { name: /Mon espace.*Réservé aux comptes rattachés/ })).toBeInTheDocument();
+  });
+
+  const claim = (status: "pending" | "rejected") => ({ id: 1, athlete: LEA, status, created_at: "2026-01-01T00:00:00Z" });
+
+  it.each<[string, Partial<SessionUser>, string]>([
+    ["a pending claim", { is_member: true, athlete_claim: claim("pending") }, "Rattachement en attente de validation"],
+    ["a member with no athlete", { is_member: true }, "Rattachez votre fiche d'athlète pour l'ouvrir"],
+    ["a member whose claim was rejected", { is_member: true, athlete_claim: claim("rejected") }, "Rattachez votre fiche d'athlète pour l'ouvrir"],
+    ["a non-member", {}, "Réservé aux adhérents du club"],
+  ])("tells %s what stands before Mon espace", async (_case, session, line) => {
+    getSession.mockResolvedValue({ ...BASE, ...session });
+    afficher();
+    expect(await screen.findByRole("link", { name: `Mon espace ${line}` })).toBeInTheDocument();
   });
 
   it("adds the season's épreuves count once loaded", async () => {
