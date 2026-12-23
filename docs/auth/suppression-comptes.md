@@ -42,3 +42,24 @@ groupes par la cascade ORM de `User`.
 - **L'utilisateur de l'annuaire Entra reste** : relevé mensuel des
   `entra_oids` du journal de **production**, jamais une comparaison de
   l'annuaire avec une base (`infra/entra-external-id/AGENTS.md`).
+
+## Effacer le profil PostHog (#1908)
+
+La suppression du compte n'efface rien chez PostHog, et la politique de
+confidentialité le dit. L'effacement se fait à la main, sur demande adressée au
+club. Il n'est pas automatisé : il faudrait donner au serveur une clé
+personnelle PostHog capable de supprimer des données, pour un geste rare.
+
+Seul un compte qui a accepté la mesure détaillée a un profil. Son `distinct_id`
+est l'identifiant du compte (`users.id`), et il porte la propriété `email`.
+
+1. Retrouver la personne dans PostHog par l'adresse donnée dans la demande, ou
+   par l'identifiant du compte, que la ligne `account.delete` du journal garde
+   12 mois (`entity_id`).
+2. Vérifier que l'adresse et l'identifiant désignent bien la même personne.
+3. Supprimer la personne **avec ses événements** : sans eux, ceux du compte
+   resteraient sous son identifiant.
+4. Répondre au demandeur dans le mois (délai annoncé par la politique).
+
+Supprimer le compte avant le profil : une visite avec accord recréerait sinon
+le profil.

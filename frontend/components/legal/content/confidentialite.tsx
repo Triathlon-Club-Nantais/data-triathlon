@@ -10,7 +10,7 @@ export const PRIVACY_POLICY: LegalDocument = {
   title: "Politique de confidentialité",
   description:
     "Ce que le Triathlon Club Nantais fait des données de ce site, pourquoi, combien de temps, et comment faire valoir vos droits.",
-  updatedAt: "2026-10-21",
+  updatedAt: "2026-12-23",
   sections: [
     {
       id: "responsable",
@@ -107,7 +107,7 @@ export const PRIVACY_POLICY: LegalDocument = {
             renouvelé chaque jour. Si vous acceptez la mesure détaillée, il reçoit aussi vos interactions avec les
             pages (clics) et dépose des cookies ; pour un utilisateur connecté, la mesure est alors
             rattachée à son compte : son adresse électronique, son nom affiché, ses rôles, et s&apos;il est adhérent ou rattaché à une fiche lui sont transmis.
-            Retirer ensuite votre accord arrête cette mesure détaillée, sans effacer ce qui a déjà été transmis :
+            Retirer ensuite votre accord, ou supprimer votre compte, arrête cette mesure détaillée, sans effacer ce qui a déjà été transmis :
             pour cela, exercez votre droit à l&apos;effacement (voir « Vos droits »). Les actions faites dans le
             back-office sont comptées par le serveur du site, rattachées à l&apos;identifiant du compte seulement si
             son titulaire a accepté la mesure détaillée ; sinon elles restent anonymes (voir « Cookies et stockage du
@@ -210,6 +210,11 @@ export const PRIVACY_POLICY: LegalDocument = {
               ["Supabase Inc.", "Base de données de test, avant mise en ligne", "Non précisé par le prestataire"],
               ["GitHub, Inc.", "Connexion au back-office, mises à jour des résultats et nettoyages planifiés de la base", "États-Unis"],
               ["PostHog Inc.", "Mesure d'audience", "Union européenne"],
+              [
+                "Slack Technologies, LLC",
+                "Messagerie du bureau : récapitulatif des résultats du week-end, avec le prénom, le nom et la place des athlètes du club sur un podium",
+                "Non précisé (société américaine)",
+              ],
             ]}
           />
           <p>
