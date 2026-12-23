@@ -492,16 +492,15 @@ class ChronoplaceProvider(FanoutProvider):
     ) -> tuple[list[ScrapedResult], FanoutTrace]:
         """Fan-out par défaut ; `single_heat=True` (#698) retombe sur le scrape
         historique, qui rend **toutes** les épreuves de l'événement, sans
-        `cache_probe` ni `on_heat_start`, avec une `FanoutTrace` vide — même
-        patron que `ChronoWebProvider.scrape_event_all` (#1120). Chronoplace
-        n'a pas de sélecteur de sous-unité dans l'URL : `targets_single_heat` reste le défaut
+        `cache_probe` ni `on_heat_start`. La trace est gardée : une épreuve en
+        échec y figure (#1911). Chronoplace n'a pas de sélecteur de sous-unité dans l'URL : `targets_single_heat` reste le défaut
         `False` de `FanoutProvider`, comme Wiclax, RaceResult, OkTime,
         Sporthive et ChronoWeb — les 5 autres providers fan-out sans sélecteur
         d'URL (les noms plutôt qu'un compte : un compte se périme en silence au
         prochain provider, comme constaté en revue finale de #698).
         """
         if single_heat:
-            return chronoplace.scrape_event_all(url), FanoutTrace()
+            return chronoplace.scrape_event_fanout(url)
         return chronoplace.scrape_event_fanout(
             url, cache_probe=cache_probe, on_heat_start=on_heat_start,
         )
