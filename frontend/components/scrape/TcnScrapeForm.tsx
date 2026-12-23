@@ -14,7 +14,7 @@ import { formatAttente, motCompte, plural } from "@/lib/utils/format";
 import { isHttpUrl } from "@/lib/utils/url";
 import { useSaveParticipation } from "@/lib/queries/participations";
 import { useImportStream, type ImportState } from "@/hooks/useImportStream";
-import { echecImport, estDoublon, estPartiel, motifEchec as motifEchecDe } from "@/lib/import-outcome";
+import { avisSources, echecImport, estDoublon, estIgnore, estPartiel, motifEchec as motifEchecDe } from "@/lib/import-outcome";
 import { ProviderDetector, ID_VERDICT } from "./ProviderDetector";
 import { Skeleton } from "@/components/ui/skeleton";
 import type { ImportedCourse, ParticipationSubmitted, ScrapedPreview } from "@/lib/types";
@@ -111,6 +111,8 @@ export function TcnScrapeForm() {
   // la même lecture que le toast global du provider (#491, #1062).
   const partiel = estPartiel(importStream.state);
   const isDuplicate = estDoublon(importStream.state);
+  const ignore = estIgnore(importStream.state);
+  const avis = avisSources(importStream.state);
   // Un 429 ou un 500 signalés en « fournisseur non supporté » polluaient
   // `pending-providers` de liens parfaitement lisibles : seule la lecture
   // impossible signale et ouvre la saisie manuelle.
@@ -197,7 +199,7 @@ export function TcnScrapeForm() {
   // rafraîchir. Le ref garde l'URL déjà rafraîchie, réinitialisé au submit
   // suivant — sinon un re-render sur `phase === "done"` rappellerait refresh.
   useEffect(() => {
-    if (phase !== "done" || isDuplicate) return;
+    if (phase !== "done" || isDuplicate || ignore) return;
     if (refreshedRef.current === url) return;
     refreshedRef.current = url;
     router.refresh();
@@ -209,7 +211,7 @@ export function TcnScrapeForm() {
       skipped_count: skipped,
       course_count: courses.length,
     });
-  }, [phase, isDuplicate, url, router, imported, skipped, courses.length]);
+  }, [phase, isDuplicate, ignore, url, router, imported, skipped, courses.length]);
 
   // Une horloge, deux usages : le temps passé sur l'import en cours, et le
   // temps écoulé depuis un refus pour plafond de débit. Sans le second, le
@@ -417,7 +419,7 @@ export function TcnScrapeForm() {
           </div>
         )}
 
-        {phase === "done" && !isDuplicate && (
+        {phase === "done" && !isDuplicate && !ignore && (
           <div style={{ marginTop: 14 }}>
             <Alert
               status={partiel ? "warning" : "success"}
@@ -459,6 +461,15 @@ export function TcnScrapeForm() {
                   )}
                 </>
               )}
+              <AvisSources avis={avis} />
+              <CourseNavigator courses={courses} />
+            </Alert>
+          </div>
+        )}
+        {ignore && (
+          <div style={{ marginTop: 14 }}>
+            <Alert status="warning" title="Aucun résultat enregistré">
+              <AvisSources avis={avis} />
               <CourseNavigator courses={courses} />
             </Alert>
           </div>
@@ -588,6 +599,12 @@ function ActionChamp({
 /** Au-delà, l'alerte devient un mur de puces : sur un fan-out à 12 séries
  *  toutes perdues, la liste occupait tout le bandeau. */
 const MAX_ECHECS_LISTES = 5;
+
+function AvisSources({ avis }: { avis: string[] }) {
+  return avis.map((message) => (
+    <div key={message} style={{ marginTop: 4 }}>{message}</div>
+  ));
+}
 
 /** Ce qu'une série perdue dit à qui la lit.
  *

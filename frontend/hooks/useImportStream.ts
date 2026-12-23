@@ -4,6 +4,13 @@ import { ApiError } from "@/lib/api/client";
 import { importEventStream } from "@/lib/api/sse";
 import type { HeatFailure, ImportProgressEvent, ImportedCourse } from "@/lib/types";
 
+/** URL que le serveur n'a pas enregistrée comme demandé, avec sa raison rédigée (#2018). */
+export interface PassiveSource {
+  url: string;
+  course_name: string;
+  message: string;
+}
+
 export interface ImportState {
   running: boolean;
   phase: ImportProgressEvent["phase"] | "idle";
@@ -35,6 +42,7 @@ export interface ImportState {
   heatsCached: number;
   heatsFailed: number;
   failures: HeatFailure[];
+  passiveSources: PassiveSource[];
   error: string | null;
   // Cause de l'échec, et non plus son seul message (#491) : `null` = le flux
   // s'est ouvert puis a annoncé un échec de lecture (le seul cas où l'URL est
@@ -71,6 +79,7 @@ const INITIAL: ImportState = {
   heatsCached: 0,
   heatsFailed: 0,
   failures: [],
+  passiveSources: [],
   error: null,
   errorStatus: null,
   retryAfter: null,
@@ -156,6 +165,7 @@ export function useImportStreamController() {
             heatsCached: ev.heats_cached ?? 0,
             heatsFailed: ev.heats_failed ?? 0,
             failures: ev.failures ?? [],
+            passiveSources: (ev as { passive_sources?: PassiveSource[] }).passive_sources ?? [],
           }));
         } else if (ev.phase === "error") {
           setState((s) => ({ ...s, running: false, phase: "error", error: ev.message, endedAt: Date.now() }));

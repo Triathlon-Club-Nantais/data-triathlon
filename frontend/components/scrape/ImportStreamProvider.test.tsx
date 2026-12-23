@@ -340,3 +340,40 @@ describe("ImportStreamProvider — télémétrie d'échec", () => {
     expect(echecs()).toHaveLength(1);
   });
 });
+
+const NOTICE = {
+  url: URL_KLIKEGO,
+  course_name: "Triathlon de Nantes",
+  message: "Des résultats appartiennent à une épreuve absorbée : ils n'ont pas été enregistrés.",
+};
+
+describe("ImportStreamProvider — import ignoré (#2018)", () => {
+  it("toast et écran disent le message du serveur, jamais « déjà enregistrés »", async () => {
+    const { terminer, naviguer } = await lancerPuisQuitter();
+    await act(async () =>
+      terminer({ ...FIN, imported: 0, updated: 0, skipped: 120, courses: [], passive_sources: [NOTICE] } as unknown as ImportProgressEvent),
+    );
+
+    await waitFor(() => expect(toast.warning).toHaveBeenCalledTimes(1));
+    const [titre, options] = dernier(toast.warning);
+    expect(titre).toBe("Aucun résultat enregistré");
+    expect(options.description).toBe(NOTICE.message);
+    expect(toast.message).not.toHaveBeenCalled();
+    expect(refresh).not.toHaveBeenCalled();
+
+    naviguer(true);
+    expect(screen.getByText("Aucun résultat enregistré")).toBeInTheDocument();
+    expect(screen.getByText(NOTICE.message)).toBeInTheDocument();
+    expect(screen.queryByText("Résultats déjà enregistrés")).not.toBeInTheDocument();
+  });
+
+  it("ajoute le message au bilan quand des résultats sont importés", async () => {
+    const { terminer } = await lancerPuisQuitter();
+    await act(async () => terminer({ ...FIN, passive_sources: [NOTICE] } as unknown as ImportProgressEvent));
+
+    await waitFor(() => expect(toast.success).toHaveBeenCalledTimes(1));
+    const [, options] = dernier(toast.success);
+    expect(options.description).toContain("118 résultats ajoutés");
+    expect(options.description).toContain(NOTICE.message);
+  });
+});

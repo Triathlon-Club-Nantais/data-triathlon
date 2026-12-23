@@ -69,6 +69,11 @@ une `Error` nue.
   soit. `ImportStreamProvider.test.tsx` démonte le formulaire en plein
   import et fixe ces comportements.
 
+- **`passive_sources` du `done` se dit, avec les mots du serveur** (#2018).
+  Rien d'ajouté ni de mis à jour (`estIgnore`) : « Aucun résultat
+  enregistré », jamais « déjà enregistrés », sans rafraîchissement. Sinon le
+  message s'ajoute au bilan.
+
 ## Saisie manuelle (#1019)
 
 **La saisie manuelle suit le contrat de `POST /participations`** (#1019) :

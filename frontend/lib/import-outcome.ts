@@ -25,14 +25,33 @@ export function estPartiel(state: Pick<ImportState, "phase" | "failures">): bool
   return state.phase === "done" && state.failures.length > 0;
 }
 
-/** `!partiel` en tête : un import tout en cache **plus** une série perdue ne
- *  doit pas escamoter la liste des manques derrière « déjà enregistrés ». */
-export function estDoublon(
-  state: Pick<ImportState, "phase" | "failures" | "cached" | "imported" | "updated" | "skipped">,
+/** Ce que le serveur dit des adresses non enregistrées, sans répétition (#2018). */
+export function avisSources(state: Pick<ImportState, "passiveSources">): string[] {
+  return [...new Set((state.passiveSources ?? []).map((source) => source.message))];
+}
+
+/** Rien d'ajouté ni de mis à jour, et le serveur dit pourquoi : ce n'est pas un doublon. */
+export function estIgnore(
+  state: Pick<ImportState, "phase" | "failures" | "imported" | "updated" | "passiveSources">,
 ): boolean {
   return (
     state.phase === "done" &&
     !estPartiel(state) &&
+    state.imported === 0 &&
+    state.updated === 0 &&
+    avisSources(state).length > 0
+  );
+}
+
+/** `!partiel` en tête : un import tout en cache **plus** une série perdue ne
+ *  doit pas escamoter la liste des manques derrière « déjà enregistrés ». */
+export function estDoublon(
+  state: Pick<ImportState, "phase" | "failures" | "cached" | "imported" | "updated" | "skipped" | "passiveSources">,
+): boolean {
+  return (
+    state.phase === "done" &&
+    !estPartiel(state) &&
+    !estIgnore(state) &&
     (state.cached || (state.imported === 0 && state.updated === 0 && state.skipped > 0))
   );
 }

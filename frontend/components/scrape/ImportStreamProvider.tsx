@@ -11,7 +11,7 @@ import {
   useImportStreamController,
   type ImportState,
 } from "@/hooks/useImportStream";
-import { bilanResultats, echecImport, estDoublon, estPartiel, motifEchec } from "@/lib/import-outcome";
+import { avisSources, bilanResultats, echecImport, estDoublon, estIgnore, estPartiel, motifEchec } from "@/lib/import-outcome";
 
 /** Un seul import à la fois, donc un seul toast de bilan : un identifiant fixe. */
 const TOAST_ID = "import-outcome";
@@ -59,7 +59,7 @@ export function ImportStreamProvider({ children }: { children: ReactNode }) {
     if (attaches.current > 0) return;
 
     if (motifEchec(state) === "lecture") apiClient.reportPendingProvider(url).catch(() => {});
-    if (state.phase === "done" && !estDoublon(state)) router.refresh();
+    if (state.phase === "done" && !estDoublon(state) && !estIgnore(state)) router.refresh();
 
     const fermer = () => {
       if (!bilanEnAttente.current) return;
@@ -146,7 +146,15 @@ function annoncer(
       : seule
         ? { label: "Voir les résultats", onClick: () => aller(`/courses/${seule.id}`) }
         : undefined;
-  const bilan = bilanResultats(state.imported, state.updated, state.skipped);
+  if (estIgnore(state)) {
+    toast.warning("Aucun résultat enregistré", {
+      ...persistant,
+      description: avisSources(state).join(" "),
+      action: { label: "Voir le bilan", onClick: () => aller("/ajouter") },
+    });
+    return;
+  }
+  const bilan = [bilanResultats(state.imported, state.updated, state.skipped), ...avisSources(state)].join(" ");
 
   if (estPartiel(state)) {
     const perdues = state.failures.length;
