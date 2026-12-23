@@ -62,10 +62,10 @@ export function AdminVolunteerActionDetailDialog({
           </div>
 
           <DialogFooter>
-            <Button variant="outline" onClick={() => onReject(action.id)} disabled={disabled}>
+            <Button variant="outline" className="tcn-cible-tactile" onClick={() => onReject(action.id)} disabled={disabled}>
               Refuser
             </Button>
-            <Button onClick={() => onAccept(action.id)} disabled={disabled}>
+            <Button className="tcn-cible-tactile" onClick={() => onAccept(action.id)} disabled={disabled}>
               Accepter
             </Button>
           </DialogFooter>
