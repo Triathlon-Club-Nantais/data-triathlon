@@ -65,6 +65,11 @@ par `can_supervise` via `components/layout/space-guard.tsx`, partagé avec
 `/admin/jeunes/*` et `/admin/benevolat/*` y renvoient en 308 (`next.config.ts`,
 #1783).
 
+Tant que `/auth/me` n'a pas répondu, une page d'un espace gardé ne montre aucun
+onglet ni section, seulement « Plus » à sa place : retomber sur l'espace public
+changeait la barre basse sous le doigt à l'arrivée de la session. Un espace
+refusé ou une session illisible (#954) gardent, eux, la navigation publique.
+
 ## Rail replié, cookie de largeur, nav mobile (#482)
 
 **Rail replié, cookie de largeur, nav mobile** (#482) — le rail replié
