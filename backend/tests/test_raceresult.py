@@ -15,6 +15,7 @@ from pathlib import Path
 import httpx
 import pytest
 
+from app.core.exceptions import ScraperError
 from app.scrapers import raceresult, registry
 from app.scrapers.base import STATUS_DNF, STATUS_DNS, ScrapedResult
 
@@ -2959,6 +2960,88 @@ def test_scrape_event_fanout_heat_failure_isolated(monkeypatch, caplog):
     assert "boom on contest 2" in trace.failures[0]["reason"]
     assert len(results) == 2  # contests 1 et 3 passés
     assert any("contest 2" in rec.getMessage() for rec in logs.records)
+
+
+def _monte_listes_par_genre(monkeypatch, failing, *, zero_list=False):
+    """Contest 1 en deux listes publiées et une masquée, contest 2 en une ; `failing` lève."""
+    def rows(bib, name):
+        return _payload({"#1_x": {"#1_": [[bib, bib, name, "TCN", "01:00:00"]]}})
+
+    payloads = {
+        ("Hommes", "1"): rows("7", "Jean DUPONT"),
+        ("Femmes", "1"): rows("8", "Anne DURAND"),
+        ("Détail", "1"): rows("7", "Jean DUPONT"),
+        ("Général", "2"): rows("9", "Luc MARTIN"),
+        ("Tous", "0"): _payload({"#1_Distance S": {"#1_": [["7", "7", "Jean DUPONT", "TCN", "01:00:00"]]}}),
+    }
+    specs = [("Hommes", "1"), ("Femmes", "1"), ("Général", "2")]
+    if zero_list:
+        specs.append(("Tous", "0"))
+    _monte_pipeline(monkeypatch, specs, payloads, hidden=[("Détail", "1")])
+    read = raceresult._fetch_list
+
+    def fetch(event_id, key, listname, contest, client):
+        if listname == failing:
+            raise RuntimeError("503")
+        return read(event_id, key, listname, contest, client)
+
+    monkeypatch.setattr(raceresult, "_fetch_list", fetch)
+
+
+@pytest.mark.parametrize("zero_list", [False, True])
+@pytest.mark.parametrize("failing", ["Femmes", "Détail"], ids=["published", "hidden"])
+def test_contest_with_a_failing_list_stores_no_row(monkeypatch, failing, zero_list):
+    """Des lignes gardées diraient le contest terminé, et le cache le sauterait 30 jours (#1909)."""
+    _monte_listes_par_genre(monkeypatch, failing, zero_list=zero_list)
+
+    results, trace = raceresult.scrape_event_fanout("https://my.raceresult.com/1/results")
+
+    assert [r.bib_number for r in results] == ["9"]
+    assert trace.failures == [{"heat_slug": "1", "reason": "503"}]
+
+
+@pytest.mark.parametrize("failing", ["Femmes", "Détail"], ids=["published", "hidden"])
+def test_contest_with_a_failing_list_is_read_again_by_the_next_import(
+    db_session, monkeypatch, failing
+):
+    from app.core.config import get_settings
+    from app.services import import_service
+
+    url = "https://my.raceresult.com/1/results"
+    _monte_listes_par_genre(monkeypatch, failing)
+    first = import_service.import_event(db_session, url, get_settings())
+    assert (first["imported"], first["heats_failed"]) == (1, 1)
+
+    _monte_listes_par_genre(monkeypatch, None)
+    second = import_service.import_event(db_session, url, get_settings())
+    assert (second["imported"], second["heats_cached"], second["heats_failed"]) == (2, 1, 0)
+
+
+def test_single_heat_import_fails_when_a_list_fails(monkeypatch):
+    """Ce chemin ne rend pas de trace : l'échec doit lever, pas tronquer."""
+    _monte_listes_par_genre(monkeypatch, "Femmes")
+
+    with pytest.raises(ScraperError, match="503"):
+        raceresult.scrape_event_all("https://my.raceresult.com/1/results?contest=1")
+
+
+def test_hidden_list_failure_without_a_cacheable_contest_raises(monkeypatch):
+    """Sans contest explicite, les lignes portent l'URL d'événement : les garder le figerait."""
+    payloads = {("Tous", "0"): _payload(
+        {"#1_Distance S": {"#1_": [["7", "7", "Jean DUPONT", "TCN", "01:00:00"]]}}
+    )}
+    _monte_pipeline(monkeypatch, [("Tous", "0")], payloads, hidden=[("Détail", "1")])
+    read = raceresult._fetch_list
+
+    def fetch(event_id, key, listname, contest, client):
+        if listname == "Détail":
+            raise RuntimeError("503")
+        return read(event_id, key, listname, contest, client)
+
+    monkeypatch.setattr(raceresult, "_fetch_list", fetch)
+
+    with pytest.raises(RuntimeError, match="503"):
+        raceresult.scrape_event_fanout("https://my.raceresult.com/1/results")
 
 
 def test_scrape_event_fanout_no_sub_units_returns_empty(monkeypatch):
