@@ -867,12 +867,13 @@ def scrape_event_fanout(url: str, **_unused) -> tuple[list[ScrapedResult], Fanou
         resp = client.get(first_url, timeout=20)
         resp.raise_for_status()
         soup = BeautifulSoup(resp.text, "lxml")
-        race_ids = [
+        # Dédoublonnés : le compte des fiches lues se compare à celui des courses.
+        race_ids = list(dict.fromkeys(
             opt["value"]
             for sel in soup.select("select[name=raceSearch]")
             for opt in sel.find_all("option")
             if opt.get("value", "").isdigit()
-        ]
+        ))
         if not race_ids:
             race_ids = [event_id]
 
@@ -889,7 +890,13 @@ def scrape_event_fanout(url: str, **_unused) -> tuple[list[ScrapedResult], Fanou
         for rid in race_ids:
             try:
                 # Gardée même si le classement échoue : sa date corrige celle des sœurs.
-                metas[rid] = _fetch_race_meta(rid, client)
+                try:
+                    metas[rid] = _fetch_race_meta(rid, client)
+                except Exception:
+                    # Sans participant, rien à dater : sa page de détail peut ne pas exister.
+                    if _fetch_all_pages(rid, client)[1]:
+                        raise
+                    metas[rid] = ("", None)
                 races.append((rid, *_fetch_all_pages(rid, client)))
             except Exception as exc:  # noqa: BLE001 — isolation par course
                 fail(rid, str(exc))

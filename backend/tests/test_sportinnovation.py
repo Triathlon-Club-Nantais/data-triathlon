@@ -835,6 +835,23 @@ def test_legacy_race_in_error_is_reported_and_isolated(monkeypatch):
     assert trace.failures == [{"heat_slug": "11", "reason": "le classement serait tronqué"}]
 
 
+def test_legacy_empty_race_without_detail_page_is_not_a_failure(monkeypatch):
+    options = '<option value="11">S</option><option value="12">M</option>'
+    _legacy(monkeypatch, f'<select name="raceSearch">{options}{options}</select>', {"11": [["a", "1"]], "12": []})
+
+    def meta(rid, client):
+        if rid == "12":
+            raise ScraperError("500")
+        return ("", None)
+
+    monkeypatch.setattr(_si, "_fetch_race_meta", meta)
+
+    resultats, trace = _si.scrape_event_fanout("https://sportinnovation.fr/Evenements/Resultats/11")
+
+    assert resultats == [("https://sportinnovation.fr/Evenements/Resultats/11", "1")]
+    assert (trace.heats_enumerated, trace.failures) == (2, [])
+
+
 def test_legacy_event_without_race_select_falls_back_on_the_event_id(monkeypatch):
     _legacy(monkeypatch, "<html></html>", {"10": [["a", "7"]]})
 
