@@ -56,6 +56,7 @@ export function EntrainementDetailDialog({
         titre: "Quitter sans enregistrer ?",
         description: "Les modifications de cette séance seront perdues.",
         libelleAction: "Quitter sans enregistrer",
+        libelleAnnulation: "Continuer la modification",
       })
     );
   }

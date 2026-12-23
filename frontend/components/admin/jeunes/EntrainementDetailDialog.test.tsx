@@ -148,7 +148,7 @@ describe("EntrainementDetailDialog, saisie en cours", () => {
     await userEvent.type(await screen.findByLabelText("Lieu"), " nord");
 
     await userEvent.keyboard("{Escape}");
-    await userEvent.click(within(await confirmation()).getByRole("button", { name: "Renoncer" }));
+    await userEvent.click(within(await confirmation()).getByRole("button", { name: "Continuer la modification" }));
     expect(onOpenChange).not.toHaveBeenCalled();
     expect(screen.getByLabelText("Lieu")).toHaveValue("Piscine nord");
 
@@ -180,7 +180,7 @@ describe("EntrainementDetailDialog, saisie en cours", () => {
     await userEvent.click(screen.getByRole("button", { name: "Enregistrer" }));
     await waitFor(() => expect(toast.error).toHaveBeenCalledWith("Refusé"));
     await userEvent.keyboard("{Escape}");
-    await userEvent.click(within(await confirmation()).getByRole("button", { name: "Renoncer" }));
+    await userEvent.click(within(await confirmation()).getByRole("button", { name: "Continuer la modification" }));
 
     await userEvent.click(screen.getByRole("button", { name: "Enregistrer" }));
     await waitFor(() => expect(toast.success).toHaveBeenCalledWith("Séance modifiée."));

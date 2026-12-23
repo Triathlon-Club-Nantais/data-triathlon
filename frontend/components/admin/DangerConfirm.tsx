@@ -31,6 +31,8 @@ export type DangerConfirmProps = {
   /** L'action reste inerte — typiquement, le chiffrage d'impact n'est pas arrivé. */
   actionBloquee?: boolean;
   libelleAction?: string;
+  /** Ce que dit le renoncement, quand « Renoncer » serait ambigu. */
+  libelleAnnulation?: string;
   /**
    * Ce geste précis ne ferme aucun accès et ne détruit aucune donnée — la
    * bascule superutilisateur en est le seul appelant. Un booléen, pas une
@@ -82,6 +84,7 @@ export function DangerConfirm({
   motDeConfirmation,
   actionBloquee = false,
   libelleAction = "Supprimer définitivement",
+  libelleAnnulation = "Renoncer",
   actionNeutre = false,
   enAttente = false,
   onConfirm,
@@ -108,7 +111,7 @@ export function DangerConfirm({
     <Dialog open={open} onOpenChange={(ouvert) => (ouvert || !enAttente) && onOpenChange(ouvert)}>
       <DialogContent finalFocus={finalFocus} className="max-h-[85dvh] overflow-y-auto">
         <DialogHeader>
-          <DialogTitle>{titre}</DialogTitle>
+          <DialogTitle className="pr-8 leading-snug">{titre}</DialogTitle>
           {/* L'avertissement vit **dans** la description : Base UI câble
               `aria-describedby` sur elle seule, et c'est la seule phrase du
               dialog particulière à *ce* clic-ci (#499, revue de fin de
@@ -140,11 +143,17 @@ export function DangerConfirm({
         )}
 
         <DialogFooter>
-          <Button variant="outline" onClick={() => onOpenChange(false)} disabled={enAttente}>
-            Renoncer
+          <Button
+            variant="outline"
+            className="tcn-cible-tactile"
+            onClick={() => onOpenChange(false)}
+            disabled={enAttente}
+          >
+            {libelleAnnulation}
           </Button>
           <Button
             variant={actionNeutre ? "default" : "destructive"}
+            className="tcn-cible-tactile"
             onClick={() => void onConfirm()}
             disabled={enAttente || actionBloquee || motManquant}
           >
@@ -161,6 +170,7 @@ export type DemandeDeConfirmation = {
   description?: ReactNode;
   avertissement?: ReactNode;
   libelleAction?: string;
+  libelleAnnulation?: string;
   actionNeutre?: boolean;
 };
 
@@ -212,6 +222,7 @@ export function DangerConfirmProvider({ children }: { children: ReactNode }) {
           description={enCours.demande.description}
           avertissement={enCours.demande.avertissement}
           libelleAction={enCours.demande.libelleAction}
+          libelleAnnulation={enCours.demande.libelleAnnulation}
           actionNeutre={enCours.demande.actionNeutre}
           onConfirm={() => repondre(true)}
         />
