@@ -314,6 +314,7 @@ class _Persister:
         self._credits: dict[int, dict[str | None, int]] = {}
         self._updated_single: dict[int, set[str | None]] = {}
         self._courses: dict[int, Course] = {}
+        self._reached_by_active: set[int] = set()
         #: Changements de club et de genre, appliqués une fois par `finalize` (#980).
         self._athlete_updates: dict[int, tuple[Athlete, dict[str, str]]] = {}
         # Cache de résolution de course par lot (#759) : sans lui, `add()`
@@ -541,6 +542,8 @@ class _Persister:
         course = resolution.course
         if resolution.passive_source is not None:
             self._note_passive(course, resolution.passive_source)
+        else:
+            self._reached_by_active.add(course.id)
         if course.id not in self._courses:
             # Constat de la machine, réécrit à chaque passage (#993).
             course.ranked_by_laps = scraped.ranked_by_laps
@@ -1273,7 +1276,9 @@ class _Persister:
             self.db, course_ids=list(self._courses), athlete_ids=self._previous_athlete_ids
         )
         for course_id, course in self._courses.items():
-            course_repository.touch_scraped_at(self.db, course)
+            # Une source passive ne ranime pas un cache périmé par un import incomplet (#1910).
+            if course_id in self._reached_by_active or course.scraped_at != course_repository.EXPIRED:
+                course_repository.touch_scraped_at(self.db, course)
             course_source_repository.touch_active_scraped_at(self.db, course_id)
             # Réutilise la liste déjà chargée par `_index_course` (#706), tenue à
             # jour par `_resolve_pending`, au lieu d'un second `list_for_course`.
@@ -1528,6 +1533,14 @@ def _reidentify_heats(db: Session, event_url: str, results: list[ScrapedResult])
         if not orphans:
             continue
         orphan_bibs = participation_repository.named_bibs_by_course(db, [c.id for c in orphans])
+        # Une course que ce scrape n'a pas pu lire n'est pas disparue : sans cela,
+        # une sœur aux mêmes dossards prendrait sa place (#1910).
+        unread = {
+            course_repository.clean_name(name)
+            for scraped in results
+            for name, _ in scraped.missed_heats
+        }
+        orphans = [course for course in orphans if course.name not in unread]
         for name, event_date, event_type, is_relay in missing:
             bibs = identities[(name, event_date, event_type, is_relay)]
             # La date reste hors du geste : seule une date lue par heat la réécrit
@@ -1793,6 +1806,7 @@ def persist_steps(
     une fois le générateur épuisé.
     """
     published = {(r.source_url or url, published_identity.published_of(r)) for r in results}
+    scraped_all = results
     held = [r for r in results if heat_is_challenge(r.event_name)]
     results = [r for r in results if not heat_is_challenge(r.event_name)]
     _prepare_batch(db, url, results)
@@ -1808,6 +1822,22 @@ def persist_steps(
         for scraped in leftovers:
             persisted.add(scraped)
         persisted.finalize()
+    _expire_partial_batch(db, url, scraped_all, persisted)
+
+
+def _expire_partial_batch(
+    db: Session, url: str, results: list[ScrapedResult], persisted: "_Persister"
+) -> None:
+    """Une course manque au lot : rien de ce qui la couvre ne reste en cache (#1910)."""
+    missed = {missed_url for r in results for _, missed_url in r.missed_heats}
+    if not missed:
+        return
+    urls = {url, *missed, *(r.source_url or url for r in results)}
+    for course in persisted.courses_summary():
+        source = course_source_repository.get_active(db, course["id"])
+        if source:
+            urls.add(source.url)
+    course_repository.expire_by_source_urls(db, list(urls))
 
 
 def persist_results(db: Session, url: str, results: list[ScrapedResult]) -> dict:
