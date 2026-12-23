@@ -157,6 +157,20 @@ def sync_member_of_group(db: Session, group: TrainingGroup, profile_id: int) -> 
         sync_group_enrolment(db, training_session, profile_id=profile_id)
 
 
+def sync_membership_end(
+    db: Session, profile_id: int, *, previous: date_ | None, current: date_ | None
+) -> None:
+    """Après un changement de fin d'adhésion (#1967) : seulement les séances à venir dont il
+    change la réponse, pour ne pas réinscrire un jeune retiré à la main des autres."""
+    for group in training_group_repository.list_groups_of_profile(db, profile_id):
+        for training_session in training_session_repository.list_upcoming_targeting_group(
+            db, group.id, today=date_.today()
+        ):
+            day = training_session.date
+            if (previous is None or day <= previous) != (current is None or day <= current):
+                sync_group_enrolment(db, training_session, profile_id=profile_id)
+
+
 def create_training_session(
     db: Session,
     actor: User,
