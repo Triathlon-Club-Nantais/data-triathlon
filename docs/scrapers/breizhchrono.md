@@ -44,8 +44,10 @@ de plateforme + slug de heat : **le** cas d'usage réel de la règle R (#289).
 La racine `/resultats-courses/{slug}-{id}` ne porte jamais la liste des heats :
 elle répond **302** vers l'un d'eux (mesuré à Mesquer 2026). Le 302 est lu
 explicitement puis sa cible re-GETée — cette page embarque la même nav
-inter-heats. Un refus du garde SSRF (`DomainError`) **remonte** ; toute autre
-panne dégrade en heat unique sans libellé.
+inter-heats. Une racine en erreur (5xx rejoués par `get_page`) ou injoignable
+fait **échouer** l'import, `classements.jsp` côté live comprise (#1920) : le repli
+sur un heat vide importait un seul heat, sans libellé, présenté comme un succès.
+Ce repli ne sert plus qu'à une racine 200 sans heat, l'événement inconnu.
 
 `BreizhChronoProvider` est un `FanoutProvider` (issue #707), comme Klikego :
 une URL **sans** heat déclenche `scrape_event_fanout`/`scrape_live_event_fanout`
@@ -164,8 +166,8 @@ de confirmer.
   d'événement non 200. Corrigé par #1522 (section suivante).
 - Seul `test_scrape_event_all_live` porte la trace dans son message d'échec.
   Les tests Breizh Chrono n'en ont pas d'utile : à Mesquer, une racine non 200
-  replie sur un heat unique, et une panne de heat y lève, comme sur Dinard en
-  live (chemin mono-heat).
+  lève (#1920), et une panne de heat aussi, comme sur Dinard en live (chemin
+  mono-heat).
 
 ## Événement Klikego inconnu ou en panne : une erreur, pas un import vide (#1522)
 
@@ -189,11 +191,11 @@ inattendue », pour ne pas envoyer l'utilisateur vérifier un lien juste. Un
 mono-heat, qui n'y lit que la date, tolère ces erreurs et importe sans date. Fixtures : `backend/tests/fixtures/klikego/`
 (`unknown-event.html`, `no-results-yet-event.html`).
 
-Breizh Chrono n'est pas concerné : son fan-out n'a pas de page d'événement à
-lire. Une racine inconnue (`/resultats-courses/foo-99999`, 200 générique) n'y
+Côté Breizh Chrono, une racine inconnue (`/resultats-courses/foo-99999`, 200 générique) n'y
 liste aucun heat, le repli sur le heat vide interroge alors `course-result.jsp`,
-qui répond 500, et l'échec arrive dans `trace.failures` ; idem côté live
-(`classements.jsp` en 500). Mesuré le même jour.
+qui répond 500, et l'échec arrive dans `trace.failures`. Côté live, l'inconnu
+répond 500 dès `classements.jsp`, comme une panne : l'import lève (#1920).
+Mesuré le même jour.
 
 ## Dates, types, relais
 
