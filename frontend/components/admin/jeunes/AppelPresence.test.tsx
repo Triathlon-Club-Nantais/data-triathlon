@@ -389,6 +389,27 @@ describe("AppelPresence", () => {
     });
   });
 
+  it("keeps the unsaved session note across the tabs, and still resets the final roll call (#1900)", async () => {
+    getTrainingSession.mockResolvedValue({
+      ...DETAIL_UN_PARTICIPANT,
+      participants: [{ profile_id: 42, present: true, added_manually: true, category: null, created_at: "2026-09-15T10:00:00Z", emergency_contact: null }],
+    });
+    const openTab = (name: RegExp) => userEvent.click(screen.getByRole("tab", { name }));
+
+    afficher();
+    await userEvent.type(await screen.findByLabelText("Note de séance"), "Eau froide");
+    await openTab(/appel de fin/i);
+    expect(screen.getByLabelText("Note de séance")).not.toBeVisible();
+    await userEvent.click(await screen.findByRole("checkbox", { name: /alix martin/i }));
+    expect(screen.queryByText(/1 jeune restant/i)).not.toBeInTheDocument();
+
+    await openTab(/appel de début/i);
+    expect(screen.getByLabelText("Note de séance")).toHaveValue("Eau froide");
+
+    await openTab(/appel de fin/i);
+    expect(await screen.findByText(/1 jeune restant/i)).toBeInTheDocument();
+  });
+
   it("bascule vers l'appel de fin sans écrire aucune donnée", async () => {
     const detail: TrainingSessionDetail = {
       ...DETAIL_UN_PARTICIPANT,
