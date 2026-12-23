@@ -413,7 +413,16 @@ class CourseDeletionImpact(BaseModel):
     athletes: int
 
 
-class ParticipationsWipeImpact(BaseModel):
+class ManualWorkImpact(BaseModel):
+    """Le travail humain détruit avec les résultats, qu'aucune source ne republie (#1972, #1897)."""
+
+    manual_entries: int
+    locked_results: int
+    composed_relays: int
+    pending_claims: int
+
+
+class ParticipationsWipeImpact(ManualWorkImpact):
     """Ce qu'une purge totale des résultats détruirait, chiffré avant le geste (#384).
 
     `athletes` est le compte total de fiches coureur : vider `participations`
@@ -426,7 +435,7 @@ class ParticipationsWipeImpact(BaseModel):
     athletes: int
 
 
-class CoursesWipeImpact(BaseModel):
+class CoursesWipeImpact(ManualWorkImpact):
     """Ce qu'une purge totale des épreuves détruirait, chiffré avant le geste (#384).
 
     Contrairement à `ParticipationsWipeImpact`, ce geste emporte aussi les

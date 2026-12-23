@@ -27,6 +27,8 @@ vi.mock("@/lib/api/client", async (importOriginal) => {
 
 import { WipeCoursesCard } from "./WipeCoursesCard";
 
+const RIEN_A_LA_MAIN = { manual_entries: 0, locked_results: 0, composed_relays: 0, pending_claims: 0 };
+
 function session(permissions: string[]): SessionUser {
   return {
     id: 1,
@@ -84,7 +86,7 @@ describe("WipeCoursesCard (#384, suite)", () => {
 
   it("ne chiffre rien tant que la modale n'est pas ouverte", async () => {
     getSession.mockResolvedValue(session(["courses:wipe_all"]));
-    getCoursesWipeImpact.mockResolvedValue({ courses: 53, participations: 412, athletes: 37 });
+    getCoursesWipeImpact.mockResolvedValue({ courses: 53, participations: 412, athletes: 37, ...RIEN_A_LA_MAIN });
 
     afficher();
     const ouvrir = await screen.findByRole("button", { name: /supprimer toutes les épreuves/i });
@@ -118,7 +120,7 @@ describe("WipeCoursesCard (#384, suite)", () => {
     "accorde le verbe avec le nombre annoncé (%i, %i, %i)",
     async (courses, participations, athletes, phraseCourses, phraseResultats, phraseCoureurs) => {
       getSession.mockResolvedValue(session(["courses:wipe_all"]));
-      getCoursesWipeImpact.mockResolvedValue({ courses, participations, athletes });
+      getCoursesWipeImpact.mockResolvedValue({ courses, participations, athletes, ...RIEN_A_LA_MAIN });
 
       afficher();
       await userEvent.click(
@@ -147,7 +149,7 @@ describe("WipeCoursesCard (#384, suite)", () => {
 
   it("le bouton de confirmation reste désactivé sans avoir tapé SUPPRIMER", async () => {
     getSession.mockResolvedValue(session(["courses:wipe_all"]));
-    getCoursesWipeImpact.mockResolvedValue({ courses: 53, participations: 412, athletes: 37 });
+    getCoursesWipeImpact.mockResolvedValue({ courses: 53, participations: 412, athletes: 37, ...RIEN_A_LA_MAIN });
 
     afficher();
     await userEvent.click(
@@ -160,7 +162,7 @@ describe("WipeCoursesCard (#384, suite)", () => {
 
   it("s'active une fois SUPPRIMER tapé, et purge à la confirmation en annonçant le décompte réel", async () => {
     getSession.mockResolvedValue(session(["courses:wipe_all"]));
-    getCoursesWipeImpact.mockResolvedValue({ courses: 53, participations: 412, athletes: 37 });
+    getCoursesWipeImpact.mockResolvedValue({ courses: 53, participations: 412, athletes: 37, ...RIEN_A_LA_MAIN });
     wipeAllCourses.mockResolvedValue({ courses_deleted: 53, athletes_purged: 37 });
 
     afficher();
@@ -184,7 +186,7 @@ describe("WipeCoursesCard (#384, suite)", () => {
     [2, "2 épreuves supprimées, 2 fiches athlète purgées."],
   ])("accorde le bilan de la purge à %i (#1142)", async (n, bilan) => {
     getSession.mockResolvedValue(session(["courses:wipe_all"]));
-    getCoursesWipeImpact.mockResolvedValue({ courses: 53, participations: 412, athletes: 37 });
+    getCoursesWipeImpact.mockResolvedValue({ courses: 53, participations: 412, athletes: 37, ...RIEN_A_LA_MAIN });
     wipeAllCourses.mockResolvedValue({ courses_deleted: n, athletes_purged: n });
 
     afficher();
@@ -200,7 +202,7 @@ describe("WipeCoursesCard (#384, suite)", () => {
 
   it("une saisie approximative ne suffit pas", async () => {
     getSession.mockResolvedValue(session(["courses:wipe_all"]));
-    getCoursesWipeImpact.mockResolvedValue({ courses: 53, participations: 412, athletes: 37 });
+    getCoursesWipeImpact.mockResolvedValue({ courses: 53, participations: 412, athletes: 37, ...RIEN_A_LA_MAIN });
 
     afficher();
     await userEvent.click(
@@ -214,7 +216,7 @@ describe("WipeCoursesCard (#384, suite)", () => {
 
   it("dit en français qu'un refus de droits a bloqué la purge", async () => {
     getSession.mockResolvedValue(session(["courses:wipe_all"]));
-    getCoursesWipeImpact.mockResolvedValue({ courses: 3, participations: 5, athletes: 1 });
+    getCoursesWipeImpact.mockResolvedValue({ courses: 3, participations: 5, athletes: 1, ...RIEN_A_LA_MAIN });
     wipeAllCourses.mockRejectedValue(new ApiError(403, "Vous n'avez pas les droits nécessaires."));
 
     afficher();
@@ -232,7 +234,7 @@ describe("WipeCoursesCard (#384, suite)", () => {
 
   it("oublie le mot tapé si on renonce puis rouvre", async () => {
     getSession.mockResolvedValue(session(["courses:wipe_all"]));
-    getCoursesWipeImpact.mockResolvedValue({ courses: 53, participations: 412, athletes: 37 });
+    getCoursesWipeImpact.mockResolvedValue({ courses: 53, participations: 412, athletes: 37, ...RIEN_A_LA_MAIN });
 
     afficher();
     await userEvent.click(await screen.findByRole("button", { name: /Supprimer toutes les épreuves/ }));
@@ -246,7 +248,7 @@ describe("WipeCoursesCard (#384, suite)", () => {
 
   it("n'offre aucune annulation : le geste est irréversible", async () => {
     getSession.mockResolvedValue(session(["courses:wipe_all"]));
-    getCoursesWipeImpact.mockResolvedValue({ courses: 3, participations: 3, athletes: 1 });
+    getCoursesWipeImpact.mockResolvedValue({ courses: 3, participations: 3, athletes: 1, ...RIEN_A_LA_MAIN });
 
     afficher();
     await userEvent.click(
@@ -257,5 +259,31 @@ describe("WipeCoursesCard (#384, suite)", () => {
     expect(
       screen.queryByRole("button", { name: /annuler la purge|rétablir|restaurer/i }),
     ).not.toBeInTheDocument();
+  });
+
+  it("annonce ce qu'aucune source ne republiera, et tait ce qui vaut zéro (#1972)", async () => {
+    getSession.mockResolvedValue(session(["courses:wipe_all"]));
+    getCoursesWipeImpact.mockResolvedValue({
+      courses: 2, participations: 5,
+      athletes: 1,
+      manual_entries: 3,
+      locked_results: 1,
+      composed_relays: 0,
+      pending_claims: 2,
+    });
+
+    afficher();
+    await userEvent.click(await screen.findByRole("button", { name: /supprimer toutes les épreuves/i }));
+
+    expect(await screen.findByText(/ne seront pas réimportés/i)).toBeInTheDocument();
+    const lignes = screen.getAllByRole("listitem").map((ligne) => ligne.textContent);
+    expect(lignes).toEqual(
+      expect.arrayContaining([
+        "3 saisies manuelles",
+        "1 résultat rattaché à la main",
+        "2 réclamations en attente",
+      ]),
+    );
+    expect(lignes.join()).not.toMatch(/relais/);
   });
 });

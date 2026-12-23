@@ -75,6 +75,11 @@ et `{participations_deleted, athletes_purged, courses_reset}` respectivement),
 plus `204` vide — la purge annonçait son ampleur avant le geste mais rendait un
 succès muet, sans confirmer ce qu'elle avait détruit.
 
+Les deux aperçus (`GET /admin/courses/wipe-impact` et
+`GET /admin/participations/wipe-impact`) comptent aussi ce qu'aucune source ne
+republie (#1972) : `manual_entries`, `locked_results`, `composed_relays`,
+`pending_claims`.
+
 ## Pastilles du rail admin (#1232, #1385)
 
 `GET /admin/badge-counts` rend toutes les pastilles du rail en une réponse
