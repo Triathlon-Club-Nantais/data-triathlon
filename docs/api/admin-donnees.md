@@ -311,7 +311,8 @@ Les graphies absorbées par des fusions suivent la personne (#1905) : la fiche q
 porte la graphie saisie en variante est visée (l'aperçu la nomme dans
 `variant_athletes`, route d'administration seule), et l'empreinte de chaque
 variante est gardée avant que la fiche disparaisse. Une variante sans prénom n'est
-retenue que si c'est elle qu'on a saisie. Les noms d'avant une correction de
+retenue que si elle contient plus que le nom ou le prénom de sa fiche (nom complet
+publié dans un seul champ) ou si c'est elle qu'on a saisie. Les noms d'avant une correction de
 fiche, les clés source des résultats non verrouillés et les noms de licencié
 rattaché sont gardés aussi : ils reconnaissent la personne à l'import et au
 journal, sans jamais désigner une autre fiche à supprimer.

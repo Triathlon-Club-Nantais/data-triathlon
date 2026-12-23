@@ -8,7 +8,7 @@ from app.core.identity import identity_hash, identity_hashes
 from app.models.admin_action_log import AdminActionLog
 from app.models.athlete import Athlete
 from app.models.course import Course
-from app.models.participation import Participation
+from app.models.participation import Participation, ParticipationTeammate
 from app.models.result_claim import STATUS_PENDING, STATUS_REJECTED, ResultClaim
 from app.models.user import SYSTEM_USER_EMAIL
 from app.repositories import (
@@ -408,6 +408,8 @@ def test_the_team_search_hides_an_opposed_person_under_a_spaced_spelling(db_sess
         applied_by_user_id=None,
     )
     carrier = _athlete(db_session, nom="LE TESTEC", prenom="Alix")
-    _result(db_session, carrier, is_relay=True, team_name="Les Dauphins")
+    row = _result(db_session, carrier, is_relay=True, team_name="Les Dauphins")
+    db_session.add(ParticipationTeammate(participation_id=row.id, athlete_id=carrier.id, position=1))
+    db_session.commit()
 
     assert result_claims.search_team_results(db_session, lea, "Dauphins") == []
