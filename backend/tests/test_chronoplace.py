@@ -1087,8 +1087,8 @@ def test_registry_rend_la_trace_avec_les_resultats(monkeypatch):
 def test_chronoplace_provider_single_heat_scrapes_every_race_without_probe(monkeypatch):
     """`single_heat=True` (#698) ne cible **pas** une épreuve : Chronoplace n'a pas
     de sélecteur dans l'URL, et le contrat historique rend toutes les épreuves
-    de l'événement. Seuls la sonde de cache, le suivi par épreuve et la trace
-    tombent (#1120)."""
+    de l'événement. Seuls la sonde de cache et le suivi par épreuve tombent
+    (#1120) : la trace dit quelle épreuve a échoué (#1911)."""
     from app.scrapers.base import FanoutTrace
     from app.scrapers.registry import ChronoplaceProvider
 
@@ -1096,16 +1096,16 @@ def test_chronoplace_provider_single_heat_scrapes_every_race_without_probe(monke
 
     def fanout(url, **kwargs):
         appels.append(kwargs)
-        return ["r494", "r495"], FanoutTrace(heats_enumerated=2)
+        return ["r494"], FanoutTrace(heats_enumerated=2, failures=[{"heat_slug": "495", "reason": "503"}])
 
     monkeypatch.setattr(chronoplace, "scrape_event_fanout", fanout)
 
     provider = ChronoplaceProvider()
     results, trace = provider.scrape_event_all(URL_494, single_heat=True)
 
-    assert results == ["r494", "r495"]
+    assert results == ["r494"]
     assert appels == [{}]
-    assert trace.heats_enumerated == 0
+    assert trace.failures == [{"heat_slug": "495", "reason": "503"}]
 
 
 def test_relay_named_teammates_are_split_at_import(db_session):
