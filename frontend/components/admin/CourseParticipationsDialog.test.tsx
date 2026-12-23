@@ -87,6 +87,14 @@ describe("CourseParticipationsDialog", () => {
     expect(await screen.findByText(/J\. DUPONT/)).toBeInTheDocument();
   });
 
+  it("says the results could not be loaded rather than showing nothing (#1925)", async () => {
+    getCourse.mockRejectedValue(new ApiError(500, "Erreur interne"));
+    afficher();
+
+    expect(await screen.findByText(/résultats n.ont pas pu être chargés/i)).toBeInTheDocument();
+    expect(screen.queryByText("Aucun résultat")).not.toBeInTheDocument();
+  });
+
   it("filtre côté serveur plutôt que d'afficher 50 lignes muettes", async () => {
     afficher();
     await screen.findByText(/J\. DUPONT/);

@@ -12,9 +12,10 @@ const { listCourses, countCourses, getSession } = vi.hoisted(() => ({
 }));
 
 const push = vi.fn();
+const replace = vi.fn();
 
 vi.mock("next/navigation", () => ({
-  useRouter: () => ({ push }),
+  useRouter: () => ({ push, replace }),
   usePathname: () => "/admin/courses",
 }));
 
@@ -91,6 +92,7 @@ function afficher(url = "") {
 describe("CoursesAdminTable", () => {
   beforeEach(() => {
     push.mockReset();
+    replace.mockReset();
     listCourses.mockReset();
     countCourses.mockReset();
     countCourses.mockResolvedValue({ total: 1 });
@@ -256,6 +258,14 @@ describe("CoursesAdminTable", () => {
     await waitFor(() =>
       expect(listCourses).toHaveBeenCalledWith(expect.objectContaining({ page: 1 })),
     );
+  });
+
+  it("returns to the last page from an empty one (#1974)", async () => {
+    listCourses.mockResolvedValue([]);
+    countCourses.mockResolvedValue({ total: TAILLE_PAGE_ADMIN + 1 });
+    afficher("page=9&name=nantes");
+
+    await waitFor(() => expect(replace).toHaveBeenCalledWith("/admin/courses?name=nantes&page=2"));
   });
 
   it("n'offre pas de page suivante en dernière page", async () => {

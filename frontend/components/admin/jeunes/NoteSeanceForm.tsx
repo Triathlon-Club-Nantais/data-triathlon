@@ -24,7 +24,11 @@ export function NoteSeanceForm({
   note: string;
   peutEcrire: boolean;
 }) {
-  const [valeur, setValeur] = useState(note);
+  // Seule la saisie vit ici : un champ laissé tel quel suit la note du serveur,
+  // qu'un autre encadrant a pu écrire entre-temps.
+  const [draft, setDraft] = useState<string | null>(null);
+  if (draft === note) setDraft(null);
+  const valeur = draft ?? note;
   const modifier = useUpdateTrainingSession();
 
   const vide = !valeur.trim();
@@ -57,7 +61,7 @@ export function NoteSeanceForm({
       <Textarea
         id="appel-note-seance"
         value={valeur}
-        onChange={(e) => setValeur(e.target.value)}
+        onChange={(e) => setDraft(e.target.value)}
         placeholder="Observations sur la séance, incidents à signaler…"
         aria-describedby="appel-note-seance-aide"
       />

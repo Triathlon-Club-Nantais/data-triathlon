@@ -42,8 +42,7 @@ HEADERS = {
 }
 
 #: Phase C (#583) — concurrence des requêtes de détail par participant. 10,
-#: prudent envers une JSP dynamique (contre 20 pour `sportinnovation`, sur une
-#: API JSON stable).
+#: prudent envers une JSP dynamique.
 _DETAIL_MAX_WORKERS = 10
 #: Cadence des notifications `on_detail_progress` — tous les N participants
 #: traités, plus la dernière. Sans lot, la barre SSE resterait figée jusqu'à
