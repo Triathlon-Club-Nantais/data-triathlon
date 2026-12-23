@@ -61,17 +61,20 @@ export function ProfilesList() {
     evenement.preventDefault();
     if (!prenom.trim() || !nom.trim()) return;
     try {
-      const profil = await creer.mutateAsync({
-        first_name: prenom.trim(),
-        last_name: nom.trim(),
-        ...(naissance ? { birth_date: naissance } : {}),
-      });
+      await creer.mutateAsync(
+        {
+          first_name: prenom.trim(),
+          last_name: nom.trim(),
+          ...(naissance ? { birth_date: naissance } : {}),
+        },
+        // Le contact d'urgence ne se saisit que sur la fiche. Rappel du seul appel :
+        // React Query le tait si l'écran a été quitté entre-temps.
+        { onSuccess: (profil) => router.push(`/encadrement/jeunes/${profil.id}`) },
+      );
       setPrenom("");
       setNom("");
       setNaissance("");
       toast.success("Profil créé.");
-      // Le contact d'urgence ne se saisit que sur la fiche.
-      router.push(`/encadrement/jeunes/${profil.id}`);
     } catch (e) {
       toast.error((e as Error).message);
     }
