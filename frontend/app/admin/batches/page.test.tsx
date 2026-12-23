@@ -33,6 +33,7 @@ describe("page /admin/batches (#2026)", () => {
     expect(await screen.findByText("Aucun lancement")).toBeInTheDocument();
     expect(screen.getByText(/en consultation/)).toHaveTextContent("« Lancer un batch »");
     expect(screen.queryByRole("heading", { name: "Reprise de la base" })).not.toBeInTheDocument();
+    expect(screen.queryByText(/Le traitement continue/)).not.toBeInTheDocument();
     expect(screen.queryByRole("heading", { name: "Import d'un fichier" })).not.toBeInTheDocument();
   });
 
@@ -48,6 +49,7 @@ describe("page /admin/batches (#2026)", () => {
 
     expect(await screen.findByRole("heading", { name: "Reprise de la base" })).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "Import d'un fichier" })).toBeInTheDocument();
+    expect(screen.getByText(/Le traitement continue/)).toBeInTheDocument();
     expect(await screen.findByText("Aucun lancement")).toBeInTheDocument();
     expect(screen.queryByText(/en consultation/)).not.toBeInTheDocument();
   });
