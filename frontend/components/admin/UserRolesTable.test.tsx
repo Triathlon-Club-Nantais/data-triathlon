@@ -472,5 +472,27 @@ describe("UserRolesTable", () => {
     );
     expect(screen.getByText(ADMINISTRATEUR.name)).toBeInTheDocument();
   });
-});
 
+  it("finds an account in place by name, accents ignored, or by address", async () => {
+    listAdminUsers.mockResolvedValue([
+      { ...CAMILLE, display_name: "Zoé Durand" },
+      { ...DOMINIQUE, display_name: "" },
+    ]);
+    afficher();
+    const search = await screen.findByLabelText("Rechercher un utilisateur");
+    expect(screen.getByRole("status")).toHaveTextContent("2 utilisateurs");
+
+    await userEvent.type(search, "zoe");
+    expect(screen.getByText("Zoé Durand")).toBeInTheDocument();
+    expect(screen.queryByText("dominique@exemple.fr")).not.toBeInTheDocument();
+    expect(screen.getByRole("status")).toHaveTextContent("1 utilisateur sur 2");
+
+    await userEvent.clear(search);
+    await userEvent.type(search, "DOMINIQUE@");
+    expect(screen.getByText("dominique@exemple.fr")).toBeInTheDocument();
+    expect(screen.queryByText("Zoé Durand")).not.toBeInTheDocument();
+
+    await userEvent.type(search, "xyz");
+    expect(screen.getByText("Aucun utilisateur ne correspond à cette recherche.")).toBeInTheDocument();
+  });
+});
