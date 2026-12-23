@@ -94,6 +94,7 @@ describe("AthletePicker — aucune correspondance (ETAT-3)", () => {
     expect(
       await screen.findByText("Aucun athlète trouvé", { ignore: "script, style, [role=status]" }),
     ).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Effacer la recherche" })).toHaveClass("tcn-cible-tactile");
     await user.click(screen.getByRole("button", { name: "Effacer la recherche" }));
     expect(screen.getByPlaceholderText("Rechercher un nom…")).toHaveValue("");
   });
@@ -380,6 +381,34 @@ describe("AthletePicker — ARIA combobox and listbox (#996)", () => {
     await user.keyboard("{Enter}");
 
     expect(onPick).toHaveBeenCalledExactlyOnceWith({ id: 2, prenom: "Yves", nom: "HERRY" });
+  });
+
+  it("makes a single result active as soon as it shows", async () => {
+    searchAthletes.mockResolvedValue([DEUX[1]]);
+    const user = await chercher("herry");
+    const option = await screen.findByRole("option");
+    const champ = screen.getByRole("combobox");
+
+    expect(option).toHaveAttribute("aria-selected", "true");
+    expect(champ).toHaveAttribute("aria-activedescendant", option.id);
+
+    // Stale while the next query loads: Enter would not pick it, so it is not shown active.
+    await user.keyboard("z");
+    expect(option).toHaveAttribute("aria-selected", "false");
+    expect(champ).not.toHaveAttribute("aria-activedescendant");
+  });
+
+  it("leaves a single result inactive when a screen matches too", async () => {
+    searchAthletes.mockResolvedValue([DEUX[1]]);
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+    render(<AthletePicker mode="search" onClose={vi.fn()} onPick={vi.fn()} screens={[{ label: "Résultats", href: "/resultats", context: "Club" }]} />);
+    await user.type(screen.getByRole("combobox"), "resu");
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(250);
+    });
+
+    expect(await screen.findByRole("option")).toHaveAttribute("aria-selected", "false");
+    expect(screen.getByRole("combobox")).not.toHaveAttribute("aria-activedescendant");
   });
 
   it("ignores Enter while several results are listed or a new search is loading", async () => {
