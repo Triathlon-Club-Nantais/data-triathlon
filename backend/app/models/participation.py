@@ -92,7 +92,9 @@ class Participation(Base):
     )
 
     splits: Mapped[dict | None] = mapped_column(JSON, nullable=True)
-    raw_data: Mapped[dict | None] = mapped_column(JSON, nullable=True)
+    # Lourde et jamais sérialisée : un chemin qui la relit sur plusieurs lignes la
+    # charge avec elles (`undefer`), sinon une requête part par ligne (#1887).
+    raw_data: Mapped[dict | None] = mapped_column(JSON, nullable=True, deferred=True)
     # Lien vers les résultats publiés, saisi par le déclarant comme pièce
     # justificative (#270). Jamais une `CourseSource` — cf. services/mapping.py.
     evidence_url: Mapped[str | None] = mapped_column(String, nullable=True)
