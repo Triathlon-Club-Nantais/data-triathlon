@@ -20,9 +20,4 @@ export type GuideSection = {
   casUsage: string;
   /** Peut être vide (gestes pas encore en production) : aucun bloc de captures n'est alors rendu. */
   captures: GuideCapture[];
-  /**
-   * Destination du rail que la section décrit (#879) : la section se tait
-   * quand le rail tait cette destination au visiteur (`destinationVisible`).
-   */
-  destination?: string;
 };

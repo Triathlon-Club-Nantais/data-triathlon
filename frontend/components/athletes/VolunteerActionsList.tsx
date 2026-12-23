@@ -10,7 +10,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { messageDeRefus } from "@/lib/api/refus";
 import { useDeleteVolunteerAction, useValidatedVolunteerActions } from "@/lib/queries/admin";
 import { useHydratedSession } from "@/lib/queries/auth";
-import { hasPagesPreview } from "@/components/layout/nav.config";
+import { useDestinationVisible } from "@/components/layout/LienDestination";
 import type { AdminVolunteerActionOut } from "@/lib/types";
 
 const REPLI = "—";
@@ -38,10 +38,8 @@ const REFUS = {
 export function VolunteerActionsList({ athleteId }: { athleteId: number }) {
   const qc = useQueryClient();
   const session = useHydratedSession();
-  // `pages:preview` en plus (#879) : le bénévolat est retiré du grand public.
-  const peutConsulter =
-    (session.data?.permissions.includes("athletes:volunteer_validate") ?? false) &&
-    hasPagesPreview(session.data ?? null);
+  const peutConsulter = session.data?.permissions.includes("athletes:volunteer_validate") ?? false;
+  const peutDeclarer = useDestinationVisible("/benevolat");
   const actions = useValidatedVolunteerActions(athleteId, peutConsulter);
   const supprimer = useDeleteVolunteerAction();
   const [pourSuppression, setPourSuppression] = useState<AdminVolunteerActionOut | null>(null);
@@ -97,9 +95,13 @@ export function VolunteerActionsList({ athleteId }: { athleteId: number }) {
             description={
               <>
                 Les déclarations faites depuis la{" "}
-                <Link href="/benevolat" className="font-semibold text-accent-ink underline underline-offset-2">
-                  page Bénévolat
-                </Link>{" "}
+                {peutDeclarer ? (
+                  <Link href="/benevolat" className="font-semibold text-accent-ink underline underline-offset-2">
+                    page Bénévolat
+                  </Link>
+                ) : (
+                  "page Bénévolat"
+                )}{" "}
                 apparaîtront ici une fois acceptées.
               </>
             }
