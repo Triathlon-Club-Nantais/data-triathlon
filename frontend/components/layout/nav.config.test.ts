@@ -1,5 +1,6 @@
 import { describe, it, expect } from "vitest";
-import { BOTTOM_BAR_MAX, NAV, ROLE, SPACES, TO_HANDLE, destinationVisible, ecran, estVisible, spaceOf, type SpaceId } from "./nav.config";
+import { BOTTOM_BAR_MAX, NAV, ROLE, SPACES, TO_HANDLE, destinationVisible, ecran, estVisible, rankOf, spaceOf, type SpaceId } from "./nav.config";
+import type { SessionUser } from "@/lib/types";
 import { GUIDE_ADMIN } from "@/components/guide/guide-content.admin";
 
 /** Les destinations du back-office : celles que le sommaire `/admin` annonce. */
@@ -124,18 +125,19 @@ describe("nav.config — pages en avant-première (#811)", () => {
   });
 });
 
-describe("nav.config — écrans bénévolat derrière pages:preview (#879)", () => {
+describe("nav.config — écrans bénévolat", () => {
   const entree = (id: string) => NAV.flatMap((s) => s.items).find((i) => i.id === id)!;
 
-  it("masque « Bénévolat » (/benevolat) sans pages:preview, anonyme ou connecté", () => {
-    const item = entree("benevolat");
-    expect(item.href).toBe("/benevolat");
-    expect(estVisible(item, new Set(), ROLE.ANON)).toBe(false);
-    expect(estVisible(item, new Set(["courses:write"]), ROLE.CONNECTED)).toBe(false);
-    expect(estVisible(item, new Set(["pages:preview"]), ROLE.CONNECTED)).toBe(true);
+  it("ouvre « Bénévolat » au compte rattaché à sa fiche, ou à pages:preview (#1976)", () => {
+    const ouvert = (codes: string[], session: Parameters<typeof rankOf>[0]) =>
+      destinationVisible("/benevolat", new Set(codes), rankOf(session));
+    const fiche = { id: 42, nom: "DURAND", prenom: "Camille" } as SessionUser["athlete"];
+    expect(ouvert([], null)).toBe(false);
+    expect(ouvert(["courses:write"], { athlete: null })).toBe(false);
+    expect(ouvert([], { athlete: fiche })).toBe(true);
+    expect(ouvert(["pages:preview"], { athlete: null })).toBe(true);
   });
 
-  // « Précision (29/09) » : la validation bénévole (#271) reste hors du masque.
   it("laisse « Validation des épreuves » (/benevoles) visible sans pouvoir (#882)", () => {
     const item = entree("benevoles");
     expect(item.label).toBe("Validation des épreuves");

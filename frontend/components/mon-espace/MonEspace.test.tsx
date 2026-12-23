@@ -61,7 +61,7 @@ describe("MonEspace access", () => {
     getSession.mockResolvedValue(session({ is_member: false }));
     afficher();
 
-    expect(await screen.findByText("Mon espace est réservé aux adhérents du club.")).toBeInTheDocument();
+    expect(await screen.findByText("Cette page est réservée aux adhérents du club.")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Demander à rejoindre le club" })).toHaveAttribute("href", "/mon-compte#demande-adhesion");
     expect(screen.queryByRole("button", { name: /Trouvez votre fiche/ })).toBeNull();
   });

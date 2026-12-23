@@ -923,8 +923,8 @@ describe("AppNav — Gestion des utilisateurs (#170)", () => {
       screen.getByRole("link", { name: "Revalidation qualité" }),
     ).toHaveAttribute("href", "/admin/quality");
 
-    // « Bénévolat », public (`/benevolat`) comme encadrement (`/encadrement/benevolat`),
-    // passe derrière `pages:preview` (#879), que cette session ne porte pas.
+    // « Bénévolat » s'ouvre à une fiche rattachée ou à `pages:preview` (#1976),
+    // que cette session ne porte pas.
     const rail = screen.getByRole("navigation", { name: "Navigation principale" });
     expect(within(rail).queryByRole("link", { name: "Bénévolat" })).not.toBeInTheDocument();
   });
