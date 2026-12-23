@@ -6,7 +6,7 @@ import { useHydratedSession } from "@/lib/queries/auth";
 import type { AthleteAdminPanel as Panel, CoureurACorriger } from "@/components/athletes/AthleteAdminPanel";
 import { AthleteOppositionAction } from "@/components/athletes/AdminGates";
 import { AthleteClaimAction, LinkedAthleteMark } from "@/components/athletes/AthleteClaimAction";
-import { AthleteSelection } from "./AthleteSelection";
+import { AthleteRelease, AthleteSelection } from "./AthleteSelection";
 
 /**
  * Hiérarchie des deux commandes en haut à droite de la fiche athlète (#753,
@@ -40,12 +40,17 @@ export function AthleteHeaderActions({ athlete }: { athlete: CoureurACorriger })
   const panneauEnTete = peutCorriger && AthleteAdminPanel;
   // #1325 : un compte rattaché ne choisit plus d'athlète, sa fiche tient lieu de
   // sélection ; un adhérent sans rattachement ne voit que la demande : retenir
-  // la fiche dans le navigateur passait pour le rattachement lui-même.
+  // la fiche dans le navigateur passait pour le rattachement lui-même. Un choix
+  // local déjà posé sur cette fiche reste annulable.
   const rattachee = session.data?.athlete;
-  const selection = rattachee ? (
+  // Session pas encore lue, ou illisible : un adhérent ne doit pas voir la branche anonyme.
+  const selection = session.data === undefined ? null : rattachee ? (
     <LinkedAthleteMark athlete={athlete} linked={rattachee} />
   ) : session.data?.is_member ? (
-    <AthleteClaimAction athlete={athlete} session={session.data} primary={!panneauEnTete} />
+    <div style={{ display: "flex", flexDirection: "column", alignItems: "flex-start", gap: 10 }}>
+      <AthleteClaimAction athlete={athlete} session={session.data} primary={!panneauEnTete} />
+      <AthleteRelease athlete={athlete} />
+    </div>
   ) : (
     <>
       <AthleteSelection athlete={athlete} primary={!panneauEnTete} />

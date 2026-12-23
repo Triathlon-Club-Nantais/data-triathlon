@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { render, screen } from "@testing-library/react";
+import { act, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { writeAthlete } from "@/components/layout/AthletePicker";
@@ -157,7 +157,61 @@ describe("AthleteHeaderActions, rattachement de la fiche (#1325)", () => {
 
     expect(await screen.findByRole("button", { name: /c'est moi/i })).toHaveClass("tcn-btn--primary");
     expect(screen.queryByText("C'est vous")).toBeNull();
-    expect(screen.queryByRole("button", { name: /choisir cet athlète/i })).toBeNull();
+    expect(screen.queryByRole("button", { name: /^choisir cet athlète/i })).toBeNull();
+    expect(screen.queryByRole("button", { name: /ne plus choisir/i }) !== null).toBe(retenue);
+  });
+
+  it.each([
+    ["en cours", () => new Promise<SessionUser>(() => {})],
+    ["en échec", () => Promise.reject(new Error("panne"))],
+  ])("n'offre ni choix ni retrait tant que la session n'est pas lue (lecture %s)", async (_cas, lecture) => {
+    writeAthlete(ATHLETE);
+    getSession.mockImplementation(lecture);
+    afficher();
+
+    await waitFor(() => expect(getSession).toHaveBeenCalled());
+    await act(async () => {});
+    expect(screen.queryByRole("button")).toBeNull();
+    expect(screen.queryByText("C'est vous")).toBeNull();
+  });
+
+  it("rend le choix à un anonyme sans cookie de session, sans appeler le serveur", async () => {
+    document.cookie = "tcn_logged_in=; path=/; max-age=0";
+    afficher();
+
+    expect(await screen.findByRole("button", { name: /choisir cet athlète/i })).toBeInTheDocument();
+    expect(getSession).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ["à demander", null],
+    ["en attente", { id: 1, athlete: JEAN, status: "pending" as const, created_at: "" }],
+  ])("laisse un adhérent sans fiche annuler un choix local (%s)", async (_cas, athlete_claim) => {
+    writeAthlete(ATHLETE);
+    getSession.mockResolvedValue(avec({ athlete_claim }));
+    afficher();
+
+    const retrait = await screen.findByRole("button", { name: /ne plus choisir cet athlète/i });
+    expect(retrait).toHaveClass("tcn-btn--secondary");
+    expect(screen.queryByText("C'est vous")).toBeNull();
+    await userEvent.click(retrait);
+    expect(screen.queryByRole("button", { name: /ne plus choisir/i })).toBeNull();
+  });
+
+  it("annonce la demande envoyée et donne le focus au texte « en attente »", async () => {
+    getSession.mockResolvedValueOnce(avec({}));
+    getSession.mockResolvedValue(avec({ athlete_claim: { id: 1, athlete: JEAN, status: "pending", created_at: "" } }));
+    requestAthleteClaim.mockResolvedValue({});
+    afficher();
+
+    const bouton = await screen.findByRole("button", { name: /c'est moi/i });
+    const annonce = screen.getByRole("status");
+    expect(annonce).toHaveTextContent("");
+    await userEvent.click(bouton);
+
+    await waitFor(() => expect(screen.getByText(/demande de rattachement en attente/i)).toHaveFocus());
+    expect(screen.getByRole("status")).toBe(annonce);
+    expect(annonce).toHaveTextContent("Demande de rattachement envoyée.");
   });
 
   it("garde la sélection locale d'un anonyme", async () => {
