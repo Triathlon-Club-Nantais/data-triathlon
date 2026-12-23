@@ -443,6 +443,7 @@ export function EventsTable({
                     date: p.course.event_date,
                     coureur: athleteName,
                     coureurId: athleteId,
+                    aUneSource: Boolean(p.course.source_url),
                     relais: p.is_relay || p.course.is_relay,
                     equipiers: p.teammates ?? [],
                   }}
@@ -504,6 +505,7 @@ export function EventsTable({
                         date: p.course?.event_date ?? null,
                         coureur: athleteName,
                         coureurId: athleteId,
+                        aUneSource: Boolean(p.course?.source_url),
                         relais: p.is_relay || Boolean(p.course?.is_relay),
                         equipiers: p.teammates ?? [],
                       }}

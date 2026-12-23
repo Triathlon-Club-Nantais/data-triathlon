@@ -78,7 +78,9 @@ succès muet, sans confirmer ce qu'elle avait détruit.
 Les deux aperçus (`GET /admin/courses/wipe-impact` et
 `GET /admin/participations/wipe-impact`) comptent aussi ce qu'aucune source ne
 republie (#1972) : `manual_entries`, `locked_results`, `composed_relays`,
-`pending_claims`.
+`pending_claims`. Une suppression de résultat n'est, elle, pas mémorisée : une
+source qui le publie encore le recrée au prochain re-scrape, et la confirmation le
+dit (#1969).
 
 ## Pastilles du rail admin (#1232, #1385)
 

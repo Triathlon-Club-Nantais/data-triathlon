@@ -88,6 +88,8 @@ export function ResultGestures({
           date: conflict.event_date,
           coureur: nomDe(athlete),
           coureurId: athlete.id,
+          // Le cas ne dit pas si l'épreuve a une source ; l'avertissement est au conditionnel.
+          aUneSource: true,
         }}
       />
       {candidate.reason === "same_course_bibs" && (
