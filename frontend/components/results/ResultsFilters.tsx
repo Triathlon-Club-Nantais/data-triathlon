@@ -64,9 +64,10 @@ export function ResultsFilters() {
 
   const scope = sp.get("scope") ?? undefined;
   const sort = sp.get("sort") ?? undefined;
+  const seasons = sp.get("seasons") ?? undefined;
 
   function urlFor(filters: Record<string, string | undefined>) {
-    const qs = buildResultsQuery({ ...filters, scope, sort });
+    const qs = buildResultsQuery({ ...filters, scope, sort, seasons });
     return `/resultats${qs ? `?${qs}` : ""}`;
   }
 
