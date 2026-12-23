@@ -124,10 +124,18 @@ qu'il compte une seule fois et hors de portée des bloqueurs (#1033).
   Tout événement émis sous `ANONYMOUS_DISTINCT_ID` porte
   `$process_person_profile: false` (#1865) : compté, mais sans profil de
   personne, pour ne pas cumuler tous les anonymes en un seul visiteur.
-- **Autocapture d'exceptions** : `enable_exception_autocapture=True` (produit
-  « Error Tracking ») : toute exception non gérée part avec sa trace complète
-  vers le cloud EU. Les `DomainError`, gérées, n'y arrivent jamais. Le choix et
-  son risque résiduel sont documentés dans `backend/app/core/analytics.py`.
+- **Erreurs non gérées** (« Error Tracking »), vers le cloud EU. Deux chemins :
+  - **Requête HTTP** (#1932) : Starlette intercepte l'exception d'une route, que
+    l'autocapture du SDK ne voit donc pas. `ErrorTrackingMiddleware` l'envoie
+    puis la relance (réponse 500 inchangée). Seuls le **type** et la **pile**
+    partent, sans message, sans cause chaînée, sans variable locale ni corps de
+    requête : le détail se lit dans les journaux Render. Sous
+    `ANONYMOUS_DISTINCT_ID`, sans profil de personne.
+  - **Hors requête** (`sys.excepthook`, `threading.excepthook`) :
+    `enable_exception_autocapture=True`, avec la trace et le message. Le risque
+    résiduel est documenté dans `backend/app/core/analytics.py`.
+
+  Les `DomainError`, gérées, n'y arrivent jamais.
 
 ## Événements suivis
 

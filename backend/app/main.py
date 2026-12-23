@@ -193,6 +193,11 @@ def create_app() -> FastAPI:
 
         app.add_middleware(SqlStatsMiddleware)
 
+    # Monté en dernier, donc le plus externe : voit aussi ce qu'un middleware lève.
+    from app.core.analytics import ErrorTrackingMiddleware
+
+    app.add_middleware(ErrorTrackingMiddleware)
+
     # API versionnée : tous les endpoints v1 sont montés sous /api/v1.
     from app.api.v1.router import api_router as v1_router
 
