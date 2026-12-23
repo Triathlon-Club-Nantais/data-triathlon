@@ -38,7 +38,7 @@ export function AdminActionLogTable() {
     return <EmptyState {...messageDeRefus(error, REFUS)} />;
   }
 
-  const allerPage = (vers: number) => 
+  const allerPage = (vers: number) =>
     window.history.pushState(null, "", vers > 1 ? `${chemin}?page=${vers}` : chemin);
 
   if (data.entries.length === 0 && data.total > 0) {
