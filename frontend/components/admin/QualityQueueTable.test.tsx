@@ -181,7 +181,7 @@ describe("QualityQueueTable", () => {
     expect(screen.queryByText(/aucun résultat|aucune épreuve à revalider/i)).not.toBeInTheDocument();
   });
 
-  it("leaves the empty page even when the total cannot be read or is out of date (#1974)", async () => {
+  it("leaves the empty page even when the total cannot be read (#1974)", async () => {
     listCourses.mockResolvedValue([]);
     countCourses.mockRejectedValue(new Error("panne"));
     rendre({ page: 9 });
