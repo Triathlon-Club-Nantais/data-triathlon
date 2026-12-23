@@ -25,7 +25,7 @@ from app.models.athlete import Athlete
 from app.models.course import Course
 from app.models.participation import Participation, ParticipationTeammate
 from app.repositories import club_alias_repository, course_repository
-from app.repositories.athlete_repository import credits, escape_like, name_filter, unaccent_like
+from app.repositories.athlete_repository import escape_like, name_filter, unaccent_like
 from app.repositories.dialect import is_postgres
 from app.scrapers.base import STATUS_DNF, STATUS_DNS, STATUS_DSQ, STATUS_FINISHER
 from app.scrapers.classify import CANONICAL_TYPES
@@ -1269,18 +1269,21 @@ def stats_totals(
 ) -> tuple[int, int, int]:
     """`(total, athlètes distincts, épreuves distinctes)` en une requête agrégée.
 
-    Les athlètes se comptent sur `credits()` : chaque équipier d'un relais
-    attribué (#894) en est un. D'où les `DISTINCT` sur les deux autres
-    comptes, la jointure dupliquant la ligne d'un relais par équipier.
+    Chaque équipier d'un relais attribué (#894) compte comme un athlète, d'où
+    les `DISTINCT` sur les deux autres comptes, la jointure dupliquant la ligne
+    par équipier. Même définition que `credits()`, sans la joindre : PostgreSQL
+    ne restreint pas cette union aux lignes filtrées et parcourt toute la table
+    (#1999).
     """
-    credit_rows = credits()
+    athlete_id = func.coalesce(ParticipationTeammate.athlete_id, Participation.athlete_id)
     q = (
         db.query(
             func.count(func.distinct(Participation.id)),
-            func.count(func.distinct(credit_rows.c.athlete_id)),
+            func.count(func.distinct(athlete_id)),
             func.count(func.distinct(Participation.course_id)),
         )
-        .join(credit_rows, credit_rows.c.participation_id == Participation.id)
+        .select_from(Participation)
+        .outerjoin(ParticipationTeammate, ParticipationTeammate.participation_id == Participation.id)
         .filter(validated_clause(Participation.is_pending_validation))
     )
     if seasons or federal_only or dates:
