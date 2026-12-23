@@ -4,6 +4,7 @@ from datetime import date
 import pytest
 
 from app.models.absorbed_course import AbsorbedCourse
+from app.models.admin_action_log import AdminActionLog
 from app.models.challenge import Challenge
 from app.models.course import Course
 from app.models.course_published_identity import CoursePublishedIdentity
@@ -243,6 +244,7 @@ def test_a_switch_that_would_import_nothing_changes_nothing(db_session, patch_sc
     last = _switch(db, patch_scraper, _rows("1", "2"), course, admin)
     assert last["phase"] == "error", last
     assert _bibs(db, course.id) == {"1", "2"}
+    assert not db.query(AdminActionLog).filter_by(action="course.source.switch").count()
 
 
 def test_renaming_the_target_to_the_absorbed_name_keeps_that_name_ignored(db_session, patch_scraper):
@@ -291,8 +293,6 @@ def test_a_name_correction_does_not_freeze_the_date(db_session, patch_scraper):
 
 
 def test_a_date_correction_outlives_the_admin_log(db_session, patch_scraper):
-    from app.models.admin_action_log import AdminActionLog
-
     db = db_session
 
     def _klikego():
