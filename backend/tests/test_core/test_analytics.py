@@ -69,3 +69,28 @@ def test_capture_event_sans_client_ne_leve_pas():
 
     analytics.capture_event("test_event", distinct_id="anonymous", properties={"a": 1})
     analytics.set_person_properties("anonymous", {"is_staff": False})
+
+
+@pytest.mark.parametrize(
+    ("consent", "distinct_id", "properties"),
+    [
+        (False, "anonymous", {"a": 1, "$process_person_profile": False}),
+        (True, "42", {"a": 1}),
+    ],
+)
+def test_only_anonymous_events_skip_the_person_profile(monkeypatch, consent, distinct_id, properties):
+    from unittest.mock import MagicMock
+
+    from app.core import analytics
+
+    fake = MagicMock()
+    monkeypatch.setattr(analytics, "posthog_client", fake)
+    token = analytics._consent_granted.set(consent)
+    try:
+        analytics.capture_event("test_event", distinct_id="42", properties={"a": 1})
+    finally:
+        analytics._consent_granted.reset(token)
+
+    fake.capture.assert_called_once_with(
+        distinct_id=distinct_id, event="test_event", properties=properties
+    )

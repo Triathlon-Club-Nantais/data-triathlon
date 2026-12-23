@@ -121,6 +121,9 @@ qu'il compte une seule fois et hors de portée des bloqueurs (#1033).
   tard en hérite. Hors requête (tâche de fond, CLI), aucun accord n'est connu,
   donc tout part anonyme. Un appel direct au backend Render, sans le cookie,
   reste anonyme lui aussi.
+  Tout événement émis sous `ANONYMOUS_DISTINCT_ID` porte
+  `$process_person_profile: false` (#1865) : compté, mais sans profil de
+  personne, pour ne pas cumuler tous les anonymes en un seul visiteur.
 - **Autocapture d'exceptions** : `enable_exception_autocapture=True` (produit
   « Error Tracking ») : toute exception non gérée part avec sa trace complète
   vers le cloud EU. Les `DomainError`, gérées, n'y arrivent jamais. Le choix et

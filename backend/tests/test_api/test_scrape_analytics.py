@@ -47,6 +47,7 @@ def test_successful_import_emits_event_scraped_once(client, monkeypatch, posthog
         "event": "event_scraped",
         "properties": {
             "provider": "klikego", "imported": 3, "updated": 1, "skipped": 2, "cached": False,
+            "$process_person_profile": False,
         },
     }]
 
@@ -76,7 +77,9 @@ def test_failed_import_emits_event_scrape_failed_with_its_kind(client, monkeypat
     assert _captures(posthog) == [{
         "distinct_id": ANONYMOUS_DISTINCT_ID,
         "event": "event_scrape_failed",
-        "properties": {"provider": "klikego", "error_kind": "scraper"},
+        "properties": {
+            "provider": "klikego", "error_kind": "scraper", "$process_person_profile": False,
+        },
     }]
 
 
@@ -86,7 +89,9 @@ def test_unexpected_crash_is_reported_as_unexpected(client, monkeypatch, posthog
     assert _captures(posthog) == [{
         "distinct_id": ANONYMOUS_DISTINCT_ID,
         "event": "event_scrape_failed",
-        "properties": {"provider": "klikego", "error_kind": "unexpected"},
+        "properties": {
+            "provider": "klikego", "error_kind": "unexpected", "$process_person_profile": False,
+        },
     }]
 
 
@@ -97,7 +102,9 @@ def test_unknown_provider_is_reported_as_empty_slug(client, monkeypatch, posthog
         url="https://example.org/r?nom=DUPONT",
     )
 
-    assert _captures(posthog)[0]["properties"] == {"provider": "", "error_kind": "unsupported_provider"}
+    assert _captures(posthog)[0]["properties"] == {
+        "provider": "", "error_kind": "unsupported_provider", "$process_person_profile": False,
+    }
 
 
 def test_outcome_stays_anonymous_even_with_consent(client, monkeypatch, posthog):

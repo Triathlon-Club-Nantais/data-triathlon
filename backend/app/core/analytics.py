@@ -121,6 +121,9 @@ def capture_event(
         return
     if not _consent_granted.get():
         distinct_id = ANONYMOUS_DISTINCT_ID
+    if distinct_id == ANONYMOUS_DISTINCT_ID:
+        # Sans quoi PostHog cumule tous les anonymes en une seule personne (#1865).
+        properties = {**(properties or {}), "$process_person_profile": False}
     try:
         posthog_client.capture(
             distinct_id=distinct_id,
