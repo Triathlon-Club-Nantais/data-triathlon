@@ -6,7 +6,7 @@ from typing import Literal, NamedTuple
 from sqlalchemy import and_, case, exists, func, literal, literal_column, or_, select, union_all
 from sqlalchemy import update as sql_update
 from sqlalchemy.exc import IntegrityError
-from sqlalchemy.orm import Session, aliased, contains_eager, joinedload
+from sqlalchemy.orm import Session, aliased, contains_eager, joinedload, undefer
 
 from app.core import counter_scope
 
@@ -163,7 +163,7 @@ def exists_for_athlete_on_course(
 def has_identical_bibless_entry(db: Session, fields: dict) -> bool:
     """Cette saisie sans dossard est-elle déjà gardée, quel que soit son état (#1980) ?"""
     # shortcut: read-then-write, two simultaneous sends both pass; validation refuses the second.
-    rows = db.query(Participation).filter(
+    rows = db.query(Participation).options(undefer(Participation.raw_data)).filter(
         Participation.athlete_id == fields["athlete_id"],
         Participation.course_id == fields["course_id"],
         Participation.bib_number.is_(None),
@@ -824,9 +824,10 @@ def categories_and_clubs_for_course(db: Session, course_id: int) -> list[tuple[s
 
 
 def list_for_course(db: Session, course_id: int) -> list[Participation]:
+    """Les lignes qu'un import relit et compare, `raw_data` comprise."""
     return (
         db.query(Participation)
-        .options(joinedload(Participation.athlete))
+        .options(joinedload(Participation.athlete), undefer(Participation.raw_data))
         .filter(Participation.course_id == course_id)
         .order_by(Participation.rank_overall.is_(None), Participation.rank_overall)
         .all()

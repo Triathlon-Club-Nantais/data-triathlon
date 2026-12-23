@@ -1,0 +1,5019 @@
+{
+ "/athletes/1": [
+  200,
+  {
+   "athlete": {
+    "club": "TCN",
+    "gender": "M",
+    "id": 1,
+    "nom": "NOM01",
+    "prenom": "Prenom01"
+   },
+   "challenges": [],
+   "claimed": false,
+   "participations": [
+    {
+     "athlete": {
+      "club": "TCN",
+      "gender": "M",
+      "id": 1,
+      "nom": "NOM01",
+      "prenom": "Prenom01"
+     },
+     "bib_number": "1",
+     "category": "SEM",
+     "club": "TCN",
+     "course": {
+      "distance_km": null,
+      "event_date": "2026-05-12",
+      "event_type": "trail",
+      "event_type_origin": "classified",
+      "format_label": null,
+      "has_reliable_splits": true,
+      "id": 3,
+      "is_relay": false,
+      "is_reliable": null,
+      "name": "Trail C",
+      "provider": "klikego",
+      "quality_issues": null,
+      "source_url": "https://klikego.example/12",
+      "weather_precipitation_mm": null,
+      "weather_temperature_c": null,
+      "weather_wind_kmh": null
+     },
+     "course_finishers": 3,
+     "evidence_url": null,
+     "gender_place": null,
+     "gender_place_official": null,
+     "id": 17,
+     "is_pending_validation": false,
+     "is_rejected": false,
+     "is_relay": false,
+     "is_tcn": true,
+     "rank_category": 1,
+     "rank_gender": 1,
+     "rank_overall": 1,
+     "split_gap_ratio": null,
+     "splits": null,
+     "stats": null,
+     "status": "finisher",
+     "team_name": null,
+     "teammates": [],
+     "total_time": "01:02:01"
+    },
+    {
+     "athlete": {
+      "club": "TCN",
+      "gender": "M",
+      "id": 1,
+      "nom": "NOM01",
+      "prenom": "Prenom01"
+     },
+     "bib_number": "1",
+     "category": "SEM",
+     "club": "TCN",
+     "course": {
+      "distance_km": null,
+      "event_date": "2026-05-11",
+      "event_type": "triathlon-s",
+      "event_type_origin": "classified",
+      "format_label": null,
+      "has_reliable_splits": true,
+      "id": 2,
+      "is_relay": true,
+      "is_reliable": null,
+      "name": "Relais B",
+      "provider": "klikego",
+      "quality_issues": null,
+      "source_url": "https://klikego.example/11",
+      "weather_precipitation_mm": null,
+      "weather_temperature_c": null,
+      "weather_wind_kmh": null
+     },
+     "course_finishers": 2,
+     "evidence_url": null,
+     "gender_place": null,
+     "gender_place_official": null,
+     "id": 15,
+     "is_pending_validation": false,
+     "is_rejected": false,
+     "is_relay": true,
+     "is_tcn": true,
+     "rank_category": 1,
+     "rank_gender": 1,
+     "rank_overall": 1,
+     "split_gap_ratio": null,
+     "splits": {
+      "bike": "00:30:11",
+      "run": "00:20:13",
+      "swim": "00:10:07",
+      "t1": "00:00:45",
+      "t2": "00:00:45"
+     },
+     "stats": null,
+     "status": "finisher",
+     "team_name": "LES MOUETTES",
+     "teammates": [
+      {
+       "club": "TCN",
+       "gender": "M",
+       "id": 1,
+       "nom": "NOM01",
+       "prenom": "Prenom01"
+      },
+      {
+       "club": "TCN",
+       "gender": "F",
+       "id": 2,
+       "nom": "NOM02",
+       "prenom": "Prenom02"
+      },
+      {
+       "club": "TCN",
+       "gender": "F",
+       "id": 14,
+       "nom": "NOM14",
+       "prenom": "Prenom14"
+      }
+     ],
+     "total_time": "01:02:01"
+    },
+    {
+     "athlete": {
+      "club": "TCN",
+      "gender": "M",
+      "id": 1,
+      "nom": "NOM01",
+      "prenom": "Prenom01"
+     },
+     "bib_number": "1",
+     "category": "SEM",
+     "club": "TCN",
+     "course": {
+      "distance_km": null,
+      "event_date": "2026-05-10",
+      "event_type": "triathlon-s",
+      "event_type_origin": "classified",
+      "format_label": null,
+      "has_reliable_splits": true,
+      "id": 1,
+      "is_relay": false,
+      "is_reliable": null,
+      "name": "Triathlon A",
+      "provider": "klikego",
+      "quality_issues": null,
+      "source_url": "https://klikego.example/10",
+      "weather_precipitation_mm": null,
+      "weather_temperature_c": null,
+      "weather_wind_kmh": null
+     },
+     "course_finishers": 12,
+     "evidence_url": null,
+     "gender_place": null,
+     "gender_place_official": null,
+     "id": 1,
+     "is_pending_validation": false,
+     "is_rejected": false,
+     "is_relay": false,
+     "is_tcn": true,
+     "rank_category": 1,
+     "rank_gender": 1,
+     "rank_overall": 1,
+     "split_gap_ratio": 0.0,
+     "splits": {
+      "bike": "00:30:11",
+      "run": "00:20:13",
+      "swim": "00:10:07",
+      "t1": "00:00:45",
+      "t2": "00:00:45"
+     },
+     "stats": null,
+     "status": "finisher",
+     "team_name": null,
+     "teammates": [],
+     "total_time": "01:02:01"
+    }
+   ],
+   "public_page": {
+    "goal": null,
+    "hidden": [],
+    "links": [],
+    "pinned_participation_id": null
+   }
+  }
+ ],
+ "/club/last-outing?seasons=2025": [
+  200,
+  {
+   "athletes": 4,
+   "courses": [
+    {
+     "event_type": "trail",
+     "id": 3,
+     "name": "Trail C",
+     "podiums": 2,
+     "tcn": 2
+    },
+    {
+     "event_type": "triathlon-s",
+     "id": 2,
+     "name": "Relais B",
+     "podiums": 1,
+     "tcn": 1
+    }
+   ],
+   "end_date": "2026-05-12",
+   "events": 2,
+   "podiums": 3
+  }
+ ],
+ "/club/last-outing?seasons=2025&federal_only=true": [
+  200,
+  {
+   "athletes": 10,
+   "courses": [
+    {
+     "event_type": "triathlon-s",
+     "id": 1,
+     "name": "Triathlon A",
+     "podiums": 6,
+     "tcn": 9
+    },
+    {
+     "event_type": "triathlon-s",
+     "id": 2,
+     "name": "Relais B",
+     "podiums": 1,
+     "tcn": 1
+    }
+   ],
+   "end_date": "2026-05-11",
+   "events": 2,
+   "podiums": 7
+  }
+ ],
+ "/club/split-medians?event_type=trail": [
+  200,
+  {
+   "bike": null,
+   "event_type": "trail",
+   "run": null,
+   "sample": 0,
+   "swim": null
+  }
+ ],
+ "/club/split-medians?event_type=triathlon-s": [
+  200,
+  {
+   "bike": "00:31:12",
+   "event_type": "triathlon-s",
+   "run": "00:21:24",
+   "sample": 8,
+   "swim": "00:10:46"
+  }
+ ],
+ "/club/split-medians?event_type=triathlon-s&federal_only=true&seasons=2025": [
+  200,
+  {
+   "bike": "00:31:12",
+   "event_type": "triathlon-s",
+   "run": "00:21:24",
+   "sample": 8,
+   "swim": "00:10:46"
+  }
+ ],
+ "/club/split-medians?event_type=triathlon-s&seasons=2024": [
+  200,
+  {
+   "bike": null,
+   "event_type": "triathlon-s",
+   "run": null,
+   "sample": 0,
+   "swim": null
+  }
+ ],
+ "/courses/1?page_size=all": [
+  200,
+  {
+   "course": {
+    "distance_km": null,
+    "event_date": "2026-05-10",
+    "event_type": "triathlon-s",
+    "event_type_origin": "classified",
+    "format_label": null,
+    "has_reliable_splits": true,
+    "id": 1,
+    "is_relay": false,
+    "is_reliable": null,
+    "name": "Triathlon A",
+    "provider": "klikego",
+    "quality_issues": null,
+    "source_url": "https://klikego.example/10",
+    "weather_precipitation_mm": null,
+    "weather_temperature_c": null,
+    "weather_wind_kmh": null
+   },
+   "page": 1,
+   "page_size": null,
+   "participations": [
+    {
+     "athlete": {
+      "club": "TCN",
+      "gender": "M",
+      "id": 1,
+      "nom": "NOM01",
+      "prenom": "Prenom01"
+     },
+     "bib_number": "1",
+     "category": "SEM",
+     "club": "TCN",
+     "course": {
+      "distance_km": null,
+      "event_date": "2026-05-10",
+      "event_type": "triathlon-s",
+      "event_type_origin": "classified",
+      "format_label": null,
+      "has_reliable_splits": true,
+      "id": 1,
+      "is_relay": false,
+      "is_reliable": null,
+      "name": "Triathlon A",
+      "provider": "klikego",
+      "quality_issues": null,
+      "source_url": "https://klikego.example/10",
+      "weather_precipitation_mm": null,
+      "weather_temperature_c": null,
+      "weather_wind_kmh": null
+     },
+     "evidence_url": null,
+     "gender_place": null,
+     "gender_place_official": null,
+     "id": 1,
+     "is_pending_validation": false,
+     "is_rejected": false,
+     "is_relay": false,
+     "is_tcn": true,
+     "rank_category": 1,
+     "rank_gender": 1,
+     "rank_overall": 1,
+     "split_gap_ratio": 0.0,
+     "splits": {
+      "bike": "00:30:11",
+      "run": "00:20:13",
+      "swim": "00:10:07",
+      "t1": "00:00:45",
+      "t2": "00:00:45"
+     },
+     "stats": null,
+     "status": "finisher",
+     "team_name": null,
+     "teammates": [],
+     "total_time": "01:02:01"
+    },
+    {
+     "athlete": {
+      "club": "TCN",
+      "gender": "F",
+      "id": 2,
+      "nom": "NOM02",
+      "prenom": "Prenom02"
+     },
+     "bib_number": "2",
+     "category": "V1M",
+     "club": "TCN",
+     "course": {
+      "distance_km": null,
+      "event_date": "2026-05-10",
+      "event_type": "triathlon-s",
+      "event_type_origin": "classified",
+      "format_label": null,
+      "has_reliable_splits": true,
+      "id": 1,
+      "is_relay": false,
+      "is_reliable": null,
+      "name": "Triathlon A",
+      "provider": "klikego",
+      "quality_issues": null,
+      "source_url": "https://klikego.example/10",
+      "weather_precipitation_mm": null,
+      "weather_temperature_c": null,
+      "weather_wind_kmh": null
+     },
+     "evidence_url": null,
+     "gender_place": null,
+     "gender_place_official": null,
+     "id": 2,
+     "is_pending_validation": false,
+     "is_rejected": false,
+     "is_relay": false,
+     "is_tcn": true,
+     "rank_category": 1,
+     "rank_gender": 1,
+     "rank_overall": 2,
+     "split_gap_ratio": 0.0,
+     "splits": {
+      "bike": "00:30:22",
+      "run": "00:20:26",
+      "swim": "00:10:14",
+      "t1": "00:00:45",
+      "t2": "00:00:45"
+     },
+     "stats": null,
+     "status": "finisher",
+     "team_name": null,
+     "teammates": [],
+     "total_time": "01:02:32"
+    },
+    {
+     "athlete": {
+      "club": "TCN",
+      "gender": "M",
+      "id": 3,
+      "nom": "NOM03",
+      "prenom": "Prenom03"
+     },
+     "bib_number": "3",
+     "category": "SEM",
+     "club": "TCN",
+     "course": {
+      "distance_km": null,
+      "event_date": "2026-05-10",
+      "event_type": "triathlon-s",
+      "event_type_origin": "classified",
+      "format_label": null,
+      "has_reliable_splits": true,
+      "id": 1,
+      "is_relay": false,
+      "is_reliable": null,
+      "name": "Triathlon A",
+      "provider": "klikego",
+      "quality_issues": null,
+      "source_url": "https://klikego.example/10",
+      "weather_precipitation_mm": null,
+      "weather_temperature_c": null,
+      "weather_wind_kmh": null
+     },
+     "evidence_url": null,
+     "gender_place": null,
+     "gender_place_official": null,
+     "id": 3,
+     "is_pending_validation": false,
+     "is_rejected": false,
+     "is_relay": false,
+     "is_tcn": true,
+     "rank_category": 1,
+     "rank_gender": 2,
+     "rank_overall": 3,
+     "split_gap_ratio": 0.0,
+     "splits": {
+      "bike": "00:30:33",
+      "run": "00:20:39",
+      "swim": "00:10:21",
+      "t1": "00:00:45",
+      "t2": "00:00:45"
+     },
+     "stats": null,
+     "status": "finisher",
+     "team_name": null,
+     "teammates": [],
+     "total_time": "01:03:03"
+    },
+    {
+     "athlete": {
+      "club": "TCN",
+      "gender": "F",
+      "id": 4,
+      "nom": "NOM04",
+      "prenom": "Prenom04"
+     },
+     "bib_number": "4",
+     "category": "V1M",
+     "club": "AUTRE CLUB",
+     "course": {
+      "distance_km": null,
+      "event_date": "2026-05-10",
+      "event_type": "triathlon-s",
+      "event_type_origin": "classified",
+      "format_label": null,
+      "has_reliable_splits": true,
+      "id": 1,
+      "is_relay": false,
+      "is_reliable": null,
+      "name": "Triathlon A",
+      "provider": "klikego",
+      "quality_issues": null,
+      "source_url": "https://klikego.example/10",
+      "weather_precipitation_mm": null,
+      "weather_temperature_c": null,
+      "weather_wind_kmh": null
+     },
+     "evidence_url": null,
+     "gender_place": null,
+     "gender_place_official": null,
+     "id": 4,
+     "is_pending_validation": false,
+     "is_rejected": false,
+     "is_relay": false,
+     "is_tcn": false,
+     "rank_category": 2,
+     "rank_gender": 2,
+     "rank_overall": 4,
+     "split_gap_ratio": 0.0,
+     "splits": {
+      "bike": "00:30:44",
+      "run": "00:20:52",
+      "swim": "00:10:28",
+      "t1": "00:00:45",
+      "t2": "00:00:45"
+     },
+     "stats": null,
+     "status": "finisher",
+     "team_name": null,
+     "teammates": [],
+     "total_time": "01:03:34"
+    },
+    {
+     "athlete": {
+      "club": null,
+      "gender": "M",
+      "id": 15,
+      "nom": "Anonyme 1-5",
+      "prenom": ""
+     },
+     "bib_number": "5",
+     "category": "",
+     "club": "",
+     "course": {
+      "distance_km": null,
+      "event_date": "2026-05-10",
+      "event_type": "triathlon-s",
+      "event_type_origin": "classified",
+      "format_label": null,
+      "has_reliable_splits": true,
+      "id": 1,
+      "is_relay": false,
+      "is_reliable": null,
+      "name": "Triathlon A",
+      "provider": "klikego",
+      "quality_issues": null,
+      "source_url": "https://klikego.example/10",
+      "weather_precipitation_mm": null,
+      "weather_temperature_c": null,
+      "weather_wind_kmh": null
+     },
+     "evidence_url": null,
+     "gender_place": null,
+     "gender_place_official": null,
+     "id": 5,
+     "is_pending_validation": false,
+     "is_rejected": false,
+     "is_relay": false,
+     "is_tcn": false,
+     "rank_category": 2,
+     "rank_gender": 3,
+     "rank_overall": 5,
+     "split_gap_ratio": 0.0,
+     "splits": {
+      "bike": "00:30:55",
+      "run": "00:21:05",
+      "swim": "00:10:35",
+      "t1": "00:00:45",
+      "t2": "00:00:45"
+     },
+     "stats": null,
+     "status": "finisher",
+     "team_name": "",
+     "teammates": [],
+     "total_time": "01:04:05"
+    },
+    {
+     "athlete": {
+      "club": "TCN",
+      "gender": "F",
+      "id": 6,
+      "nom": "NOM06",
+      "prenom": "Prenom06"
+     },
+     "bib_number": "6",
+     "category": "V1M",
+     "club": "TCN",
+     "course": {
+      "distance_km": null,
+      "event_date": "2026-05-10",
+      "event_type": "triathlon-s",
+      "event_type_origin": "classified",
+      "format_label": null,
+      "has_reliable_splits": true,
+      "id": 1,
+      "is_relay": false,
+      "is_reliable": null,
+      "name": "Triathlon A",
+      "provider": "klikego",
+      "quality_issues": null,
+      "source_url": "https://klikego.example/10",
+      "weather_precipitation_mm": null,
+      "weather_temperature_c": null,
+      "weather_wind_kmh": null
+     },
+     "evidence_url": null,
+     "gender_place": null,
+     "gender_place_official": null,
+     "id": 6,
+     "is_pending_validation": false,
+     "is_rejected": false,
+     "is_relay": false,
+     "is_tcn": true,
+     "rank_category": 2,
+     "rank_gender": 3,
+     "rank_overall": 6,
+     "split_gap_ratio": 0.0,
+     "splits": {
+      "bike": "00:31:06",
+      "run": "00:21:18",
+      "swim": "00:10:42",
+      "t1": "00:00:45",
+      "t2": "00:00:45"
+     },
+     "stats": null,
+     "status": "finisher",
+     "team_name": null,
+     "teammates": [],
+     "total_time": "01:04:36"
+    },
+    {
+     "athlete": {
+      "club": "TCN",
+      "gender": "M",
+      "id": 7,
+      "nom": "NOM07",
+      "prenom": "Prenom07"
+     },
+     "bib_number": "7",
+     "category": "SEM",
+     "club": "TCN",
+     "course": {
+      "distance_km": null,
+      "event_date": "2026-05-10",
+      "event_type": "triathlon-s",
+      "event_type_origin": "classified",
+      "format_label": null,
+      "has_reliable_splits": true,
+      "id": 1,
+      "is_relay": false,
+      "is_reliable": null,
+      "name": "Triathlon A",
+      "provider": "klikego",
+      "quality_issues": null,
+      "source_url": "https://klikego.example/10",
+      "weather_precipitation_mm": null,
+      "weather_temperature_c": null,
+      "weather_wind_kmh": null
+     },
+     "evidence_url": null,
+     "gender_place": null,
+     "gender_place_official": null,
+     "id": 7,
+     "is_pending_validation": false,
+     "is_rejected": false,
+     "is_relay": false,
+     "is_tcn": true,
+     "rank_category": 3,
+     "rank_gender": 4,
+     "rank_overall": 7,
+     "split_gap_ratio": 0.0,
+     "splits": {
+      "bike": "00:31:17",
+      "run": "00:21:31",
+      "swim": "00:10:49",
+      "t1": "00:00:45",
+      "t2": "00:00:45"
+     },
+     "stats": null,
+     "status": "finisher",
+     "team_name": null,
+     "teammates": [],
+     "total_time": "01:05:07"
+    },
+    {
+     "athlete": {
+      "club": "TCN",
+      "gender": "F",
+      "id": 8,
+      "nom": "NOM08",
+      "prenom": "Prenom08"
+     },
+     "bib_number": "8",
+     "category": "V1M",
+     "club": "AUTRE CLUB",
+     "course": {
+      "distance_km": null,
+      "event_date": "2026-05-10",
+      "event_type": "triathlon-s",
+      "event_type_origin": "classified",
+      "format_label": null,
+      "has_reliable_splits": true,
+      "id": 1,
+      "is_relay": false,
+      "is_reliable": null,
+      "name": "Triathlon A",
+      "provider": "klikego",
+      "quality_issues": null,
+      "source_url": "https://klikego.example/10",
+      "weather_precipitation_mm": null,
+      "weather_temperature_c": null,
+      "weather_wind_kmh": null
+     },
+     "evidence_url": null,
+     "gender_place": null,
+     "gender_place_official": null,
+     "id": 8,
+     "is_pending_validation": false,
+     "is_rejected": false,
+     "is_relay": false,
+     "is_tcn": false,
+     "rank_category": 3,
+     "rank_gender": 4,
+     "rank_overall": 8,
+     "split_gap_ratio": 0.0,
+     "splits": {
+      "bike": "00:31:28",
+      "run": "00:21:44",
+      "swim": "00:10:56",
+      "t1": "00:00:45",
+      "t2": "00:00:45"
+     },
+     "stats": null,
+     "status": "finisher",
+     "team_name": null,
+     "teammates": [],
+     "total_time": "01:05:38"
+    },
+    {
+     "athlete": {
+      "club": "TCN",
+      "gender": "M",
+      "id": 9,
+      "nom": "NOM09",
+      "prenom": "Prenom09"
+     },
+     "bib_number": "9",
+     "category": "SEM",
+     "club": "TCN",
+     "course": {
+      "distance_km": null,
+      "event_date": "2026-05-10",
+      "event_type": "triathlon-s",
+      "event_type_origin": "classified",
+      "format_label": null,
+      "has_reliable_splits": true,
+      "id": 1,
+      "is_relay": false,
+      "is_reliable": null,
+      "name": "Triathlon A",
+      "provider": "klikego",
+      "quality_issues": null,
+      "source_url": "https://klikego.example/10",
+      "weather_precipitation_mm": null,
+      "weather_temperature_c": null,
+      "weather_wind_kmh": null
+     },
+     "evidence_url": null,
+     "gender_place": null,
+     "gender_place_official": null,
+     "id": 9,
+     "is_pending_validation": false,
+     "is_rejected": false,
+     "is_relay": false,
+     "is_tcn": true,
+     "rank_category": 3,
+     "rank_gender": 5,
+     "rank_overall": 9,
+     "split_gap_ratio": 0.0,
+     "splits": {
+      "bike": "00:31:39",
+      "run": "00:21:57",
+      "swim": "00:11:03",
+      "t1": "00:00:45",
+      "t2": "00:00:45"
+     },
+     "stats": null,
+     "status": "finisher",
+     "team_name": null,
+     "teammates": [],
+     "total_time": "01:06:09"
+    },
+    {
+     "athlete": {
+      "club": "TCN",
+      "gender": "F",
+      "id": 10,
+      "nom": "NOM10",
+      "prenom": "Prenom10"
+     },
+     "bib_number": "10",
+     "category": "V1M",
+     "club": "TCN",
+     "course": {
+      "distance_km": null,
+      "event_date": "2026-05-10",
+      "event_type": "triathlon-s",
+      "event_type_origin": "classified",
+      "format_label": null,
+      "has_reliable_splits": true,
+      "id": 1,
+      "is_relay": false,
+      "is_reliable": null,
+      "name": "Triathlon A",
+      "provider": "klikego",
+      "quality_issues": null,
+      "source_url": "https://klikego.example/10",
+      "weather_precipitation_mm": null,
+      "weather_temperature_c": null,
+      "weather_wind_kmh": null
+     },
+     "evidence_url": null,
+     "gender_place": null,
+     "gender_place_official": null,
+     "id": 10,
+     "is_pending_validation": false,
+     "is_rejected": false,
+     "is_relay": false,
+     "is_tcn": true,
+     "rank_category": 4,
+     "rank_gender": 5,
+     "rank_overall": 10,
+     "split_gap_ratio": 0.0,
+     "splits": {
+      "bike": "00:31:50",
+      "run": "00:22:10",
+      "swim": "00:11:10",
+      "t1": "00:00:45",
+      "t2": "00:00:45"
+     },
+     "stats": null,
+     "status": "finisher",
+     "team_name": null,
+     "teammates": [],
+     "total_time": "01:06:40"
+    },
+    {
+     "athlete": {
+      "club": "TCN",
+      "gender": "M",
+      "id": 11,
+      "nom": "NOM11",
+      "prenom": "Prenom11"
+     },
+     "bib_number": "11",
+     "category": "SEM",
+     "club": "TCN",
+     "course": {
+      "distance_km": null,
+      "event_date": "2026-05-10",
+      "event_type": "triathlon-s",
+      "event_type_origin": "classified",
+      "format_label": null,
+      "has_reliable_splits": true,
+      "id": 1,
+      "is_relay": false,
+      "is_reliable": null,
+      "name": "Triathlon A",
+      "provider": "klikego",
+      "quality_issues": null,
+      "source_url": "https://klikego.example/10",
+      "weather_precipitation_mm": null,
+      "weather_temperature_c": null,
+      "weather_wind_kmh": null
+     },
+     "evidence_url": null,
+     "gender_place": null,
+     "gender_place_official": null,
+     "id": 11,
+     "is_pending_validation": false,
+     "is_rejected": false,
+     "is_relay": false,
+     "is_tcn": true,
+     "rank_category": 4,
+     "rank_gender": 6,
+     "rank_overall": 11,
+     "split_gap_ratio": 0.0,
+     "splits": {
+      "bike": "00:32:01",
+      "run": "00:22:23",
+      "swim": "00:11:17",
+      "t1": "00:00:45",
+      "t2": "00:00:45"
+     },
+     "stats": null,
+     "status": "finisher",
+     "team_name": null,
+     "teammates": [],
+     "total_time": "01:07:11"
+    },
+    {
+     "athlete": {
+      "club": "TCN",
+      "gender": "F",
+      "id": 12,
+      "nom": "NOM12",
+      "prenom": "Prenom12"
+     },
+     "bib_number": "12",
+     "category": "V1M",
+     "club": "AUTRE CLUB",
+     "course": {
+      "distance_km": null,
+      "event_date": "2026-05-10",
+      "event_type": "triathlon-s",
+      "event_type_origin": "classified",
+      "format_label": null,
+      "has_reliable_splits": true,
+      "id": 1,
+      "is_relay": false,
+      "is_reliable": null,
+      "name": "Triathlon A",
+      "provider": "klikego",
+      "quality_issues": null,
+      "source_url": "https://klikego.example/10",
+      "weather_precipitation_mm": null,
+      "weather_temperature_c": null,
+      "weather_wind_kmh": null
+     },
+     "evidence_url": null,
+     "gender_place": null,
+     "gender_place_official": null,
+     "id": 12,
+     "is_pending_validation": false,
+     "is_rejected": false,
+     "is_relay": false,
+     "is_tcn": false,
+     "rank_category": 4,
+     "rank_gender": 6,
+     "rank_overall": 12,
+     "split_gap_ratio": 0.0,
+     "splits": {
+      "bike": "00:32:12",
+      "run": "00:22:36",
+      "swim": "00:11:24",
+      "t1": "00:00:45",
+      "t2": "00:00:45"
+     },
+     "stats": null,
+     "status": "finisher",
+     "team_name": null,
+     "teammates": [],
+     "total_time": "01:07:42"
+    },
+    {
+     "athlete": {
+      "club": "TCN",
+      "gender": "M",
+      "id": 13,
+      "nom": "NOM13",
+      "prenom": "Prenom13"
+     },
+     "bib_number": "13",
+     "category": "SEM",
+     "club": "TCN",
+     "course": {
+      "distance_km": null,
+      "event_date": "2026-05-10",
+      "event_type": "triathlon-s",
+      "event_type_origin": "classified",
+      "format_label": null,
+      "has_reliable_splits": true,
+      "id": 1,
+      "is_relay": false,
+      "is_reliable": null,
+      "name": "Triathlon A",
+      "provider": "klikego",
+      "quality_issues": null,
+      "source_url": "https://klikego.example/10",
+      "weather_precipitation_mm": null,
+      "weather_temperature_c": null,
+      "weather_wind_kmh": null
+     },
+     "evidence_url": null,
+     "gender_place": null,
+     "gender_place_official": null,
+     "id": 13,
+     "is_pending_validation": false,
+     "is_rejected": false,
+     "is_relay": false,
+     "is_tcn": true,
+     "rank_category": 5,
+     "rank_gender": 7,
+     "rank_overall": null,
+     "split_gap_ratio": null,
+     "splits": null,
+     "stats": null,
+     "status": "DNF",
+     "team_name": null,
+     "teammates": [],
+     "total_time": null
+    }
+   ],
+   "pending_participations": [
+    {
+     "athlete": {
+      "club": "TCN",
+      "gender": "F",
+      "id": 14,
+      "nom": "NOM14",
+      "prenom": "Prenom14"
+     },
+     "bib_number": "14",
+     "category": "V1M",
+     "club": "TCN",
+     "course": {
+      "distance_km": null,
+      "event_date": "2026-05-10",
+      "event_type": "triathlon-s",
+      "event_type_origin": "classified",
+      "format_label": null,
+      "has_reliable_splits": true,
+      "id": 1,
+      "is_relay": false,
+      "is_reliable": null,
+      "name": "Triathlon A",
+      "provider": "klikego",
+      "quality_issues": null,
+      "source_url": "https://klikego.example/10",
+      "weather_precipitation_mm": null,
+      "weather_temperature_c": null,
+      "weather_wind_kmh": null
+     },
+     "evidence_url": null,
+     "gender_place": null,
+     "gender_place_official": null,
+     "id": 14,
+     "is_pending_validation": true,
+     "is_rejected": false,
+     "is_relay": false,
+     "is_tcn": true,
+     "rank_category": 5,
+     "rank_gender": 7,
+     "rank_overall": 14,
+     "split_gap_ratio": 0.0,
+     "splits": {
+      "bike": "00:32:34",
+      "run": "00:23:02",
+      "swim": "00:11:38",
+      "t1": "00:00:45",
+      "t2": "00:00:45"
+     },
+     "stats": null,
+     "status": "finisher",
+     "team_name": null,
+     "teammates": [],
+     "total_time": "01:08:44"
+    }
+   ],
+   "total": 13
+  }
+ ],
+ "/courses/2?page_size=all": [
+  200,
+  {
+   "course": {
+    "distance_km": null,
+    "event_date": "2026-05-11",
+    "event_type": "triathlon-s",
+    "event_type_origin": "classified",
+    "format_label": null,
+    "has_reliable_splits": true,
+    "id": 2,
+    "is_relay": true,
+    "is_reliable": null,
+    "name": "Relais B",
+    "provider": "klikego",
+    "quality_issues": null,
+    "source_url": "https://klikego.example/11",
+    "weather_precipitation_mm": null,
+    "weather_temperature_c": null,
+    "weather_wind_kmh": null
+   },
+   "page": 1,
+   "page_size": null,
+   "participations": [
+    {
+     "athlete": {
+      "club": "TCN",
+      "gender": "M",
+      "id": 1,
+      "nom": "NOM01",
+      "prenom": "Prenom01"
+     },
+     "bib_number": "1",
+     "category": "SEM",
+     "club": "TCN",
+     "course": {
+      "distance_km": null,
+      "event_date": "2026-05-11",
+      "event_type": "triathlon-s",
+      "event_type_origin": "classified",
+      "format_label": null,
+      "has_reliable_splits": true,
+      "id": 2,
+      "is_relay": true,
+      "is_reliable": null,
+      "name": "Relais B",
+      "provider": "klikego",
+      "quality_issues": null,
+      "source_url": "https://klikego.example/11",
+      "weather_precipitation_mm": null,
+      "weather_temperature_c": null,
+      "weather_wind_kmh": null
+     },
+     "evidence_url": null,
+     "gender_place": null,
+     "gender_place_official": null,
+     "id": 15,
+     "is_pending_validation": false,
+     "is_rejected": false,
+     "is_relay": true,
+     "is_tcn": true,
+     "rank_category": 1,
+     "rank_gender": 1,
+     "rank_overall": 1,
+     "split_gap_ratio": null,
+     "splits": {
+      "bike": "00:30:11",
+      "run": "00:20:13",
+      "swim": "00:10:07",
+      "t1": "00:00:45",
+      "t2": "00:00:45"
+     },
+     "stats": null,
+     "status": "finisher",
+     "team_name": "LES MOUETTES",
+     "teammates": [
+      {
+       "club": "TCN",
+       "gender": "M",
+       "id": 1,
+       "nom": "NOM01",
+       "prenom": "Prenom01"
+      },
+      {
+       "club": "TCN",
+       "gender": "F",
+       "id": 2,
+       "nom": "NOM02",
+       "prenom": "Prenom02"
+      },
+      {
+       "club": "TCN",
+       "gender": "F",
+       "id": 14,
+       "nom": "NOM14",
+       "prenom": "Prenom14"
+      }
+     ],
+     "total_time": "01:02:01"
+    },
+    {
+     "athlete": {
+      "club": "TCN",
+      "gender": "M",
+      "id": 3,
+      "nom": "NOM03",
+      "prenom": "Prenom03"
+     },
+     "bib_number": "2",
+     "category": "V1M",
+     "club": "AUTRE CLUB",
+     "course": {
+      "distance_km": null,
+      "event_date": "2026-05-11",
+      "event_type": "triathlon-s",
+      "event_type_origin": "classified",
+      "format_label": null,
+      "has_reliable_splits": true,
+      "id": 2,
+      "is_relay": true,
+      "is_reliable": null,
+      "name": "Relais B",
+      "provider": "klikego",
+      "quality_issues": null,
+      "source_url": "https://klikego.example/11",
+      "weather_precipitation_mm": null,
+      "weather_temperature_c": null,
+      "weather_wind_kmh": null
+     },
+     "evidence_url": null,
+     "gender_place": null,
+     "gender_place_official": null,
+     "id": 16,
+     "is_pending_validation": false,
+     "is_rejected": false,
+     "is_relay": true,
+     "is_tcn": false,
+     "rank_category": 1,
+     "rank_gender": 1,
+     "rank_overall": 2,
+     "split_gap_ratio": null,
+     "splits": {
+      "bike": "00:30:22",
+      "run": "00:20:26",
+      "swim": "00:10:14",
+      "t1": "00:00:45",
+      "t2": "00:00:45"
+     },
+     "stats": null,
+     "status": "finisher",
+     "team_name": null,
+     "teammates": [],
+     "total_time": "01:02:32"
+    }
+   ],
+   "pending_participations": [],
+   "total": 2
+  }
+ ],
+ "/courses/3?page_size=all": [
+  200,
+  {
+   "course": {
+    "distance_km": null,
+    "event_date": "2026-05-12",
+    "event_type": "trail",
+    "event_type_origin": "classified",
+    "format_label": null,
+    "has_reliable_splits": true,
+    "id": 3,
+    "is_relay": false,
+    "is_reliable": null,
+    "name": "Trail C",
+    "provider": "klikego",
+    "quality_issues": null,
+    "source_url": "https://klikego.example/12",
+    "weather_precipitation_mm": null,
+    "weather_temperature_c": null,
+    "weather_wind_kmh": null
+   },
+   "page": 1,
+   "page_size": null,
+   "participations": [
+    {
+     "athlete": {
+      "club": "TCN",
+      "gender": "M",
+      "id": 1,
+      "nom": "NOM01",
+      "prenom": "Prenom01"
+     },
+     "bib_number": "1",
+     "category": "SEM",
+     "club": "TCN",
+     "course": {
+      "distance_km": null,
+      "event_date": "2026-05-12",
+      "event_type": "trail",
+      "event_type_origin": "classified",
+      "format_label": null,
+      "has_reliable_splits": true,
+      "id": 3,
+      "is_relay": false,
+      "is_reliable": null,
+      "name": "Trail C",
+      "provider": "klikego",
+      "quality_issues": null,
+      "source_url": "https://klikego.example/12",
+      "weather_precipitation_mm": null,
+      "weather_temperature_c": null,
+      "weather_wind_kmh": null
+     },
+     "evidence_url": null,
+     "gender_place": null,
+     "gender_place_official": null,
+     "id": 17,
+     "is_pending_validation": false,
+     "is_rejected": false,
+     "is_relay": false,
+     "is_tcn": true,
+     "rank_category": 1,
+     "rank_gender": 1,
+     "rank_overall": 1,
+     "split_gap_ratio": null,
+     "splits": null,
+     "stats": null,
+     "status": "finisher",
+     "team_name": null,
+     "teammates": [],
+     "total_time": "01:02:01"
+    },
+    {
+     "athlete": {
+      "club": "TCN",
+      "gender": "F",
+      "id": 4,
+      "nom": "NOM04",
+      "prenom": "Prenom04"
+     },
+     "bib_number": "2",
+     "category": "V1M",
+     "club": "TCN",
+     "course": {
+      "distance_km": null,
+      "event_date": "2026-05-12",
+      "event_type": "trail",
+      "event_type_origin": "classified",
+      "format_label": null,
+      "has_reliable_splits": true,
+      "id": 3,
+      "is_relay": false,
+      "is_reliable": null,
+      "name": "Trail C",
+      "provider": "klikego",
+      "quality_issues": null,
+      "source_url": "https://klikego.example/12",
+      "weather_precipitation_mm": null,
+      "weather_temperature_c": null,
+      "weather_wind_kmh": null
+     },
+     "evidence_url": null,
+     "gender_place": null,
+     "gender_place_official": null,
+     "id": 18,
+     "is_pending_validation": false,
+     "is_rejected": false,
+     "is_relay": false,
+     "is_tcn": true,
+     "rank_category": 1,
+     "rank_gender": 1,
+     "rank_overall": 2,
+     "split_gap_ratio": null,
+     "splits": null,
+     "stats": null,
+     "status": "finisher",
+     "team_name": null,
+     "teammates": [],
+     "total_time": "01:02:32"
+    },
+    {
+     "athlete": {
+      "club": null,
+      "gender": "M",
+      "id": 16,
+      "nom": "Anonyme 3-3",
+      "prenom": ""
+     },
+     "bib_number": "3",
+     "category": "",
+     "club": "",
+     "course": {
+      "distance_km": null,
+      "event_date": "2026-05-12",
+      "event_type": "trail",
+      "event_type_origin": "classified",
+      "format_label": null,
+      "has_reliable_splits": true,
+      "id": 3,
+      "is_relay": false,
+      "is_reliable": null,
+      "name": "Trail C",
+      "provider": "klikego",
+      "quality_issues": null,
+      "source_url": "https://klikego.example/12",
+      "weather_precipitation_mm": null,
+      "weather_temperature_c": null,
+      "weather_wind_kmh": null
+     },
+     "evidence_url": null,
+     "gender_place": null,
+     "gender_place_official": null,
+     "id": 19,
+     "is_pending_validation": false,
+     "is_rejected": false,
+     "is_relay": false,
+     "is_tcn": false,
+     "rank_category": 1,
+     "rank_gender": 2,
+     "rank_overall": 3,
+     "split_gap_ratio": null,
+     "splits": null,
+     "stats": null,
+     "status": "finisher",
+     "team_name": "",
+     "teammates": [],
+     "total_time": "01:03:03"
+    }
+   ],
+   "pending_participations": [],
+   "total": 3
+  }
+ ],
+ "/participations/1": [
+  200,
+  {
+   "athlete": {
+    "club": "TCN",
+    "gender": "M",
+    "id": 1,
+    "nom": "NOM01",
+    "prenom": "Prenom01"
+   },
+   "bib_number": "1",
+   "category": "SEM",
+   "club": "TCN",
+   "course": {
+    "distance_km": null,
+    "event_date": "2026-05-10",
+    "event_type": "triathlon-s",
+    "event_type_origin": "classified",
+    "format_label": null,
+    "has_reliable_splits": true,
+    "id": 1,
+    "is_relay": false,
+    "is_reliable": null,
+    "name": "Triathlon A",
+    "provider": "klikego",
+    "quality_issues": null,
+    "source_url": "https://klikego.example/10",
+    "weather_precipitation_mm": null,
+    "weather_temperature_c": null,
+    "weather_wind_kmh": null
+   },
+   "evidence_url": null,
+   "gender_place": null,
+   "gender_place_official": null,
+   "id": 1,
+   "is_pending_validation": false,
+   "is_rejected": false,
+   "is_relay": false,
+   "is_tcn": true,
+   "rank_category": 1,
+   "rank_gender": 1,
+   "rank_overall": 1,
+   "split_gap_ratio": 0.0,
+   "splits": {
+    "bike": "00:30:11",
+    "run": "00:20:13",
+    "swim": "00:10:07",
+    "t1": "00:00:45",
+    "t2": "00:00:45"
+   },
+   "stats": {
+    "comparison": [
+     {
+      "mine_seconds": {
+       "bike": 1811,
+       "run": 1213,
+       "swim": 607,
+       "t1": 45,
+       "t2": 45,
+       "total": 3721
+      },
+      "percentages": {
+       "bike": 100.0,
+       "run": 100.0,
+       "swim": 100.0,
+       "t1": 100.0,
+       "t2": 100.0,
+       "total": 100.0
+      },
+      "position_label": "1er",
+      "rank": 1,
+      "theirs_seconds": {
+       "bike": 1811,
+       "run": 1213,
+       "swim": 607,
+       "t1": 45,
+       "t2": 45,
+       "total": 3721
+      }
+     },
+     {
+      "mine_seconds": {
+       "bike": 1811,
+       "run": 1213,
+       "swim": 607,
+       "t1": 45,
+       "t2": 45,
+       "total": 3721
+      },
+      "percentages": {
+       "bike": 94.8,
+       "run": 91.2,
+       "swim": 90.6,
+       "t1": 100.0,
+       "t2": 100.0,
+       "total": 93.0
+      },
+      "position_label": "10e",
+      "rank": 10,
+      "theirs_seconds": {
+       "bike": 1910,
+       "run": 1330,
+       "swim": 670,
+       "t1": 45,
+       "t2": 45,
+       "total": 4000
+      }
+     }
+    ],
+    "improvement": [
+     {
+      "gains": {
+       "0.5": 0,
+       "1": 0,
+       "10": 0,
+       "2": 0,
+       "25": 0,
+       "5": 0
+      },
+      "segment": "swim"
+     },
+     {
+      "gains": {
+       "0.5": 0,
+       "1": 0,
+       "10": 0,
+       "2": 0,
+       "25": 0,
+       "5": 0
+      },
+      "segment": "t1"
+     },
+     {
+      "gains": {
+       "0.5": 0,
+       "1": 0,
+       "10": 0,
+       "2": 0,
+       "25": 0,
+       "5": 0
+      },
+      "segment": "bike"
+     },
+     {
+      "gains": {
+       "0.5": 0,
+       "1": 0,
+       "10": 0,
+       "2": 0,
+       "25": 0,
+       "5": 0
+      },
+      "segment": "t2"
+     },
+     {
+      "gains": {
+       "0.5": 0,
+       "1": 0,
+       "10": 0,
+       "2": 0,
+       "25": 0,
+       "5": 0
+      },
+      "segment": "run"
+     }
+    ],
+    "medians": [
+     {
+      "kind": "median",
+      "label": "Médiane",
+      "mine_seconds": {
+       "bike": 1811,
+       "run": 1213,
+       "swim": 607,
+       "t1": 45,
+       "t2": 45,
+       "total": 3721
+      },
+      "percentages": {
+       "bike": 96.8,
+       "run": 94.4,
+       "swim": 94.0,
+       "t1": 100.0,
+       "t2": 100.0,
+       "total": 95.6
+      },
+      "sample_size": 12,
+      "theirs_seconds": {
+       "bike": 1872,
+       "run": 1284,
+       "swim": 646,
+       "t1": 45,
+       "t2": 45,
+       "total": 3892
+      }
+     }
+    ],
+    "ranking_evolution": [
+     {
+      "cumulative_seconds": 607,
+      "scratch_position": 1,
+      "segment": "swim",
+      "segment_position": 1
+     },
+     {
+      "cumulative_seconds": 652,
+      "scratch_position": 1,
+      "segment": "t1",
+      "segment_position": 1
+     },
+     {
+      "cumulative_seconds": 2463,
+      "scratch_position": 1,
+      "segment": "bike",
+      "segment_position": 1
+     },
+     {
+      "cumulative_seconds": 2508,
+      "scratch_position": 1,
+      "segment": "t2",
+      "segment_position": 1
+     },
+     {
+      "cumulative_seconds": 3721,
+      "scratch_position": 1,
+      "segment": "run",
+      "segment_position": 1
+     }
+    ],
+    "segments": [
+     "swim",
+     "t1",
+     "bike",
+     "t2",
+     "run"
+    ]
+   },
+   "status": "finisher",
+   "team_name": null,
+   "teammates": [],
+   "total_time": "01:02:01"
+  }
+ ],
+ "/participations/13": [
+  200,
+  {
+   "athlete": {
+    "club": "TCN",
+    "gender": "M",
+    "id": 13,
+    "nom": "NOM13",
+    "prenom": "Prenom13"
+   },
+   "bib_number": "13",
+   "category": "SEM",
+   "club": "TCN",
+   "course": {
+    "distance_km": null,
+    "event_date": "2026-05-10",
+    "event_type": "triathlon-s",
+    "event_type_origin": "classified",
+    "format_label": null,
+    "has_reliable_splits": true,
+    "id": 1,
+    "is_relay": false,
+    "is_reliable": null,
+    "name": "Triathlon A",
+    "provider": "klikego",
+    "quality_issues": null,
+    "source_url": "https://klikego.example/10",
+    "weather_precipitation_mm": null,
+    "weather_temperature_c": null,
+    "weather_wind_kmh": null
+   },
+   "evidence_url": null,
+   "gender_place": null,
+   "gender_place_official": null,
+   "id": 13,
+   "is_pending_validation": false,
+   "is_rejected": false,
+   "is_relay": false,
+   "is_tcn": true,
+   "rank_category": 5,
+   "rank_gender": 7,
+   "rank_overall": null,
+   "split_gap_ratio": null,
+   "splits": null,
+   "stats": {
+    "comparison": [
+     {
+      "mine_seconds": {},
+      "percentages": {},
+      "position_label": "1er",
+      "rank": 1,
+      "theirs_seconds": {}
+     },
+     {
+      "mine_seconds": {},
+      "percentages": {},
+      "position_label": "10e",
+      "rank": 10,
+      "theirs_seconds": {}
+     }
+    ],
+    "improvement": [],
+    "medians": [],
+    "ranking_evolution": [],
+    "segments": [
+     "swim",
+     "t1",
+     "bike",
+     "t2",
+     "run"
+    ]
+   },
+   "status": "DNF",
+   "team_name": null,
+   "teammates": [],
+   "total_time": null
+  }
+ ],
+ "/participations/15": [
+  200,
+  {
+   "athlete": {
+    "club": "TCN",
+    "gender": "M",
+    "id": 1,
+    "nom": "NOM01",
+    "prenom": "Prenom01"
+   },
+   "bib_number": "1",
+   "category": "SEM",
+   "club": "TCN",
+   "course": {
+    "distance_km": null,
+    "event_date": "2026-05-11",
+    "event_type": "triathlon-s",
+    "event_type_origin": "classified",
+    "format_label": null,
+    "has_reliable_splits": true,
+    "id": 2,
+    "is_relay": true,
+    "is_reliable": null,
+    "name": "Relais B",
+    "provider": "klikego",
+    "quality_issues": null,
+    "source_url": "https://klikego.example/11",
+    "weather_precipitation_mm": null,
+    "weather_temperature_c": null,
+    "weather_wind_kmh": null
+   },
+   "evidence_url": null,
+   "gender_place": null,
+   "gender_place_official": null,
+   "id": 15,
+   "is_pending_validation": false,
+   "is_rejected": false,
+   "is_relay": true,
+   "is_tcn": true,
+   "rank_category": 1,
+   "rank_gender": 1,
+   "rank_overall": 1,
+   "split_gap_ratio": null,
+   "splits": {
+    "bike": "00:30:11",
+    "run": "00:20:13",
+    "swim": "00:10:07",
+    "t1": "00:00:45",
+    "t2": "00:00:45"
+   },
+   "stats": null,
+   "status": "finisher",
+   "team_name": "LES MOUETTES",
+   "teammates": [
+    {
+     "club": "TCN",
+     "gender": "M",
+     "id": 1,
+     "nom": "NOM01",
+     "prenom": "Prenom01"
+    },
+    {
+     "club": "TCN",
+     "gender": "F",
+     "id": 2,
+     "nom": "NOM02",
+     "prenom": "Prenom02"
+    },
+    {
+     "club": "TCN",
+     "gender": "F",
+     "id": 14,
+     "nom": "NOM14",
+     "prenom": "Prenom14"
+    }
+   ],
+   "total_time": "01:02:01"
+  }
+ ],
+ "/participations/16": [
+  200,
+  {
+   "athlete": {
+    "club": "TCN",
+    "gender": "M",
+    "id": 3,
+    "nom": "NOM03",
+    "prenom": "Prenom03"
+   },
+   "bib_number": "2",
+   "category": "V1M",
+   "club": "AUTRE CLUB",
+   "course": {
+    "distance_km": null,
+    "event_date": "2026-05-11",
+    "event_type": "triathlon-s",
+    "event_type_origin": "classified",
+    "format_label": null,
+    "has_reliable_splits": true,
+    "id": 2,
+    "is_relay": true,
+    "is_reliable": null,
+    "name": "Relais B",
+    "provider": "klikego",
+    "quality_issues": null,
+    "source_url": "https://klikego.example/11",
+    "weather_precipitation_mm": null,
+    "weather_temperature_c": null,
+    "weather_wind_kmh": null
+   },
+   "evidence_url": null,
+   "gender_place": null,
+   "gender_place_official": null,
+   "id": 16,
+   "is_pending_validation": false,
+   "is_rejected": false,
+   "is_relay": true,
+   "is_tcn": false,
+   "rank_category": 1,
+   "rank_gender": 1,
+   "rank_overall": 2,
+   "split_gap_ratio": null,
+   "splits": {
+    "bike": "00:30:22",
+    "run": "00:20:26",
+    "swim": "00:10:14",
+    "t1": "00:00:45",
+    "t2": "00:00:45"
+   },
+   "stats": null,
+   "status": "finisher",
+   "team_name": null,
+   "teammates": [],
+   "total_time": "01:02:32"
+  }
+ ],
+ "/participations/17": [
+  200,
+  {
+   "athlete": {
+    "club": "TCN",
+    "gender": "M",
+    "id": 1,
+    "nom": "NOM01",
+    "prenom": "Prenom01"
+   },
+   "bib_number": "1",
+   "category": "SEM",
+   "club": "TCN",
+   "course": {
+    "distance_km": null,
+    "event_date": "2026-05-12",
+    "event_type": "trail",
+    "event_type_origin": "classified",
+    "format_label": null,
+    "has_reliable_splits": true,
+    "id": 3,
+    "is_relay": false,
+    "is_reliable": null,
+    "name": "Trail C",
+    "provider": "klikego",
+    "quality_issues": null,
+    "source_url": "https://klikego.example/12",
+    "weather_precipitation_mm": null,
+    "weather_temperature_c": null,
+    "weather_wind_kmh": null
+   },
+   "evidence_url": null,
+   "gender_place": null,
+   "gender_place_official": null,
+   "id": 17,
+   "is_pending_validation": false,
+   "is_rejected": false,
+   "is_relay": false,
+   "is_tcn": true,
+   "rank_category": 1,
+   "rank_gender": 1,
+   "rank_overall": 1,
+   "split_gap_ratio": null,
+   "splits": null,
+   "stats": {
+    "comparison": [
+     {
+      "mine_seconds": {
+       "total": 3721
+      },
+      "percentages": {
+       "total": 100.0
+      },
+      "position_label": "1er",
+      "rank": 1,
+      "theirs_seconds": {
+       "total": 3721
+      }
+     }
+    ],
+    "improvement": [],
+    "medians": [],
+    "ranking_evolution": [],
+    "segments": []
+   },
+   "status": "finisher",
+   "team_name": null,
+   "teammates": [],
+   "total_time": "01:02:01"
+  }
+ ],
+ "/participations/2": [
+  200,
+  {
+   "athlete": {
+    "club": "TCN",
+    "gender": "F",
+    "id": 2,
+    "nom": "NOM02",
+    "prenom": "Prenom02"
+   },
+   "bib_number": "2",
+   "category": "V1M",
+   "club": "TCN",
+   "course": {
+    "distance_km": null,
+    "event_date": "2026-05-10",
+    "event_type": "triathlon-s",
+    "event_type_origin": "classified",
+    "format_label": null,
+    "has_reliable_splits": true,
+    "id": 1,
+    "is_relay": false,
+    "is_reliable": null,
+    "name": "Triathlon A",
+    "provider": "klikego",
+    "quality_issues": null,
+    "source_url": "https://klikego.example/10",
+    "weather_precipitation_mm": null,
+    "weather_temperature_c": null,
+    "weather_wind_kmh": null
+   },
+   "evidence_url": null,
+   "gender_place": null,
+   "gender_place_official": null,
+   "id": 2,
+   "is_pending_validation": false,
+   "is_rejected": false,
+   "is_relay": false,
+   "is_tcn": true,
+   "rank_category": 1,
+   "rank_gender": 1,
+   "rank_overall": 2,
+   "split_gap_ratio": 0.0,
+   "splits": {
+    "bike": "00:30:22",
+    "run": "00:20:26",
+    "swim": "00:10:14",
+    "t1": "00:00:45",
+    "t2": "00:00:45"
+   },
+   "stats": {
+    "comparison": [
+     {
+      "mine_seconds": {
+       "bike": 1822,
+       "run": 1226,
+       "swim": 614,
+       "t1": 45,
+       "t2": 45,
+       "total": 3752
+      },
+      "percentages": {
+       "bike": 100.6,
+       "run": 101.1,
+       "swim": 101.2,
+       "t1": 100.0,
+       "t2": 100.0,
+       "total": 100.8
+      },
+      "position_label": "1er",
+      "rank": 1,
+      "theirs_seconds": {
+       "bike": 1811,
+       "run": 1213,
+       "swim": 607,
+       "t1": 45,
+       "t2": 45,
+       "total": 3721
+      }
+     },
+     {
+      "mine_seconds": {
+       "bike": 1822,
+       "run": 1226,
+       "swim": 614,
+       "t1": 45,
+       "t2": 45,
+       "total": 3752
+      },
+      "percentages": {
+       "bike": 95.4,
+       "run": 92.2,
+       "swim": 91.6,
+       "t1": 100.0,
+       "t2": 100.0,
+       "total": 93.8
+      },
+      "position_label": "10e",
+      "rank": 10,
+      "theirs_seconds": {
+       "bike": 1910,
+       "run": 1330,
+       "swim": 670,
+       "t1": 45,
+       "t2": 45,
+       "total": 4000
+      }
+     }
+    ],
+    "improvement": [
+     {
+      "gains": {
+       "0.5": 0,
+       "1": 0,
+       "10": 1,
+       "2": 0,
+       "25": 1,
+       "5": 0
+      },
+      "segment": "swim"
+     },
+     {
+      "gains": {
+       "0.5": 0,
+       "1": 0,
+       "10": 0,
+       "2": 0,
+       "25": 0,
+       "5": 0
+      },
+      "segment": "t1"
+     },
+     {
+      "gains": {
+       "0.5": 0,
+       "1": 0,
+       "10": 1,
+       "2": 1,
+       "25": 1,
+       "5": 1
+      },
+      "segment": "bike"
+     },
+     {
+      "gains": {
+       "0.5": 0,
+       "1": 0,
+       "10": 0,
+       "2": 0,
+       "25": 0,
+       "5": 0
+      },
+      "segment": "t2"
+     },
+     {
+      "gains": {
+       "0.5": 0,
+       "1": 0,
+       "10": 1,
+       "2": 0,
+       "25": 1,
+       "5": 1
+      },
+      "segment": "run"
+     }
+    ],
+    "medians": [
+     {
+      "kind": "median",
+      "label": "Médiane",
+      "mine_seconds": {
+       "bike": 1822,
+       "run": 1226,
+       "swim": 614,
+       "t1": 45,
+       "t2": 45,
+       "total": 3752
+      },
+      "percentages": {
+       "bike": 97.4,
+       "run": 95.4,
+       "swim": 95.1,
+       "t1": 100.0,
+       "t2": 100.0,
+       "total": 96.4
+      },
+      "sample_size": 12,
+      "theirs_seconds": {
+       "bike": 1872,
+       "run": 1284,
+       "swim": 646,
+       "t1": 45,
+       "t2": 45,
+       "total": 3892
+      }
+     }
+    ],
+    "ranking_evolution": [
+     {
+      "cumulative_seconds": 614,
+      "scratch_position": 2,
+      "segment": "swim",
+      "segment_position": 2
+     },
+     {
+      "cumulative_seconds": 659,
+      "scratch_position": 2,
+      "segment": "t1",
+      "segment_position": 1
+     },
+     {
+      "cumulative_seconds": 2481,
+      "scratch_position": 2,
+      "segment": "bike",
+      "segment_position": 2
+     },
+     {
+      "cumulative_seconds": 2526,
+      "scratch_position": 2,
+      "segment": "t2",
+      "segment_position": 1
+     },
+     {
+      "cumulative_seconds": 3752,
+      "scratch_position": 2,
+      "segment": "run",
+      "segment_position": 2
+     }
+    ],
+    "segments": [
+     "swim",
+     "t1",
+     "bike",
+     "t2",
+     "run"
+    ]
+   },
+   "status": "finisher",
+   "team_name": null,
+   "teammates": [],
+   "total_time": "01:02:32"
+  }
+ ],
+ "/participations/5": [
+  200,
+  {
+   "athlete": {
+    "club": null,
+    "gender": "M",
+    "id": 15,
+    "nom": "Anonyme 1-5",
+    "prenom": ""
+   },
+   "bib_number": "5",
+   "category": "",
+   "club": "",
+   "course": {
+    "distance_km": null,
+    "event_date": "2026-05-10",
+    "event_type": "triathlon-s",
+    "event_type_origin": "classified",
+    "format_label": null,
+    "has_reliable_splits": true,
+    "id": 1,
+    "is_relay": false,
+    "is_reliable": null,
+    "name": "Triathlon A",
+    "provider": "klikego",
+    "quality_issues": null,
+    "source_url": "https://klikego.example/10",
+    "weather_precipitation_mm": null,
+    "weather_temperature_c": null,
+    "weather_wind_kmh": null
+   },
+   "evidence_url": null,
+   "gender_place": null,
+   "gender_place_official": null,
+   "id": 5,
+   "is_pending_validation": false,
+   "is_rejected": false,
+   "is_relay": false,
+   "is_tcn": false,
+   "rank_category": 2,
+   "rank_gender": 3,
+   "rank_overall": 5,
+   "split_gap_ratio": 0.0,
+   "splits": {
+    "bike": "00:30:55",
+    "run": "00:21:05",
+    "swim": "00:10:35",
+    "t1": "00:00:45",
+    "t2": "00:00:45"
+   },
+   "stats": {
+    "comparison": [
+     {
+      "mine_seconds": {
+       "bike": 1855,
+       "run": 1265,
+       "swim": 635,
+       "t1": 45,
+       "t2": 45,
+       "total": 3845
+      },
+      "percentages": {
+       "bike": 102.4,
+       "run": 104.3,
+       "swim": 104.6,
+       "t1": 100.0,
+       "t2": 100.0,
+       "total": 103.3
+      },
+      "position_label": "1er",
+      "rank": 1,
+      "theirs_seconds": {
+       "bike": 1811,
+       "run": 1213,
+       "swim": 607,
+       "t1": 45,
+       "t2": 45,
+       "total": 3721
+      }
+     },
+     {
+      "mine_seconds": {
+       "bike": 1855,
+       "run": 1265,
+       "swim": 635,
+       "t1": 45,
+       "t2": 45,
+       "total": 3845
+      },
+      "percentages": {
+       "bike": 97.1,
+       "run": 95.1,
+       "swim": 94.8,
+       "t1": 100.0,
+       "t2": 100.0,
+       "total": 96.1
+      },
+      "position_label": "10e",
+      "rank": 10,
+      "theirs_seconds": {
+       "bike": 1910,
+       "run": 1330,
+       "swim": 670,
+       "t1": 45,
+       "t2": 45,
+       "total": 4000
+      }
+     }
+    ],
+    "improvement": [
+     {
+      "gains": {
+       "0.5": 0,
+       "1": 0,
+       "10": 2,
+       "2": 0,
+       "25": 4,
+       "5": 1
+      },
+      "segment": "swim"
+     },
+     {
+      "gains": {
+       "0.5": 0,
+       "1": 0,
+       "10": 0,
+       "2": 0,
+       "25": 0,
+       "5": 0
+      },
+      "segment": "t1"
+     },
+     {
+      "gains": {
+       "0.5": 0,
+       "1": 0,
+       "10": 4,
+       "2": 1,
+       "25": 4,
+       "5": 2
+      },
+      "segment": "bike"
+     },
+     {
+      "gains": {
+       "0.5": 0,
+       "1": 0,
+       "10": 0,
+       "2": 0,
+       "25": 0,
+       "5": 0
+      },
+      "segment": "t2"
+     },
+     {
+      "gains": {
+       "0.5": 0,
+       "1": 0,
+       "10": 4,
+       "2": 0,
+       "25": 4,
+       "5": 2
+      },
+      "segment": "run"
+     }
+    ],
+    "medians": [
+     {
+      "kind": "median",
+      "label": "Médiane",
+      "mine_seconds": {
+       "bike": 1855,
+       "run": 1265,
+       "swim": 635,
+       "t1": 45,
+       "t2": 45,
+       "total": 3845
+      },
+      "percentages": {
+       "bike": 99.1,
+       "run": 98.5,
+       "swim": 98.4,
+       "t1": 100.0,
+       "t2": 100.0,
+       "total": 98.8
+      },
+      "sample_size": 12,
+      "theirs_seconds": {
+       "bike": 1872,
+       "run": 1284,
+       "swim": 646,
+       "t1": 45,
+       "t2": 45,
+       "total": 3892
+      }
+     }
+    ],
+    "ranking_evolution": [
+     {
+      "cumulative_seconds": 635,
+      "scratch_position": 5,
+      "segment": "swim",
+      "segment_position": 5
+     },
+     {
+      "cumulative_seconds": 680,
+      "scratch_position": 5,
+      "segment": "t1",
+      "segment_position": 1
+     },
+     {
+      "cumulative_seconds": 2535,
+      "scratch_position": 5,
+      "segment": "bike",
+      "segment_position": 5
+     },
+     {
+      "cumulative_seconds": 2580,
+      "scratch_position": 5,
+      "segment": "t2",
+      "segment_position": 1
+     },
+     {
+      "cumulative_seconds": 3845,
+      "scratch_position": 5,
+      "segment": "run",
+      "segment_position": 5
+     }
+    ],
+    "segments": [
+     "swim",
+     "t1",
+     "bike",
+     "t2",
+     "run"
+    ]
+   },
+   "status": "finisher",
+   "team_name": "",
+   "teammates": [],
+   "total_time": "01:04:05"
+  }
+ ],
+ "/participations?page_size=100": [
+  200,
+  [
+   {
+    "athlete": {
+     "club": null,
+     "gender": "M",
+     "id": 16,
+     "nom": "Anonyme 3-3",
+     "prenom": ""
+    },
+    "bib_number": "3",
+    "category": "",
+    "club": "",
+    "course": {
+     "distance_km": null,
+     "event_date": "2026-05-12",
+     "event_type": "trail",
+     "event_type_origin": "classified",
+     "format_label": null,
+     "has_reliable_splits": true,
+     "id": 3,
+     "is_relay": false,
+     "is_reliable": null,
+     "name": "Trail C",
+     "provider": "klikego",
+     "quality_issues": null,
+     "source_url": "https://klikego.example/12",
+     "weather_precipitation_mm": null,
+     "weather_temperature_c": null,
+     "weather_wind_kmh": null
+    },
+    "evidence_url": null,
+    "gender_place": null,
+    "gender_place_official": null,
+    "id": 19,
+    "is_pending_validation": false,
+    "is_rejected": false,
+    "is_relay": false,
+    "is_tcn": false,
+    "rank_category": 1,
+    "rank_gender": 2,
+    "rank_overall": 3,
+    "split_gap_ratio": null,
+    "splits": null,
+    "stats": null,
+    "status": "finisher",
+    "team_name": "",
+    "teammates": [],
+    "total_time": "01:03:03"
+   },
+   {
+    "athlete": {
+     "club": "TCN",
+     "gender": "F",
+     "id": 4,
+     "nom": "NOM04",
+     "prenom": "Prenom04"
+    },
+    "bib_number": "2",
+    "category": "V1M",
+    "club": "TCN",
+    "course": {
+     "distance_km": null,
+     "event_date": "2026-05-12",
+     "event_type": "trail",
+     "event_type_origin": "classified",
+     "format_label": null,
+     "has_reliable_splits": true,
+     "id": 3,
+     "is_relay": false,
+     "is_reliable": null,
+     "name": "Trail C",
+     "provider": "klikego",
+     "quality_issues": null,
+     "source_url": "https://klikego.example/12",
+     "weather_precipitation_mm": null,
+     "weather_temperature_c": null,
+     "weather_wind_kmh": null
+    },
+    "evidence_url": null,
+    "gender_place": null,
+    "gender_place_official": null,
+    "id": 18,
+    "is_pending_validation": false,
+    "is_rejected": false,
+    "is_relay": false,
+    "is_tcn": true,
+    "rank_category": 1,
+    "rank_gender": 1,
+    "rank_overall": 2,
+    "split_gap_ratio": null,
+    "splits": null,
+    "stats": null,
+    "status": "finisher",
+    "team_name": null,
+    "teammates": [],
+    "total_time": "01:02:32"
+   },
+   {
+    "athlete": {
+     "club": "TCN",
+     "gender": "M",
+     "id": 1,
+     "nom": "NOM01",
+     "prenom": "Prenom01"
+    },
+    "bib_number": "1",
+    "category": "SEM",
+    "club": "TCN",
+    "course": {
+     "distance_km": null,
+     "event_date": "2026-05-12",
+     "event_type": "trail",
+     "event_type_origin": "classified",
+     "format_label": null,
+     "has_reliable_splits": true,
+     "id": 3,
+     "is_relay": false,
+     "is_reliable": null,
+     "name": "Trail C",
+     "provider": "klikego",
+     "quality_issues": null,
+     "source_url": "https://klikego.example/12",
+     "weather_precipitation_mm": null,
+     "weather_temperature_c": null,
+     "weather_wind_kmh": null
+    },
+    "evidence_url": null,
+    "gender_place": null,
+    "gender_place_official": null,
+    "id": 17,
+    "is_pending_validation": false,
+    "is_rejected": false,
+    "is_relay": false,
+    "is_tcn": true,
+    "rank_category": 1,
+    "rank_gender": 1,
+    "rank_overall": 1,
+    "split_gap_ratio": null,
+    "splits": null,
+    "stats": null,
+    "status": "finisher",
+    "team_name": null,
+    "teammates": [],
+    "total_time": "01:02:01"
+   },
+   {
+    "athlete": {
+     "club": "TCN",
+     "gender": "M",
+     "id": 3,
+     "nom": "NOM03",
+     "prenom": "Prenom03"
+    },
+    "bib_number": "2",
+    "category": "V1M",
+    "club": "AUTRE CLUB",
+    "course": {
+     "distance_km": null,
+     "event_date": "2026-05-11",
+     "event_type": "triathlon-s",
+     "event_type_origin": "classified",
+     "format_label": null,
+     "has_reliable_splits": true,
+     "id": 2,
+     "is_relay": true,
+     "is_reliable": null,
+     "name": "Relais B",
+     "provider": "klikego",
+     "quality_issues": null,
+     "source_url": "https://klikego.example/11",
+     "weather_precipitation_mm": null,
+     "weather_temperature_c": null,
+     "weather_wind_kmh": null
+    },
+    "evidence_url": null,
+    "gender_place": null,
+    "gender_place_official": null,
+    "id": 16,
+    "is_pending_validation": false,
+    "is_rejected": false,
+    "is_relay": true,
+    "is_tcn": false,
+    "rank_category": 1,
+    "rank_gender": 1,
+    "rank_overall": 2,
+    "split_gap_ratio": null,
+    "splits": {
+     "bike": "00:30:22",
+     "run": "00:20:26",
+     "swim": "00:10:14",
+     "t1": "00:00:45",
+     "t2": "00:00:45"
+    },
+    "stats": null,
+    "status": "finisher",
+    "team_name": null,
+    "teammates": [],
+    "total_time": "01:02:32"
+   },
+   {
+    "athlete": {
+     "club": "TCN",
+     "gender": "M",
+     "id": 1,
+     "nom": "NOM01",
+     "prenom": "Prenom01"
+    },
+    "bib_number": "1",
+    "category": "SEM",
+    "club": "TCN",
+    "course": {
+     "distance_km": null,
+     "event_date": "2026-05-11",
+     "event_type": "triathlon-s",
+     "event_type_origin": "classified",
+     "format_label": null,
+     "has_reliable_splits": true,
+     "id": 2,
+     "is_relay": true,
+     "is_reliable": null,
+     "name": "Relais B",
+     "provider": "klikego",
+     "quality_issues": null,
+     "source_url": "https://klikego.example/11",
+     "weather_precipitation_mm": null,
+     "weather_temperature_c": null,
+     "weather_wind_kmh": null
+    },
+    "evidence_url": null,
+    "gender_place": null,
+    "gender_place_official": null,
+    "id": 15,
+    "is_pending_validation": false,
+    "is_rejected": false,
+    "is_relay": true,
+    "is_tcn": true,
+    "rank_category": 1,
+    "rank_gender": 1,
+    "rank_overall": 1,
+    "split_gap_ratio": null,
+    "splits": {
+     "bike": "00:30:11",
+     "run": "00:20:13",
+     "swim": "00:10:07",
+     "t1": "00:00:45",
+     "t2": "00:00:45"
+    },
+    "stats": null,
+    "status": "finisher",
+    "team_name": "LES MOUETTES",
+    "teammates": [
+     {
+      "club": "TCN",
+      "gender": "M",
+      "id": 1,
+      "nom": "NOM01",
+      "prenom": "Prenom01"
+     },
+     {
+      "club": "TCN",
+      "gender": "F",
+      "id": 2,
+      "nom": "NOM02",
+      "prenom": "Prenom02"
+     },
+     {
+      "club": "TCN",
+      "gender": "F",
+      "id": 14,
+      "nom": "NOM14",
+      "prenom": "Prenom14"
+     }
+    ],
+    "total_time": "01:02:01"
+   },
+   {
+    "athlete": {
+     "club": "TCN",
+     "gender": "M",
+     "id": 13,
+     "nom": "NOM13",
+     "prenom": "Prenom13"
+    },
+    "bib_number": "13",
+    "category": "SEM",
+    "club": "TCN",
+    "course": {
+     "distance_km": null,
+     "event_date": "2026-05-10",
+     "event_type": "triathlon-s",
+     "event_type_origin": "classified",
+     "format_label": null,
+     "has_reliable_splits": true,
+     "id": 1,
+     "is_relay": false,
+     "is_reliable": null,
+     "name": "Triathlon A",
+     "provider": "klikego",
+     "quality_issues": null,
+     "source_url": "https://klikego.example/10",
+     "weather_precipitation_mm": null,
+     "weather_temperature_c": null,
+     "weather_wind_kmh": null
+    },
+    "evidence_url": null,
+    "gender_place": null,
+    "gender_place_official": null,
+    "id": 13,
+    "is_pending_validation": false,
+    "is_rejected": false,
+    "is_relay": false,
+    "is_tcn": true,
+    "rank_category": 5,
+    "rank_gender": 7,
+    "rank_overall": null,
+    "split_gap_ratio": null,
+    "splits": null,
+    "stats": null,
+    "status": "DNF",
+    "team_name": null,
+    "teammates": [],
+    "total_time": null
+   },
+   {
+    "athlete": {
+     "club": "TCN",
+     "gender": "F",
+     "id": 12,
+     "nom": "NOM12",
+     "prenom": "Prenom12"
+    },
+    "bib_number": "12",
+    "category": "V1M",
+    "club": "AUTRE CLUB",
+    "course": {
+     "distance_km": null,
+     "event_date": "2026-05-10",
+     "event_type": "triathlon-s",
+     "event_type_origin": "classified",
+     "format_label": null,
+     "has_reliable_splits": true,
+     "id": 1,
+     "is_relay": false,
+     "is_reliable": null,
+     "name": "Triathlon A",
+     "provider": "klikego",
+     "quality_issues": null,
+     "source_url": "https://klikego.example/10",
+     "weather_precipitation_mm": null,
+     "weather_temperature_c": null,
+     "weather_wind_kmh": null
+    },
+    "evidence_url": null,
+    "gender_place": null,
+    "gender_place_official": null,
+    "id": 12,
+    "is_pending_validation": false,
+    "is_rejected": false,
+    "is_relay": false,
+    "is_tcn": false,
+    "rank_category": 4,
+    "rank_gender": 6,
+    "rank_overall": 12,
+    "split_gap_ratio": 0.0,
+    "splits": {
+     "bike": "00:32:12",
+     "run": "00:22:36",
+     "swim": "00:11:24",
+     "t1": "00:00:45",
+     "t2": "00:00:45"
+    },
+    "stats": null,
+    "status": "finisher",
+    "team_name": null,
+    "teammates": [],
+    "total_time": "01:07:42"
+   },
+   {
+    "athlete": {
+     "club": "TCN",
+     "gender": "M",
+     "id": 11,
+     "nom": "NOM11",
+     "prenom": "Prenom11"
+    },
+    "bib_number": "11",
+    "category": "SEM",
+    "club": "TCN",
+    "course": {
+     "distance_km": null,
+     "event_date": "2026-05-10",
+     "event_type": "triathlon-s",
+     "event_type_origin": "classified",
+     "format_label": null,
+     "has_reliable_splits": true,
+     "id": 1,
+     "is_relay": false,
+     "is_reliable": null,
+     "name": "Triathlon A",
+     "provider": "klikego",
+     "quality_issues": null,
+     "source_url": "https://klikego.example/10",
+     "weather_precipitation_mm": null,
+     "weather_temperature_c": null,
+     "weather_wind_kmh": null
+    },
+    "evidence_url": null,
+    "gender_place": null,
+    "gender_place_official": null,
+    "id": 11,
+    "is_pending_validation": false,
+    "is_rejected": false,
+    "is_relay": false,
+    "is_tcn": true,
+    "rank_category": 4,
+    "rank_gender": 6,
+    "rank_overall": 11,
+    "split_gap_ratio": 0.0,
+    "splits": {
+     "bike": "00:32:01",
+     "run": "00:22:23",
+     "swim": "00:11:17",
+     "t1": "00:00:45",
+     "t2": "00:00:45"
+    },
+    "stats": null,
+    "status": "finisher",
+    "team_name": null,
+    "teammates": [],
+    "total_time": "01:07:11"
+   },
+   {
+    "athlete": {
+     "club": "TCN",
+     "gender": "F",
+     "id": 10,
+     "nom": "NOM10",
+     "prenom": "Prenom10"
+    },
+    "bib_number": "10",
+    "category": "V1M",
+    "club": "TCN",
+    "course": {
+     "distance_km": null,
+     "event_date": "2026-05-10",
+     "event_type": "triathlon-s",
+     "event_type_origin": "classified",
+     "format_label": null,
+     "has_reliable_splits": true,
+     "id": 1,
+     "is_relay": false,
+     "is_reliable": null,
+     "name": "Triathlon A",
+     "provider": "klikego",
+     "quality_issues": null,
+     "source_url": "https://klikego.example/10",
+     "weather_precipitation_mm": null,
+     "weather_temperature_c": null,
+     "weather_wind_kmh": null
+    },
+    "evidence_url": null,
+    "gender_place": null,
+    "gender_place_official": null,
+    "id": 10,
+    "is_pending_validation": false,
+    "is_rejected": false,
+    "is_relay": false,
+    "is_tcn": true,
+    "rank_category": 4,
+    "rank_gender": 5,
+    "rank_overall": 10,
+    "split_gap_ratio": 0.0,
+    "splits": {
+     "bike": "00:31:50",
+     "run": "00:22:10",
+     "swim": "00:11:10",
+     "t1": "00:00:45",
+     "t2": "00:00:45"
+    },
+    "stats": null,
+    "status": "finisher",
+    "team_name": null,
+    "teammates": [],
+    "total_time": "01:06:40"
+   },
+   {
+    "athlete": {
+     "club": "TCN",
+     "gender": "M",
+     "id": 9,
+     "nom": "NOM09",
+     "prenom": "Prenom09"
+    },
+    "bib_number": "9",
+    "category": "SEM",
+    "club": "TCN",
+    "course": {
+     "distance_km": null,
+     "event_date": "2026-05-10",
+     "event_type": "triathlon-s",
+     "event_type_origin": "classified",
+     "format_label": null,
+     "has_reliable_splits": true,
+     "id": 1,
+     "is_relay": false,
+     "is_reliable": null,
+     "name": "Triathlon A",
+     "provider": "klikego",
+     "quality_issues": null,
+     "source_url": "https://klikego.example/10",
+     "weather_precipitation_mm": null,
+     "weather_temperature_c": null,
+     "weather_wind_kmh": null
+    },
+    "evidence_url": null,
+    "gender_place": null,
+    "gender_place_official": null,
+    "id": 9,
+    "is_pending_validation": false,
+    "is_rejected": false,
+    "is_relay": false,
+    "is_tcn": true,
+    "rank_category": 3,
+    "rank_gender": 5,
+    "rank_overall": 9,
+    "split_gap_ratio": 0.0,
+    "splits": {
+     "bike": "00:31:39",
+     "run": "00:21:57",
+     "swim": "00:11:03",
+     "t1": "00:00:45",
+     "t2": "00:00:45"
+    },
+    "stats": null,
+    "status": "finisher",
+    "team_name": null,
+    "teammates": [],
+    "total_time": "01:06:09"
+   },
+   {
+    "athlete": {
+     "club": "TCN",
+     "gender": "F",
+     "id": 8,
+     "nom": "NOM08",
+     "prenom": "Prenom08"
+    },
+    "bib_number": "8",
+    "category": "V1M",
+    "club": "AUTRE CLUB",
+    "course": {
+     "distance_km": null,
+     "event_date": "2026-05-10",
+     "event_type": "triathlon-s",
+     "event_type_origin": "classified",
+     "format_label": null,
+     "has_reliable_splits": true,
+     "id": 1,
+     "is_relay": false,
+     "is_reliable": null,
+     "name": "Triathlon A",
+     "provider": "klikego",
+     "quality_issues": null,
+     "source_url": "https://klikego.example/10",
+     "weather_precipitation_mm": null,
+     "weather_temperature_c": null,
+     "weather_wind_kmh": null
+    },
+    "evidence_url": null,
+    "gender_place": null,
+    "gender_place_official": null,
+    "id": 8,
+    "is_pending_validation": false,
+    "is_rejected": false,
+    "is_relay": false,
+    "is_tcn": false,
+    "rank_category": 3,
+    "rank_gender": 4,
+    "rank_overall": 8,
+    "split_gap_ratio": 0.0,
+    "splits": {
+     "bike": "00:31:28",
+     "run": "00:21:44",
+     "swim": "00:10:56",
+     "t1": "00:00:45",
+     "t2": "00:00:45"
+    },
+    "stats": null,
+    "status": "finisher",
+    "team_name": null,
+    "teammates": [],
+    "total_time": "01:05:38"
+   },
+   {
+    "athlete": {
+     "club": "TCN",
+     "gender": "M",
+     "id": 7,
+     "nom": "NOM07",
+     "prenom": "Prenom07"
+    },
+    "bib_number": "7",
+    "category": "SEM",
+    "club": "TCN",
+    "course": {
+     "distance_km": null,
+     "event_date": "2026-05-10",
+     "event_type": "triathlon-s",
+     "event_type_origin": "classified",
+     "format_label": null,
+     "has_reliable_splits": true,
+     "id": 1,
+     "is_relay": false,
+     "is_reliable": null,
+     "name": "Triathlon A",
+     "provider": "klikego",
+     "quality_issues": null,
+     "source_url": "https://klikego.example/10",
+     "weather_precipitation_mm": null,
+     "weather_temperature_c": null,
+     "weather_wind_kmh": null
+    },
+    "evidence_url": null,
+    "gender_place": null,
+    "gender_place_official": null,
+    "id": 7,
+    "is_pending_validation": false,
+    "is_rejected": false,
+    "is_relay": false,
+    "is_tcn": true,
+    "rank_category": 3,
+    "rank_gender": 4,
+    "rank_overall": 7,
+    "split_gap_ratio": 0.0,
+    "splits": {
+     "bike": "00:31:17",
+     "run": "00:21:31",
+     "swim": "00:10:49",
+     "t1": "00:00:45",
+     "t2": "00:00:45"
+    },
+    "stats": null,
+    "status": "finisher",
+    "team_name": null,
+    "teammates": [],
+    "total_time": "01:05:07"
+   },
+   {
+    "athlete": {
+     "club": "TCN",
+     "gender": "F",
+     "id": 6,
+     "nom": "NOM06",
+     "prenom": "Prenom06"
+    },
+    "bib_number": "6",
+    "category": "V1M",
+    "club": "TCN",
+    "course": {
+     "distance_km": null,
+     "event_date": "2026-05-10",
+     "event_type": "triathlon-s",
+     "event_type_origin": "classified",
+     "format_label": null,
+     "has_reliable_splits": true,
+     "id": 1,
+     "is_relay": false,
+     "is_reliable": null,
+     "name": "Triathlon A",
+     "provider": "klikego",
+     "quality_issues": null,
+     "source_url": "https://klikego.example/10",
+     "weather_precipitation_mm": null,
+     "weather_temperature_c": null,
+     "weather_wind_kmh": null
+    },
+    "evidence_url": null,
+    "gender_place": null,
+    "gender_place_official": null,
+    "id": 6,
+    "is_pending_validation": false,
+    "is_rejected": false,
+    "is_relay": false,
+    "is_tcn": true,
+    "rank_category": 2,
+    "rank_gender": 3,
+    "rank_overall": 6,
+    "split_gap_ratio": 0.0,
+    "splits": {
+     "bike": "00:31:06",
+     "run": "00:21:18",
+     "swim": "00:10:42",
+     "t1": "00:00:45",
+     "t2": "00:00:45"
+    },
+    "stats": null,
+    "status": "finisher",
+    "team_name": null,
+    "teammates": [],
+    "total_time": "01:04:36"
+   },
+   {
+    "athlete": {
+     "club": null,
+     "gender": "M",
+     "id": 15,
+     "nom": "Anonyme 1-5",
+     "prenom": ""
+    },
+    "bib_number": "5",
+    "category": "",
+    "club": "",
+    "course": {
+     "distance_km": null,
+     "event_date": "2026-05-10",
+     "event_type": "triathlon-s",
+     "event_type_origin": "classified",
+     "format_label": null,
+     "has_reliable_splits": true,
+     "id": 1,
+     "is_relay": false,
+     "is_reliable": null,
+     "name": "Triathlon A",
+     "provider": "klikego",
+     "quality_issues": null,
+     "source_url": "https://klikego.example/10",
+     "weather_precipitation_mm": null,
+     "weather_temperature_c": null,
+     "weather_wind_kmh": null
+    },
+    "evidence_url": null,
+    "gender_place": null,
+    "gender_place_official": null,
+    "id": 5,
+    "is_pending_validation": false,
+    "is_rejected": false,
+    "is_relay": false,
+    "is_tcn": false,
+    "rank_category": 2,
+    "rank_gender": 3,
+    "rank_overall": 5,
+    "split_gap_ratio": 0.0,
+    "splits": {
+     "bike": "00:30:55",
+     "run": "00:21:05",
+     "swim": "00:10:35",
+     "t1": "00:00:45",
+     "t2": "00:00:45"
+    },
+    "stats": null,
+    "status": "finisher",
+    "team_name": "",
+    "teammates": [],
+    "total_time": "01:04:05"
+   },
+   {
+    "athlete": {
+     "club": "TCN",
+     "gender": "F",
+     "id": 4,
+     "nom": "NOM04",
+     "prenom": "Prenom04"
+    },
+    "bib_number": "4",
+    "category": "V1M",
+    "club": "AUTRE CLUB",
+    "course": {
+     "distance_km": null,
+     "event_date": "2026-05-10",
+     "event_type": "triathlon-s",
+     "event_type_origin": "classified",
+     "format_label": null,
+     "has_reliable_splits": true,
+     "id": 1,
+     "is_relay": false,
+     "is_reliable": null,
+     "name": "Triathlon A",
+     "provider": "klikego",
+     "quality_issues": null,
+     "source_url": "https://klikego.example/10",
+     "weather_precipitation_mm": null,
+     "weather_temperature_c": null,
+     "weather_wind_kmh": null
+    },
+    "evidence_url": null,
+    "gender_place": null,
+    "gender_place_official": null,
+    "id": 4,
+    "is_pending_validation": false,
+    "is_rejected": false,
+    "is_relay": false,
+    "is_tcn": false,
+    "rank_category": 2,
+    "rank_gender": 2,
+    "rank_overall": 4,
+    "split_gap_ratio": 0.0,
+    "splits": {
+     "bike": "00:30:44",
+     "run": "00:20:52",
+     "swim": "00:10:28",
+     "t1": "00:00:45",
+     "t2": "00:00:45"
+    },
+    "stats": null,
+    "status": "finisher",
+    "team_name": null,
+    "teammates": [],
+    "total_time": "01:03:34"
+   },
+   {
+    "athlete": {
+     "club": "TCN",
+     "gender": "M",
+     "id": 3,
+     "nom": "NOM03",
+     "prenom": "Prenom03"
+    },
+    "bib_number": "3",
+    "category": "SEM",
+    "club": "TCN",
+    "course": {
+     "distance_km": null,
+     "event_date": "2026-05-10",
+     "event_type": "triathlon-s",
+     "event_type_origin": "classified",
+     "format_label": null,
+     "has_reliable_splits": true,
+     "id": 1,
+     "is_relay": false,
+     "is_reliable": null,
+     "name": "Triathlon A",
+     "provider": "klikego",
+     "quality_issues": null,
+     "source_url": "https://klikego.example/10",
+     "weather_precipitation_mm": null,
+     "weather_temperature_c": null,
+     "weather_wind_kmh": null
+    },
+    "evidence_url": null,
+    "gender_place": null,
+    "gender_place_official": null,
+    "id": 3,
+    "is_pending_validation": false,
+    "is_rejected": false,
+    "is_relay": false,
+    "is_tcn": true,
+    "rank_category": 1,
+    "rank_gender": 2,
+    "rank_overall": 3,
+    "split_gap_ratio": 0.0,
+    "splits": {
+     "bike": "00:30:33",
+     "run": "00:20:39",
+     "swim": "00:10:21",
+     "t1": "00:00:45",
+     "t2": "00:00:45"
+    },
+    "stats": null,
+    "status": "finisher",
+    "team_name": null,
+    "teammates": [],
+    "total_time": "01:03:03"
+   },
+   {
+    "athlete": {
+     "club": "TCN",
+     "gender": "F",
+     "id": 2,
+     "nom": "NOM02",
+     "prenom": "Prenom02"
+    },
+    "bib_number": "2",
+    "category": "V1M",
+    "club": "TCN",
+    "course": {
+     "distance_km": null,
+     "event_date": "2026-05-10",
+     "event_type": "triathlon-s",
+     "event_type_origin": "classified",
+     "format_label": null,
+     "has_reliable_splits": true,
+     "id": 1,
+     "is_relay": false,
+     "is_reliable": null,
+     "name": "Triathlon A",
+     "provider": "klikego",
+     "quality_issues": null,
+     "source_url": "https://klikego.example/10",
+     "weather_precipitation_mm": null,
+     "weather_temperature_c": null,
+     "weather_wind_kmh": null
+    },
+    "evidence_url": null,
+    "gender_place": null,
+    "gender_place_official": null,
+    "id": 2,
+    "is_pending_validation": false,
+    "is_rejected": false,
+    "is_relay": false,
+    "is_tcn": true,
+    "rank_category": 1,
+    "rank_gender": 1,
+    "rank_overall": 2,
+    "split_gap_ratio": 0.0,
+    "splits": {
+     "bike": "00:30:22",
+     "run": "00:20:26",
+     "swim": "00:10:14",
+     "t1": "00:00:45",
+     "t2": "00:00:45"
+    },
+    "stats": null,
+    "status": "finisher",
+    "team_name": null,
+    "teammates": [],
+    "total_time": "01:02:32"
+   },
+   {
+    "athlete": {
+     "club": "TCN",
+     "gender": "M",
+     "id": 1,
+     "nom": "NOM01",
+     "prenom": "Prenom01"
+    },
+    "bib_number": "1",
+    "category": "SEM",
+    "club": "TCN",
+    "course": {
+     "distance_km": null,
+     "event_date": "2026-05-10",
+     "event_type": "triathlon-s",
+     "event_type_origin": "classified",
+     "format_label": null,
+     "has_reliable_splits": true,
+     "id": 1,
+     "is_relay": false,
+     "is_reliable": null,
+     "name": "Triathlon A",
+     "provider": "klikego",
+     "quality_issues": null,
+     "source_url": "https://klikego.example/10",
+     "weather_precipitation_mm": null,
+     "weather_temperature_c": null,
+     "weather_wind_kmh": null
+    },
+    "evidence_url": null,
+    "gender_place": null,
+    "gender_place_official": null,
+    "id": 1,
+    "is_pending_validation": false,
+    "is_rejected": false,
+    "is_relay": false,
+    "is_tcn": true,
+    "rank_category": 1,
+    "rank_gender": 1,
+    "rank_overall": 1,
+    "split_gap_ratio": 0.0,
+    "splits": {
+     "bike": "00:30:11",
+     "run": "00:20:13",
+     "swim": "00:10:07",
+     "t1": "00:00:45",
+     "t2": "00:00:45"
+    },
+    "stats": null,
+    "status": "finisher",
+    "team_name": null,
+    "teammates": [],
+    "total_time": "01:02:01"
+   }
+  ]
+ ],
+ "/participations?scope=club&federal_only=true&page_size=100": [
+  200,
+  [
+   {
+    "athlete": {
+     "club": "TCN",
+     "gender": "M",
+     "id": 1,
+     "nom": "NOM01",
+     "prenom": "Prenom01"
+    },
+    "bib_number": "1",
+    "category": "SEM",
+    "club": "TCN",
+    "course": {
+     "distance_km": null,
+     "event_date": "2026-05-11",
+     "event_type": "triathlon-s",
+     "event_type_origin": "classified",
+     "format_label": null,
+     "has_reliable_splits": true,
+     "id": 2,
+     "is_relay": true,
+     "is_reliable": null,
+     "name": "Relais B",
+     "provider": "klikego",
+     "quality_issues": null,
+     "source_url": "https://klikego.example/11",
+     "weather_precipitation_mm": null,
+     "weather_temperature_c": null,
+     "weather_wind_kmh": null
+    },
+    "evidence_url": null,
+    "gender_place": null,
+    "gender_place_official": null,
+    "id": 15,
+    "is_pending_validation": false,
+    "is_rejected": false,
+    "is_relay": true,
+    "is_tcn": true,
+    "rank_category": 1,
+    "rank_gender": 1,
+    "rank_overall": 1,
+    "split_gap_ratio": null,
+    "splits": {
+     "bike": "00:30:11",
+     "run": "00:20:13",
+     "swim": "00:10:07",
+     "t1": "00:00:45",
+     "t2": "00:00:45"
+    },
+    "stats": null,
+    "status": "finisher",
+    "team_name": "LES MOUETTES",
+    "teammates": [
+     {
+      "club": "TCN",
+      "gender": "M",
+      "id": 1,
+      "nom": "NOM01",
+      "prenom": "Prenom01"
+     },
+     {
+      "club": "TCN",
+      "gender": "F",
+      "id": 2,
+      "nom": "NOM02",
+      "prenom": "Prenom02"
+     },
+     {
+      "club": "TCN",
+      "gender": "F",
+      "id": 14,
+      "nom": "NOM14",
+      "prenom": "Prenom14"
+     }
+    ],
+    "total_time": "01:02:01"
+   },
+   {
+    "athlete": {
+     "club": "TCN",
+     "gender": "M",
+     "id": 13,
+     "nom": "NOM13",
+     "prenom": "Prenom13"
+    },
+    "bib_number": "13",
+    "category": "SEM",
+    "club": "TCN",
+    "course": {
+     "distance_km": null,
+     "event_date": "2026-05-10",
+     "event_type": "triathlon-s",
+     "event_type_origin": "classified",
+     "format_label": null,
+     "has_reliable_splits": true,
+     "id": 1,
+     "is_relay": false,
+     "is_reliable": null,
+     "name": "Triathlon A",
+     "provider": "klikego",
+     "quality_issues": null,
+     "source_url": "https://klikego.example/10",
+     "weather_precipitation_mm": null,
+     "weather_temperature_c": null,
+     "weather_wind_kmh": null
+    },
+    "evidence_url": null,
+    "gender_place": null,
+    "gender_place_official": null,
+    "id": 13,
+    "is_pending_validation": false,
+    "is_rejected": false,
+    "is_relay": false,
+    "is_tcn": true,
+    "rank_category": 5,
+    "rank_gender": 7,
+    "rank_overall": null,
+    "split_gap_ratio": null,
+    "splits": null,
+    "stats": null,
+    "status": "DNF",
+    "team_name": null,
+    "teammates": [],
+    "total_time": null
+   },
+   {
+    "athlete": {
+     "club": "TCN",
+     "gender": "M",
+     "id": 11,
+     "nom": "NOM11",
+     "prenom": "Prenom11"
+    },
+    "bib_number": "11",
+    "category": "SEM",
+    "club": "TCN",
+    "course": {
+     "distance_km": null,
+     "event_date": "2026-05-10",
+     "event_type": "triathlon-s",
+     "event_type_origin": "classified",
+     "format_label": null,
+     "has_reliable_splits": true,
+     "id": 1,
+     "is_relay": false,
+     "is_reliable": null,
+     "name": "Triathlon A",
+     "provider": "klikego",
+     "quality_issues": null,
+     "source_url": "https://klikego.example/10",
+     "weather_precipitation_mm": null,
+     "weather_temperature_c": null,
+     "weather_wind_kmh": null
+    },
+    "evidence_url": null,
+    "gender_place": null,
+    "gender_place_official": null,
+    "id": 11,
+    "is_pending_validation": false,
+    "is_rejected": false,
+    "is_relay": false,
+    "is_tcn": true,
+    "rank_category": 4,
+    "rank_gender": 6,
+    "rank_overall": 11,
+    "split_gap_ratio": 0.0,
+    "splits": {
+     "bike": "00:32:01",
+     "run": "00:22:23",
+     "swim": "00:11:17",
+     "t1": "00:00:45",
+     "t2": "00:00:45"
+    },
+    "stats": null,
+    "status": "finisher",
+    "team_name": null,
+    "teammates": [],
+    "total_time": "01:07:11"
+   },
+   {
+    "athlete": {
+     "club": "TCN",
+     "gender": "F",
+     "id": 10,
+     "nom": "NOM10",
+     "prenom": "Prenom10"
+    },
+    "bib_number": "10",
+    "category": "V1M",
+    "club": "TCN",
+    "course": {
+     "distance_km": null,
+     "event_date": "2026-05-10",
+     "event_type": "triathlon-s",
+     "event_type_origin": "classified",
+     "format_label": null,
+     "has_reliable_splits": true,
+     "id": 1,
+     "is_relay": false,
+     "is_reliable": null,
+     "name": "Triathlon A",
+     "provider": "klikego",
+     "quality_issues": null,
+     "source_url": "https://klikego.example/10",
+     "weather_precipitation_mm": null,
+     "weather_temperature_c": null,
+     "weather_wind_kmh": null
+    },
+    "evidence_url": null,
+    "gender_place": null,
+    "gender_place_official": null,
+    "id": 10,
+    "is_pending_validation": false,
+    "is_rejected": false,
+    "is_relay": false,
+    "is_tcn": true,
+    "rank_category": 4,
+    "rank_gender": 5,
+    "rank_overall": 10,
+    "split_gap_ratio": 0.0,
+    "splits": {
+     "bike": "00:31:50",
+     "run": "00:22:10",
+     "swim": "00:11:10",
+     "t1": "00:00:45",
+     "t2": "00:00:45"
+    },
+    "stats": null,
+    "status": "finisher",
+    "team_name": null,
+    "teammates": [],
+    "total_time": "01:06:40"
+   },
+   {
+    "athlete": {
+     "club": "TCN",
+     "gender": "M",
+     "id": 9,
+     "nom": "NOM09",
+     "prenom": "Prenom09"
+    },
+    "bib_number": "9",
+    "category": "SEM",
+    "club": "TCN",
+    "course": {
+     "distance_km": null,
+     "event_date": "2026-05-10",
+     "event_type": "triathlon-s",
+     "event_type_origin": "classified",
+     "format_label": null,
+     "has_reliable_splits": true,
+     "id": 1,
+     "is_relay": false,
+     "is_reliable": null,
+     "name": "Triathlon A",
+     "provider": "klikego",
+     "quality_issues": null,
+     "source_url": "https://klikego.example/10",
+     "weather_precipitation_mm": null,
+     "weather_temperature_c": null,
+     "weather_wind_kmh": null
+    },
+    "evidence_url": null,
+    "gender_place": null,
+    "gender_place_official": null,
+    "id": 9,
+    "is_pending_validation": false,
+    "is_rejected": false,
+    "is_relay": false,
+    "is_tcn": true,
+    "rank_category": 3,
+    "rank_gender": 5,
+    "rank_overall": 9,
+    "split_gap_ratio": 0.0,
+    "splits": {
+     "bike": "00:31:39",
+     "run": "00:21:57",
+     "swim": "00:11:03",
+     "t1": "00:00:45",
+     "t2": "00:00:45"
+    },
+    "stats": null,
+    "status": "finisher",
+    "team_name": null,
+    "teammates": [],
+    "total_time": "01:06:09"
+   },
+   {
+    "athlete": {
+     "club": "TCN",
+     "gender": "M",
+     "id": 7,
+     "nom": "NOM07",
+     "prenom": "Prenom07"
+    },
+    "bib_number": "7",
+    "category": "SEM",
+    "club": "TCN",
+    "course": {
+     "distance_km": null,
+     "event_date": "2026-05-10",
+     "event_type": "triathlon-s",
+     "event_type_origin": "classified",
+     "format_label": null,
+     "has_reliable_splits": true,
+     "id": 1,
+     "is_relay": false,
+     "is_reliable": null,
+     "name": "Triathlon A",
+     "provider": "klikego",
+     "quality_issues": null,
+     "source_url": "https://klikego.example/10",
+     "weather_precipitation_mm": null,
+     "weather_temperature_c": null,
+     "weather_wind_kmh": null
+    },
+    "evidence_url": null,
+    "gender_place": null,
+    "gender_place_official": null,
+    "id": 7,
+    "is_pending_validation": false,
+    "is_rejected": false,
+    "is_relay": false,
+    "is_tcn": true,
+    "rank_category": 3,
+    "rank_gender": 4,
+    "rank_overall": 7,
+    "split_gap_ratio": 0.0,
+    "splits": {
+     "bike": "00:31:17",
+     "run": "00:21:31",
+     "swim": "00:10:49",
+     "t1": "00:00:45",
+     "t2": "00:00:45"
+    },
+    "stats": null,
+    "status": "finisher",
+    "team_name": null,
+    "teammates": [],
+    "total_time": "01:05:07"
+   },
+   {
+    "athlete": {
+     "club": "TCN",
+     "gender": "F",
+     "id": 6,
+     "nom": "NOM06",
+     "prenom": "Prenom06"
+    },
+    "bib_number": "6",
+    "category": "V1M",
+    "club": "TCN",
+    "course": {
+     "distance_km": null,
+     "event_date": "2026-05-10",
+     "event_type": "triathlon-s",
+     "event_type_origin": "classified",
+     "format_label": null,
+     "has_reliable_splits": true,
+     "id": 1,
+     "is_relay": false,
+     "is_reliable": null,
+     "name": "Triathlon A",
+     "provider": "klikego",
+     "quality_issues": null,
+     "source_url": "https://klikego.example/10",
+     "weather_precipitation_mm": null,
+     "weather_temperature_c": null,
+     "weather_wind_kmh": null
+    },
+    "evidence_url": null,
+    "gender_place": null,
+    "gender_place_official": null,
+    "id": 6,
+    "is_pending_validation": false,
+    "is_rejected": false,
+    "is_relay": false,
+    "is_tcn": true,
+    "rank_category": 2,
+    "rank_gender": 3,
+    "rank_overall": 6,
+    "split_gap_ratio": 0.0,
+    "splits": {
+     "bike": "00:31:06",
+     "run": "00:21:18",
+     "swim": "00:10:42",
+     "t1": "00:00:45",
+     "t2": "00:00:45"
+    },
+    "stats": null,
+    "status": "finisher",
+    "team_name": null,
+    "teammates": [],
+    "total_time": "01:04:36"
+   },
+   {
+    "athlete": {
+     "club": "TCN",
+     "gender": "M",
+     "id": 3,
+     "nom": "NOM03",
+     "prenom": "Prenom03"
+    },
+    "bib_number": "3",
+    "category": "SEM",
+    "club": "TCN",
+    "course": {
+     "distance_km": null,
+     "event_date": "2026-05-10",
+     "event_type": "triathlon-s",
+     "event_type_origin": "classified",
+     "format_label": null,
+     "has_reliable_splits": true,
+     "id": 1,
+     "is_relay": false,
+     "is_reliable": null,
+     "name": "Triathlon A",
+     "provider": "klikego",
+     "quality_issues": null,
+     "source_url": "https://klikego.example/10",
+     "weather_precipitation_mm": null,
+     "weather_temperature_c": null,
+     "weather_wind_kmh": null
+    },
+    "evidence_url": null,
+    "gender_place": null,
+    "gender_place_official": null,
+    "id": 3,
+    "is_pending_validation": false,
+    "is_rejected": false,
+    "is_relay": false,
+    "is_tcn": true,
+    "rank_category": 1,
+    "rank_gender": 2,
+    "rank_overall": 3,
+    "split_gap_ratio": 0.0,
+    "splits": {
+     "bike": "00:30:33",
+     "run": "00:20:39",
+     "swim": "00:10:21",
+     "t1": "00:00:45",
+     "t2": "00:00:45"
+    },
+    "stats": null,
+    "status": "finisher",
+    "team_name": null,
+    "teammates": [],
+    "total_time": "01:03:03"
+   },
+   {
+    "athlete": {
+     "club": "TCN",
+     "gender": "F",
+     "id": 2,
+     "nom": "NOM02",
+     "prenom": "Prenom02"
+    },
+    "bib_number": "2",
+    "category": "V1M",
+    "club": "TCN",
+    "course": {
+     "distance_km": null,
+     "event_date": "2026-05-10",
+     "event_type": "triathlon-s",
+     "event_type_origin": "classified",
+     "format_label": null,
+     "has_reliable_splits": true,
+     "id": 1,
+     "is_relay": false,
+     "is_reliable": null,
+     "name": "Triathlon A",
+     "provider": "klikego",
+     "quality_issues": null,
+     "source_url": "https://klikego.example/10",
+     "weather_precipitation_mm": null,
+     "weather_temperature_c": null,
+     "weather_wind_kmh": null
+    },
+    "evidence_url": null,
+    "gender_place": null,
+    "gender_place_official": null,
+    "id": 2,
+    "is_pending_validation": false,
+    "is_rejected": false,
+    "is_relay": false,
+    "is_tcn": true,
+    "rank_category": 1,
+    "rank_gender": 1,
+    "rank_overall": 2,
+    "split_gap_ratio": 0.0,
+    "splits": {
+     "bike": "00:30:22",
+     "run": "00:20:26",
+     "swim": "00:10:14",
+     "t1": "00:00:45",
+     "t2": "00:00:45"
+    },
+    "stats": null,
+    "status": "finisher",
+    "team_name": null,
+    "teammates": [],
+    "total_time": "01:02:32"
+   },
+   {
+    "athlete": {
+     "club": "TCN",
+     "gender": "M",
+     "id": 1,
+     "nom": "NOM01",
+     "prenom": "Prenom01"
+    },
+    "bib_number": "1",
+    "category": "SEM",
+    "club": "TCN",
+    "course": {
+     "distance_km": null,
+     "event_date": "2026-05-10",
+     "event_type": "triathlon-s",
+     "event_type_origin": "classified",
+     "format_label": null,
+     "has_reliable_splits": true,
+     "id": 1,
+     "is_relay": false,
+     "is_reliable": null,
+     "name": "Triathlon A",
+     "provider": "klikego",
+     "quality_issues": null,
+     "source_url": "https://klikego.example/10",
+     "weather_precipitation_mm": null,
+     "weather_temperature_c": null,
+     "weather_wind_kmh": null
+    },
+    "evidence_url": null,
+    "gender_place": null,
+    "gender_place_official": null,
+    "id": 1,
+    "is_pending_validation": false,
+    "is_rejected": false,
+    "is_relay": false,
+    "is_tcn": true,
+    "rank_category": 1,
+    "rank_gender": 1,
+    "rank_overall": 1,
+    "split_gap_ratio": 0.0,
+    "splits": {
+     "bike": "00:30:11",
+     "run": "00:20:13",
+     "swim": "00:10:07",
+     "t1": "00:00:45",
+     "t2": "00:00:45"
+    },
+    "stats": null,
+    "status": "finisher",
+    "team_name": null,
+    "teammates": [],
+    "total_time": "01:02:01"
+   }
+  ]
+ ],
+ "/stats": [
+  200,
+  {
+   "athletes": 15,
+   "by_month": {
+    "2026-05": 18
+   },
+   "by_type": {
+    "trail": 3,
+    "triathlon-s": 15
+   },
+   "events": 3,
+   "rank_counters": {
+    "all": {
+     "podiums": 14,
+     "top10": 18,
+     "victories": 8
+    },
+    "category": {
+     "podiums": 14,
+     "top10": 18,
+     "victories": 8
+    },
+    "gender": {
+     "men": {
+      "podiums": 7,
+      "top10": 11,
+      "victories": 4
+     },
+     "women": {
+      "podiums": 4,
+      "top10": 7,
+      "victories": 2
+     }
+    },
+    "scratch": {
+     "podiums": 8,
+     "top10": 15,
+     "victories": 3
+    }
+   },
+   "recent": [
+    {
+     "athlete_firstname": "",
+     "athlete_name": "Anonyme 3-3",
+     "club": "",
+     "event_date": "2026-05-12",
+     "event_name": "Trail C",
+     "event_type": "trail",
+     "id": 19,
+     "total_time": "01:03:03"
+    },
+    {
+     "athlete_firstname": "Prenom04",
+     "athlete_name": "NOM04",
+     "club": "TCN",
+     "event_date": "2026-05-12",
+     "event_name": "Trail C",
+     "event_type": "trail",
+     "id": 18,
+     "total_time": "01:02:32"
+    },
+    {
+     "athlete_firstname": "Prenom01",
+     "athlete_name": "NOM01",
+     "club": "TCN",
+     "event_date": "2026-05-12",
+     "event_name": "Trail C",
+     "event_type": "trail",
+     "id": 17,
+     "total_time": "01:02:01"
+    },
+    {
+     "athlete_firstname": "Prenom03",
+     "athlete_name": "NOM03",
+     "club": "AUTRE CLUB",
+     "event_date": "2026-05-11",
+     "event_name": "Relais B",
+     "event_type": "triathlon-s",
+     "id": 16,
+     "total_time": "01:02:32"
+    },
+    {
+     "athlete_firstname": "Prenom01",
+     "athlete_name": "NOM01",
+     "club": "TCN",
+     "event_date": "2026-05-11",
+     "event_name": "Relais B",
+     "event_type": "triathlon-s",
+     "id": 15,
+     "total_time": "01:02:01"
+    },
+    {
+     "athlete_firstname": "Prenom13",
+     "athlete_name": "NOM13",
+     "club": "TCN",
+     "event_date": "2026-05-10",
+     "event_name": "Triathlon A",
+     "event_type": "triathlon-s",
+     "id": 13,
+     "total_time": ""
+    },
+    {
+     "athlete_firstname": "Prenom12",
+     "athlete_name": "NOM12",
+     "club": "AUTRE CLUB",
+     "event_date": "2026-05-10",
+     "event_name": "Triathlon A",
+     "event_type": "triathlon-s",
+     "id": 12,
+     "total_time": "01:07:42"
+    },
+    {
+     "athlete_firstname": "Prenom11",
+     "athlete_name": "NOM11",
+     "club": "TCN",
+     "event_date": "2026-05-10",
+     "event_name": "Triathlon A",
+     "event_type": "triathlon-s",
+     "id": 11,
+     "total_time": "01:07:11"
+    },
+    {
+     "athlete_firstname": "Prenom10",
+     "athlete_name": "NOM10",
+     "club": "TCN",
+     "event_date": "2026-05-10",
+     "event_name": "Triathlon A",
+     "event_type": "triathlon-s",
+     "id": 10,
+     "total_time": "01:06:40"
+    },
+    {
+     "athlete_firstname": "Prenom09",
+     "athlete_name": "NOM09",
+     "club": "TCN",
+     "event_date": "2026-05-10",
+     "event_name": "Triathlon A",
+     "event_type": "triathlon-s",
+     "id": 9,
+     "total_time": "01:06:09"
+    },
+    {
+     "athlete_firstname": "Prenom08",
+     "athlete_name": "NOM08",
+     "club": "AUTRE CLUB",
+     "event_date": "2026-05-10",
+     "event_name": "Triathlon A",
+     "event_type": "triathlon-s",
+     "id": 8,
+     "total_time": "01:05:38"
+    },
+    {
+     "athlete_firstname": "Prenom07",
+     "athlete_name": "NOM07",
+     "club": "TCN",
+     "event_date": "2026-05-10",
+     "event_name": "Triathlon A",
+     "event_type": "triathlon-s",
+     "id": 7,
+     "total_time": "01:05:07"
+    },
+    {
+     "athlete_firstname": "Prenom06",
+     "athlete_name": "NOM06",
+     "club": "TCN",
+     "event_date": "2026-05-10",
+     "event_name": "Triathlon A",
+     "event_type": "triathlon-s",
+     "id": 6,
+     "total_time": "01:04:36"
+    },
+    {
+     "athlete_firstname": "",
+     "athlete_name": "Anonyme 1-5",
+     "club": "",
+     "event_date": "2026-05-10",
+     "event_name": "Triathlon A",
+     "event_type": "triathlon-s",
+     "id": 5,
+     "total_time": "01:04:05"
+    },
+    {
+     "athlete_firstname": "Prenom04",
+     "athlete_name": "NOM04",
+     "club": "AUTRE CLUB",
+     "event_date": "2026-05-10",
+     "event_name": "Triathlon A",
+     "event_type": "triathlon-s",
+     "id": 4,
+     "total_time": "01:03:34"
+    },
+    {
+     "athlete_firstname": "Prenom03",
+     "athlete_name": "NOM03",
+     "club": "TCN",
+     "event_date": "2026-05-10",
+     "event_name": "Triathlon A",
+     "event_type": "triathlon-s",
+     "id": 3,
+     "total_time": "01:03:03"
+    },
+    {
+     "athlete_firstname": "Prenom02",
+     "athlete_name": "NOM02",
+     "club": "TCN",
+     "event_date": "2026-05-10",
+     "event_name": "Triathlon A",
+     "event_type": "triathlon-s",
+     "id": 2,
+     "total_time": "01:02:32"
+    },
+    {
+     "athlete_firstname": "Prenom01",
+     "athlete_name": "NOM01",
+     "club": "TCN",
+     "event_date": "2026-05-10",
+     "event_name": "Triathlon A",
+     "event_type": "triathlon-s",
+     "id": 1,
+     "total_time": "01:02:01"
+    }
+   ],
+   "total": 18
+  }
+ ],
+ "/stats?gender=M": [
+  200,
+  {
+   "athletes": 10,
+   "by_month": {
+    "2026-05": 11
+   },
+   "by_type": {
+    "trail": 2,
+    "triathlon-s": 9
+   },
+   "events": 3,
+   "rank_counters": {
+    "all": {
+     "podiums": 9,
+     "top10": 11,
+     "victories": 6
+    },
+    "category": {
+     "podiums": 9,
+     "top10": 11,
+     "victories": 6
+    },
+    "gender": {
+     "men": {
+      "podiums": 7,
+      "top10": 11,
+      "victories": 4
+     },
+     "women": {
+      "podiums": 0,
+      "top10": 0,
+      "victories": 0
+     }
+    },
+    "scratch": {
+     "podiums": 6,
+     "top10": 9,
+     "victories": 3
+    }
+   },
+   "recent": [
+    {
+     "athlete_firstname": "",
+     "athlete_name": "Anonyme 3-3",
+     "club": "",
+     "event_date": "2026-05-12",
+     "event_name": "Trail C",
+     "event_type": "trail",
+     "id": 19,
+     "total_time": "01:03:03"
+    },
+    {
+     "athlete_firstname": "Prenom01",
+     "athlete_name": "NOM01",
+     "club": "TCN",
+     "event_date": "2026-05-12",
+     "event_name": "Trail C",
+     "event_type": "trail",
+     "id": 17,
+     "total_time": "01:02:01"
+    },
+    {
+     "athlete_firstname": "Prenom03",
+     "athlete_name": "NOM03",
+     "club": "AUTRE CLUB",
+     "event_date": "2026-05-11",
+     "event_name": "Relais B",
+     "event_type": "triathlon-s",
+     "id": 16,
+     "total_time": "01:02:32"
+    },
+    {
+     "athlete_firstname": "Prenom01",
+     "athlete_name": "NOM01",
+     "club": "TCN",
+     "event_date": "2026-05-11",
+     "event_name": "Relais B",
+     "event_type": "triathlon-s",
+     "id": 15,
+     "total_time": "01:02:01"
+    },
+    {
+     "athlete_firstname": "Prenom13",
+     "athlete_name": "NOM13",
+     "club": "TCN",
+     "event_date": "2026-05-10",
+     "event_name": "Triathlon A",
+     "event_type": "triathlon-s",
+     "id": 13,
+     "total_time": ""
+    },
+    {
+     "athlete_firstname": "Prenom11",
+     "athlete_name": "NOM11",
+     "club": "TCN",
+     "event_date": "2026-05-10",
+     "event_name": "Triathlon A",
+     "event_type": "triathlon-s",
+     "id": 11,
+     "total_time": "01:07:11"
+    },
+    {
+     "athlete_firstname": "Prenom09",
+     "athlete_name": "NOM09",
+     "club": "TCN",
+     "event_date": "2026-05-10",
+     "event_name": "Triathlon A",
+     "event_type": "triathlon-s",
+     "id": 9,
+     "total_time": "01:06:09"
+    },
+    {
+     "athlete_firstname": "Prenom07",
+     "athlete_name": "NOM07",
+     "club": "TCN",
+     "event_date": "2026-05-10",
+     "event_name": "Triathlon A",
+     "event_type": "triathlon-s",
+     "id": 7,
+     "total_time": "01:05:07"
+    },
+    {
+     "athlete_firstname": "",
+     "athlete_name": "Anonyme 1-5",
+     "club": "",
+     "event_date": "2026-05-10",
+     "event_name": "Triathlon A",
+     "event_type": "triathlon-s",
+     "id": 5,
+     "total_time": "01:04:05"
+    },
+    {
+     "athlete_firstname": "Prenom03",
+     "athlete_name": "NOM03",
+     "club": "TCN",
+     "event_date": "2026-05-10",
+     "event_name": "Triathlon A",
+     "event_type": "triathlon-s",
+     "id": 3,
+     "total_time": "01:03:03"
+    },
+    {
+     "athlete_firstname": "Prenom01",
+     "athlete_name": "NOM01",
+     "club": "TCN",
+     "event_date": "2026-05-10",
+     "event_name": "Triathlon A",
+     "event_type": "triathlon-s",
+     "id": 1,
+     "total_time": "01:02:01"
+    }
+   ],
+   "total": 11
+  }
+ ],
+ "/stats?scope=club": [
+  200,
+  {
+   "athletes": 11,
+   "by_month": {
+    "2026-05": 12
+   },
+   "by_type": {
+    "trail": 2,
+    "triathlon-s": 10
+   },
+   "events": 3,
+   "rank_counters": {
+    "all": {
+     "podiums": 9,
+     "top10": 12,
+     "victories": 6
+    },
+    "category": {
+     "podiums": 9,
+     "top10": 12,
+     "victories": 6
+    },
+    "gender": {
+     "men": {
+      "podiums": 4,
+      "top10": 8,
+      "victories": 3
+     },
+     "women": {
+      "podiums": 3,
+      "top10": 4,
+      "victories": 2
+     }
+    },
+    "scratch": {
+     "podiums": 6,
+     "top10": 10,
+     "victories": 3
+    }
+   },
+   "recent": [
+    {
+     "athlete_firstname": "Prenom04",
+     "athlete_name": "NOM04",
+     "club": "TCN",
+     "event_date": "2026-05-12",
+     "event_name": "Trail C",
+     "event_type": "trail",
+     "id": 18,
+     "total_time": "01:02:32"
+    },
+    {
+     "athlete_firstname": "Prenom01",
+     "athlete_name": "NOM01",
+     "club": "TCN",
+     "event_date": "2026-05-12",
+     "event_name": "Trail C",
+     "event_type": "trail",
+     "id": 17,
+     "total_time": "01:02:01"
+    },
+    {
+     "athlete_firstname": "Prenom01",
+     "athlete_name": "NOM01",
+     "club": "TCN",
+     "event_date": "2026-05-11",
+     "event_name": "Relais B",
+     "event_type": "triathlon-s",
+     "id": 15,
+     "total_time": "01:02:01"
+    },
+    {
+     "athlete_firstname": "Prenom13",
+     "athlete_name": "NOM13",
+     "club": "TCN",
+     "event_date": "2026-05-10",
+     "event_name": "Triathlon A",
+     "event_type": "triathlon-s",
+     "id": 13,
+     "total_time": ""
+    },
+    {
+     "athlete_firstname": "Prenom11",
+     "athlete_name": "NOM11",
+     "club": "TCN",
+     "event_date": "2026-05-10",
+     "event_name": "Triathlon A",
+     "event_type": "triathlon-s",
+     "id": 11,
+     "total_time": "01:07:11"
+    },
+    {
+     "athlete_firstname": "Prenom10",
+     "athlete_name": "NOM10",
+     "club": "TCN",
+     "event_date": "2026-05-10",
+     "event_name": "Triathlon A",
+     "event_type": "triathlon-s",
+     "id": 10,
+     "total_time": "01:06:40"
+    },
+    {
+     "athlete_firstname": "Prenom09",
+     "athlete_name": "NOM09",
+     "club": "TCN",
+     "event_date": "2026-05-10",
+     "event_name": "Triathlon A",
+     "event_type": "triathlon-s",
+     "id": 9,
+     "total_time": "01:06:09"
+    },
+    {
+     "athlete_firstname": "Prenom07",
+     "athlete_name": "NOM07",
+     "club": "TCN",
+     "event_date": "2026-05-10",
+     "event_name": "Triathlon A",
+     "event_type": "triathlon-s",
+     "id": 7,
+     "total_time": "01:05:07"
+    },
+    {
+     "athlete_firstname": "Prenom06",
+     "athlete_name": "NOM06",
+     "club": "TCN",
+     "event_date": "2026-05-10",
+     "event_name": "Triathlon A",
+     "event_type": "triathlon-s",
+     "id": 6,
+     "total_time": "01:04:36"
+    },
+    {
+     "athlete_firstname": "Prenom03",
+     "athlete_name": "NOM03",
+     "club": "TCN",
+     "event_date": "2026-05-10",
+     "event_name": "Triathlon A",
+     "event_type": "triathlon-s",
+     "id": 3,
+     "total_time": "01:03:03"
+    },
+    {
+     "athlete_firstname": "Prenom02",
+     "athlete_name": "NOM02",
+     "club": "TCN",
+     "event_date": "2026-05-10",
+     "event_name": "Triathlon A",
+     "event_type": "triathlon-s",
+     "id": 2,
+     "total_time": "01:02:32"
+    },
+    {
+     "athlete_firstname": "Prenom01",
+     "athlete_name": "NOM01",
+     "club": "TCN",
+     "event_date": "2026-05-10",
+     "event_name": "Triathlon A",
+     "event_type": "triathlon-s",
+     "id": 1,
+     "total_time": "01:02:01"
+    }
+   ],
+   "total": 12
+  }
+ ],
+ "/stats?scope=club&federal_only=true&seasons=2025": [
+  200,
+  {
+   "athletes": 10,
+   "by_month": {
+    "2026-05": 10
+   },
+   "by_type": {
+    "triathlon-s": 10
+   },
+   "events": 2,
+   "rank_counters": {
+    "all": {
+     "podiums": 7,
+     "top10": 10,
+     "victories": 4
+    },
+    "category": {
+     "podiums": 7,
+     "top10": 10,
+     "victories": 4
+    },
+    "gender": {
+     "men": {
+      "podiums": 3,
+      "top10": 7,
+      "victories": 2
+     },
+     "women": {
+      "podiums": 2,
+      "top10": 3,
+      "victories": 1
+     }
+    },
+    "scratch": {
+     "podiums": 4,
+     "top10": 8,
+     "victories": 2
+    }
+   },
+   "recent": [
+    {
+     "athlete_firstname": "Prenom01",
+     "athlete_name": "NOM01",
+     "club": "TCN",
+     "event_date": "2026-05-11",
+     "event_name": "Relais B",
+     "event_type": "triathlon-s",
+     "id": 15,
+     "total_time": "01:02:01"
+    },
+    {
+     "athlete_firstname": "Prenom13",
+     "athlete_name": "NOM13",
+     "club": "TCN",
+     "event_date": "2026-05-10",
+     "event_name": "Triathlon A",
+     "event_type": "triathlon-s",
+     "id": 13,
+     "total_time": ""
+    },
+    {
+     "athlete_firstname": "Prenom11",
+     "athlete_name": "NOM11",
+     "club": "TCN",
+     "event_date": "2026-05-10",
+     "event_name": "Triathlon A",
+     "event_type": "triathlon-s",
+     "id": 11,
+     "total_time": "01:07:11"
+    },
+    {
+     "athlete_firstname": "Prenom10",
+     "athlete_name": "NOM10",
+     "club": "TCN",
+     "event_date": "2026-05-10",
+     "event_name": "Triathlon A",
+     "event_type": "triathlon-s",
+     "id": 10,
+     "total_time": "01:06:40"
+    },
+    {
+     "athlete_firstname": "Prenom09",
+     "athlete_name": "NOM09",
+     "club": "TCN",
+     "event_date": "2026-05-10",
+     "event_name": "Triathlon A",
+     "event_type": "triathlon-s",
+     "id": 9,
+     "total_time": "01:06:09"
+    },
+    {
+     "athlete_firstname": "Prenom07",
+     "athlete_name": "NOM07",
+     "club": "TCN",
+     "event_date": "2026-05-10",
+     "event_name": "Triathlon A",
+     "event_type": "triathlon-s",
+     "id": 7,
+     "total_time": "01:05:07"
+    },
+    {
+     "athlete_firstname": "Prenom06",
+     "athlete_name": "NOM06",
+     "club": "TCN",
+     "event_date": "2026-05-10",
+     "event_name": "Triathlon A",
+     "event_type": "triathlon-s",
+     "id": 6,
+     "total_time": "01:04:36"
+    },
+    {
+     "athlete_firstname": "Prenom03",
+     "athlete_name": "NOM03",
+     "club": "TCN",
+     "event_date": "2026-05-10",
+     "event_name": "Triathlon A",
+     "event_type": "triathlon-s",
+     "id": 3,
+     "total_time": "01:03:03"
+    },
+    {
+     "athlete_firstname": "Prenom02",
+     "athlete_name": "NOM02",
+     "club": "TCN",
+     "event_date": "2026-05-10",
+     "event_name": "Triathlon A",
+     "event_type": "triathlon-s",
+     "id": 2,
+     "total_time": "01:02:32"
+    },
+    {
+     "athlete_firstname": "Prenom01",
+     "athlete_name": "NOM01",
+     "club": "TCN",
+     "event_date": "2026-05-10",
+     "event_name": "Triathlon A",
+     "event_type": "triathlon-s",
+     "id": 1,
+     "total_time": "01:02:01"
+    }
+   ],
+   "total": 10
+  }
+ ],
+ "/stats?scope=club&gender=F": [
+  200,
+  {
+   "athletes": 4,
+   "by_month": {
+    "2026-05": 4
+   },
+   "by_type": {
+    "trail": 1,
+    "triathlon-s": 3
+   },
+   "events": 2,
+   "rank_counters": {
+    "all": {
+     "podiums": 3,
+     "top10": 4,
+     "victories": 2
+    },
+    "category": {
+     "podiums": 3,
+     "top10": 4,
+     "victories": 2
+    },
+    "gender": {
+     "men": {
+      "podiums": 0,
+      "top10": 0,
+      "victories": 0
+     },
+     "women": {
+      "podiums": 3,
+      "top10": 4,
+      "victories": 2
+     }
+    },
+    "scratch": {
+     "podiums": 2,
+     "top10": 4,
+     "victories": 0
+    }
+   },
+   "recent": [
+    {
+     "athlete_firstname": "Prenom04",
+     "athlete_name": "NOM04",
+     "club": "TCN",
+     "event_date": "2026-05-12",
+     "event_name": "Trail C",
+     "event_type": "trail",
+     "id": 18,
+     "total_time": "01:02:32"
+    },
+    {
+     "athlete_firstname": "Prenom10",
+     "athlete_name": "NOM10",
+     "club": "TCN",
+     "event_date": "2026-05-10",
+     "event_name": "Triathlon A",
+     "event_type": "triathlon-s",
+     "id": 10,
+     "total_time": "01:06:40"
+    },
+    {
+     "athlete_firstname": "Prenom06",
+     "athlete_name": "NOM06",
+     "club": "TCN",
+     "event_date": "2026-05-10",
+     "event_name": "Triathlon A",
+     "event_type": "triathlon-s",
+     "id": 6,
+     "total_time": "01:04:36"
+    },
+    {
+     "athlete_firstname": "Prenom02",
+     "athlete_name": "NOM02",
+     "club": "TCN",
+     "event_date": "2026-05-10",
+     "event_name": "Triathlon A",
+     "event_type": "triathlon-s",
+     "id": 2,
+     "total_time": "01:02:32"
+    }
+   ],
+   "total": 4
+  }
+ ],
+ "csv": "﻿Date;Épreuve;Discipline;Distance (km);Statut;Temps;Rang général;Classés;Rang catégorie;Catégorie;Rang sexe;Équipe;Validation;Segment Natation;Segment T1;Segment Vélo;Segment T2;Segment Course\r\n2026-05-12;Trail C;trail;;finisher;01:02:01;1;3;1;SEM;1;;Validé;;;;;\r\n2026-05-11;Relais B;triathlon-s;;finisher;01:02:01;1;2;1;SEM;1;LES MOUETTES;Validé;00:10:07;00:00:45;00:30:11;00:00:45;00:20:13\r\n2026-05-10;Triathlon A;triathlon-s;;finisher;01:02:01;1;12;1;SEM;1;;Validé;00:10:07;00:00:45;00:30:11;00:00:45;00:20:13\r\n",
+ "verdicts_full": {
+  "courses": [
+   [
+    1,
+    9
+   ],
+   [
+    2,
+    1
+   ],
+   [
+    3,
+    2
+   ]
+  ],
+  "rows": [
+   [
+    1,
+    true
+   ],
+   [
+    2,
+    true
+   ],
+   [
+    3,
+    true
+   ],
+   [
+    4,
+    false
+   ],
+   [
+    5,
+    false
+   ],
+   [
+    6,
+    true
+   ],
+   [
+    7,
+    true
+   ],
+   [
+    8,
+    false
+   ],
+   [
+    9,
+    true
+   ],
+   [
+    10,
+    true
+   ],
+   [
+    11,
+    true
+   ],
+   [
+    12,
+    false
+   ],
+   [
+    13,
+    true
+   ],
+   [
+    14,
+    true
+   ],
+   [
+    15,
+    true
+   ],
+   [
+    16,
+    false
+   ],
+   [
+    17,
+    true
+   ],
+   [
+    18,
+    true
+   ],
+   [
+    19,
+    false
+   ]
+  ]
+ },
+ "verdicts_import": {
+  "courses": [
+   [
+    1,
+    9
+   ],
+   [
+    2,
+    1
+   ],
+   [
+    3,
+    2
+   ]
+  ],
+  "rows": [
+   [
+    1,
+    true
+   ],
+   [
+    2,
+    true
+   ],
+   [
+    3,
+    true
+   ],
+   [
+    4,
+    false
+   ],
+   [
+    5,
+    false
+   ],
+   [
+    6,
+    true
+   ],
+   [
+    7,
+    true
+   ],
+   [
+    8,
+    false
+   ],
+   [
+    9,
+    true
+   ],
+   [
+    10,
+    true
+   ],
+   [
+    11,
+    true
+   ],
+   [
+    12,
+    false
+   ],
+   [
+    13,
+    true
+   ],
+   [
+    14,
+    true
+   ],
+   [
+    15,
+    true
+   ],
+   [
+    16,
+    false
+   ],
+   [
+    17,
+    true
+   ],
+   [
+    18,
+    true
+   ],
+   [
+    19,
+    false
+   ]
+  ]
+ },
+ "verdicts_scoped": {
+  "courses": [
+   [
+    1,
+    9
+   ],
+   [
+    2,
+    1
+   ],
+   [
+    3,
+    2
+   ]
+  ],
+  "rows": [
+   [
+    1,
+    true
+   ],
+   [
+    2,
+    true
+   ],
+   [
+    3,
+    true
+   ],
+   [
+    4,
+    false
+   ],
+   [
+    5,
+    false
+   ],
+   [
+    6,
+    true
+   ],
+   [
+    7,
+    true
+   ],
+   [
+    8,
+    false
+   ],
+   [
+    9,
+    true
+   ],
+   [
+    10,
+    true
+   ],
+   [
+    11,
+    true
+   ],
+   [
+    12,
+    false
+   ],
+   [
+    13,
+    true
+   ],
+   [
+    14,
+    true
+   ],
+   [
+    15,
+    true
+   ],
+   [
+    16,
+    false
+   ],
+   [
+    17,
+    true
+   ],
+   [
+    18,
+    true
+   ],
+   [
+    19,
+    false
+   ]
+  ]
+ }
+}
