@@ -9,8 +9,10 @@ ligne HTML, détection du type d'épreuve, et extraction des métadonnées
 from datetime import date
 from pathlib import Path
 
+import httpx
 import pytest
 
+from app.core.exceptions import ScraperError
 from app.scrapers import sportinnovation as _si
 from app.scrapers.classify import classify_event_type
 from app.scrapers.sportinnovation import (
@@ -474,8 +476,10 @@ def test_scrape_event_api_ignore_les_courses_sans_slug(monkeypatch):
     })
 
     # Le helper est testé directement : `scrape_event_all` ouvre son propre client.
-    results = si._scrape_event_api("mon_event", "https://results.sportinnovation.fr/mon_event", client)
+    results, trace = si._scrape_event_api("mon_event", client)
     assert len(results) == 1
+    assert trace.heats_enumerated == 2
+    assert [f["heat_slug"] for f in trace.failures] == ["Joëlettes"]
     assert results[0].event_name == "Mon Event - Marathon"
 
 
@@ -488,7 +492,7 @@ def test_scrape_event_api_evenement_sans_slug_erreur_explicite():
         "/events": [{"customUrl": "marathon_de_la_rochelle", "title": "Marathon de La Rochelle"}],
     })
     with pytest.raises(ValueError, match="non adressable"):
-        si._scrape_event_api("marathon_de_la_rochelle", "http://x", client)
+        si._scrape_event_api("marathon_de_la_rochelle", client)
 
 
 def test_race_results_api_reponse_en_erreur_leve():
@@ -517,8 +521,11 @@ def test_scrape_event_api_course_en_erreur_nempeche_pas_les_autres(monkeypatch):
         "/races/r-ko/results": {"error": "More than one result was found"},
     })
 
-    results = si._scrape_event_api("paris", "http://x", client)
+    results, trace = si._scrape_event_api("paris", client)
     assert len(results) == 1
+    assert results[0].source_url == "https://results.sportinnovation.fr/race/r-ok"
+    assert [f["heat_slug"] for f in trace.failures] == ["r-ko"]
+    assert "More than one result" in trace.failures[0]["reason"]
     assert results[0].event_name == "20Km de Paris - 20 km"
 
 
@@ -533,7 +540,7 @@ def test_scrape_event_api_reponse_races_en_erreur():
         "/events/ev-1/races": {"error": "More than one result was found for query"},
     })
     with pytest.raises(ValueError, match="courses"):
-        si._scrape_event_api("mon_event", "http://x", client)
+        si._scrape_event_api("mon_event", client)
 
 
 def test_race_results_api_derives_the_overall_rank_when_none_is_published(monkeypatch):
@@ -689,6 +696,97 @@ def test_fetch_all_pages_stops_on_an_empty_page(monkeypatch):
     assert len(lignes) == _si._PAGE_SIZE
 
 
+def _split_client(monkeypatch, handler):
+    transport = httpx.MockTransport(handler)
+    monkeypatch.setattr(_si.http, "client", lambda **kw: httpx.Client(transport=transport))
+
+
+def test_athlete_splits_are_retried_once_on_a_network_error(monkeypatch):
+    calls = []
+
+    def handler(request):
+        calls.append(request.url.path)
+        if len(calls) == 1:
+            raise httpx.ConnectTimeout("boom", request=request)
+        return httpx.Response(200, json={"intermediates": [{"location": "IN1", "officialTime": "00:19:49"}]})
+
+    _split_client(monkeypatch, handler)
+
+    assert _si._fetch_athlete_splits("a") == {"swim": "00:19:49"}
+    assert len(calls) == 2
+
+
+@pytest.mark.parametrize("status, lost, fails", [(403, 6, True), (403, 5, False), (404, 100, False)])
+def test_a_notable_loss_of_splits_fails_the_race(monkeypatch, status, lost, fails):
+    """100 fiches : jusqu'à 5 perdues sont tolérées, une fiche absente (404) n'est pas une perte."""
+    _split_client(monkeypatch, lambda request: (
+        httpx.Response(status) if int(request.url.path.rsplit("/", 1)[1]) < lost
+        else httpx.Response(200, json={"intermediates": []})
+    ))
+    athletes = [{"id": i, "bib": f"b{i}"} for i in range(100)]
+
+    if fails:
+        with pytest.raises(ScraperError, match="6 participants sur 100"):
+            _si._fetch_splits_parallel(athletes)
+    else:
+        _si._fetch_splits_parallel(athletes)
+
+
+def test_event_reads_only_the_races_missing_from_the_cache(monkeypatch):
+    monkeypatch.setattr(_si, "_fetch_splits_parallel", lambda athletes, **kw: {})
+    client = _FakeClient({
+        "/events": [{"slug": "ev-1", "customUrl": "ev"}],
+        "/events/ev-1": {"title": "Ev", "eventDate": "2026-06-20"},
+        "/events/ev-1/races": [{"slug": "r-1", "title": "S"}, {"slug": "r-2", "title": "M"}],
+        "/races/r-2/results": [{"lastName": "X", "bib": "1", "officialTime": "01:20:00"}],
+    })
+    fresh = "https://results.sportinnovation.fr/race/r-1"
+    started = []
+
+    results, trace = _si._scrape_event_api(
+        "ev", client, cache_probe=lambda url: url == fresh,
+        on_heat_start=lambda *args: started.append(args),
+    )
+
+    assert [r.event_name for r in results] == ["Ev - M"]
+    assert (trace.heats_enumerated, trace.heats_cached, trace.cached_urls) == (2, 1, [fresh])
+    assert started == [("r-2", "M", 1, 1)]
+
+
+def test_failed_race_is_read_again_by_the_next_import(db_session, monkeypatch):
+    """Bout en bout : l'échec remonte dans le bilan, puis l'import suivant non forcé relit la course."""
+    from app.core.config import get_settings
+    from app.services import import_service
+
+    monkeypatch.setattr(_si, "_fetch_splits_parallel", lambda athletes, **kw: {})
+    routes = {
+        "/events": [{"slug": "ev-1", "customUrl": "ev"}],
+        "/events/ev-1": {"title": "Triathlon Test", "eventDate": "2025-06-20"},
+        "/events/ev-1/races": [{"slug": "r-1", "title": "Triathlon S"}, {"slug": "r-2", "title": "Triathlon M"}],
+        "/races/r-1/results": [{"lastName": "X", "firstName": "Ana", "bib": "1", "officialTime": "01:20:00"}],
+        "/races/r-2/results": {"error": "down"},
+    }
+
+    class Client(_FakeClient):
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *args):
+            return False
+
+    monkeypatch.setattr(_si.http, "client", lambda **kw: Client(routes))
+    url = "https://results.sportinnovation.fr/ev"
+
+    first = import_service.import_event(db_session, url, get_settings())
+    assert (first["imported"], first["heats_failed"]) == (1, 1)
+
+    routes["/races/r-2/results"] = [
+        {"lastName": "Y", "firstName": "Bob", "bib": "2", "officialTime": "02:20:00"}
+    ]
+    second = import_service.import_event(db_session, url, get_settings())
+    assert (second["imported"], second["heats_cached"], second["heats_failed"]) == (1, 1, 0)
+
+
 class _Reponse:
     def __init__(self, text="", payload=None):
         self.text, self._payload, self.status_code = text, payload, 200
@@ -735,7 +833,7 @@ def test_legacy_event_discovers_every_race_and_dedupes_bibs_per_race(monkeypatch
     )
     _legacy(monkeypatch, html, {"11": [["a", "1"], ["b", "1"], ["c", "2"]], "12": [["d", "1"]]})
 
-    resultats = _si.scrape_event_all("https://sportinnovation.fr/Evenements/Resultats/10")
+    resultats = _si.scrape_event_fanout("https://sportinnovation.fr/Evenements/Resultats/10")[0]
 
     base = "https://sportinnovation.fr/Evenements/Resultats"
     assert resultats == [(f"{base}/11", "1"), (f"{base}/11", "2"), (f"{base}/12", "1")]
@@ -744,7 +842,7 @@ def test_legacy_event_discovers_every_race_and_dedupes_bibs_per_race(monkeypatch
 def test_legacy_event_without_race_select_falls_back_on_the_event_id(monkeypatch):
     _legacy(monkeypatch, "<html></html>", {"10": [["a", "7"]]})
 
-    resultats = _si.scrape_event_all("https://sportinnovation.fr/Evenements/Resultats/10")
+    resultats = _si.scrape_event_fanout("https://sportinnovation.fr/Evenements/Resultats/10")[0]
 
     assert resultats == [("https://sportinnovation.fr/Evenements/Resultats/10", "7")]
 
@@ -765,7 +863,7 @@ def test_legacy_event_rewrites_a_race_date_contradicting_the_event_year(monkeypa
         lambda tds, col, race_url, race_name, course_name, event_date: (race_url, event_date),
     )
 
-    resultats = _si.scrape_event_all("https://sportinnovation.fr/Evenements/Resultats/6450")
+    resultats = _si.scrape_event_fanout("https://sportinnovation.fr/Evenements/Resultats/6450")[0]
 
     base = "https://sportinnovation.fr/Evenements/Resultats"
     assert resultats == [
@@ -783,7 +881,7 @@ def test_detail_url_resolves_its_race_slug_then_imports_the_race(monkeypatch):
         lambda slug, url, c: delegues.append(slug) or ["ok"],
     )
 
-    assert _si.scrape_event_all("https://results.sportinnovation.fr/detail/3953335") == ["ok"]
+    assert _si.scrape_event_fanout("https://results.sportinnovation.fr/detail/3953335")[0] == ["ok"]
     assert delegues == ["bayman-m"]
 
 
@@ -792,7 +890,7 @@ def test_detail_url_without_race_slug_says_so(monkeypatch):
     monkeypatch.setattr(_si.http, "client", lambda *a, **k: client)
 
     with pytest.raises(ValueError, match="raceSlug"):
-        _si.scrape_event_all("https://results.sportinnovation.fr/detail/3953335")
+        _si.scrape_event_fanout("https://results.sportinnovation.fr/detail/3953335")[0]
 
 
 # ── Swimrun DUO : deux lignes par dossard (#1226) ────────────────────────────
