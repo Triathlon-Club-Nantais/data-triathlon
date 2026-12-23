@@ -1,12 +1,14 @@
 "use client";
 
 import { useQuery } from "@tanstack/react-query";
+import Link from "next/link";
+import { usePathname, useSearchParams } from "next/navigation";
 import type { ReactNode } from "react";
 import { apiClient } from "@/lib/api/client";
 import { messageDeRefus } from "@/lib/api/refus";
 import { chiffresSaison, fenetreSaisonPrecedente } from "@/lib/mon-espace";
 import { useHydratedSession } from "@/lib/queries/auth";
-import { serializeSeasons } from "@/lib/utils/season";
+import { seasonAbsenceLabel, seasonOf, seasonPeriodLabel, serializeSeasons } from "@/lib/utils/season";
 import { ColonneDroite } from "./ColonneDroite";
 import { InvitationMonEspace } from "./InvitationMonEspace";
 import { MesChiffres } from "./MesChiffres";
@@ -27,6 +29,31 @@ export function MonEspaceLayout({ centre, droite }: { centre: ReactNode; droite:
         {droite}
       </aside>
     </div>
+  );
+}
+
+/** Sélection sans épreuve : le dire, avec la sortie vers la dernière saison remplie dès que la carrière est lue. */
+function SaisonVide({ athleteId, seasons, federalOnly }: { athleteId: number; seasons: number[]; federalOnly: boolean }) {
+  const pathname = usePathname();
+  const params = new URLSearchParams(useSearchParams().toString());
+  // Même requête que la colonne de droite : le cache la partage.
+  const carriere = useQuery({
+    queryKey: ["mon-espace", "carriere", athleteId, federalOnly],
+    queryFn: () => apiClient.getAthlete(athleteId, { federal_only: federalOnly }),
+    retry: false,
+  });
+  const remplies = (carriere.data?.participations ?? []).flatMap((p) => (p.course.event_date ? [seasonOf(p.course.event_date)] : []));
+  const derniere = remplies.length > 0 ? Math.max(...remplies) : null;
+  params.set("seasons", String(derniere));
+  return (
+    <p>
+      Pas d&apos;épreuve {seasonPeriodLabel(seasons)}.{" "}
+      {derniere !== null && (
+        <Link href={`${pathname}?${params.toString()}`} className="font-semibold text-accent-ink underline underline-offset-2">
+          Voir {seasonAbsenceLabel([derniere])}
+        </Link>
+      )}
+    </p>
   );
 }
 
@@ -70,6 +97,7 @@ export function MonEspace({ seasons, federalOnly }: { seasons: number[]; federal
     <MonEspaceLayout
       centre={
         <>
+          {courant.data.participations.length === 0 && <SaisonVide athleteId={athlete.id} seasons={seasons} federalOnly={federalOnly} />}
           <ObjectifMajeur />
           <MesChiffres courant={chiffresSaison(courant.data.participations)} precedent={precedent.data ? chiffresSaison(precedent.data) : null} />
           <OngletsMonEspace
