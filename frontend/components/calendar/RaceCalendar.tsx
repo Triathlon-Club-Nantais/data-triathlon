@@ -1,0 +1,248 @@
+"use client";
+import dynamic from "next/dynamic";
+import { useState } from "react";
+import { Alert, AnnonceStatut, Badge, Button, Card, Input, SegmentedControl } from "@/components/tcn";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Skeleton } from "@/components/ui/skeleton";
+import {
+  buildIcs,
+  checkedLabel,
+  DEPARTMENT_NAMES,
+  filterRaces,
+  NO_FILTERS,
+  STATUS_LABELS,
+  statusLabel,
+  type Race,
+  type RaceFilters,
+  type RegistrationStatus,
+} from "@/lib/calendar/races";
+import { formatDate, formatMonth } from "@/lib/utils/date";
+import { motCompte } from "@/lib/utils/format";
+
+const RaceMap = dynamic(() => import("./RaceMap").then((m) => m.RaceMap), {
+  ssr: false,
+  loading: () => <Skeleton className="h-[320px] w-full rounded-md sm:h-[480px]" />,
+});
+
+const departmentLabel = (code: string) => (DEPARTMENT_NAMES[code] ? `${DEPARTMENT_NAMES[code]} (${code})` : code);
+
+type Option = { value: string; label: string };
+
+function options(races: Race[], value: (race: Race) => string, label: (value: string) => string): Option[] {
+  return [...new Set(races.map(value))]
+    .map((v) => ({ value: v, label: label(v) }))
+    .sort((a, b) => a.label.localeCompare(b.label, "fr"));
+}
+
+const ALL = "all";
+
+function FilterSelect({
+  label,
+  all,
+  value,
+  onChange,
+  choices,
+}: {
+  label: string;
+  all: string;
+  value: string;
+  onChange: (value: string) => void;
+  choices: Option[];
+}) {
+  return (
+    <Select value={value || ALL} onValueChange={(v) => onChange(v === ALL ? "" : (v as string))}>
+      <SelectTrigger aria-label={label} className="tcn-cible-tactile h-9 w-full sm:w-56">
+        <SelectValue>{(v) => choices.find((c) => c.value === v)?.label ?? all}</SelectValue>
+      </SelectTrigger>
+      <SelectContent>
+        <SelectItem value={ALL}>{all}</SelectItem>
+        {choices.map((c) => (
+          <SelectItem key={c.value} value={c.value}>
+            {c.label}
+          </SelectItem>
+        ))}
+      </SelectContent>
+    </Select>
+  );
+}
+
+function downloadIcs(races: Race[]) {
+  const url = URL.createObjectURL(new Blob([buildIcs(races, new Date())], { type: "text/calendar;charset=utf-8" }));
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = "calendrier-tcn.ics";
+  link.click();
+  URL.revokeObjectURL(url);
+}
+
+const externalLink = { target: "_blank", rel: "noopener noreferrer" };
+
+function RaceCard({ race }: { race: Race }) {
+  const checked = checkedLabel(race);
+  return (
+    <Card padding={16} style={{ height: "100%", minWidth: 0 }}>
+      <div className="flex h-full flex-col gap-2 text-sm text-[var(--tcn-text-body)] [overflow-wrap:anywhere]">
+        <div className="eyebrow">{formatDate(race.date)}</div>
+        <h3 className="text-base font-bold text-foreground">{race.name}</h3>
+        <p>
+          {race.town ?? "Commune à confirmer"} · {departmentLabel(race.department)} · {race.kind}
+        </p>
+        {race.formats && <p>{race.formats}</p>}
+        <div className="flex flex-wrap items-center gap-2">
+          <Badge
+            variant={race.status === "ouvert" ? "orange" : "neutral"}
+            style={{ borderRadius: "var(--tcn-radius-lg)" }}
+          >
+            {statusLabel(race)}
+          </Badge>
+          {checked && <span className="text-xs text-[var(--tcn-text-faint)]">{checked}</span>}
+        </div>
+        <details>
+          <summary className="flex min-h-11 cursor-pointer items-center md:min-h-7">
+            Accès depuis Nantes : {race.access}
+          </summary>
+          <div className="space-y-1 pb-1">
+            {race.journey && <p>{race.journey}</p>}
+            {race.lastMile && <p>{race.lastMile}</p>}
+            <p className="text-xs text-[var(--tcn-text-faint)]">
+              Trajet indicatif, à vérifier pour la date de l&apos;épreuve.
+            </p>
+          </div>
+        </details>
+        <div className="mt-auto flex flex-wrap items-center gap-3 pt-1">
+          {race.registrationUrl && (
+            <a
+              href={race.registrationUrl}
+              {...externalLink}
+              aria-label={`S'inscrire : ${race.name}`}
+              className="tcn-btn tcn-btn--sm tcn-btn--primary"
+            >
+              S&apos;inscrire
+            </a>
+          )}
+          <a
+            href={race.pageUrl}
+            {...externalLink}
+            aria-label={`Fiche et signalement : ${race.name}`}
+            className="tcn-lien-action tcn-lien-action--tactile"
+          >
+            Fiche et signalement
+          </a>
+        </div>
+      </div>
+    </Card>
+  );
+}
+
+/** `races` : les épreuves à venir, déjà triées par date. */
+export function RaceCalendar({ races }: { races: Race[] }) {
+  const [filters, setFilters] = useState<RaceFilters>(NO_FILTERS);
+  const [view, setView] = useState("list");
+  const set = (key: keyof RaceFilters) => (value: string) => setFilters((f) => ({ ...f, [key]: value }));
+
+  if (races.length === 0) {
+    return (
+      <Alert status="warning" title="Aucune épreuve à venir">
+        Le calendrier source ne contient aucune épreuve à partir d&apos;aujourd&apos;hui.
+      </Alert>
+    );
+  }
+
+  const shown = filterRaces(races, filters);
+  const count = motCompte(shown.length, "épreuve");
+  const unplaced = shown.filter((r) => !r.coords).length;
+  // Pas de `Map.groupBy` : absent des Safari antérieurs à 17.4.
+  const months = new Map<string, Race[]>();
+  for (const race of shown) {
+    const month = race.date.slice(0, 7);
+    months.set(month, [...(months.get(month) ?? []), race]);
+  }
+
+  return (
+    <div className="space-y-4">
+      <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center" role="group" aria-label="Filtrer les épreuves">
+        <Input
+          type="search"
+          aria-label="Rechercher une épreuve ou une commune"
+          placeholder="Épreuve ou commune"
+          value={filters.query}
+          onChange={(e) => set("query")(e.target.value)}
+          containerStyle={{ padding: "8px 14px" }}
+        />
+        <FilterSelect
+          label="Département"
+          all="Tous les départements"
+          value={filters.department}
+          onChange={set("department")}
+          choices={options(races, (r) => r.department, departmentLabel)}
+        />
+        <FilterSelect
+          label="Discipline"
+          all="Toutes les disciplines"
+          value={filters.kind}
+          onChange={set("kind")}
+          choices={options(races, (r) => r.kind, (v) => v)}
+        />
+        <FilterSelect
+          label="État des inscriptions"
+          all="Toutes les inscriptions"
+          value={filters.status}
+          onChange={set("status")}
+          choices={options(races, (r) => r.status, (v) => STATUS_LABELS[v as RegistrationStatus])}
+        />
+      </div>
+
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <SegmentedControl
+          options={[
+            { value: "list", label: "Liste" },
+            { value: "map", label: "Carte" },
+          ]}
+          value={view}
+          onChange={setView}
+        />
+        <Button variant="secondary" size="sm" disabled={shown.length === 0} onClick={() => downloadIcs(shown)}>
+          Exporter (.ics)
+        </Button>
+      </div>
+
+      <p className="text-sm font-semibold">{count}</p>
+      <AnnonceStatut texte={count} />
+
+      {shown.length === 0 ? (
+        <Alert
+          status="warning"
+          title="Aucune épreuve ne correspond à ces filtres"
+          action={
+            <Button variant="secondary" size="sm" onClick={() => setFilters(NO_FILTERS)}>
+              Réinitialiser les filtres
+            </Button>
+          }
+        />
+      ) : view === "map" ? (
+        <>
+          <RaceMap races={shown} />
+          <p className="text-xs text-[var(--tcn-text-body)]">
+            Les repères marquent le centre de la commune, pas le lieu du départ. La vue liste donne les mêmes épreuves au
+            clavier.
+            {unplaced > 0 &&
+              ` ${motCompte(unplaced, "épreuve")} sans position ${unplaced > 1 ? "ne figurent" : "ne figure"} pas sur la carte.`}
+          </p>
+        </>
+      ) : (
+        [...months].map(([month, list]) => (
+          <section key={month} className="space-y-3">
+            <h2 className="font-heading text-2xl first-letter:uppercase">{formatMonth(month)}</h2>
+            <ul className="grid gap-3 md:grid-cols-2">
+              {list.map((race) => (
+                <li key={race.id} className="min-w-0">
+                  <RaceCard race={race} />
+                </li>
+              ))}
+            </ul>
+          </section>
+        ))
+      )}
+    </div>
+  );
+}
