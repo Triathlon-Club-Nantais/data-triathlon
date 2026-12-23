@@ -790,11 +790,16 @@ def _page_n(n: int) -> str:
     return EPREUVE_494.replace("&quot;page&quot;:1", f"&quot;page&quot;:{n}").replace(name, f"{name}{n}")
 
 
-def _pages_paginees(page_2, page_3="<html></html>"):
+def _end_page(n: int) -> str:
+    """Page hors limite (sondée le 23/12/2026) : le composant reste, sans `<table>`."""
+    return f"""<div wire:snapshot='{{"data": {{"paginators": [{{"page": {n}}}, {{"s": "arr"}}]}}}}'></div>"""
+
+
+def _pages_paginees(page_2):
     return {
         "494?perPage=3&page=2": page_2,
-        "494?perPage=3&page=3": page_3,
-        "566?perPage=3&page=2": "<html></html>",
+        "494?perPage=3&page=3": _end_page(3),
+        "566?perPage=3&page=2": _end_page(2),
         "/epreuve/494": EPREUVE_494,
         "/epreuve/566": EPREUVE_566,
         "/recherche": RECHERCHE_2025,
@@ -827,6 +832,17 @@ def test_pagination_s_arrete_quand_le_site_sert_une_autre_page(monkeypatch, capl
     assert "page 1 au lieu de la page 2" in caplog.text
 
 
+def test_pagination_met_l_epreuve_en_echec_sur_une_page_sans_classement(monkeypatch):
+    """Une page de maintenance en 200 n'est pas la fin du classement."""
+    monkeypatch.setattr(chronoplace, "_PAGE_SIZE", 3)
+    _client_factice(monkeypatch, _pages_paginees("<html><body>Maintenance</body></html>"))
+
+    resultats, trace = chronoplace.scrape_event_fanout(URL_494)
+
+    assert len(resultats) == 3  # 566 seule
+    assert [f["heat_slug"] for f in trace.failures] == ["494"]
+
+
 def test_pagination_au_plafond_met_l_epreuve_en_echec(monkeypatch):
     monkeypatch.setattr(chronoplace, "_PAGE_SIZE", 3)
     monkeypatch.setattr(chronoplace, "_MAX_PAGES", 2)
@@ -852,8 +868,8 @@ def _bare_page(first: int, count: int, misaligned: int | None = None) -> str:
 
 
 @pytest.mark.parametrize("page_1, last_page", [
-    (_bare_page(1, 100, misaligned=50), "<table><tbody></tbody></table>"),
-    (_bare_page(1, 60), "<table><tbody><tr><td colspan='2'>Aucun résultat</td></tr></tbody></table>"),
+    (_bare_page(1, 100, misaligned=50), _end_page(3)),
+    (_bare_page(1, 60), _end_page(3)),
     (_bare_page(1, 100), _bare_page(101, 5)),
 ], ids=["misaligned-row", "lowered-cap", "repeated-page"])
 def test_more_pages_stops_on_an_empty_or_already_seen_page(page_1, last_page):
