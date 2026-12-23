@@ -75,13 +75,12 @@ export const GUIDE_MEMBRE: GuideSection[] = [
   {
     id: "benevolat",
     titre: "Bénévolat",
-    // Masquée avec son écran derrière `pages:preview` (#879).
-    destination: "/benevolat",
     casUsage: "Créditer un athlète du club pour une activité de bénévolat, comptée dans son quota de saison.",
     etapes: [
-      "Ouvrir « Bénévolat » depuis la navigation (section « Club »).",
+      "Ouvrir « Bénévolat » depuis la navigation (section « Club »), avec un compte rattaché à votre fiche.",
       "Rechercher l'athlète concerné, puis renseigner le titre et la description de l'activité, tous deux obligatoires.",
-      "Envoyer la déclaration : elle est instruite par un administrateur avant de compter pour le quota.",
+      "Envoyer la déclaration avec « Déclarer pour cet athlète » : le club l'accepte ou la refuse avant qu'elle compte pour le quota.",
+      "Suivre vos déclarations et leur statut dans « Mes déclarations », sous le formulaire.",
     ],
     captures: [{ src: "/guide/membre/benevolat.jpg", alt: "Formulaire de déclaration de bénévolat" }],
   },
