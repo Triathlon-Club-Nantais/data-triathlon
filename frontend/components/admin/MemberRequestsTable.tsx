@@ -1,11 +1,14 @@
 "use client";
+import { useRef } from "react";
 import { toast } from "sonner";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { EmptyState } from "@/components/ui/empty-state";
+import { useDangerConfirm } from "@/components/admin/DangerConfirm";
 import { useDecideMemberRequest, useMemberRequests } from "@/lib/queries/admin";
+import { QUEUE_FOCUS } from "@/components/admin/queue-cards";
 import { messageDeRefus } from "@/lib/api/refus";
 import { formatDate } from "@/lib/utils/date";
 import type { MemberRequestReview } from "@/lib/types";
@@ -14,8 +17,18 @@ const REFUS = { sujet: "demandes d'adhésion", action: "valider les demandes d'a
 
 /** File des demandes d'adhésion (#1785) : un compte connecté, non adhérent, demande à l'être. */
 export function MemberRequestsTable() {
+  const file = useRef<HTMLDivElement>(null);
+  return (
+    <div ref={file} tabIndex={-1} role="group" aria-label="Demandes d'adhésion en attente" className={QUEUE_FOCUS}>
+      <MemberRequests onDecided={() => file.current?.focus()} />
+    </div>
+  );
+}
+
+function MemberRequests({ onDecided }: { onDecided: () => void }) {
   const { data, isPending, error } = useMemberRequests();
   const decider = useDecideMemberRequest();
+  const confirmer = useDangerConfirm();
 
   if (isPending) return <Skeleton className="h-40 w-full" />;
   if (error) return <EmptyState {...messageDeRefus(error, REFUS)} />;
@@ -24,11 +37,26 @@ export function MemberRequestsTable() {
   }
 
   async function decide(demande: MemberRequestReview, decision: "approve" | "reject") {
+    const nom = `${demande.first_name} ${demande.last_name}`;
+    // Le serveur bloque toute nouvelle demande du compte pendant 30 jours.
+    if (
+      decision === "reject" &&
+      !(await confirmer({
+        titre: `Refuser la demande de ${nom} ?`,
+        description: "Une nouvelle demande sera possible dans 30 jours.",
+        libelleAction: "Refuser la demande",
+      }))
+    ) {
+      return;
+    }
     try {
       await decider.mutateAsync({ id: demande.id, createdAt: demande.created_at, decision });
-      toast.success(decision === "approve" ? "Adhésion validée." : "Demande refusée.");
+      toast.success(decision === "approve" ? `Adhésion de ${nom} validée.` : `Demande de ${nom} refusée.`);
     } catch (e) {
       toast.error((e as Error).message);
+    } finally {
+      // Le bouton, désactivé pendant la requête, a déjà perdu le focus.
+      onDecided();
     }
   }
 
