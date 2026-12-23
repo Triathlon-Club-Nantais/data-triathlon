@@ -39,6 +39,7 @@ from .base import FanoutTrace, ScrapedResult
 from .classify import classify_event_type
 from .klikego_platform import (
     course_name,
+    get_page,
     norm_heat_label,
     parse_live_index,
     parse_page_date,
@@ -146,24 +147,20 @@ def _fetch_all_heats(slug_id: str, client: httpx.Client) -> list[tuple[str, str]
     même nav inter-heats (liens `<a href="/resultats-courses/{slug_id}/…">`)
     que la racine aurait portée si elle avait répondu 200 : le parsing
     ci-dessous, inchangé, s'applique donc aussi bien à son corps.
+
+    Une racine en erreur ou injoignable lève (#1920) : se replier sur un heat
+    vide importait un seul heat, sans libellé, présenté comme un succès. La
+    liste n'est vide que pour une page 200 sans heat (événement inconnu).
     """
     root_url = f"{BASE}/resultats-courses/{slug_id}"
-    try:
-        r = client.get(root_url, follow_redirects=False)
-        if r.is_redirect and r.headers.get("location"):
-            target = str(httpx.URL(root_url).join(r.headers["location"]))
-            r = client.get(target)
-        if r.status_code != 200:
-            return []
-    # Une destination refusée par le garde SSRF (#101) doit ressortir : la
-    # dégrader en heat unique sans nom convertirait un refus de sécurité en
-    # perte silencieuse de données. Les autres pannes gardent leur repli.
-    except DomainError:
-        raise
-    except Exception:
-        return []
+    root = client.get(root_url, follow_redirects=False)
+    if root.status_code == 200:
+        html = root.text
+    else:
+        target = root.headers.get("location") if root.is_redirect else None
+        html = get_page(client, str(httpx.URL(root_url).join(target)) if target else root_url).text
 
-    soup = BeautifulSoup(r.text, "lxml")
+    soup = BeautifulSoup(html, "lxml")
     prefix = f"/resultats-courses/{slug_id}/"
     heats: list[tuple[str, str]] = []
     seen: set[str] = set()
@@ -361,9 +358,9 @@ def scrape_event_fanout(
     comme la `source_url` par défaut de `_import_one_heat`, pour matcher
     exactement la `Course.source_url` déjà en base.
 
-    Repli identique à `scrape_event_all` : si `_fetch_all_heats` ne trouve rien
-    (racine injoignable, garde SSRF mis à part), on tente quand même le heat
-    vide en sous-unité unique plutôt que de rendre une épreuve totalement vide.
+    Repli identique à `scrape_event_all` : si la racine répond sans lister de
+    heat (événement inconnu), on tente le heat vide, dont l'échec arrive dans
+    `trace.failures`. Une racine en erreur, elle, fait échouer l'import (#1920).
 
     Les splits fins TCN (`_fetch_tcn_fine_splits`) restent appliqués une seule
     fois, après la boucle, sur l'ensemble des heats scrapés — comme
@@ -500,10 +497,12 @@ def _fetch_live_meta(
     `classements.jsp` liste les heats (slug + libellé) mais ne porte aucune
     date ; `index.jsp` porte le nom d'épreuve accentué et la date de chaque
     heat. On les joint par libellé (`norm_heat_label`). Partagé par
-    `scrape_live_event_all` et `scrape_live_event_fanout` (#707).
+    `scrape_live_event_all` et `scrape_live_event_fanout` (#707). Une
+    `classements.jsp` en erreur lève, comme la racine classique (#1920).
     """
-    root = client.get(f"{LIVE_BASE}/external/live5/classements.jsp?reference={reference}")
-    root_html = root.text if root.status_code == 200 else ""
+    root_html = get_page(
+        client, f"{LIVE_BASE}/external/live5/classements.jsp?reference={reference}",
+    ).text
     slug = _parse_live_slug(root_html)
 
     index = client.get(f"{LIVE_BASE}/external/live5/index.jsp?reference={reference}")

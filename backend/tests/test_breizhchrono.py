@@ -10,6 +10,7 @@ from pathlib import Path
 import httpx
 import pytest
 
+from app.core.exceptions import ScraperError
 from app.scrapers import breizhchrono
 from app.scrapers.breizhchrono import (
     _parse_bc_url,
@@ -120,8 +121,6 @@ def test_bc_import_one_heat_returns_dnf(monkeypatch):
 def test_bc_import_one_heat_raises_when_heat_page_fails():
     """#943 : une page heat en 503 persistant lève, au lieu de rendre un heat
     sans aucun split inter."""
-    from app.core.exceptions import ScraperError
-
     class FakeResp:
         def __init__(self, t, code=200): self.text, self.status_code = t, code
 
@@ -241,6 +240,77 @@ def test_fetch_all_heats_sans_redirection_reste_couvert():
 
     heats = breizhchrono._fetch_all_heats("evt-1", _Client())
     assert heats == [("triathlon-m", "Triathlon M")]
+
+
+class _DownRootClient:
+    """`failure` sur `down_url` (statut HTTP ou exception), page vide ailleurs."""
+
+    def __init__(self, down_url, failure):
+        self.down_url, self.failure = down_url, failure
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *a):
+        return False
+
+    def get(self, url, follow_redirects=True):
+        request = httpx.Request("GET", url)
+        if url != self.down_url:
+            return httpx.Response(200, text=_EMPTY_PAGE, request=request)
+        if isinstance(self.failure, Exception):
+            raise self.failure
+        return httpx.Response(self.failure, request=request)
+
+
+_ROOT_FAILURES = pytest.mark.parametrize(
+    ("failure", "expected"),
+    [(503, ScraperError), (404, ScraperError), (httpx.ConnectError("down"), httpx.ConnectError)],
+    ids=["503", "404", "network"],
+)
+
+
+@_ROOT_FAILURES
+@pytest.mark.parametrize("scrape", [
+    lambda: breizhchrono.scrape_event_fanout("42", "Tri", "tri"),
+    lambda: breizhchrono.scrape_event_all("42", "", "Tri", "tri"),
+], ids=["fanout", "all"])
+def test_an_unavailable_event_root_fails_the_import(monkeypatch, scrape, failure, expected):
+    """#1920 : le repli sur un heat vide rendait une épreuve partielle en succès."""
+    root = f"{breizhchrono.BASE}/resultats-courses/tri-42"
+    monkeypatch.setattr(breizhchrono.http, "client", lambda **k: _DownRootClient(root, failure))
+
+    with pytest.raises(expected):
+        scrape()
+
+
+@_ROOT_FAILURES
+@pytest.mark.parametrize("scrape", [
+    lambda: breizhchrono.scrape_live_event_fanout("42"),
+    lambda: breizhchrono.scrape_live_event_all("42", "heat-a"),
+], ids=["fanout", "single-heat"])
+def test_an_unavailable_live_heat_list_fails_the_import(monkeypatch, scrape, failure, expected):
+    root = f"{breizhchrono.LIVE_BASE}/external/live5/classements.jsp?reference=42"
+    monkeypatch.setattr(breizhchrono.http, "client", lambda **k: _DownRootClient(root, failure))
+
+    with pytest.raises(expected):
+        scrape()
+
+
+def test_fetch_all_heats_retries_a_transient_root_error():
+    class _Client:
+        calls = 0
+
+        def get(self, url, follow_redirects=True):
+            self.calls += 1
+            request = httpx.Request("GET", url)
+            if self.calls == 1:
+                return httpx.Response(503, request=request)
+            return httpx.Response(
+                200, text='<a href="/resultats-courses/evt-1/triathlon-m">Triathlon M</a>', request=request,
+            )
+
+    assert breizhchrono._fetch_all_heats("evt-1", _Client()) == [("triathlon-m", "Triathlon M")]
 
 
 def test_fetch_all_heats_exclut_le_classement_durable():
@@ -711,8 +781,9 @@ def test_une_date_d_epreuve_injoignable_est_journalisee(monkeypatch, caplog):
             return False
 
         def get(self, url, follow_redirects=True):
-            # Seule la page racine — celle qui porte la date — est injoignable.
-            if url.endswith("/resultats-courses/tri-test-42"):
+            # Panne passagère : la lecture de la date échoue, celle des heats
+            # (même page, sans suivi de redirection) aboutit (#1920).
+            if url.endswith("/resultats-courses/tri-test-42") and follow_redirects:
                 raise httpx.ConnectError("breizhchrono injoignable")
             return _Resp()
 
