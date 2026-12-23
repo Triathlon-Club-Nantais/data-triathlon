@@ -44,26 +44,15 @@ laissait les splits vides. Ils sont pourtant dans la liste elle-même :
 - Source fautive connue : le dossard 338 n'a pas de passage vélo et un
   « Transition 1 » à 04:47:11, d'où une T1 de 4 h importée telle quelle.
 
-## Une source par course (#1910)
+## Plafond de pages du format HTML (#1911)
 
-- Une URL d'événement de l'API (`results.sportinnovation.fr/{customUrl}`) importe
-  chaque course sous sa propre `source_url`, `…/race/{slug}`. Une course en échec
-  (erreur de l'API, course sans `slug`) figure dans `trace.failures` et l'import
-  suivant la relit, ses sœurs fraîches étant sautées.
-- Une fiche `/api/results/{ref}` est retentée une fois sur erreur réseau. Au-delà
-  de 5 % de fiches illisibles (et de plus d'une), la course est en échec et
-  n'enregistre rien. Une fiche en 404 est sans splits, pas illisible.
-- Une épreuve importée avant #1910 garde l'URL d'événement pour source active :
-  sa `…/race/{slug}` s'y ajoute en source secondaire, et la course n'est pas
-  sautée par le cache tant qu'un administrateur ne la rend pas principale.
-- Le format HTML (`/Evenements/Resultats/{id}`) relit toujours toutes ses courses,
-  leurs dates se corrigeant entre elles (#1193). Une course qui atteint le plafond
-  de 20 pages (5000 lignes) est en échec, les autres s'importent (#1911).
+Une course de `/Evenements/Resultats/{id}` qui atteint 20 pages (5000 lignes)
+fait échouer l'import : son classement serait tronqué.
 
 ## Pare-feu après une rafale
 
 Juste après une passe complète des tests d'intégration (splits récupérés par
-20 requêtes parallèles, 8 depuis #1910), `sportinnovation.fr/api/*` a répondu **403 « Access
+20 requêtes parallèles), `sportinnovation.fr/api/*` a répondu **403 « Access
 forbidden! »** en HTML pendant quelques minutes, puis de nouveau normalement.
 Un 403 isolé sur cette API se re-sonde plus tard avant d'être pris pour une
 dérive.
