@@ -1,7 +1,7 @@
 """athlete opposition variants
 
 Revision ID: e1905a7d3f4b
-Revises: a3a874392e03
+Revises: d1981b7c4e2a
 Create Date: 2026-12-22 00:00:00.000000
 """
 from typing import Sequence, Union
@@ -10,7 +10,7 @@ from alembic import op
 import sqlalchemy as sa
 
 revision: str = "e1905a7d3f4b"
-down_revision: Union[str, None] = "a3a874392e03"
+down_revision: Union[str, None] = "d1981b7c4e2a"
 branch_labels: Union[str, Sequence[str], None] = None
 depends_on: Union[str, Sequence[str], None] = None
 
