@@ -157,4 +157,16 @@ export const GUIDE_MEMBRE: GuideSection[] = [
     ],
     captures: [],
   },
+  {
+    id: "calendrier",
+    titre: "Calendrier",
+    casUsage: "Repérer les prochaines épreuves de la région et voir où en sont leurs inscriptions.",
+    etapes: [
+      "Ouvrir « Calendrier » depuis la navigation (sur mobile, sous « Plus »).",
+      "Filtrer par nom ou commune, département, discipline ou état des inscriptions, en « Liste » ou en « Carte ».",
+      "Cliquer sur « Exporter (.ics) » pour ajouter la sélection à votre agenda.",
+      "Le calendrier est tenu par Clément, et son suivi n'est pas exhaustif : « Fiche et signalement » ouvre la page où signaler un changement.",
+    ],
+    captures: [],
+  },
 ];
