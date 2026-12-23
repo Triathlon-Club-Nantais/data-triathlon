@@ -108,11 +108,22 @@ describe("SeasonRecap (#1372)", () => {
     expect(await screen.findByText("Non atteint")).toBeInTheDocument();
   });
 
-  it("invites a visitor without a claimed athlete to claim it", async () => {
-    getSession.mockResolvedValue({ id: 1, athlete: null, athlete_claim: null, permissions: [], roles: [], groups: [] } as unknown as SessionUser);
+  it("invites a member without a linked athlete to claim it", async () => {
+    getSession.mockResolvedValue({ id: 1, is_member: true, athlete: null, athlete_claim: null, permissions: [], roles: [], groups: [] } as unknown as SessionUser);
     afficher();
 
-    expect(await screen.findByText(/rattachez votre fiche/i)).toBeInTheDocument();
+    expect(await screen.findByRole("button", { name: /Trouvez votre fiche/ })).toBeInTheDocument();
     await waitFor(() => expect(getAthlete).not.toHaveBeenCalled());
+  });
+
+  it("says a claim is pending instead of asking for it again", async () => {
+    getSession.mockResolvedValue({
+      id: 1, is_member: true, athlete: null, athlete_claim: { id: 1, athlete: { id: 42, prenom: "Léa", nom: "Martin" }, status: "pending", created_at: "" },
+      permissions: [], roles: [], groups: [],
+    } as unknown as SessionUser);
+    afficher();
+
+    expect(await screen.findByText(/est en attente.*Revenez sur cette page pour connaître la réponse/)).toBeInTheDocument();
+    expect(screen.queryByText(/C'est moi/)).toBeNull();
   });
 });

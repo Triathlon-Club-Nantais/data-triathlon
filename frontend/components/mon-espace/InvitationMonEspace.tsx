@@ -31,7 +31,7 @@ export function InvitationMonEspace({
           </Link>
         ) : demande?.status === "pending" ? (
           <p role="status" style={{ margin: 0, color: "var(--tcn-text-muted)" }}>
-            Votre demande de rattachement à la fiche de {nomComplet(demande.athlete)} est en attente : le club la valide.
+            Votre demande de rattachement à la fiche de {nomComplet(demande.athlete)} est en attente : le club la valide. Revenez sur cette page pour connaître la réponse : elle s&apos;ouvrira une fois la demande validée.
           </p>
         ) : !session.is_member ? (
           <>
