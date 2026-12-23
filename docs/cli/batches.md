@@ -55,6 +55,10 @@ fichier d'état. À distinguer des **liens non supportés** (`ignored_by_host`,
 suivis dans #33) : ces derniers ne sont **jamais** soumis au batch, ils ne
 comptent ni en succès ni en échec.
 
+Une épreuve dont des manches échouent (#1895) figure dans ce détail, ses manches
+réussies restant comptées ; `partial: true` dit qu'elle n'entre pas dans l'échec
+total (code `0`), elle se rejoue par la même boucle.
+
 **Sources enregistrées, non principales** (#283) — le troisième cas, qui n'est ni
 l'un ni l'autre. Une URL soumise pour une épreuve **déjà connue** est rattachée à
 elle comme source secondaire : rien n'échoue, rien n'est ajouté au classement, et

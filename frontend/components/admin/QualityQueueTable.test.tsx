@@ -22,6 +22,9 @@ const {
   rescrapeEventStream: vi.fn(),
 }));
 
+const { toastWarning } = vi.hoisted(() => ({ toastWarning: vi.fn() }));
+vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn(), warning: toastWarning } }));
+
 const push = vi.fn();
 const replace = vi.fn();
 
@@ -373,6 +376,23 @@ describe("QualityQueueTable", () => {
     liberer();
 
     await waitFor(() => expect(listCourses.mock.calls.length).toBeGreaterThan(1));
+  });
+
+  it("signale les manches en échec du re-scrape de ligne (#1895)", async () => {
+    getSession.mockResolvedValue(AVEC_RESCRAPE);
+    const { generateur, liberer } = fluxControle({
+      phase: "done", total: 10, imported: 1, updated: 9, skipped: 0,
+      reconciled: 0, orphans_removed: 0, failures: [{ heat_slug: "xs-relais", reason: "503" }],
+    });
+    rescrapeEventStream.mockReturnValue(generateur);
+    const user = userEvent.setup();
+    rendre();
+    const ligne = (await screen.findByText("Triathlon de Vertou")).closest("tr")!;
+
+    await user.click(within(ligne).getByRole("button", { name: /re-scraper/i }));
+    liberer();
+
+    await waitFor(() => expect(toastWarning).toHaveBeenCalledWith(expect.stringContaining("(xs-relais)")));
   });
 
   it("ne montre la progression que sur la ligne dont le re-scrape est en cours", async () => {

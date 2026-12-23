@@ -49,7 +49,7 @@ import { queryKeys } from "@/lib/queries/keys";
 import { formatDate } from "@/lib/utils/date";
 import { motCompte } from "@/lib/utils/format";
 import { useLeaveEmptyPage } from "@/hooks/useLeaveEmptyPage";
-import { useRescrapeStream } from "@/hooks/useRescrapeStream";
+import { messageRescrapePartiel, useRescrapeStream } from "@/hooks/useRescrapeStream";
 import type { CourseBrief } from "@/lib/types";
 import { Champ } from "./AdminFilterField";
 import { EditCourseDialog } from "./EditCourseDialog";
@@ -183,7 +183,11 @@ export function QualityQueueTable({
   // patron que `CourseSourcesPanel`, pour la même raison.
   useEffect(() => {
     if (rescrape.state.phase === "done") {
-      toast.success("Re-scrape terminé — l'indice de fiabilité a été recalculé.");
+      if (rescrape.state.failures.length > 0) {
+        toast.warning(messageRescrapePartiel(rescrape.state.failures));
+      } else {
+        toast.success("Re-scrape terminé — l'indice de fiabilité a été recalculé.");
+      }
       // Le serveur vient de réécrire `is_reliable_computed` et
       // `quality_issues` : sans cette invalidation, la ligne reste dans la
       // file avec ses anciennes anomalies malgré le message.

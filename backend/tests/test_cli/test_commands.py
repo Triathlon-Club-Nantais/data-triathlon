@@ -184,7 +184,7 @@ def test_import_sheet_json_embarque_le_detail_des_erreurs(monkeypatch):
     assert result.exit_code == 0
     charge = json.loads(result.stdout)
     assert charge["failures"] == [
-        {"url": "https://k/boom", "label": "klikego · A", "message": "404"}
+        {"url": "https://k/boom", "label": "klikego · A", "message": "404", "partial": False}
     ]
 
 
@@ -422,7 +422,7 @@ def test_rescrape_db_json_embarque_les_echecs(monkeypatch):
     assert result.exit_code == 0
     charge = json.loads(result.stdout)
     assert charge["failures"] == [
-        {"url": "https://k/1", "label": "klikego · A", "message": "503"}
+        {"url": "https://k/1", "label": "klikego · A", "message": "503", "partial": False}
     ]
 
 

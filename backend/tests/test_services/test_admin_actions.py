@@ -2871,3 +2871,40 @@ def test_validate_participation_refuse_l_equipier_d_un_relais(db_session, auteur
 
     with pytest.raises(DuplicateError):
         admin_actions.validate_participation(db_session, participation_id=second.id, user_id=auteur.id)
+
+
+def _scrape_with_failed_heat(monkeypatch, results):
+    trace = FanoutTrace(heats_enumerated=2, failures=[{"heat_slug": "xs-relais", "reason": "503"}])
+    monkeypatch.setattr(
+        import_dispatch, "registry_scrape_event_all", lambda url, **kwargs: (results, trace)
+    )
+
+
+def test_rescrape_reports_failed_heats_on_a_partial_success(db_session, auteur, monkeypatch):
+    course = _epreuve(db_session)
+    db_session.commit()
+    _scrape_with_failed_heat(monkeypatch, [_resultat(course, "1", "RESTE")])
+
+    events = list(course_rescrape_service.iter_rescrape_course(
+        db_session, course_id=course.id, user_id=auteur.id, settings=_settings()
+    ))
+
+    assert events[-1]["phase"] == "done", events[-1]
+    assert events[-1]["failures"] == [{"heat_slug": "xs-relais", "reason": "503"}]
+
+
+@pytest.mark.parametrize("other_heat", [False, True])
+def test_rescrape_names_the_failed_heats_when_the_event_is_not_reached(
+    db_session, auteur, monkeypatch, other_heat
+):
+    course = _epreuve(db_session)
+    db_session.commit()
+    results = [_resultat(course, "1", "AUTRE", event_name="Autre manche")] if other_heat else []
+    _scrape_with_failed_heat(monkeypatch, results)
+
+    events = list(course_rescrape_service.iter_rescrape_course(
+        db_session, course_id=course.id, user_id=auteur.id, settings=_settings()
+    ))
+
+    assert events[-1]["phase"] == "error"
+    assert "xs-relais (503)" in events[-1]["message"]

@@ -205,7 +205,9 @@ class RescrapeOutcome:
         """
         if self.dry_run:
             return False
-        return batch.is_total_failure(events=self.total, errors=self.errors)
+        return batch.is_total_failure(
+            events=self.total, errors=self.errors, failures=self.failures
+        )
 
 
 def run_rescrape_db(

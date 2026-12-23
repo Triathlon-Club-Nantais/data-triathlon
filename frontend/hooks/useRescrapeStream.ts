@@ -1,7 +1,8 @@
 "use client";
 import { useCallback, useRef, useState } from "react";
 import { rescrapeEventStream } from "@/lib/api/sse";
-import type { RescrapeProgressEvent } from "@/lib/types";
+import type { HeatFailure, RescrapeProgressEvent } from "@/lib/types";
+import { motCompte } from "@/lib/utils/format";
 
 export interface RescrapeState {
   running: boolean;
@@ -14,6 +15,7 @@ export interface RescrapeState {
   skipped: number;
   reconciled: number;
   orphansRemoved: number;
+  failures: HeatFailure[];
   error: string | null;
 }
 
@@ -28,8 +30,14 @@ const INITIAL: RescrapeState = {
   skipped: 0,
   reconciled: 0,
   orphansRemoved: 0,
+  failures: [],
   error: null,
 };
+
+export function messageRescrapePartiel(failures: HeatFailure[]): string {
+  const manches = failures.map((f) => f.heat_slug).join(", ");
+  return `Re-scrape partiel : ${motCompte(failures.length, "manche")} en échec (${manches}). Les autres résultats sont enregistrés. Vous pouvez relancer le re-scrape.`;
+}
 
 /** Patron de `useImportStream` — état géré à la main, pas de mutation React
  * Query (research.md R1) : un seul consommateur, le navigateur qui a cliqué. */
@@ -72,6 +80,7 @@ export function useRescrapeStream() {
             skipped: ev.skipped,
             reconciled: ev.reconciled,
             orphansRemoved: ev.orphans_removed,
+            failures: ev.failures ?? [],
           }));
         } else if (ev.phase === "error") {
           setState((s) => ({ ...s, running: false, phase: "error", error: ev.message }));

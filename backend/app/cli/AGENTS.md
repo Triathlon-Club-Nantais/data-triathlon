@@ -47,8 +47,8 @@ avant** la sortie :
 
 | Code | Sens |
 | --- | --- |
-| `0` | Succès, y compris **partiel** (quelques épreuves en échec sur N) ou « rien à faire » (zéro épreuve ciblée). Un dry-run sort toujours en 0. |
-| `1` | **Erreur SQL non rattrapée** (`cli.run` : journalisée sur stderr, `DETAIL` masqué, sans bilan), ou **échec total** : aucune des épreuves ciblées n'a abouti (`batch.is_total_failure` : `errors >= events > 0`, `events` comptant les épreuves). Sinon un cron dont les 53 épreuves échouent n'alerterait jamais. |
+| `0` | Succès, y compris **partiel** (quelques épreuves en échec sur N, ou des manches d'une épreuve en échec) ou « rien à faire » (zéro épreuve ciblée). Un dry-run sort toujours en 0. |
+| `1` | **Erreur SQL non rattrapée** (`cli.run` : journalisée sur stderr, `DETAIL` masqué, sans bilan), ou **échec total** : aucune des épreuves ciblées n'a abouti (`batch.is_total_failure` : `errors` moins les épreuves partielles `>= events > 0`, `events` comptant les épreuves). Sinon un cron dont les 53 épreuves échouent n'alerterait jamais. |
 | `2` | **Erreur d'usage** (convention Click) : option invalide — notamment `--provider` / `--only-provider` inconnu, rejeté avant tout travail par `cli/validators`. Une `--url` **passive** n'en fait plus partie : elle est redirigée, pas refusée (voir plus bas). |
 | `130` | Ctrl-C. **Prioritaire sur 1** : une interruption est une action de l'opérateur, pas une panne. |
 
@@ -72,6 +72,10 @@ sans qu'aucun test de la CLI ne bouge :
 
 Le workflow n'invente aucune option : il compose la même ligne de commande que
 celle documentée ici, à partir d'un catalogue fermé d'entrées.
+
+**Manches en échec** (#1895) : une épreuve dont des manches échouent compte dans
+« en erreur » et `failures[]`, ses manches réussies restant dans les compteurs.
+`failures[].partial` dit qu'une partie a abouti : elle n'entre pas dans l'échec total.
 
 **Vocabulaire** : la CLI compte des **épreuves** (une source **active** unique),
 jamais des courses. Une épreuve porte N `Course` en base (heats Breizh Chrono,
