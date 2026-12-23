@@ -5,8 +5,16 @@ import httpx
 import pytest
 
 from app.core import http
+from app.core.season import season_of
+from app.models.club_member import ClubMember
 from app.models.participation import Participation
-from app.repositories import athlete_repository, course_repository, participation_repository
+from app.repositories import (
+    athlete_repository,
+    course_repository,
+    participation_repository,
+    user_repository,
+)
+from app.services import opposition_service
 from app.services.weekend_digest import (
     DigestCourse,
     DigestDeliveryError,
@@ -218,9 +226,9 @@ def test_a_relay_podium_names_the_whole_team(db_session):
 
 def test_an_opposed_teammate_is_left_out_of_the_relay(db_session):
     course = _course(db_session)
-    _relay(db_session, course, [("Alice", "Martin"), ("", "Anonyme 12-34")], bib="1", rank_overall=1)
-    _relay(db_session, course, [("", "Anonyme 56-78"), ("Bea", "Durand")], bib="2", rank_overall=2)
-    _relay(db_session, course, [("", "Anonyme 90-12"), ("", "Anonyme 34-56")], bib="3", rank_overall=3)
+    _relay(db_session, course, [("Alice", "Martin"), ("", "Anonyme 12-34")], bib="1", category="SEH", rank_overall=1)
+    _relay(db_session, course, [("", "Anonyme 56-78"), ("Bea", "Durand")], bib="2", category="SEH", rank_overall=2)
+    _relay(db_session, course, [("", "Anonyme 90-12"), ("", "Anonyme 34-56")], bib="3", category="SEH", rank_overall=3)
 
     (digest,) = collect(db_session, SAT, SUN)
 
@@ -243,3 +251,45 @@ def test_a_relay_without_known_team_keeps_its_carrier(db_session):
     (digest,) = collect(db_session, SAT, SUN)
 
     assert [podium.name for podium in digest.podiums] == ["Alice Martin"]
+
+
+def test_an_opposed_carrier_does_not_get_the_youth_teammate_named(db_session):
+    """The opposition wipes the category (#1172), so the youth filter can no longer judge."""
+    course = _course(db_session)
+    _relay(db_session, course, [("Paul", "Adulte"), ("Lou", "Petit")], category="MIH", rank_overall=1)
+    # The licensed youth keeps the result counted for the club once the carrier is gone.
+    lou = athlete_repository.get_or_create(db_session, nom="Petit", prenom="Lou")
+    db_session.add(ClubMember(
+        season=season_of(SAT), nom="Petit", prenom="Lou", athlete_id=lou.id,
+        link_status="auto", source="test",
+    ))
+    db_session.flush()
+    actor = user_repository.create(db_session, email="arbitre@exemple.fr")
+    opposition_service.apply(db_session, actor, nom="Adulte", prenom="Paul", requested_on=SAT, today=SAT)
+
+    (digest,) = collect(db_session, SAT, SUN)
+
+    assert db_session.query(Participation).filter_by(course_id=course.id).one().category == ""
+    assert digest.podiums == []
+
+
+@pytest.mark.parametrize(("born", "named"), [(2011, "Alice Martin"), (2010, "Alice Martin, Lou Petit")])
+def test_a_teammate_born_a_youth_is_not_named(db_session, born, named):
+    course = _course(db_session)
+    _relay(db_session, course, [("Alice", "Martin"), ("Lou", "Petit")], category="SEH", rank_overall=1)
+    athlete_repository.get_or_create(db_session, nom="Petit", prenom="Lou").birth_date = date(born, 6, 1)
+    db_session.flush()
+
+    (digest,) = collect(db_session, SAT, SUN)
+
+    assert [podium.name for podium in digest.podiums] == [named]
+
+
+def test_a_solo_athlete_born_a_youth_is_not_named(db_session):
+    _result(db_session, _course(db_session), "Lou", "Petit", rank_overall=1)
+    athlete_repository.get_or_create(db_session, nom="Petit", prenom="Lou").birth_date = date(2014, 6, 1)
+    db_session.flush()
+
+    (digest,) = collect(db_session, SAT, SUN)
+
+    assert digest.podiums == []

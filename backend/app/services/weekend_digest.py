@@ -8,7 +8,7 @@ from sqlalchemy.orm import Session
 
 from app.core import http
 from app.core.gender import is_gender_podium
-from app.core.youth import is_youth
+from app.core.youth import is_youth, is_youth_birth_year
 from app.repositories import course_repository, participation_repository
 from app.scrapers.base import STATUS_FINISHER
 from app.services.club_service import best_rank
@@ -45,7 +45,7 @@ def collect(db: Session, saturday: date, sunday: date) -> list[DigestCourse]:
     )
     rows_by_course = defaultdict(list)
     rows = participation_repository.weekend_digest_rows(db, [course.id for course in courses])
-    teams = participation_repository.teammate_names(db, [row.id for row in rows])
+    teams = participation_repository.teammate_identities(db, [row.id for row in rows])
     for row in rows:
         rows_by_course[row.course_id].append(row)
 
@@ -64,11 +64,20 @@ def collect(db: Session, saturday: date, sunday: date) -> list[DigestCourse]:
             # Opposition (#1172) et jeunes : comptés, jamais nommés.
             if best is None:
                 continue
-            team = teams.get(row.id) or [f"{row.prenom} {row.nom}".strip()]
-            names = [name for name in team if not is_anonymous(None, name)]
-            if not names:
+            year = course.event_date.year
+            team = teams.get(row.id) or [(row.prenom, row.nom, row.birth_date)]
+            names = [
+                name
+                for first_name, last_name, born in team
+                if not is_anonymous(None, name := f"{first_name} {last_name}".strip())
+                and not (born and is_youth_birth_year(born.year, year))
+            ]
+            # L'opposition du porteur vide la catégorie (#1172) : sans elle, on ne
+            # peut plus juger si un équipier est un jeune.
+            removed = len(names) < len(team) or is_anonymous(row.prenom, row.nom)
+            if not names or (removed and not row.category):
                 continue
-            if is_youth(course.name, row.category, event_year=course.event_date.year):
+            if is_youth(course.name, row.category, event_year=year):
                 continue
             scope, rank = best
             podiums.append(DigestPodium(", ".join(names), rank, scope))

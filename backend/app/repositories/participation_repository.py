@@ -94,24 +94,32 @@ def teammate_athlete_ids(db: Session, participation_id: int) -> list[int]:
     ]
 
 
-def teammate_names(db: Session, participation_ids: Iterable[int]) -> dict[int, list[str]]:
-    """Noms « Prénom NOM » des équipiers de ces résultats, dans l'ordre (#894).
+def teammate_identities(db: Session, participation_ids: Iterable[int]) -> dict[int, list[tuple]]:
+    """`(prénom, nom, date de naissance)` des équipiers de ces résultats, dans l'ordre (#894).
 
     Une requête pour toute une liste ; un résultat sans équipiers est absent.
     """
     ids = list(participation_ids)
     if not ids:
         return {}
-    names: dict[int, list[str]] = {}
+    teams: dict[int, list[tuple]] = {}
     rows = (
-        db.query(ParticipationTeammate.participation_id, Athlete.prenom, Athlete.nom)
+        db.query(ParticipationTeammate.participation_id, Athlete.prenom, Athlete.nom, Athlete.birth_date)
         .join(Athlete, Athlete.id == ParticipationTeammate.athlete_id)
         .filter(ParticipationTeammate.participation_id.in_(ids))
         .order_by(ParticipationTeammate.participation_id, ParticipationTeammate.position)
     )
-    for participation_id, first_name, last_name in rows:
-        names.setdefault(participation_id, []).append(f"{first_name} {last_name}".strip())
-    return names
+    for participation_id, *identity in rows:
+        teams.setdefault(participation_id, []).append(tuple(identity))
+    return teams
+
+
+def teammate_names(db: Session, participation_ids: Iterable[int]) -> dict[int, list[str]]:
+    """Noms « Prénom NOM » des équipiers, mêmes clés que `teammate_identities`."""
+    return {
+        participation_id: [f"{first_name} {last_name}".strip() for first_name, last_name, _ in team]
+        for participation_id, team in teammate_identities(db, participation_ids).items()
+    }
 
 
 def replace_teammates(
@@ -1466,6 +1474,7 @@ def weekend_digest_rows(db: Session, course_ids: list[int]):
             Athlete.prenom,
             Athlete.nom,
             Athlete.gender,
+            Athlete.birth_date,
         )
         .join(Athlete, Participation.athlete_id == Athlete.id)
         .filter(Participation.course_id.in_(course_ids))
