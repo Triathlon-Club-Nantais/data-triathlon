@@ -7,13 +7,12 @@ Collez une URL de résultat — le backend scrape et stocke les données automat
 
 ## Fonctionnalités
 
-- **Ajout d'un résultat** : coller une URL de chronométrage → les données sont pré-remplies, vérifiables et éditables avant sauvegarde
-- **Import automatique de l'épreuve** : après chaque sauvegarde individuelle, tous les participants de la même épreuve sont importés en arrière-plan avec une barre de progression en temps réel (SSE)
-- **Onglet "Tous les résultats"** : liste complète par épreuve, avec filtres (nom, type, date)
-- **Onglet "Club TCN"** : statistiques et résultats filtrés sur le club — les co-membres présents sur la même épreuve apparaissent automatiquement
-- **Dashboard** : chiffres clés et répartition par discipline, filtrés sur le club
-- **Recherche globale** : barre de recherche dans le header, navigation instantanée vers les résultats
-- **Interface responsive** : navigation mobile, formulaire adaptatif
+- **Consulter** : accueil du club, résultats et classement de chaque épreuve, fiches athlète (historique, progression, comparaison) et calendrier des épreuves à venir.
+- **Ajouter une épreuve** : coller l'URL du chronométrage importe tous les participants, avec la progression en direct. Sans page de résultats, la saisie se fait à la main.
+- **Comptes adhérents** : connexion, demande d'adhésion, rattachement à sa fiche, « Mon espace » (saison, records, objectifs), export et anonymisation de ses données.
+- **Club** : synthèse et podiums, bénévolat, vérification des résultats par les bénévoles.
+- **Encadrement** : profils des jeunes, groupes, calendrier des entraînements, appel, tests chronométrés et crédits bénévoles.
+- **Back-office** : corrections, fusions et doublons, rôles et droits, batches, journal d'administration.
 
 ---
 
@@ -201,12 +200,10 @@ que le site est fermé.
 
 ## Providers supportés
 
-Quatorze chronométreurs sont pris en charge, dont Klikego, Breizh Chrono,
-TimePulse, Wiclax, ProLiveSport, Sport Innovation, RaceResult, Chronoplace et
-T2Area (FFTRI). L'import se fait toujours **par épreuve complète** : il n'existe
-plus d'import athlète par athlète. La liste tenue à jour, avec les formes d'URL
-reconnues, vit dans `backend/app/scrapers/AGENTS.md` (section « Fournisseurs
-supportés »), et le détail de chaque fournisseur dans `docs/scrapers/`.
+L'import se fait toujours **par épreuve complète** : il n'existe plus d'import
+athlète par athlète. Les chronométreurs pris en charge, avec les formes d'URL
+reconnues, sont listés dans [`backend/app/scrapers/AGENTS.md`](backend/app/scrapers/AGENTS.md)
+(section « Fournisseurs supportés »), et le détail de chacun dans `docs/scrapers/`.
 
 ### Types d'épreuves supportés
 
