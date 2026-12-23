@@ -23,6 +23,7 @@ const {
 }));
 
 const push = vi.fn();
+const replace = vi.fn();
 
 vi.mock("@/lib/api/client", async (importOriginal) => {
   const original = await importOriginal<typeof import("@/lib/api/client")>();
@@ -42,7 +43,7 @@ vi.mock("@/lib/api/client", async (importOriginal) => {
 vi.mock("@/lib/api/sse", () => ({ rescrapeEventStream }));
 
 vi.mock("next/navigation", () => ({
-  useRouter: () => ({ push, refresh: vi.fn() }),
+  useRouter: () => ({ push, replace, refresh: vi.fn() }),
   usePathname: () => "/admin/quality",
 }));
 
@@ -115,6 +116,7 @@ const DEUX_SOURCES: CourseSource[] = [
 
 beforeEach(() => {
   push.mockReset();
+  replace.mockReset();
   listCourses.mockReset();
   countCourses.mockReset();
   setCourseReliability.mockReset();
@@ -166,6 +168,25 @@ describe("QualityQueueTable", () => {
     await userEvent.click(bascule);
 
     expect(push).toHaveBeenCalledWith("/admin/quality?name=Vertou");
+  });
+
+  it("returns to the last page when the last row of the last one is gone (#1974)", async () => {
+    listCourses.mockResolvedValue([]);
+    countCourses.mockResolvedValue({ total: 40 });
+    rendre({ page: 3, filtres: { name: "Vertou" }, includeJudged: true });
+
+    await waitFor(() =>
+      expect(replace).toHaveBeenCalledWith("/admin/quality?name=Vertou&jugees=1&page=2"),
+    );
+    expect(screen.queryByText(/aucun résultat|aucune épreuve à revalider/i)).not.toBeInTheDocument();
+  });
+
+  it("leaves the empty page even when the total cannot be read or is out of date (#1974)", async () => {
+    listCourses.mockResolvedValue([]);
+    countCourses.mockRejectedValue(new Error("panne"));
+    rendre({ page: 9 });
+
+    await waitFor(() => expect(replace).toHaveBeenCalledWith("/admin/quality"));
   });
 
   it("turning the toggle on keeps the filters and goes back to page 1 (#1232)", async () => {
