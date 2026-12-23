@@ -138,6 +138,10 @@ tronqué, sans splits inter, puis figé 30 jours par le cache TTL. Les pages
 détail par participant gardent leur repli ; la page événement Klikego lève
 depuis #1522 (voir plus bas).
 
+La même page en 200 mais **sans** `<script id="data">`, ou au bloc illisible,
+lève aussi (#1918) : à la dernière page le bloc est présent et vide, comme sur
+une recherche sans résultat (sondé le 23/12/2026 sur les deux fournisseurs).
+
 ## Un échec simultané des trois tests du moteur n'est pas une dérive (#1517)
 
 Le 16/10/2026, deux passes d'intégration consécutives ont fait échouer ensemble
