@@ -125,6 +125,19 @@ en **trait opaque** `--tcn-orange` (3,32:1 sur `--tcn-paper`), jamais en halo
 `animate-pulse` n'animant que l'opacité, tous les squelettes du front étaient
 invisibles.
 
+## Écrire hors ligne
+
+**Une écriture hors ligne échoue tout de suite, elle n'attend pas le réseau.**
+Par défaut, React Query suspend une mutation quand le navigateur se sait hors
+ligne : ni erreur ni succès, `isPending` reste vrai, l'écran se fige, et la
+saisie se perd si l'onglet se ferme avant le retour du réseau.
+`app/providers.tsx` pose donc `networkMode: "always"` sur toutes les mutations :
+le `fetch` échoue, l'écran affiche « Erreur réseau : vérifiez votre connexion
+puis réessayez. » et le bouton redevient actif. Rien n'est rejoué au retour du
+réseau : c'est à l'utilisateur de refaire le geste. Les lectures gardent la
+suspension par défaut (règle « Un squelette sur `isPending` » de
+`frontend/AGENTS.md`).
+
 ## Sous-sections et files en tête du sommaire (#1246, #1232)
 
 **Administration en sous-sections, files en tête du sommaire** (#1246, #1232) : chaque entrée d'« Administration » porte un `group` (À traiter,
