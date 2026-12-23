@@ -1,7 +1,26 @@
-import { describe, it, expect, vi } from "vitest";
-import { render, screen, waitFor, fireEvent } from "@testing-library/react";
+import type { ReactElement } from "react";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { describe, it, expect, vi, beforeEach } from "vitest";
+import { act, render as rtlRender, screen, waitFor, fireEvent } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import type { SessionUser } from "@/lib/types";
+
+const { getSession } = vi.hoisted(() => ({ getSession: vi.fn() }));
+vi.mock("@/lib/api/client", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/api/client")>()),
+  apiClient: { getSession },
+}));
+
 import { ManualResultForm } from "./ManualResultForm";
+
+beforeEach(() => getSession.mockResolvedValue(null));
+
+function render(ui: ReactElement) {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  return rtlRender(ui, {
+    wrapper: ({ children }) => <QueryClientProvider client={client}>{children}</QueryClientProvider>,
+  });
+}
 
 function remplirSocle() {
   fireEvent.change(screen.getByLabelText("Prénom"), { target: { value: "Jean" } });
@@ -411,5 +430,37 @@ describe("ManualResultForm, errors linked to their fields (#1924)", () => {
 
     await waitFor(() => expect(total).toBeInvalid());
     expect(total).toHaveAccessibleDescription(new RegExp(` ${total.getAttribute("placeholder")} `));
+  });
+});
+
+describe("ManualResultForm: name of the linked athlete", () => {
+  const linked = { athlete: { id: 7, prenom: "Léa", nom: "ÉCUYER" } } as SessionUser;
+
+  it("prefills the name, which stays editable", async () => {
+    getSession.mockResolvedValue(linked);
+    render(<ManualResultForm onSubmit={vi.fn()} />);
+    await waitFor(() => expect(screen.getByLabelText("Prénom")).toHaveValue("Léa"));
+    expect(screen.getByLabelText("Nom")).toHaveValue("ÉCUYER");
+
+    await userEvent.clear(screen.getByLabelText("Prénom"));
+    await userEvent.type(screen.getByLabelText("Prénom"), "Jean");
+    expect(screen.getByLabelText("Prénom")).toHaveValue("Jean");
+  });
+
+  it("never overwrites what was typed before the session arrived", async () => {
+    let resolveSession: (s: SessionUser) => void = () => {};
+    getSession.mockReturnValue(new Promise<SessionUser>((resolve) => (resolveSession = resolve)));
+    render(<ManualResultForm onSubmit={vi.fn()} />);
+    await userEvent.type(screen.getByLabelText("Prénom"), "Jean");
+    await act(async () => resolveSession(linked));
+    expect(screen.getByLabelText("Prénom")).toHaveValue("Jean");
+    expect(screen.getByLabelText("Nom")).toHaveValue("");
+  });
+
+  it("leaves the name empty for an account without a linked athlete", async () => {
+    getSession.mockResolvedValue({ ...linked, athlete: null });
+    render(<ManualResultForm onSubmit={vi.fn()} />);
+    await waitFor(() => expect(getSession).toHaveBeenCalled());
+    expect(screen.getByLabelText("Prénom")).toHaveValue("");
   });
 });
