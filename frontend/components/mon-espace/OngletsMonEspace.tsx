@@ -13,6 +13,7 @@ import { messageDeRefus } from "@/lib/api/refus";
 import { useMyVolunteerActions } from "@/lib/queries/auth";
 import type { AthleteChallenge, Participation } from "@/lib/types";
 import { formatDate } from "@/lib/utils/date";
+import { seasonPeriodLabel } from "@/lib/utils/season";
 import { OngletDisciplines } from "./OngletDisciplines";
 import { OngletProgression } from "./OngletProgression";
 import { OngletRecords } from "./OngletRecords";
@@ -116,7 +117,7 @@ export function OngletsMonEspace({
         <OngletDisciplines participations={participations} federalOnly={federalOnly} seasons={seasons} />
       </TabsContent>
       <TabsContent value="epreuves" className="space-y-6">
-        <EventsTable participations={participations} athleteId={athleteId} athleteName={athleteName} />
+        <EventsTable participations={participations} athleteId={athleteId} athleteName={athleteName} titreVide={`Aucune épreuve ${seasonPeriodLabel(seasons)}`} />
         <AthleteChallenges challenges={challenges} />
       </TabsContent>
       <TabsContent value="benevolat">
