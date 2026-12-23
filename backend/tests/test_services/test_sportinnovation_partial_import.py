@@ -227,7 +227,7 @@ def test_legacy_unreadable_detail_page_never_duplicates(db_session, legacy, sist
     """La course 11, datée 2026 par la source, est corrigée par sa sœur (#1193)."""
     legacy.update({"11": {"name": "Triathlon L", "date": "10/10/2026"},
                    "12": {"name": "Triathlon M", "date": "06/10/2024"},
-                   "13": {"name": "Triathlon S", "date": "06/10/2024"}})
+                   "13": {"name": "Triathlon S", "date": "07/10/2024"}})
     _import_legacy(db_session, "11")
     before = _state(db_session)
     dates = sorted(str(c.event_date) for c in db_session.query(Course))
