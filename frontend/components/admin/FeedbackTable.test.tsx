@@ -243,6 +243,15 @@ describe("FeedbackTable", () => {
       expect(window.location.search).toBe("");
     });
 
+    it("does not stack a history entry when the active filter is clicked again", async () => {
+      afficher("?status=tous");
+      await screen.findByText(SIGNALEMENT.title);
+      const depth = window.history.length;
+
+      fireEvent.click(filtre(/^tous/i));
+      expect(window.history.length).toBe(depth);
+    });
+
     it("opens on the filter of the URL, and on « Nouveau » when it is unknown", async () => {
       const { unmount } = afficher("?status=traite");
       await waitFor(() => expect(filtre(/^traité/i)).toHaveAttribute("aria-pressed", "true"));

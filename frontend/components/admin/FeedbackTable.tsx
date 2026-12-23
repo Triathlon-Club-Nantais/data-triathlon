@@ -189,6 +189,7 @@ export function FeedbackTable() {
   const peutInstruire = session.data?.permissions.includes("feedback:manage") ?? false;
 
   function filtrer(vers: Filtre) {
+    if (vers === statut) return;
     window.history.pushState(null, "", vers === "nouveau" ? chemin : `${chemin}?status=${vers}`);
   }
 

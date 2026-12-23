@@ -148,7 +148,7 @@ describe("AdminIndex: work queues first (#1246)", () => {
     expect(within(files).getByText("2 demandes de rattachement")).toBeInTheDocument();
   });
 
-  it("shows the counter of a tile outside the queues, and stays quiet at zero", async () => {
+  it("shows the counter of a tile outside the queues", async () => {
     getAdminBadgeCounts.mockResolvedValue({ members: 4 });
     getSession.mockResolvedValue(SESSION(["club_members:manage"]));
     afficher();
@@ -156,6 +156,17 @@ describe("AdminIndex: work queues first (#1246)", () => {
     const tuile = await screen.findByRole("link", { name: /Licenciés du club/ });
     expect(await within(tuile).findByText("4 licenciés à rattacher")).toBeInTheDocument();
     expect(screen.queryByText("Rien en attente")).toBeNull();
+  });
+
+  it("stays quiet on such a tile at zero", async () => {
+    getAdminBadgeCounts.mockResolvedValue({ members: 0, claims: 2 });
+    getSession.mockResolvedValue(SESSION(["club_members:manage", "athlete_claims:review"]));
+    afficher();
+
+    await screen.findByText("2 demandes de rattachement");
+    const tuile = screen.getByRole("link", { name: /Licenciés du club/ });
+    expect(within(tuile).queryByText(/licenciés? à rattacher/)).toBeNull();
+    expect(within(tuile).queryByText("0")).toBeNull();
   });
 
   it("shows a discreet ellipsis while a counter loads", async () => {

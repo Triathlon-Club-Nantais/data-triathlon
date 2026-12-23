@@ -260,7 +260,7 @@ describe("links and target entity (#1043)", () => {
 
   it("translates the request keys", () => {
     expect(formatPayload({ claim_id: 1, request_id: 2 }).map((l) => l.label)).toEqual([
-      "Demande de rattachement",
+      "Demande",
       "Demande d'adhésion",
     ]);
   });

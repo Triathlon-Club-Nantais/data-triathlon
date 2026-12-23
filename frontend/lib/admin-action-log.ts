@@ -143,7 +143,8 @@ const PAYLOAD_KEY_LABELS: Record<string, string> = {
   course_id_b: "Seconde épreuve",
   athlete_id_a: "Première fiche",
   athlete_id_b: "Seconde fiche",
-  claim_id: "Demande de rattachement",
+  // Rattachement ou résultat réclamé : le geste le dit.
+  claim_id: "Demande",
   request_id: "Demande d'adhésion",
   season: "Saison",
   added: "Adresses ajoutées",
