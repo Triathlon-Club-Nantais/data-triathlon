@@ -1,7 +1,9 @@
 "use client";
 import { useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { toast } from "sonner";
+import { AnnonceStatut } from "@/components/tcn";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -12,6 +14,8 @@ import { useCreateProfile, useProfiles } from "@/lib/queries/admin";
 import { useSession } from "@/lib/queries/auth";
 import { messageDeRefus } from "@/lib/api/refus";
 import { calculerAge } from "@/lib/utils/age";
+import { motCompte } from "@/lib/utils/format";
+import { foldAccents } from "@/lib/utils/text";
 
 /**
  * Liste des profils individuels (#867, epic #863) — cartes seules, sans
@@ -39,12 +43,14 @@ const ORDRE_CATEGORIES = [
 export function ProfilesList() {
   const { data, isPending, error } = useProfiles();
   const session = useSession();
+  const router = useRouter();
   const creer = useCreateProfile();
   const [prenom, setPrenom] = useState("");
   const [nom, setNom] = useState("");
   const [naissance, setNaissance] = useState("");
   // Filtre par catégorie FFTri (#1291) : aide à constituer un groupe.
   const [categorie, setCategorie] = useState("");
+  const [recherche, setRecherche] = useState("");
 
   // Confort d'affichage seul : chaque ressource porte sa garde côté API
   // (patron #496 — `GroupsTable`).
@@ -54,7 +60,7 @@ export function ProfilesList() {
     evenement.preventDefault();
     if (!prenom.trim() || !nom.trim()) return;
     try {
-      await creer.mutateAsync({
+      const profil = await creer.mutateAsync({
         first_name: prenom.trim(),
         last_name: nom.trim(),
         ...(naissance ? { birth_date: naissance } : {}),
@@ -63,6 +69,8 @@ export function ProfilesList() {
       setNom("");
       setNaissance("");
       toast.success("Profil créé.");
+      // Le contact d'urgence ne se saisit que sur la fiche.
+      router.push(`/encadrement/jeunes/${profil.id}`);
     } catch (e) {
       toast.error((e as Error).message);
     }
@@ -70,8 +78,11 @@ export function ProfilesList() {
 
   const presentes = new Set((data ?? []).map((profil) => profil.category ?? INCONNUE));
   const categories = ORDRE_CATEGORIES.filter((libelle) => presentes.has(libelle));
+  const terme = foldAccents(recherche.trim());
   const affiches = (data ?? []).filter(
-    (profil) => !categorie || (profil.category ?? INCONNUE) === categorie,
+    (profil) =>
+      (!categorie || (profil.category ?? INCONNUE) === categorie) &&
+      foldAccents(`${profil.first_name} ${profil.last_name}`).includes(terme),
   );
 
   return (
@@ -125,6 +136,17 @@ export function ProfilesList() {
         />
       ) : (
         <div className="space-y-3">
+          <div className="space-y-1.5 sm:max-w-xs">
+            <Label htmlFor="jeunes-recherche">Rechercher un jeune</Label>
+            <Input
+              id="jeunes-recherche"
+              type="search"
+              className="tcn-cible-tactile"
+              value={recherche}
+              onChange={(e) => setRecherche(e.target.value)}
+            />
+          </div>
+          <AnnonceStatut texte={terme ? `${motCompte(affiches.length, "jeune")} sur ${data.length}` : ""} />
           {categories.length > 1 && (
             <div className="space-y-1.5 sm:max-w-xs">
               <Label htmlFor="jeunes-categorie">Catégorie</Label>
@@ -141,6 +163,16 @@ export function ProfilesList() {
                   </option>
                 ))}
               </select>
+            </div>
+          )}
+          {affiches.length === 0 && (
+            <div className="flex flex-wrap items-center gap-2">
+              <p className="text-[var(--tcn-text-faint)] text-sm">
+                Aucun jeune ne correspond à « {recherche.trim()} »{categorie && " dans cette catégorie"}.
+              </p>
+              <Button size="sm" variant="outline" className="tcn-cible-tactile" onClick={() => setRecherche("")}>
+                Effacer la recherche
+              </Button>
             </div>
           )}
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
