@@ -321,6 +321,32 @@ export const NAV: NavSection[] = [
         badge: "feedback",
         group: TO_HANDLE,
       },
+      // Liste distincte des licenciés (#1334) : des adresses e-mail tirées
+      // d'AssoConnect, qui reconnaissent un adhérent à la connexion.
+      {
+        id: "a-adresses-adherents",
+        label: "Adresses d'adhérents",
+        description:
+          "Les adresses e-mail des adhérents, saison par saison, importées de l'export AssoConnect ou ajoutées à la main. Elles reconnaissent un adhérent à la connexion. Les demandes d'adhésion s'y traitent aussi.",
+        href: "/admin/adresses-adherents",
+        helpAnchor: "adresses-adherents",
+        permission: ["member_emails:manage", "member_requests:review"],
+        badge: "member_requests",
+        group: TO_HANDLE,
+      },
+      // Jamais d'office (#1325) : chaque rattachement d'un compte à sa fiche
+      // passe par cette file, la liste d'adhérents n'y est qu'un indice.
+      {
+        id: "a-rattachements",
+        label: "Rattachements de fiche",
+        description:
+          "Les demandes des adhérents : une fiche athlète entière à rattacher à leur compte, ou un seul résultat rangé sur une autre fiche à déplacer sur la leur. Et les comptes déjà rattachés.",
+        href: "/admin/rattachements",
+        helpAnchor: "rattachements",
+        permission: "athlete_claims:review",
+        badge: "claims",
+        group: TO_HANDLE,
+      },
       // ── Données ──
       // `courses:write` : la correction est le geste courant de l'écran, et
       // c'était la seule entrée de la section sans aucun `permission` — donc la
@@ -351,32 +377,6 @@ export const NAV: NavSection[] = [
         helpAnchor: "membres",
         permission: "club_members:manage",
         badge: "members",
-        group: "Données",
-      },
-      // Liste distincte des licenciés (#1334) : des adresses e-mail tirées
-      // d'AssoConnect, qui reconnaissent un adhérent à la connexion.
-      {
-        id: "a-adresses-adherents",
-        label: "Adresses d'adhérents",
-        description:
-          "Les adresses e-mail des adhérents, saison par saison, importées de l'export AssoConnect ou ajoutées à la main. Elles reconnaissent un adhérent à la connexion. Les demandes d'adhésion s'y traitent aussi.",
-        href: "/admin/adresses-adherents",
-        helpAnchor: "adresses-adherents",
-        permission: ["member_emails:manage", "member_requests:review"],
-        badge: "member_requests",
-        group: "Données",
-      },
-      // Jamais d'office (#1325) : chaque rattachement d'un compte à sa fiche
-      // passe par cette file, la liste d'adhérents n'y est qu'un indice.
-      {
-        id: "a-rattachements",
-        label: "Rattachements de fiche",
-        description:
-          "Les demandes des adhérents : une fiche athlète entière à rattacher à leur compte, ou un seul résultat rangé sur une autre fiche à déplacer sur la leur. Et les comptes déjà rattachés.",
-        href: "/admin/rattachements",
-        helpAnchor: "rattachements",
-        permission: "athlete_claims:review",
-        badge: "claims",
         group: "Données",
       },
       // L'écran promis par cette entrée existe depuis #47. `batch:run` et non

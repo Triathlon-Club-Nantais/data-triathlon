@@ -36,6 +36,22 @@ const SECTIONS = NAV.filter((s) => s.space === "admin");
 const FOCUS_RING =
   "block h-full rounded-xl focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--tcn-orange)]";
 
+/** Même pastille que le rail : `--tcn-orange-deep`, où le blanc tient 4,57:1 (#299). Tue à zéro. */
+function Compteur({ badge, n }: { badge?: string; n?: number }) {
+  if (!n) return null;
+  return (
+    <span className="flex-none">
+      <span
+        aria-hidden="true"
+        className="inline-block min-w-7 rounded-full bg-[var(--tcn-orange-deep)] px-2 py-0.5 text-center text-sm font-bold text-white"
+      >
+        {n}
+      </span>
+      <span className="sr-only">{libelleCompteur(badge, n)}</span>
+    </span>
+  );
+}
+
 export function AdminIndex() {
   const session = useSession();
   const pouvoirs = new Set(session.data?.permissions ?? []);
@@ -93,19 +109,7 @@ export function AdminIndex() {
                         <CardTitle>{item.label}</CardTitle>
                         <p className="text-sm text-[var(--tcn-text-faint)]">{item.description}</p>
                       </div>
-                      {!!n && (
-                        <span className="flex-none">
-                          {/* Même pastille que le rail : `--tcn-orange-deep`, où le
-                              blanc tient 4,57:1 (#299). */}
-                          <span
-                            aria-hidden="true"
-                            className="inline-block min-w-7 rounded-full bg-[var(--tcn-orange-deep)] px-2 py-0.5 text-center text-sm font-bold text-white"
-                          >
-                            {n}
-                          </span>
-                          <span className="sr-only">{libelleCompteur(item.badge, n)}</span>
-                        </span>
-                      )}
+                      <Compteur badge={item.badge} n={n} />
                       {loading && (
                         // Discret, et tu : le lien se lit déjà par son titre.
                         <span aria-hidden="true" className="flex-none text-sm text-[var(--tcn-text-muted)]">
@@ -158,7 +162,10 @@ export function AdminIndex() {
                         n'a pas d'anneau de toute façon. */}
                     <Link href={item.href} className={FOCUS_RING}>
                       <Card className="h-full gap-2 p-6 transition-all hover:ring-foreground/25">
-                        <CardTitle>{item.label}</CardTitle>
+                        <div className="flex items-center justify-between gap-4">
+                          <CardTitle>{item.label}</CardTitle>
+                          <Compteur badge={item.badge} n={item.badge ? badges.counts[item.badge] : undefined} />
+                        </div>
                         <p className="text-sm text-[var(--tcn-text-faint)]">
                           {item.description}
                         </p>
