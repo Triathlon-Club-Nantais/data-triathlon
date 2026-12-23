@@ -44,7 +44,7 @@ from app.scrapers import (
     timepulse,
     wiclax,
 )
-from app.scrapers.base import FanoutTrace, ScrapedResult
+from app.scrapers.base import FanoutTrace, ScrapedResult, UnhandledUrlError
 
 logger = logging.getLogger(__name__)
 
@@ -174,7 +174,7 @@ class FanoutProvider(HostMatchedProvider):
         fan-out », jamais « cibler cette sous-unité précise » : il rend
         **exactement le même volume** de participants que le fan-out, en
         perdant au passage la `source_url` par sous-unité, le cache TTL par
-        sous-unité et la vraie `FanoutTrace`. Le défaut est donc bien `False`
+        sous-unité et la vraie `FanoutTrace` (gardée par Chronoplace, #1911). Le défaut est donc bien `False`
         pour eux — pré-cocher « import unique » y serait strictement moins bon
         pour zéro contrepartie (revue finale #698).
 
@@ -363,7 +363,7 @@ class BreizhChronoProvider(FanoutProvider):
         if _uses_breizhchrono_live_engine(url):
             reference, heat = self.platform_identity(url)
             if not reference:
-                raise ValueError(
+                raise UnhandledUrlError(
                     "URL live.breizhchrono.com sans paramètre 'reference' exploitable."
                 )
             if heat or single_heat:
@@ -449,6 +449,29 @@ class RaceResultProvider(FanoutProvider):
         return bool(raceresult.target_contest(url))
 
 
+class SportinnovationProvider(FanoutProvider):
+    """Sportinnovation — une URL d'événement rend toutes ses courses, chacune isolée (#1910)."""
+
+    name = "sportinnovation"
+    _HOSTS = ("sportinnovation.fr",)
+
+    _module = sportinnovation
+
+    def targets_single_heat(self, url: str) -> bool:
+        """La forme de l'URL dit déjà la portée : aucun choix à proposer."""
+        return True
+
+    def scrape_event_all(
+        self, url: str,
+        *,
+        cache_probe: Callable[[str], bool] | None = None,
+        on_heat_start: Callable[[str, str, int, int], None] | None = None,
+        single_heat: bool = False,
+    ) -> tuple[list[ScrapedResult], FanoutTrace]:
+        """`single_heat` est sans effet : la trace doit toujours dire les échecs."""
+        return sportinnovation.scrape_event_fanout(url)
+
+
 class ChronoplaceProvider(FanoutProvider):
     """Chronoplace — fan-out par épreuve (cache TTL par sous-unité, épique #195).
 
@@ -470,16 +493,15 @@ class ChronoplaceProvider(FanoutProvider):
     ) -> tuple[list[ScrapedResult], FanoutTrace]:
         """Fan-out par défaut ; `single_heat=True` (#698) retombe sur le scrape
         historique, qui rend **toutes** les épreuves de l'événement, sans
-        `cache_probe` ni `on_heat_start`, avec une `FanoutTrace` vide — même
-        patron que `ChronoWebProvider.scrape_event_all` (#1120). Chronoplace
-        n'a pas de sélecteur de sous-unité dans l'URL : `targets_single_heat` reste le défaut
+        `cache_probe` ni `on_heat_start`. La trace est gardée : une épreuve en
+        échec y figure (#1911). Chronoplace n'a pas de sélecteur de sous-unité dans l'URL : `targets_single_heat` reste le défaut
         `False` de `FanoutProvider`, comme Wiclax, RaceResult, OkTime,
         Sporthive et ChronoWeb — les 5 autres providers fan-out sans sélecteur
         d'URL (les noms plutôt qu'un compte : un compte se périme en silence au
         prochain provider, comme constaté en revue finale de #698).
         """
         if single_heat:
-            return chronoplace.scrape_event_all(url), FanoutTrace()
+            return chronoplace.scrape_event_fanout(url)
         return chronoplace.scrape_event_fanout(
             url, cache_probe=cache_probe, on_heat_start=on_heat_start,
         )
@@ -644,7 +666,7 @@ PROVIDERS: list[ScraperProtocol] = [
     KlikegoProvider(),
     ModuleProvider("timepulse", ("timepulse.fr",), timepulse),
     ProLiveSportProvider(),
-    ModuleProvider("sportinnovation", ("sportinnovation.fr",), sportinnovation),
+    SportinnovationProvider(),
     RaceResultProvider(),
     ChronoplaceProvider(),
     OkTimeProvider(),

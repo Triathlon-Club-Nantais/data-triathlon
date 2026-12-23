@@ -21,7 +21,8 @@ divergence avec le code se tranche en re-mesurant.
 | Auteur d'une saisie manuelle | les champs du résultat déclaré et un lien de preuve | `schemas/participation.py` |
 | Utilisateur connecté (back-office) | e-mail et nom affiché lus chez GitHub, identifiant GitHub, sessions (empreinte du jeton, expiration), journal de ses actions d'administration | `models/user.py`, `identity.py`, `user_session.py`, `admin_action_log.py` |
 | Auteur d'un signalement (#267) | titre, texte libre, page, navigateur, **adresse IP** (limitation de débit, jamais renvoyée par l'API) | `models/user_feedback.py` |
-| Jeunes de l'école de triathlon | identité, date de naissance, contact d'urgence, notes, présence aux séances, fermé derrière `jeunes:read` | `models/personal_profile.py` |
+| Jeunes de l'école de triathlon | identité, date de naissance, contact d'urgence, notes, groupes d'entraînement, présence aux séances, tests chronométrés (épreuve, date, temps), fermé derrière `jeunes:read` | `models/personal_profile.py`, `training_group.py`, `training_participant.py`, `profile_measurement.py` |
+| Athlète du club sur un podium du week-end | prénom, nom et place, postés le lundi dans le Slack du bureau (Slack Technologies, société américaine) | `services/weekend_digest.py` (#1363) |
 | Tout visiteur | mesure d'audience PostHog (région UE), en production : pages vues, interactions (autocapture), erreurs ; pour un utilisateur connecté, `identify()` transmet e-mail, nom affiché et rôles (`frontend/app/providers.tsx`) | `frontend/instrumentation-client.ts`, `backend/app/core/analytics.py` |
 
 Provenance des résultats : 15 chronométreurs (`backend/app/scrapers/AGENTS.md`),
@@ -121,6 +122,7 @@ appliquent dès #334.
 | Session de connexion | 7 jours | tenu (`auth_session_ttl_days`) |
 | Cookie du code d'accès | 90 jours | tenu (`site_access_session_ttl_days`) |
 | Profils jeunes | durée de l'adhésion, plus une saison | tenu dès qu'un encadrant saisit la fin d'adhésion (`purge-retention`, #1158) |
+| Notes de séance de l'école de triathlon (#1965) | même borne que les profils : vidées quand la séance est antérieure au début de la saison précédente ; la séance reste | tenu (`purge-retention`) |
 | Liste des licenciés du club (#1202) | saison en cours et précédente ; ensuite, seuls la saison et le rattachement à une fiche, sans numéro de licence ni sexe | tenu (`purge-retention`) |
 | Adresses d'adhérents (#1334) | saison en cours et précédente | tenu (`purge-retention`) |
 
@@ -350,5 +352,6 @@ son compte à un adhérent qui revient.
   du back-office restent rattachés à l'identifiant du compte, sans traceur
   dans le navigateur, sur la base de l'intérêt légitime à administrer le site.
   Retirer son accord arrête la mesure détaillée sans effacer ce qui a été
-  transmis : le profil PostHog d'un utilisateur se supprime sur demande
-  d'effacement, à la main depuis PostHog.
+  transmis, supprimer son compte non plus : le profil PostHog d'un utilisateur
+  se supprime sur demande d'effacement, à la main depuis PostHog (procédure
+  dans `docs/auth/suppression-comptes.md`).

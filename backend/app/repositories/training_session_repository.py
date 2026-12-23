@@ -7,7 +7,7 @@ La transaction reste portée par le service appelant
 """
 from datetime import date as date_
 
-from sqlalchemy import case, delete, func, select
+from sqlalchemy import and_, case, delete, func, select
 from sqlalchemy import update as sql_update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, selectinload
@@ -241,6 +241,19 @@ def remove_participant(db: Session, *, training_session_id: int, profile_id: int
 def delete_participations_of_profile(db: Session, profile_id: int) -> int:
     """Retire toutes les présences d'un profil purgé (#1158)."""
     return db.execute(delete(TrainingParticipant).where(TrainingParticipant.profile_id == profile_id)).rowcount
+
+
+def _has_note_before(cutoff: date_):
+    return and_(TrainingSession.date < cutoff, TrainingSession.note != "")
+
+
+def count_notes_before(db: Session, cutoff: date_) -> int:
+    return db.scalar(select(func.count(TrainingSession.id)).where(_has_note_before(cutoff))) or 0
+
+
+def clear_notes_before(db: Session, cutoff: date_) -> int:
+    """Vide les notes des séances antérieures à `cutoff` ; les séances restent (#1965)."""
+    return db.execute(sql_update(TrainingSession).where(_has_note_before(cutoff)).values(note="")).rowcount
 
 
 def set_groups(db: Session, training_session: TrainingSession, groups: list[TrainingGroup]) -> None:

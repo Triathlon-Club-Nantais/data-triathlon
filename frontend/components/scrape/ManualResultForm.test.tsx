@@ -375,4 +375,41 @@ describe("ManualResultForm — contrat resserré de POST /participations (#1019)
     expect(screen.getByText("Type d'épreuve inconnu.")).toBeInTheDocument();
     expect(screen.queryByText(/String should/)).not.toBeInTheDocument();
   });
+
+  it("affiche le refus de longueur sur le dossard et le lien", async () => {
+    const refus = { type: "string_too_long", message: "String should have at most 50 characters" };
+    render(<ManualResultForm onSubmit={vi.fn()} serverErrors={{ bib_number: refus, evidence_url: refus }} />);
+
+    expect(await screen.findAllByText("Texte trop long.")).toHaveLength(2);
+  });
+});
+
+describe("ManualResultForm, errors linked to their fields (#1924)", () => {
+  it("marks a refused field and ties it to its message, inputs and selects alike", async () => {
+    render(<ManualResultForm onSubmit={vi.fn()} />);
+    await submit();
+    await screen.findByText("Nom requis");
+
+    for (const [label, message] of [
+      ["Prénom", "Prénom requis"],
+      ["Discipline", "Discipline requise"],
+    ]) {
+      const field = screen.getByLabelText(label);
+      expect(field).toBeInvalid();
+      expect(field).toHaveAccessibleDescription(message);
+      expect(field.className).toContain("aria-invalid:border-destructive");
+    }
+    expect(screen.getByLabelText(/Dossard/)).not.toHaveAttribute("aria-invalid");
+    expect(screen.getByLabelText(/Dossard/)).not.toHaveAttribute("aria-describedby");
+  });
+
+  it("shows the same time format in the example and in the refusal", async () => {
+    render(<ManualResultForm onSubmit={vi.fn()} />);
+    const total = screen.getByLabelText(/Temps total/);
+    fireEvent.change(total, { target: { value: "1h05" } });
+    await submit();
+
+    await waitFor(() => expect(total).toBeInvalid());
+    expect(total).toHaveAccessibleDescription(new RegExp(` ${total.getAttribute("placeholder")} `));
+  });
 });

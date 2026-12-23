@@ -11,6 +11,18 @@ STATUS_DNS = "DNS"  # non-partant (Did Not Start)
 STATUS_DSQ = "DSQ"  # disqualifié
 
 
+class UnhandledUrlError(ValueError):
+    """Fournisseur reconnu, mais cette forme d'URL n'est pas gérée (#1869)."""
+
+
+class MissingResultsError(ValueError):
+    """Le fournisseur n'a pas, ou pas en entier, les résultats demandés (#1869).
+
+    Son message est montré à l'utilisateur. Un `ValueError` nu dit au contraire
+    que le scraper a échoué (bug, format inattendu).
+    """
+
+
 @dataclass
 class ScrapedResult:
     source_url: str
@@ -26,6 +38,8 @@ class ScrapedResult:
     # `event_date` lue pour ce heat précis (index live Klikego, #972), et non
     # la date d'événement en repli : elle seule redate une épreuve rapprochée.
     heat_dated: bool = False
+    #: Courses de l'événement que ce scrape n'a pas pu lire, en `(nom, URL)` (#1910).
+    missed_heats: frozenset[tuple[str, str]] = frozenset()
     event_type: str = ""
     rank_overall: int | None = None
     rank_category: int | None = None
@@ -52,6 +66,9 @@ class ScrapedResult:
     #: Épreuve classée au nombre de tours sur une durée fixe (#993) : le temps
     #: ne mesure pas la performance et sort des statistiques de temps.
     ranked_by_laps: bool = False
+    #: `(nom, date, type, relais)` publiés, retenus avant qu'une correction d'admin
+    #: ou un rattrapage de lot ne les réécrive (`services/published_identity`, #1898).
+    published_identity: tuple[str, date | None, str, bool] | None = None
     # "" = le scraper ne se prononce pas → l'infra retombe sur l'heuristique.
     # Un scraper qui sait (prolivesport) le renseigne explicitement.
     status: str = ""

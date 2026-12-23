@@ -75,13 +75,12 @@ export const GUIDE_MEMBRE: GuideSection[] = [
   {
     id: "benevolat",
     titre: "Bénévolat",
-    // Masquée avec son écran derrière `pages:preview` (#879).
-    destination: "/benevolat",
     casUsage: "Créditer un athlète du club pour une activité de bénévolat, comptée dans son quota de saison.",
     etapes: [
-      "Ouvrir « Bénévolat » depuis la navigation (section « Club »).",
+      "Ouvrir « Bénévolat » depuis la navigation (section « Club »), avec un compte rattaché à votre fiche.",
       "Rechercher l'athlète concerné, puis renseigner le titre et la description de l'activité, tous deux obligatoires.",
-      "Envoyer la déclaration : elle est instruite par un administrateur avant de compter pour le quota.",
+      "Envoyer la déclaration avec « Déclarer pour cet athlète » : le club l'accepte ou la refuse avant qu'elle compte pour le quota.",
+      "Suivre vos déclarations et leur statut dans « Mes déclarations », sous le formulaire.",
     ],
     captures: [{ src: "/guide/membre/benevolat.jpg", alt: "Formulaire de déclaration de bénévolat" }],
   },
@@ -155,6 +154,18 @@ export const GUIDE_MEMBRE: GuideSection[] = [
       "Descendre à la carte « Zone sensible » et cliquer sur « Supprimer mon compte ».",
       "Lire la confirmation « Supprimer votre compte ? » puis confirmer : la suppression est immédiate, sans validation du club.",
       "Vos objectifs de saison et vos réclamations de résultat en attente sont effacés avec le compte. Vos résultats et votre fiche athlète restent publiés. Vous pourrez vous reconnecter plus tard : un compte neuf, sans rôle, sera créé, et un nouveau rattachement demandera une nouvelle validation du club.",
+    ],
+    captures: [],
+  },
+  {
+    id: "calendrier",
+    titre: "Calendrier",
+    casUsage: "Repérer les prochaines épreuves de la région et voir où en sont leurs inscriptions.",
+    etapes: [
+      "Ouvrir « Calendrier » depuis la navigation (sur mobile, sous « Plus »).",
+      "Filtrer par nom ou commune, département, discipline ou état des inscriptions, en « Liste » ou en « Carte ».",
+      "Cliquer sur « Exporter (.ics) » pour ajouter la sélection à votre agenda.",
+      "Le calendrier est tenu par Clément, et son suivi n'est pas exhaustif : « Fiche et signalement » ouvre la page où signaler un changement.",
     ],
     captures: [],
   },

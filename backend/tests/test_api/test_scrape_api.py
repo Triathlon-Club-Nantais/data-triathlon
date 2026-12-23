@@ -34,6 +34,7 @@ def test_detect(client):
         ("https://www.ironman.com/races/im703-vichy/results", "competitor", False, True),
         ("https://my.raceresult.com/406211/results", "raceresult", True, False),
         ("https://chronoplace.fr/evenement/x", "chronoplace", True, False),
+        ("https://results.sportinnovation.fr/ev", "sportinnovation", False, True),
     ],
 )
 def test_detect_expose_le_support_des_providers_recents(

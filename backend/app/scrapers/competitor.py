@@ -48,7 +48,7 @@ import json
 import logging
 import re
 from datetime import date, datetime
-from urllib.parse import quote, urlparse
+from urllib.parse import quote, unquote, urlparse
 
 import httpx
 
@@ -59,7 +59,9 @@ from .base import (
     STATUS_DNS,
     STATUS_DSQ,
     STATUS_FINISHER,
+    MissingResultsError,
     ScrapedResult,
+    UnhandledUrlError,
 )
 from .classify import classify_event_type
 from .utils import anonymous_identity, normalize_rank, normalize_time, split_athlete_name
@@ -118,8 +120,8 @@ _SPLIT_FIELDS = {
     "wtc_runtimeformatted": "run_time",
 }
 
-# Garde-fou de boucle : la source pagine par 2000. 50 pages = 100 000
-# participants, très au-delà de la plus grosse épreuve de la marque.
+# Garde-fou de boucle : la source pagine par 500 (2000 en juillet 2026).
+# 50 pages = 25 000 participants, très au-delà de la plus grosse épreuve de la marque.
 _MAX_PAGES = 50
 
 
@@ -135,7 +137,7 @@ def _resolve_uuid(client: httpx.Client, url: str) -> str:
     response.raise_for_status()
     match = _RE_IFRAME.search(response.text)
     if not match:
-        raise ValueError(
+        raise UnhandledUrlError(
             "Aucune iframe de résultats Competitor dans la page : "
             f"{url} — pointez la page « Results » de l'épreuve "
             "(ex. https://www.ironman.com/races/<slug>/results)."
@@ -160,7 +162,7 @@ def _fetch_next_data(client: httpx.Client, uuid: str) -> dict:
     # Un uuid inconnu ne renvoie pas 404 : la page sort en 200 avec un pageProps
     # vide. C'est `subevents` qui fait foi.
     if not props.get("subevents"):
-        raise ValueError(
+        raise MissingResultsError(
             f"Épreuve Competitor introuvable : {uuid} — aucune édition publiée."
         )
     return props
@@ -209,6 +211,10 @@ def _fetch_proxy(client: httpx.Client, odata_url: str) -> dict:
     import tronqué dans le cache 30 jours.
     """
     target = odata_url.replace("/web/wtc_results?", "/web/results?")
+    # Le `nextLink` arrive déjà encodé : réencodé tel quel, son filtre est refusé
+    # (403). Le jeton, lui, doit garder son encodage (« Malformed XML » sinon).
+    query, separator, token = target.partition("&$skiptoken=")
+    target = unquote(query) + separator + token
     response = client.get(f"{LABS_BASE}/api/results-proxy?url={quote(target, safe='')}")
     response.raise_for_status()
     return response.json()
@@ -231,9 +237,9 @@ def _rows(client: httpx.Client, edition_id: str) -> list[dict]:
     if next_url:
         # Même raison que dans `_fetch_proxy` : rendre les pages déjà lues
         # figerait un classement tronqué dans le cache 30 jours. Atteindre le
-        # garde-fou n'est pas une épreuve trop grosse (100 000 participants),
+        # garde-fou n'est pas une épreuve trop grosse (25 000 participants),
         # c'est un `nextLink` qui boucle — donc une panne, pas une limite.
-        raise ValueError(
+        raise MissingResultsError(
             f"Pagination Competitor interrompue après {_MAX_PAGES} pages pour "
             f"l'édition {edition_id} : le classement serait tronqué."
         )
@@ -391,7 +397,7 @@ def scrape_event_all(url: str) -> list[ScrapedResult]:
 
         rows = _rows(client, edition_id)
         if not rows:
-            raise ValueError(
+            raise MissingResultsError(
                 f"Épreuve Competitor « {event_name} » : aucun résultat publié."
             )
         logger.info(

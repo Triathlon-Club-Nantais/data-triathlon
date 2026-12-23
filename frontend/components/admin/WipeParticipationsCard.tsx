@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { DangerConfirm } from "@/components/admin/DangerConfirm";
+import { ManualWorkLoss } from "@/components/admin/ManualWorkLoss";
 import { useParticipationsWipeImpact, useWipeAllParticipations } from "@/lib/queries/admin";
 import { useSession } from "@/lib/queries/auth";
 import { motCompte, plural } from "@/lib/utils/format";
@@ -73,7 +74,8 @@ export function WipeParticipationsCard() {
         description={
           <>
             Cette action est <strong>irréversible</strong>. Les épreuves et leurs
-            sources restent en base : un rescrape pourra les réimporter aussitôt.
+            sources restent en base : un rescrape pourra réimporter aussitôt ce que les
+            chronométreurs publient encore.
           </>
         }
         motDeConfirmation={MOT_DE_CONFIRMATION}
@@ -103,6 +105,7 @@ export function WipeParticipationsCard() {
             </li>
           </ul>
         )}
+        {impact.data && <ManualWorkLoss impact={impact.data} />}
       </DangerConfirm>
     </>
   );

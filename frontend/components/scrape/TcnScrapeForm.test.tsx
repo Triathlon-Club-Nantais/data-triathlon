@@ -26,6 +26,7 @@ const importMock = vi.hoisted(() => {
     heatsCached: 0,
     heatsFailed: 0,
     failures: [] as HeatFailure[],
+    passiveSources: [] as { url: string; course_name: string; message: string }[],
     error: null as string | null,
     errorStatus: null as number | null,
     retryAfter: null as number | null,
@@ -132,6 +133,7 @@ beforeEach(() => {
     heatsCached: 0,
     heatsFailed: 0,
     failures: [],
+    passiveSources: [],
     error: null,
     errorStatus: null,
     retryAfter: null,
@@ -892,9 +894,10 @@ describe("TcnScrapeForm — accusé de réception de la saisie manuelle (ACT-1)"
     await ouvrirSaisieManuelle();
     await saisirEtEnregistrer();
 
-    await userEvent.click(
-      await screen.findByRole("button", { name: "Saisir une autre participation" }),
-    );
+    const autre = await screen.findByRole("button", { name: "Saisir une autre participation" });
+    // jsdom ne mesure rien : seul le style qui laisse le libellé passer à la ligne se vérifie.
+    expect(autre.style.whiteSpace).toBe("normal");
+    await userEvent.click(autre);
 
     expect(
       await screen.findByRole("button", { name: "Enregistrer votre participation" }),
@@ -1018,5 +1021,66 @@ describe("TcnScrapeForm — télémétrie sans URL ni message (#1528)", () => {
 
     await waitFor(() => expect(captureEvent).toHaveBeenCalledWith("results_import_failed", { reason }));
     expect(appels()).not.toContain(echec.error);
+  });
+});
+
+describe("TcnScrapeForm — après un import", () => {
+  it("un seul rafraîchissement et un seul événement, quelle que soit la saisie ensuite (#1901)", async () => {
+    const { rerenderForm } = renderForm();
+    await userEvent.type(champUrl(), "https://www.klikego.com/a");
+    await userEvent.click(screen.getByRole("button", { name: /Enregistrer les résultats/ }));
+    importMock.set({ phase: "done", imported: 3, courses: [] });
+    rerenderForm();
+    await userEvent.type(champUrl(), "bcd");
+
+    expect(refreshMock).toHaveBeenCalledTimes(1);
+    expect(captureEvent.mock.calls.filter(([nom]) => nom === "results_import_completed")).toHaveLength(1);
+  });
+
+  it("un doublon n'a pas le statut d'une erreur et garde le lien (#1927)", () => {
+    importMock.set({ phase: "done", skipped: 5, courses: [{ id: 42, name: "Triathlon", event_type: "triathlon-m" }] });
+    renderForm();
+
+    const bandeau = screen.getByText("Résultats déjà enregistrés").parentElement!.parentElement!.parentElement!;
+    expect(bandeau.style.background).toBe("var(--tcn-success-bg)");
+    expect(screen.getByRole("link", { name: /Voir les résultats/ })).toHaveAttribute("href", "/courses/42");
+  });
+});
+
+describe("TcnScrapeForm — accès à la saisie manuelle", () => {
+  it("l'offre au repos et donne le focus au titre du formulaire", async () => {
+    renderForm();
+    expect(screen.getByText(/Pas de page de résultats/)).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Saisir à la main" }));
+
+    expect(screen.getByText("Saisie manuelle de votre participation")).toHaveFocus();
+    expect(screen.queryByText(/Pas de page de résultats/)).not.toBeInTheDocument();
+  });
+});
+
+describe("TcnScrapeForm — import ignoré ou en doublon", () => {
+  const courses = [1, 2, 3].map((id) => ({ id, name: `Triathlon ${id}`, event_type: "triathlon-m" }));
+
+  it.each([
+    ["ignoré", [{ url: "x", course_name: "Triathlon", message: "Source secondaire." }]],
+    ["en doublon", []],
+  ])("un import %s ne dit pas ses épreuves « importées »", (_cas, passiveSources) => {
+    importMock.set({ phase: "done", skipped: 5, courses, passiveSources });
+    renderForm();
+
+    expect(screen.getByText("3 épreuves")).toBeInTheDocument();
+    expect(screen.queryByText(/épreuves importées/)).not.toBeInTheDocument();
+  });
+
+  it("plafonne les explications comme les séries perdues", () => {
+    const passiveSources = Array.from({ length: 7 }, (_, i) => ({
+      url: "x", course_name: `Triathlon ${i}`, message: `Explication ${i}.`,
+    }));
+    importMock.set({ phase: "done", skipped: 5, passiveSources });
+    renderForm();
+
+    expect(screen.getByText("Explication 4.")).toBeInTheDocument();
+    expect(screen.queryByText("Explication 5.")).not.toBeInTheDocument();
+    expect(screen.getByText("… et 2 autres explications.")).toBeInTheDocument();
   });
 });

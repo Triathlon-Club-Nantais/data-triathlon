@@ -37,6 +37,7 @@ class SeasonGoalRead(BaseModel):
     major: bool
     public: bool
     outcome: Literal["upcoming", "awaiting_results", "reached", "missed"]
+    not_judged: Literal["relay", "unreliable"] | None = None
 
     @classmethod
     def of(cls, progress: "GoalProgress") -> "SeasonGoalRead":
@@ -46,5 +47,5 @@ class SeasonGoalRead(BaseModel):
             best_time=progress.best_time, count=progress.count, reached=progress.reached,
             course_id=goal.course_id, race_name=goal.race_name,
             race_date=goal.race_date.isoformat() if goal.race_date else None, major=goal.major,
-            public=goal.public, outcome=progress.outcome,
+            public=goal.public, outcome=progress.outcome, not_judged=progress.not_judged,
         )

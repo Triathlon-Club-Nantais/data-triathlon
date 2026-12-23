@@ -4,7 +4,14 @@ import pytest
 
 from app.models.athlete import Athlete
 from app.models.course import Course
-from app.repositories import athlete_repository, course_repository, participation_repository
+from app.repositories import (
+    admin_action_log_repository,
+    athlete_repository,
+    course_repository,
+    participation_repository,
+    result_claim_repository,
+    user_repository,
+)
 
 
 def _setup(db_session):
@@ -1889,3 +1896,53 @@ def test_events_page_sort_tcn_desc_depart_date_puis_nom_et_pagination(db_session
         for p in (1, 2)
     ]
     assert [r.event_name for page in pages for r in page] == ["Beta", "Alpha", "Old"]
+
+
+def test_manual_work_is_counted_per_course_and_overall(db_session):
+    """Lives here so that CI also runs this SQL on PostgreSQL (#1897)."""
+    athlete, course = _setup(db_session)
+    other = course_repository.get_or_create(
+        db_session, name="Autre", event_date=date(2026, 5, 17), event_type="triathlon-m"
+    )
+    relay = participation_repository.create(
+        db_session, athlete_id=athlete.id, course_id=course.id, bib_number="1", is_relay=True
+    )
+    participation_repository.replace_teammates(db_session, relay, [athlete.id])
+    actor = user_repository.create(db_session, email="admin@exemple.fr")
+    admin_action_log_repository.create(
+        db_session, user_id=actor.id, action="participation.set_teammates",
+        entity_type="participation", entity_id=relay.id,
+    )
+    participation_repository.create(
+        db_session, athlete_id=athlete.id, course_id=course.id, bib_number="2", is_pending_validation=True
+    )
+    participation_repository.create(
+        db_session, athlete_id=athlete.id, course_id=other.id, bib_number="3", athlete_locked=True
+    )
+    db_session.flush()
+
+    expected = {"manual_entries": 1, "locked_results": 0, "composed_relays": 1}
+    assert participation_repository.count_manual_work(db_session, course_id=course.id) == expected
+    assert participation_repository.count_manual_work(db_session) == {**expected, "locked_results": 1}
+    assert result_claim_repository.count_pending(db_session, course_id=course.id) == 0
+    listed = participation_repository.list_manual_work(db_session, course.id)
+    assert {kind: len(rows) for kind, rows in listed.items()} == expected
+
+
+def test_athlete_race_results_flags_relays_carried_by_a_teammate(db_session):
+    course = course_repository.get_or_create(
+        db_session, name="Tri relais", event_date=date(2026, 6, 7), event_type="triathlon-m"
+    )
+    carrier = athlete_repository.get_or_create(db_session, nom="Durand", prenom="Paul")
+    teammate = athlete_repository.get_or_create(db_session, nom="Martin", prenom="Anne")
+    row = participation_repository.create(
+        db_session, athlete_id=carrier.id, course_id=course.id, bib_number="1",
+        status="finisher", total_time="02:00:00", is_relay=True,
+    )
+    participation_repository.replace_teammates(db_session, row, [carrier.id, teammate.id])
+
+    for athlete in (carrier, teammate):
+        (result,) = participation_repository.athlete_race_results(
+            db_session, athlete.id, course_id=None, event_date=course.event_date, event_type="triathlon-m"
+        )
+        assert (result.total_time, result.is_relay, result.is_reliable) == ("02:00:00", True, True)

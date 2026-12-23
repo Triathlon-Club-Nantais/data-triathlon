@@ -6,17 +6,20 @@ Renvoyé depuis `frontend/AGENTS.md`, table « Où lire quoi ».
 
 **Navigation** — `components/layout/nav.config.ts` en est la description
 **unique** ; ajouter une destination y tient en une ligne. Deux échelons de
-visibilité, à ne pas confondre : `minRole` ne distingue qu'anonyme et
-connecté — `ROLE.ADMIN` est déclaré mais **inerte**, `rank` ne le vaut jamais,
-donc une entrée à cet échelon est invisible pour tout le monde. La finesse
-au-delà passe par `permission`, un code de `core/permissions.py` confronté à
-`session.permissions` (#115). Un écran livré mais retiré du grand public porte
-`preview: true` (#879, les déclarations de crédit bénévole : `/benevolat`
-et `/encadrement/benevolat`) : il exige `pages:preview` **en plus** de son
-`permission`, une liste de `permission` se lisant en OU, et sa route rend
-`PreviewRefusal` à qui ne le porte pas (même idiome que `/club/athletes`,
-jamais de redirection). Masque d'interface seulement : les routes de l'API
-gardent leurs propres gardes. `/benevoles` (« Validation des épreuves », #271) n'est **pas** concerné et reste ouvert au seul mot de passe bénévoles
+visibilité, à ne pas confondre : `minRole` distingue anonyme, connecté et
+compte rattaché à sa fiche (`rankOf(session)`, #1976) ; `ROLE.ADMIN` est
+déclaré mais **inerte**, aucune session n'atteint ce rang, donc une entrée à cet
+échelon est invisible pour tout le monde. La finesse au-delà passe par
+`permission`, un code de `core/permissions.py` confronté à
+`session.permissions` (#115), ou plusieurs lus en OU quand les cartes de l'écran
+relèvent de pouvoirs distincts : `/admin/acces` et `/admin/adresses-adherents`
+ne montent alors que les cartes permises (`PermissionSections`, #1975).
+`/benevolat` s'ouvre au compte rattaché à sa fiche **ou** au porteur de
+`pages:preview` (`openToLinked`, #1976) ; son layout applique la même règle et
+rend `InvitationMonEspace` aux autres, jamais de redirection. Garde d'interface
+seulement : `POST /volunteer-actions` n'exige que le code du site (#809). Sa
+file de traitement `/encadrement/benevolat` ne demande que
+`athletes:volunteer_validate` (#1977). `/benevoles` (« Validation des épreuves », #271) n'est **pas** concerné et reste ouvert au seul mot de passe bénévoles
 (`AccessGate`). La Carte, elle, reste `soon` : sa route répond à tous. Une section que le filtrage vide disparaît. Rien
 de tout cela ne garde une donnée : chaque ressource de l'API porte sa propre
 garde, et le rail ne fait qu'éviter d'annoncer un écran qui rendrait 403.

@@ -1143,3 +1143,50 @@ def test_course_summary_counts_the_rows_whose_split_gap_is_evaluable(db_session)
     synthese = stats_service.course_summary(db_session, course.id)
 
     assert synthese["split_gap_rows"] == 2
+
+
+def _club_line(summary):
+    (line,) = [club for club in summary["clubs"] if club["is_tcn"]]
+    return line
+
+
+def test_course_summary_counts_a_club_result_without_label(db_session):
+    course = _epreuve(
+        db_session,
+        [
+            ("A", "Un", "M", "TRI CLUB NANTAIS", None, "finisher", None, None),
+            ("B", "Deux", "M", None, None, "finisher", None, None),
+            ("C", "Trois", "M", "  ", None, "finisher", None, None),
+            ("D", "Quatre", "M", None, None, "finisher", None, None),
+        ],
+    )
+    for row in db_session.query(Participation).filter(Participation.bib_number.in_(["1", "2"])):
+        row.counts_for_tcn = True
+    db_session.flush()
+
+    summary = stats_service.course_summary(db_session, course.id)
+
+    assert summary["tcn_count"] == 3
+    assert summary["clubs"] == [{"name": "Triathlon Club Nantais", "count": 3, "is_tcn": True}]
+
+
+def test_course_summary_alias_of_the_club_does_not_exceed_its_count(db_session):
+    from app.repositories import club_alias_repository
+
+    course = _epreuve(
+        db_session,
+        [
+            ("A", "Un", "M", "TRI CLUB NANTAIS", None, "finisher", None, None),
+            ("B", "Deux", "M", "TC Nantes Tri", None, "finisher", None, None),
+        ],
+    )
+    club_alias_repository.create_entry(
+        db_session, canonical_name="Triathlon Club Nantais",
+        alias_normalized="tc nantes tri", created_by_user_id=None,
+    )
+    db_session.flush()
+
+    summary = stats_service.course_summary(db_session, course.id)
+
+    assert summary["tcn_count"] == _club_line(summary)["count"] == 1
+    assert {club["name"] for club in summary["clubs"]} == {"Triathlon Club Nantais", "TC Nantes Tri"}

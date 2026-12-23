@@ -16,6 +16,12 @@ points qui se re-cassent facilement :
   anglais en production, et il peut porter des détails serveur en
   développement. Seul le `digest` sort, nommé « code de l'incident » pour
   qu'un signalement soit rattachable.
+- **La nuit, l'écran donne l'heure du retour** (#1877). Le backend de
+  production dort de 23 h 15 à 2 h 15 UTC, réessayer n'y sert à rien. Le créneau
+  vit dans `lib/nightly-sleep.ts` et suit les timers `Render-sleep` et
+  `Render-wake` : changer l'un oblige à changer l'autre. `error_screen_shown`
+  porte `during_nightly_sleep` pour écarter ces pannes attendues. En preview,
+  couchée chaque heure, ce texte n'est pas garanti juste.
 - **`FeedbackButton` seulement dans `global-error.tsx`.** Le layout racine
   survit à `error.tsx` et à `not-found.tsx`, son bouton flottant y est donc
   déjà ; il ne survit pas à `global-error.tsx`, qui le remplace — d'où aussi

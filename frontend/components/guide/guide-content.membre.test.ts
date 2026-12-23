@@ -11,11 +11,12 @@ const IDS_GESTES = [
   { id: "carte-resultat", libelle: "« Ma carte résultat »" },
   { id: "reclamer-resultat", libelle: "« Ce résultat est à moi »" },
   { id: "supprimer-compte", libelle: "« Supprimer mon compte »" },
+  { id: "calendrier", libelle: "« Exporter (.ics) »" },
 ];
 const IDS_COMPLETS = [...IDS_ATTENDUS, ...IDS_GESTES.map((geste) => geste.id)];
 
 describe("GUIDE_MEMBRE", () => {
-  it("expose exactement les 13 ids attendus, dans l'ordre", () => {
+  it("expose exactement les 14 ids attendus, dans l'ordre", () => {
     expect(GUIDE_MEMBRE.map((section) => section.id)).toEqual(IDS_COMPLETS);
   });
 

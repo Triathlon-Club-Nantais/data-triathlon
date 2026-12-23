@@ -28,6 +28,7 @@ decode_data_block = plat.decode_data_block
 parse_data_row = plat.parse_data_row
 
 FIXTURES = Path(__file__).parent / "fixtures"
+_EMPTY_PAGE = (FIXTURES / "klikego_datablock_last_page.html").read_text()
 
 # ── Helper ───────────────────────────────────────────────────────────────────
 
@@ -334,12 +335,12 @@ def test_parse_detail_run_derived_when_cumulative_and_absent():
     Cas Lacanau sans ligne run : le run est déduit de total - dernier segment mappé.
     Même fixture que le test cumulatif, mais sans ligne T2 pour forcer la dérivation.
     """
-    # Natation + Vélo seulement (T1 et T2 absents) — reste cumulatif
+    # Natation + Vélo seulement (T1 et T2 absents) : 900 + 4800 > 5400 → cumulatif
     splits = [
-        ("Natation", "00:15:00"),   # 900 s
-        ("Vélo", "01:20:00"),        # 4800 s  > 900 → cumulatif
+        ("Natation", "00:15:00"),
+        ("Vélo", "01:20:00"),
     ]
-    html = make_detail_html(total_time="02:05:00", splits=splits)
+    html = make_detail_html(total_time="01:30:00", splits=splits)
     result, raw = fresh_result()
 
     _parse_detail(html, result, raw)
@@ -347,7 +348,51 @@ def test_parse_detail_run_derived_when_cumulative_and_absent():
     assert raw["cumulative"] is True
     assert result.swim_time == "00:15:00"   # 900 - 0
     assert result.bike_time == "01:05:00"   # 4800 - 900
-    assert result.run_time  == "00:45:00"   # 7500 - 4800
+    assert result.run_time  == "00:10:00"   # 5400 - 4800
+
+
+@pytest.mark.parametrize("total", ["00:28:00", "00:27:59"])
+def test_parse_detail_two_increasing_segments_are_not_cumulative(total):
+    """#1917 : deux segments croissants dont la somme fait le total sont des
+    durées, à la seconde d'arrondi près."""
+    html = make_detail_html(
+        total_time=total, splits=[("Natation", "00:10:00"), ("Course à pied", "00:18:00")],
+    )
+    result, raw = fresh_result()
+
+    _parse_detail(html, result, raw)
+
+    assert raw["cumulative"] is False
+    assert result.swim_time == "00:10:00"
+    assert result.run_time == "00:18:00"
+
+
+def test_parse_detail_missed_t2_checkpoint_stays_cumulative():
+    """Somme sous le total, mais une T1 plus longue que la natation dit des cumuls."""
+    html = make_detail_html(
+        total_time="02:05:00",
+        splits=[("Natation", "00:15:00"), ("Transition 1", "00:17:30"), ("Vélo", "01:17:30")],
+    )
+    result, raw = fresh_result()
+
+    _parse_detail(html, result, raw)
+
+    assert (result.swim_time, result.t1_time, result.bike_time, result.run_time) == (
+        "00:15:00", "00:02:30", "01:00:00", "00:47:30",
+    )
+
+
+def test_parse_detail_two_cumulative_checkpoints_stay_cumulative():
+    """Le dernier pointage est le total : la somme le dépasse."""
+    html = make_detail_html(
+        total_time="00:28:00", splits=[("Natation", "00:10:00"), ("Course à pied", "00:28:00")],
+    )
+    result, raw = fresh_result()
+
+    _parse_detail(html, result, raw)
+
+    assert raw["cumulative"] is True
+    assert result.run_time == "00:18:00"
 
 
 # ── Classements ──────────────────────────────────────────────────────────────
@@ -723,48 +768,98 @@ def _encode_block(lines: list[str]) -> str:
 
 def test_decode_data_block_returns_split_rows():
     html = _encode_block([
-        "358|true|1|1|DE POORTER Axel|S3|M|LE MANS TRIATHLON||00:38:05||",
-        "282|false|DNF|DNF|DELAUNAY Juliette|S2|F|||||",
+        "358|true|1|1|DE FICTIF Axel|S3|M|1|LE MANS TRIATHLON||00:38:05|||",
+        "282|false|DNF|DNF|IMAGINE Juliette|S2|F|||||||",
     ])
     rows = decode_data_block(html)
     assert len(rows) == 2
     assert rows[0][0] == "358"
-    assert rows[0][4] == "DE POORTER Axel"
-    assert rows[0][9] == "00:38:05"
+    assert rows[0][4] == "DE FICTIF Axel"
+    assert rows[0][10] == "00:38:05"
     assert rows[1][2] == "DNF"
 
 
-def test_decode_data_block_empty_when_no_element():
-    assert decode_data_block("<html><body>rien</body></html>") == []
+def test_decode_data_block_is_empty_on_the_last_page():
+    assert decode_data_block(_EMPTY_PAGE) == []
 
 
-def test_decode_data_block_tolerant_on_invalid_payload():
-    # Bloc présent mais base64 corrompu : on ne casse pas l'import, on renvoie [].
-    html = '<script type="text/plain" id="data">!!!pas-du-base64!!!</script>'
-    assert decode_data_block(html) == []
+@pytest.mark.parametrize("html", [
+    "<html><body>Maintenance en cours</body></html>",
+    '<script type="text/plain" id="data">!!!pas-du-base64!!!</script>',
+    '<script type="text/plain" id="data">Maintenance</script>',
+    '<script type="text/plain" id="data">...</script>',  # ignoré sans `validate=True`
+    '<script type="text/plain" id="data">tLS0</script>',  # base64 valide, UTF-8 invalide
+], ids=["absent", "not-base64", "text", "ignored-characters", "not-utf8"])
+def test_decode_data_block_raises_on_a_missing_or_unreadable_block(html):
+    """#1918 : ni l'un ni l'autre n'est la fin de la pagination."""
+    from app.core.exceptions import ScraperError
+
+    with pytest.raises(ScraperError):
+        decode_data_block(html)
+
+
+# ── Format de ligne à 14 champs (#2024) ──────────────────────────────────────
+
+
+def test_parse_data_row_reads_the_fourteen_field_layout():
+    """#2024 — `classementSexe` inséré en idx 7 : club, inter et temps décalés."""
+    fields = "12|true|40|3|INVENTE Camille|V1|F|9|CLUB TEST||01:05:00|01:02:00||".split("|")
+    r = parse_data_row(fields, event_id="1354050643080-23", heat="triathlon-m")
+    assert r["rank_gender"] == 9
+    assert r["club"] == "CLUB TEST"
+    assert r["total_time"] == "01:02:00"
+    assert r["raw_times"] == {"officiel": "01:05:00", "reel": "01:02:00"}
+
+
+@pytest.mark.parametrize("count", [12, 13, 15])
+def test_decode_data_block_raises_on_an_unknown_field_count(count):
+    """#2024 — des colonnes décalées s'importaient en silence."""
+    from app.core.exceptions import ScraperError
+
+    good = "1|true|1|1|INVENTE Camille|S1|M|1|CLUB||01:00:00|||"
+    bad = "|".join(["2", "true", "2", "2"] + [""] * (count - 4))
+    with pytest.raises(ScraperError, match=f"{count} champs au lieu de 14"):
+        decode_data_block(_encode_block([good, bad]))
+
+
+def test_fanout_reports_a_heat_with_an_unknown_row_format_as_failed(monkeypatch):
+    """#2024 — la manche échoue (import partiel), elle ne ressort pas vide."""
+    monkeypatch.setattr(klikego, "_fetch_event_page", lambda *a: "")
+    monkeypatch.setattr(klikego, "_parse_event_date", lambda html: None)
+    monkeypatch.setattr(klikego, "_enumerate_heats", lambda html: [("triathlon-m", "Triathlon M")])
+    monkeypatch.setattr(klikego, "_fetch_heat_dates", lambda *a: {})
+    old_row = _encode_block(["1|true|1|1|INVENTE Camille|S1|M|CLUB||01:00:00||"])
+    monkeypatch.setattr(plat, "get_page", lambda client, url: _StatusResp(old_row))
+
+    results, trace = klikego.scrape_event_fanout("1354050643080-23", "Épreuve", "epreuve")
+
+    assert results == []
+    assert [f["heat_slug"] for f in trace.failures] == ["triathlon-m"]
+    assert "Format de résultats" in trace.failures[0]["reason"]
 
 
 # ── parse_data_row — transformation d'une ligne du data block en dict ────────
 
 
 def test_parse_data_row_finisher():
-    fields = "358|true|1|1|DE POORTER Axel|S3|M|LE MANS TRIATHLON||00:38:05||".split("|")
+    fields = "358|true|1|1|DE FICTIF Axel|S3|M|1|LE MANS TRIATHLON||00:38:05|||".split("|")
     r = parse_data_row(fields, event_id="1354050643080-23", heat="triathlon-m")
     assert r["bib_number"] == "358"
-    assert r["athlete_name"] == "DE POORTER"
+    assert r["athlete_name"] == "DE FICTIF"
     assert r["athlete_firstname"] == "Axel"
     assert r["category"] == "S3"
     assert r["gender"] == "M"
     assert r["club"] == "LE MANS TRIATHLON"
     assert r["rank_overall"] == 1
     assert r["rank_category"] == 1
+    assert r["rank_gender"] == 1
     assert r["total_time"] == "00:38:05"
     assert r["status"] == ""
 
 
 def test_parse_data_row_finisher_falls_back_to_reel_when_officiel_empty():
     """#757 — sur certaines épreuves (Dinard 2024, Audencia 2024), `officiel`
-    (idx 9) est publié vide et seul `reel` (idx 10, temps net) porte le temps
+    (idx 10) est publié vide et seul `reel` (idx 11, temps net) porte le temps
     d'arrivée. Sans repli, `total_time` reste vide alors que `classement` (idx 2)
     est un rang valide : `services/mapping.derive_status` retombe alors sur son
     heuristique (`STATUS_FINISHER if total_time else STATUS_DNF`) et reclasse en
@@ -772,7 +867,7 @@ def test_parse_data_row_finisher_falls_back_to_reel_when_officiel_empty():
     (« Triathlon SwimRun Dinard Côte d'Emeraude - Triathlon Distance Olympique »,
     dossard 1, classement 1, `officiel=""`, `reel="01:58:37"`).
     """
-    fields = "1|true|1|1|MALLARD Mathieu|S1|M|CLUB|||01:58:37|".split("|")
+    fields = "1|true|1|1|BIDON Marc|S1|M|1|CLUB|||01:58:37||".split("|")
     r = parse_data_row(fields, event_id="1354050643080-23", heat="triathlon-m")
     assert r["status"] == ""
     assert r["rank_overall"] == 1
@@ -783,26 +878,26 @@ def test_parse_data_row_keeps_the_real_time_the_ranking_follows():
     """#1211 — Frenchman L 2025 : départ par vagues, l'officiel compte depuis
     le premier départ et s'écarte du réel jusqu'à 40 min. Le classement publié
     suit le réel (0 inversion sur 2 127 lignes, 1 030 contre l'officiel)."""
-    fields = "2015|true|1536|120|TAFFU Quentin|V1|M|CLUB||06:14:54|05:44:56|".split("|")
+    fields = "2015|true|1536|120|PRETEXTE Quentin|V1|M|120|CLUB||06:14:54|05:44:56||".split("|")
     r = parse_data_row(fields, event_id="1354050643080-22", heat="sichel-sport---triathlon-l")
     assert r["total_time"] == "05:44:56"
     assert r["raw_times"] == {"officiel": "06:14:54", "reel": "05:44:56"}
 
 
 def test_parse_data_row_dnf_neutralises_rank_and_time():
-    fields = "282|false|DNF|DNF|DELAUNAY Juliette|S2|F|||||".split("|")
+    fields = "282|false|DNF|DNF|IMAGINE Juliette|S2|F|||||||".split("|")
     r = parse_data_row(fields, event_id="1354050643080-23", heat="triathlon-m")
     assert r["status"] == "DNF"
     assert r["rank_overall"] is None
     assert r["rank_category"] is None
     assert r["total_time"] == ""
-    assert r["athlete_name"] == "DELAUNAY"
+    assert r["athlete_name"] == "IMAGINE"
     assert r["athlete_firstname"] == "Juliette"
 
 
 def test_parse_data_row_dns_and_dsq():
     # DNS
-    dns_fields = "476|false|DNS|DNS|AVENARD Benedicte|S2|F|||||".split("|")
+    dns_fields = "476|false|DNS|DNS|FACTICE Bea|S2|F|||||||".split("|")
     dns_result = parse_data_row(dns_fields, event_id="1354050643080-23", heat="triathlon-m")
     assert dns_result["status"] == "DNS"
     assert dns_result["rank_overall"] is None
@@ -810,7 +905,7 @@ def test_parse_data_row_dns_and_dsq():
     assert dns_result["total_time"] == ""
 
     # DSQ
-    dsq_fields = "375|false|DSQ|DSQ|MOTTAY Aude|V3|F|||||".split("|")
+    dsq_fields = "375|false|DSQ|DSQ|INVENTE Aude|V3|F|||||||".split("|")
     dsq_result = parse_data_row(dsq_fields, event_id="1354050643080-23", heat="triathlon-m")
     assert dsq_result["status"] == "DSQ"
     assert dsq_result["rank_overall"] is None
@@ -819,8 +914,8 @@ def test_parse_data_row_dns_and_dsq():
 
 
 def test_parse_data_row_dnf_keeps_time_when_present():
-    # DNF ayant couru avant d'abandonner : officiel (idx 9) rempli
-    fields = "12|false|DNF|DNF|MARTIN Paul|S2|M|CLUB|00:41:10|01:05:00||".split("|")
+    # DNF ayant couru avant d'abandonner : officiel (idx 10) rempli
+    fields = "12|false|DNF|DNF|MARTIN Paul|S2|M||CLUB|00:41:10|01:05:00|||".split("|")
     r = parse_data_row(fields, event_id="1354050643080-23", heat="triathlon-m")
     assert r["status"] == "DNF"
     assert r["total_time"] == "01:05:00"   # temps conservé
@@ -829,7 +924,7 @@ def test_parse_data_row_dnf_keeps_time_when_present():
 
 
 def test_parse_data_row_dsq_keeps_time_when_present():
-    fields = "34|false|DSQ|DSQ|DURAND Lea|S3|F|CLUB||01:12:30||".split("|")
+    fields = "34|false|DSQ|DSQ|DURAND Lea|S3|F||CLUB||01:12:30|||".split("|")
     r = parse_data_row(fields, event_id="1354050643080-23", heat="triathlon-m")
     assert r["status"] == "DSQ"
     assert r["total_time"] == "01:12:30"
@@ -837,7 +932,7 @@ def test_parse_data_row_dsq_keeps_time_when_present():
 
 
 def test_parse_data_row_dns_has_no_time():
-    fields = "114|false|DNS|DNS|CHAUVET Romain|S4|M|TRIATHLON CLUB NANTAIS||00:00:00||".split("|")
+    fields = "114|false|DNS|DNS|SUPPOSE Remi|S4|M||TRIATHLON CLUB NANTAIS||00:00:00|||".split("|")
     r = parse_data_row(fields, event_id="1354050643080-23", heat="triathlon-m")
     assert r["status"] == "DNS"
     assert r["total_time"] == ""           # un non-partant n'a pas de temps
@@ -848,14 +943,14 @@ def test_parse_data_row_dns_has_no_time():
 
 
 def test_parse_data_row_masked_name_gets_synthetic_identity_per_event_heat_and_bib():
-    fields = "232|true|5|5|XXX XXX|S2|F|PORNICHET (44380)|00:38:05||".split("|")
+    fields = "232|true|5|5|XXX XXX|S2|F|5|PORNICHET (44380)||00:38:05|||".split("|")
     r = parse_data_row(fields, event_id="1354050643080-23", heat="triathlon-m")
     assert r["athlete_name"] == "Anonyme 1354050643080-23-triathlon-m-232"
     assert r["athlete_firstname"] == ""
 
 
 def test_parse_data_row_masked_name_differs_by_event_for_same_bib():
-    fields = "232|true|5|5|XXX XXX|S2|F|PORNICHET (44380)|00:38:05||".split("|")
+    fields = "232|true|5|5|XXX XXX|S2|F|5|PORNICHET (44380)||00:38:05|||".split("|")
     a = parse_data_row(fields, event_id="1354050643080-23", heat="triathlon-m")
     b = parse_data_row(fields, event_id="1571197277233-6", heat="triathlon-m")
     assert a["athlete_name"] != b["athlete_name"]
@@ -865,29 +960,29 @@ def test_parse_data_row_masked_name_differs_by_heat_for_same_event_and_bib():
     # Un dossard peut être réutilisé d'un heat à l'autre du même événement
     # (poussins/pupilles, cf. `course_name` #308) : deux masqués distincts,
     # même dossard, ne doivent pas fusionner.
-    fields = "232|true|5|5|XXX XXX|S2|F|PORNICHET (44380)|00:38:05||".split("|")
+    fields = "232|true|5|5|XXX XXX|S2|F|5|PORNICHET (44380)||00:38:05|||".split("|")
     a = parse_data_row(fields, event_id="1354050643080-23", heat="poussins")
     b = parse_data_row(fields, event_id="1354050643080-23", heat="pupilles")
     assert a["athlete_name"] != b["athlete_name"]
 
 
 def test_parse_data_row_masked_name_question_marks_also_detected():
-    fields = "45|true|3|3|???|S1|M|||00:41:10||".split("|")
+    fields = "45|true|3|3|???|S1|M|3|||00:41:10|||".split("|")
     r = parse_data_row(fields, event_id="1354050643080-23", heat="triathlon-m")
     assert r["athlete_name"] == "Anonyme 1354050643080-23-triathlon-m-45"
 
 
 def test_parse_data_row_masked_name_without_bib_falls_through_unchanged():
-    fields = "|true|5|5|XXX XXX|S2|F|PORNICHET (44380)|00:38:05||".split("|")
+    fields = "|true|5|5|XXX XXX|S2|F|5|PORNICHET (44380)||00:38:05|||".split("|")
     r = parse_data_row(fields, event_id="1354050643080-23", heat="triathlon-m")
     assert r["athlete_name"] == "XXX XXX"
     assert r["athlete_firstname"] == ""
 
 
 def test_parse_data_row_real_name_is_not_treated_as_masked():
-    fields = "358|true|1|1|DE POORTER Axel|S3|M|LE MANS TRIATHLON||00:38:05||".split("|")
+    fields = "358|true|1|1|DE FICTIF Axel|S3|M|1|LE MANS TRIATHLON||00:38:05|||".split("|")
     r = parse_data_row(fields, event_id="1354050643080-23", heat="triathlon-m")
-    assert r["athlete_name"] == "DE POORTER"
+    assert r["athlete_name"] == "DE FICTIF"
     assert r["athlete_firstname"] == "Axel"
 
 
@@ -918,8 +1013,8 @@ def test_fetch_heat_rows_paginates_and_stops(monkeypatch):
 
     # Construit une page courte (2 lignes) encodée comme le fournisseur
     short_lines = "\n".join([
-        "999|true|51|1|TEST Alpha|S1|M|CLUB X||01:00:00||",
-        "998|true|52|2|TEST Beta|S1|M|CLUB Y||01:01:00||",
+        "999|true|51|1|TEST Alpha|S1|M|1|CLUB X||01:00:00|||",
+        "998|true|52|2|TEST Beta|S1|M|2|CLUB Y||01:01:00|||",
     ]).encode()
     short_b64 = base64.b64encode(bytes(b ^ ord("K") for b in short_lines)).decode()
     page1 = f'<script id="data">{short_b64}</script>'
@@ -949,7 +1044,7 @@ class _ScriptedClient:
 
     def get(self, url):
         self.urls.append(url)
-        return self.script.pop(0) if self.script else _StatusResp("<html></html>")
+        return self.script.pop(0) if self.script else _StatusResp(_EMPTY_PAGE)
 
 
 def test_fetch_heat_rows_raises_when_a_page_keeps_failing():
@@ -981,6 +1076,17 @@ def test_get_page_backs_off_between_5xx_retries_only(monkeypatch):
     with pytest.raises(ScraperError):
         plat.get_page(_ScriptedClient([_StatusResp("", 404)]), "https://x")
     assert waits == []
+
+
+def test_fetch_heat_rows_raises_on_a_200_page_without_data_block():
+    """#1918 : une page de maintenance en 200 ne termine pas la pagination."""
+    from app.core.exceptions import ScraperError
+
+    page0 = (FIXTURES / "klikego_datablock_page0.html").read_text()
+    client = _ScriptedClient([_StatusResp(page0), _StatusResp("<html>Maintenance</html>")])
+
+    with pytest.raises(ScraperError, match="page=1"):
+        plat.fetch_heat_rows("https://x", "evt", "heat", client)
 
 
 def test_fetch_heat_rows_retries_a_transient_5xx():
@@ -1086,7 +1192,7 @@ def test_build_heat_results_prefers_page_title_over_url_name(monkeypatch):
         def get(self, url):
             if "inter=&page=0" in url:
                 return FakeResp(page0)
-            return FakeResp("<html></html>")
+            return FakeResp(_EMPTY_PAGE)
 
     results = build_heat_results(
         base="https://resultats.breizhchrono.com",
@@ -1119,7 +1225,7 @@ def test_build_heat_results_falls_back_to_url_name_without_title():
 
     class FakeClient:
         def get(self, url):
-            return FakeResp(page0 if "inter=&page=0" in url else "<html></html>")
+            return FakeResp(page0 if "inter=&page=0" in url else _EMPTY_PAGE)
 
     results = build_heat_results(
         base="https://x", provider="klikego", event_id="1", heat="triathlon-m",
@@ -1149,7 +1255,7 @@ def test_build_heat_results_sets_is_relay_on_relay_heats():
 
     class FakeClient:
         def get(self, url):
-            return FakeResp(page0 if "inter=&page=0" in url else "<html></html>")
+            return FakeResp(page0 if "inter=&page=0" in url else _EMPTY_PAGE)
 
     relais = build_heat_results(
         base="https://x", provider="klikego", event_id="1",
@@ -1187,7 +1293,7 @@ def test_build_heat_results_sets_is_relay_on_duo_heats():
 
     class FakeClient:
         def get(self, url):
-            return FakeResp(page0 if "inter=&page=0" in url else "<html></html>")
+            return FakeResp(page0 if "inter=&page=0" in url else _EMPTY_PAGE)
 
     duo = build_heat_results(
         base="https://x", provider="klikego", event_id="1",
@@ -1250,12 +1356,12 @@ def test_fetch_inter_splits_collects_per_slot(monkeypatch):
     """Collecte les temps de checkpoints pour tous les participants d'un heat.
 
     Pour chaque option `inter` mappable sur un slot, pagine le data block et lit
-    le champ `inter` (idx 8). Retourne `{bib: {slot: "HH:MM:SS"}}`.
+    le champ `inter` (idx 9). Retourne `{bib: {slot: "HH:MM:SS"}}`.
     Les checkpoints dont le label ne mappe sur aucun slot sont ignorés.
     """
-    # inter=Vélo : le temps du checkpoint est dans le champ idx 8
-    velo = _block(["358|true|1|1|DE POORTER Axel|S3|M|CLUB|00:19:28|||"])
-    nat = _block(["358|true|1|1|DE POORTER Axel|S3|M|CLUB|00:06:24|||"])
+    # inter=Vélo : le temps du checkpoint est dans le champ idx 9
+    velo = _block(["358|true|1|1|DE FICTIF Axel|S3|M|1|CLUB|00:19:28||||"])
+    nat = _block(["358|true|1|1|DE FICTIF Axel|S3|M|1|CLUB|00:06:24||||"])
 
     class FakeResp:
         status_code = 200
@@ -1299,7 +1405,7 @@ def test_fetch_inter_splits_fetches_checkpoints_concurrently_via_client_factory(
 
         def get(self, url):
             barrier.wait()  # ne se libère que si les 3 clients fetchent en parallèle
-            payload = f"1|true|1|1|NOM Prenom|S1|M|CLUB|00:0{self.tag}:00|||"
+            payload = f"1|true|1|1|NOM Prenom|S1|M|1|CLUB|00:0{self.tag}:00||||"
             return httpx.Response(200, text=_block([payload]))
 
         def __enter__(self):
@@ -1335,7 +1441,7 @@ def test_fetch_inter_splits_closes_factory_client_on_single_checkpoint():
             self.closed = False
 
         def get(self, url):
-            return httpx.Response(200, text=_block(["1|true|1|1|NOM Prenom|S1|M|CLUB|00:05:00|||"]))
+            return httpx.Response(200, text=_block(["1|true|1|1|NOM Prenom|S1|M|1|CLUB|00:05:00||||"]))
 
         def __enter__(self):
             return self
@@ -1383,7 +1489,7 @@ def test_fetch_inter_splits_last_declared_checkpoint_wins_on_slot_collision():
             time.sleep(self.delay)
             return httpx.Response(
                 200,
-                text=_block([f"1|true|1|1|NOM Prenom|S1|M|CLUB|{self.value}|||"]),
+                text=_block([f"1|true|1|1|NOM Prenom|S1|M|1|CLUB|{self.value}||||"]),
             )
 
         def __enter__(self):
@@ -1440,7 +1546,7 @@ def test_build_heat_results_includes_dnf_and_total_times(monkeypatch):
             # Liste : page 0 pleine puis page vide pour arrêter
             if "inter=&page=0" in url:
                 return FakeResp(page0)
-            return FakeResp("<html></html>")
+            return FakeResp(_EMPTY_PAGE)
 
     # Pas de checkpoints inter dans ce test -> heat_page_html sans select
     results = build_heat_results(
@@ -1478,9 +1584,9 @@ def test_build_heat_results_ignores_inter_splits_for_dns():
     from app.scrapers.klikego_platform import build_heat_results
 
     # Dossard 33 classé DNS dans le data block principal (clt="DNS").
-    data_block = _block(["33|true|DNS|DNS|DUPONT Jean|S3|M|CLUB||||"])
+    data_block = _block(["33|true|DNS|DNS|DUPONT Jean|S3|M||CLUB|||||"])
     # Mais le checkpoint natation publie un temps non nul pour ce même dossard.
-    natation_inter = _block(["33|true|1|1|DUPONT Jean|S3|M|CLUB|00:58:57|||"])
+    natation_inter = _block(["33|true|1|1|DUPONT Jean|S3|M|1|CLUB|00:58:57||||"])
 
     class FakeResp:
         status_code = 200
@@ -1546,10 +1652,10 @@ def test_klikego_scrape_event_all_returns_dnf(monkeypatch):
             if "course-result.jsp" in url and "inter=&page=0" in url:
                 return FakeResp(page0)
             if "course-result.jsp" in url:
-                return FakeResp("<html></html>")
+                return FakeResp(_EMPTY_PAGE)
             if "resultats-search.jsp" in url:  # phase TCN city=nantais -> vide
-                return FakeResp("<html></html>")
-            return FakeResp("<html></html>")
+                return FakeResp(_EMPTY_PAGE)
+            return FakeResp(_EMPTY_PAGE)
 
     monkeypatch.setattr(klikego.httpx, "Client", FakeClient)
     monkeypatch.setattr(klikego, "_parse_event_date", lambda *a, **k: None)
@@ -1620,8 +1726,8 @@ def test_scrape_event_all_tcn_detail_overrides_inter_splits(monkeypatch):
     """
     page0 = (FIXTURES / "klikego_datablock_page0.html").read_text()
 
-    # Data block inter=Natation___T1 : bib 422 a 00:10:00 en idx 8 (valeur inter combinée nat+T1)
-    natation_inter_block = _block(["422|true|1|1|CASE Kay|V6|F||00:10:00|||"])
+    # Data block inter=Natation___T1 : bib 422 a 00:10:00 en idx 9 (valeur inter combinée nat+T1)
+    natation_inter_block = _block(["422|true|1|1|INVENTE Kim|V6|F|1||00:10:00||||"])
 
     heat_page_html = """
     <html><body>
@@ -1635,7 +1741,7 @@ def test_scrape_event_all_tcn_detail_overrides_inter_splits(monkeypatch):
     nantais_search_html = """
     <html><body><table><tbody>
       <tr class="result-row" data-dossard="422">
-        <td class="truncate">CASE Kay</td>
+        <td class="truncate">INVENTE Kim</td>
         <td class="font-mono">01:14:31</td>
       </tr>
     </tbody></table></body></html>
@@ -1677,15 +1783,15 @@ def test_scrape_event_all_tcn_detail_overrides_inter_splits(monkeypatch):
                 return FakeResp(natation_inter_block)
             # course-result.jsp : autres pages → stop pagination
             if "course-result.jsp" in url:
-                return FakeResp("<html></html>")
+                return FakeResp(_EMPTY_PAGE)
             # TCN search city=nantais : bib 422 à la 1ère page, vide ensuite
             if "resultats-search.jsp" in url and "city=nantais" in url:
                 nantais_calls["n"] += 1
-                return FakeResp(nantais_search_html if nantais_calls["n"] == 1 else "<html></html>")
+                return FakeResp(nantais_search_html if nantais_calls["n"] == 1 else _EMPTY_PAGE)
             # Page détail bib 422 : split natation FIN = 00:06:24
             if "resultat-participant.jsp" in url and "dossard=422" in url:
                 return FakeResp(detail_html)
-            return FakeResp("<html></html>")
+            return FakeResp(_EMPTY_PAGE)
 
     monkeypatch.setattr(klikego.httpx, "Client", FakeClient)
     monkeypatch.setattr(klikego, "_parse_event_date", lambda *a, **k: None)
@@ -1707,7 +1813,7 @@ def test_scrape_event_all_tcn_detail_overrides_inter_splits(monkeypatch):
 def test_scrape_event_all_fetches_detail_for_non_tcn(monkeypatch):
     """#841 : la page détail (splits fins) est récupérée pour TOUS les participants.
 
-    Le bib 182 (BELATTAR Claudine) est licencié à ST NAZAIRE, un club non-TCN
+    Le bib 182 (FICTIFAB Camille) est licencié à ST NAZAIRE, un club non-TCN
     (fixture `klikego_datablock_page0.html`). #699 avait restreint la phase C
     aux seuls membres du TCN pour limiter le volume de requêtes sur un gros
     événement multi-heats — mais la phase C était déjà parallélisée deux jours
@@ -1741,13 +1847,13 @@ def test_scrape_event_all_fetches_detail_for_non_tcn(monkeypatch):
             if "course-result.jsp" in url and "inter=&page=0" in url:
                 return FakeResp(page0)
             if "course-result.jsp" in url:
-                return FakeResp("<html></html>")
+                return FakeResp(_EMPTY_PAGE)
             if "resultat-participant.jsp" in url:
                 detail_calls.append(url)
                 if "dossard=182" in url:
                     return FakeResp(detail_182)
-                return FakeResp("<html></html>")
-            return FakeResp("<html></html>")
+                return FakeResp(_EMPTY_PAGE)
+            return FakeResp(_EMPTY_PAGE)
 
     monkeypatch.setattr(klikego.httpx, "Client", FakeClient)
     monkeypatch.setattr(klikego, "_parse_event_date", lambda *a, **k: None)
@@ -1800,14 +1906,14 @@ def test_scrape_event_all_reclasse_course_a_pied_en_triathlon_si_splits_complets
             if "course-result.jsp" in url and "inter=&page=0" in url:
                 return FakeResp(page0)
             if "course-result.jsp" in url:
-                return FakeResp("<html></html>")
+                return FakeResp(_EMPTY_PAGE)
             if "resultats-search.jsp" in url:
-                return FakeResp("<html></html>")
+                return FakeResp(_EMPTY_PAGE)
             if "resultat-participant.jsp" in url and "dossard=422" in url:
                 return FakeResp(detail_422)
             if "resultat-participant.jsp" in url:  # autres bibs : détail sans splits
-                return FakeResp("<html></html>")
-            return FakeResp("<html></html>")
+                return FakeResp(_EMPTY_PAGE)
+            return FakeResp(_EMPTY_PAGE)
 
     monkeypatch.setattr(klikego.httpx, "Client", FakeClient)
     monkeypatch.setattr(klikego, "_parse_event_date", lambda *a, **k: None)
@@ -1865,14 +1971,14 @@ def test_scrape_event_all_phase_c_paralleles_avec_plafond(monkeypatch):
                 time.sleep(0.05)
                 with lock:
                     concurrency["current"] -= 1
-                return FakeResp("<html></html>")
+                return FakeResp(_EMPTY_PAGE)
             if "course-result.jsp" in url and "inter=&page=0" in url:
                 return FakeResp(page0)
             if "course-result.jsp" in url:
-                return FakeResp("<html></html>")
+                return FakeResp(_EMPTY_PAGE)
             if "resultats-search.jsp" in url:
-                return FakeResp("<html></html>")
-            return FakeResp("<html></html>")
+                return FakeResp(_EMPTY_PAGE)
+            return FakeResp(_EMPTY_PAGE)
 
     monkeypatch.setattr(klikego.httpx, "Client", FakeClient)
     monkeypatch.setattr(klikego, "_parse_event_date", lambda *a, **k: None)
@@ -1937,8 +2043,8 @@ def test_scrape_event_all_phase_b_checkpoints_paralleles(monkeypatch):
                 time.sleep(0.05)
                 with lock:
                     concurrency["current"] -= 1
-                return FakeResp("<html></html>")  # data block vide : stoppe après 1 page
-            return FakeResp("<html></html>")
+                return FakeResp(_EMPTY_PAGE)  # data block vide : stoppe après 1 page
+            return FakeResp(_EMPTY_PAGE)
 
     monkeypatch.setattr(klikego.httpx, "Client", FakeClient)
     monkeypatch.setattr(klikego, "_parse_event_date", lambda *a, **k: None)
@@ -1994,14 +2100,14 @@ def test_scrape_event_all_phase_c_ignore_les_echecs_reseau_par_participant(monke
             if "resultat-participant.jsp" in url and "dossard=220" in url:
                 return FakeResp(detail_220)
             if "resultat-participant.jsp" in url:
-                return FakeResp("<html></html>")
+                return FakeResp(_EMPTY_PAGE)
             if "course-result.jsp" in url and "inter=&page=0" in url:
                 return FakeResp(page0)
             if "course-result.jsp" in url:
-                return FakeResp("<html></html>")
+                return FakeResp(_EMPTY_PAGE)
             if "resultats-search.jsp" in url:
-                return FakeResp("<html></html>")
-            return FakeResp("<html></html>")
+                return FakeResp(_EMPTY_PAGE)
+            return FakeResp(_EMPTY_PAGE)
 
     monkeypatch.setattr(klikego.httpx, "Client", FakeClient)
     monkeypatch.setattr(klikego, "_parse_event_date", lambda *a, **k: None)
@@ -2044,13 +2150,13 @@ def test_scrape_event_fanout_on_detail_progress_notifie_pendant_la_phase_c(monke
             if "course-result.jsp" in url:
                 if "inter=&page=0" in url:
                     return FakeResp(page0)
-                return FakeResp("<html></html>")
+                return FakeResp(_EMPTY_PAGE)
             if "resultats-search.jsp" in url:
-                return FakeResp("<html></html>")
+                return FakeResp(_EMPTY_PAGE)
             if "resultat-participant.jsp" in url:
-                return FakeResp("<html></html>")
+                return FakeResp(_EMPTY_PAGE)
             if "?heat=" in url:
-                return FakeResp("<html></html>")
+                return FakeResp(_EMPTY_PAGE)
             return FakeResp(event_html)
 
     monkeypatch.setattr(klikego.httpx, "Client", FakeClient)
@@ -2156,6 +2262,8 @@ def _make_fanout_fake_client(monkeypatch, event_html: str, heat_bibs: dict | Non
             pass
 
         def get(self, url: str, *a, **k):
+            if "course-result.jsp" in url:
+                return FakeResp(_EMPTY_PAGE)
             if "resultats" in url and "?heat=" not in url:
                 # Page événement
                 calls["event_page"] += 1
@@ -2163,10 +2271,10 @@ def _make_fanout_fake_client(monkeypatch, event_html: str, heat_bibs: dict | Non
             if "?heat=" in url and "resultat-participant" not in url:
                 # Page heat — on renvoie vide, la logique de parsing se contentera d'une liste vide
                 calls["heat_page"].append(url)
-                return FakeResp("<html></html>")
+                return FakeResp(_EMPTY_PAGE)
             if "resultat-participant.jsp" in url:
                 calls["detail"].append(url)
-                return FakeResp("<html></html>")
+                return FakeResp(_EMPTY_PAGE)
             return FakeResp("", 404)
 
     monkeypatch.setattr(klikego.httpx, "Client", FakeClient)
@@ -2421,13 +2529,13 @@ def test_scrape_event_fanout_heats_de_meme_type_restent_distincts(monkeypatch):
                 # Toute autre page/inter : liste vide → coupe la pagination.
                 if "inter=&" in url and "page=0" in url:
                     return FakeResp(page0)
-                return FakeResp("<html></html>")
+                return FakeResp(_EMPTY_PAGE)
             if "resultat-participant.jsp" in url:
-                return FakeResp("<html></html>")
+                return FakeResp(_EMPTY_PAGE)
             if "?heat=" in url:
                 # Page heat : ni titre ni options inter, pour isoler le libellé
                 # de heat comme seule source du suffixe testé ici.
-                return FakeResp("<html></html>")
+                return FakeResp(_EMPTY_PAGE)
             return FakeResp(event_html)  # page événement (racine)
 
     monkeypatch.setattr(klikego.httpx, "Client", FakeClient)

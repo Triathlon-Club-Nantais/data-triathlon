@@ -575,6 +575,15 @@ describe("AppNav — actions primaires", () => {
     expect(screen.getAllByRole("button", { name: "Rechercher un athlète" }).length).toBeGreaterThan(0);
   });
 
+  it.each([true, false])("exposes the search shortcut on the rail button, expanded: %s (#1881)", (initialExpanded) => {
+    afficher(null, { initialExpanded });
+    const rail = screen.getByRole("navigation", { name: "Navigation principale" });
+    expect(within(rail).getByRole("button", { name: "Rechercher un athlète" })).toHaveAttribute(
+      "aria-keyshortcuts",
+      "Control+K",
+    );
+  });
+
   it("offers no athlete search on /acces, where the search can only fail (#953)", async () => {
     chemin.courant = "/acces";
     afficher(null);
@@ -923,8 +932,8 @@ describe("AppNav — Gestion des utilisateurs (#170)", () => {
       screen.getByRole("link", { name: "Revalidation qualité" }),
     ).toHaveAttribute("href", "/admin/quality");
 
-    // « Bénévolat », public (`/benevolat`) comme encadrement (`/encadrement/benevolat`),
-    // passe derrière `pages:preview` (#879), que cette session ne porte pas.
+    // « Bénévolat » s'ouvre à une fiche rattachée ou à `pages:preview` (#1976),
+    // que cette session ne porte pas.
     const rail = screen.getByRole("navigation", { name: "Navigation principale" });
     expect(within(rail).queryByRole("link", { name: "Bénévolat" })).not.toBeInTheDocument();
   });
@@ -1101,7 +1110,7 @@ describe("AppNav — barre basse mobile (#482, NAV-4, #1012)", () => {
 
   it("in the supervision space, the bar carries the supervision tabs", async () => {
     chemin.courant = "/encadrement/jeunes";
-    afficher(habilite("jeunes:read", "athletes:volunteer_validate", "pages:preview"));
+    afficher(habilite("jeunes:read", "athletes:volunteer_validate"));
     await waitFor(() =>
       expect(liens()).toEqual(["/encadrement/jeunes", "/encadrement/jeunes/calendrier", "/encadrement/jeunes/appel", "/encadrement/benevolat"]),
     );
@@ -1145,7 +1154,7 @@ describe("AppNav — barre basse mobile (#482, NAV-4, #1012)", () => {
   it("in the supervision space, « Plus » falls back to the space entries when the bar carries them all (#621)", async () => {
     // Sans `jeunes:read`, « Groupes d'entraînement », hors barre, ne remplit pas le tiroir.
     chemin.courant = "/encadrement/benevolat";
-    afficher(habilite("athletes:volunteer_validate", "pages:preview"));
+    afficher(habilite("athletes:volunteer_validate"));
     await waitFor(() => expect(liens()).toEqual(["/encadrement/benevolat"]));
     await userEvent.click(within(barre()).getByRole("button", { name: "Plus" }));
     const tiroir = await screen.findByRole("dialog");
@@ -1512,7 +1521,7 @@ describe("AppNav: supervision space (#1297)", () => {
     chemin.courant = "/";
     getAdminBadgeCounts.mockResolvedValue({ quality: 2, volunteer: 5 });
     afficher(
-      { ...admin("quality:override", "athletes:volunteer_validate", "pages:preview"), can_supervise: true },
+      { ...admin("quality:override", "athletes:volunteer_validate"), can_supervise: true },
       { initialExpanded: true },
     );
 
@@ -1571,7 +1580,7 @@ describe("AppNav: UI/UX review of the spaces (#1295)", () => {
   it("the Encadrement switcher entry carries its pending count", async () => {
     chemin.courant = "/";
     getAdminBadgeCounts.mockResolvedValue({ volunteer: 4 });
-    afficher(encadrant("jeunes:read", "athletes:volunteer_validate", "pages:preview"), { initialExpanded: true });
+    afficher(encadrant("jeunes:read", "athletes:volunteer_validate"), { initialExpanded: true });
     const espaces = await within(rail()).findByRole("group", { name: "Espaces" });
 
     expect(await within(espaces).findByRole("link", { name: "Encadrement, 4 éléments à traiter" })).toHaveTextContent("4");
@@ -1579,7 +1588,7 @@ describe("AppNav: UI/UX review of the spaces (#1295)", () => {
 
   it("the Encadrement switcher entry has no count when nothing is pending", async () => {
     chemin.courant = "/";
-    afficher(encadrant("jeunes:read", "athletes:volunteer_validate", "pages:preview"), { initialExpanded: true });
+    afficher(encadrant("jeunes:read", "athletes:volunteer_validate"), { initialExpanded: true });
     const espaces = await within(rail()).findByRole("group", { name: "Espaces" });
 
     await waitFor(() => expect(getAdminBadgeCounts).toHaveBeenCalled());

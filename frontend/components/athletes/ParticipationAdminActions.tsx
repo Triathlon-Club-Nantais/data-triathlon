@@ -27,6 +27,8 @@ export type ResultatACorriger = {
   coureur: string;
   /** Fiche qui porte le résultat aujourd'hui — celle qu'on ne se rattache pas. */
   coureurId: number;
+  /** L'épreuve a une source : son prochain re-scrape recrée une ligne encore publiée (#1969). */
+  hasSource: boolean;
   /** Résultat de relais (`participation.is_relay`) : seul à s'attribuer à une équipe (#894). */
   relais?: boolean;
   /** Composition actuelle d'un relais déjà attribué, vide sinon. */
@@ -261,9 +263,15 @@ export function ParticipationAdminActions({
           }
         >
           <p style={{ fontSize: 15, lineHeight: 1.6, color: "var(--tcn-text-body)", margin: 0 }}>
-            {intitule} sera définitivement retiré de la fiche de {resultat.coureur}. Cette action
+            {intitule} sera retiré de la fiche de {resultat.coureur}. Cette action
             est <strong>irréversible</strong>.
           </p>
+          {resultat.hasSource && (
+            <p style={{ fontSize: 15, lineHeight: 1.6, color: "var(--tcn-text-body)", margin: "10px 0 0" }}>
+              Si le chronométreur publie encore ce résultat, il reviendra au prochain re-scrape de
+              l&apos;épreuve.
+            </p>
+          )}
         </Modal>
       )}
 

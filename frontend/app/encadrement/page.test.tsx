@@ -20,7 +20,7 @@ beforeEach(() => {
 describe("/encadrement", () => {
   it.each([
     [["jeunes:read"], "/encadrement/jeunes"],
-    [["athletes:volunteer_validate", "pages:preview"], "/encadrement/benevolat"],
+    [["athletes:volunteer_validate"], "/encadrement/benevolat"],
   ])("redirects %j to the first open screen %s", async (permissions, href) => {
     getSession.mockResolvedValue({ permissions });
     await expect(SupervisionHome()).rejects.toThrow("NEXT_REDIRECT");
@@ -34,7 +34,7 @@ describe("/encadrement", () => {
   });
 
   it("renders the refusal in place when the session opens no screen", async () => {
-    getSession.mockResolvedValue({ permissions: ["athletes:volunteer_validate"] });
+    getSession.mockResolvedValue({ permissions: ["pages:preview"] });
     render(await SupervisionHome());
     expect(redirect).not.toHaveBeenCalled();
     expect(screen.getByText(/aucun écran d'encadrement/)).toBeInTheDocument();

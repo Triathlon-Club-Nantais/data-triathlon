@@ -48,14 +48,18 @@ qu'il compte une seule fois et hors de portée des bloqueurs (#1033).
   chargement suivant. **Prérequis** : le mode sans cookie doit être activé dans
   les réglages du projet PostHog, sinon les événements sans cookie sont
   ignorés.
-- **Écrans jeunes** (#1307) : sous `/encadrement/jeunes`, le `before_send` de
-  `lib/posthog.ts` jette tout événement dont les propriétés portent
-  un élément (`$elements`, `$elements_chain` ou `$el_text` : clics, clics
-  morts, glissés morts, et ceux qu'une version future de posthog-js ajoutera),
-  ainsi que `$copy_autocapture` (texte copié) et `$exception` (un message
-  d'erreur peut citer un nom). Le tri suit la forme de l'événement, pas une
-  liste de noms. Pages vues, événements métier et cartes de chaleur (des
-  coordonnées, sans texte) restent mesurés.
+- **Écrans réservés** (#1904) : sous `/admin`, `/benevoles` et `/encadrement`,
+  le `before_send` de `lib/posthog.ts` jette tout événement dont les propriétés
+  portent un élément (`$elements`, `$elements_chain` ou `$el_text` : clics,
+  clics morts, glissés morts, et ceux qu'une version future de posthog-js
+  ajoutera), parce que l'élément emporte son texte et ses `aria-label`, qui
+  citent des noms et des adresses, ainsi que `$copy_autocapture` (texte copié).
+  Le tri suit la forme de l'événement, pas une liste de noms. Un clic mort part
+  jusqu'à 3 s après le geste : son horodatage est comparé à la sortie de l'écran
+  réservé, sans quoi il échapperait au tri après un changement de page. Pages vues,
+  événements métier, erreurs et cartes de chaleur (des coordonnées, sans texte)
+  restent mesurés. Sous `/encadrement/jeunes` (#1307), `$exception` est jeté
+  aussi : un message d'erreur peut citer un nom de mineur.
 - **URL sans query string ni fragment** (#1530) : le même `before_send` coupe
   `?…` et `#…` de toute propriété dont la clé finit par `url` ou `referrer`, à
   toute profondeur : `$current_url`, `$referrer`, leurs copies `$initial_*`
@@ -117,10 +121,21 @@ qu'il compte une seule fois et hors de portée des bloqueurs (#1033).
   tard en hérite. Hors requête (tâche de fond, CLI), aucun accord n'est connu,
   donc tout part anonyme. Un appel direct au backend Render, sans le cookie,
   reste anonyme lui aussi.
-- **Autocapture d'exceptions** : `enable_exception_autocapture=True` (produit
-  « Error Tracking ») : toute exception non gérée part avec sa trace complète
-  vers le cloud EU. Les `DomainError`, gérées, n'y arrivent jamais. Le choix et
-  son risque résiduel sont documentés dans `backend/app/core/analytics.py`.
+  Tout événement émis sous `ANONYMOUS_DISTINCT_ID` porte
+  `$process_person_profile: false` (#1865) : compté, mais sans profil de
+  personne, pour ne pas cumuler tous les anonymes en un seul visiteur.
+- **Erreurs non gérées** (« Error Tracking »), vers le cloud EU. Deux chemins :
+  - **Requête HTTP** (#1932) : Starlette intercepte l'exception d'une route, que
+    l'autocapture du SDK ne voit donc pas. `ErrorTrackingMiddleware` l'envoie
+    puis la relance (réponse 500 inchangée). Seuls le **type** et la **pile**
+    partent, sans message, sans cause chaînée, sans variable locale ni corps de
+    requête : le détail se lit dans les journaux Render. Sous
+    `ANONYMOUS_DISTINCT_ID`, sans profil de personne.
+  - **Hors requête** (`sys.excepthook`, `threading.excepthook`) :
+    `enable_exception_autocapture=True`, avec la trace et le message. Le risque
+    résiduel est documenté dans `backend/app/core/analytics.py`.
+
+  Les `DomainError`, gérées, n'y arrivent jamais.
 
 ## Événements suivis
 
@@ -138,7 +153,7 @@ Premier jet d'instrumentation — la liste des événements métier à suivre re
 | `manual_result_submitted` | `components/scrape/ManualResultForm.tsx` | `event_type` |
 | `season_changed` | `components/dashboard/SeasonSelector.tsx` | `season_count`, `seasons` |
 | `results_filter_applied` | `components/results/ResultsFilters.tsx` | `filter_count`, `has_*_filter` |
-| `error_screen_shown` | `components/tcn/ErrorScreen.tsx` | `digest` |
+| `error_screen_shown` | `components/tcn/ErrorScreen.tsx` | `digest`, `during_nightly_sleep` (vrai pendant la veille nocturne du backend, panne attendue) |
 
 ### Backend (`backend/app/api/v1/`)
 
@@ -148,7 +163,7 @@ Premier jet d'instrumentation — la liste des événements métier à suivre re
 | `user_logged_out` | `auth.py` | — |
 | `feedback_submitted` | `feedback.py` | `feedback_type`, `has_page_url`, `is_authenticated` |
 | `event_scraped` | `scrape.py` | `provider`, `imported`, `updated`, `skipped`, `cached` |
-| `event_scrape_failed` | `scrape.py` (SSE) | `provider`, `error_kind` |
+| `event_scrape_failed` | `scrape.py` | `provider`, `error_kind` |
 | `participation_created` | `participations.py` | `event_type`, `is_relay` |
 | `participation_deleted` | `participations.py` | `participation_id` |
 | `participation_reassigned` | `admin_data.py` | `participation_id` |
@@ -159,17 +174,22 @@ Premier jet d'instrumentation — la liste des événements métier à suivre re
 | `batch_launched` | `admin_batches.py` | `mode`, `dry_run`, `has_limit` |
 | `batch_launched_from_file` | `admin_batches.py` | `url_count`, `dry_run` |
 
-**Issue d'un import** (#1367) : `event_scraped` part des deux routes d'import,
-la bloquante et le flux SSE (celle de l'interface), `event_scrape_failed` du
-flux SSE seul, une fois par import, d'où un taux d'échec par chronométreur.
+**Issue d'un import** (#1367, #1867) : `event_scraped` et `event_scrape_failed`
+partent des deux routes d'import, la bloquante et le flux SSE (celle de
+l'interface), une fois par import, d'où un taux d'échec par chronométreur.
 `provider` est le slug du registre (vide si aucun ne reconnaît l'URL), jamais
-l'URL. `error_kind` vaut `invalid_url`, `unsupported_provider`, `scraper`,
-`persistence` ou `unexpected`, jamais le message, qui peut citer une URL ou un
-nom. `cached` signale un court-circuit du cache TTL, qui n'a rien scrapé et
-ne compte donc pas dans un taux de succès. Les deux événements du flux SSE
-partent toujours sous
-`ANONYMOUS_DISTINCT_ID`, accord donné ou non : le travail tourne dans le thread
-de `sse_relay`, hors du contexte de la requête où l'accord a été lu. Côté front,
+l'URL. `error_kind` ne porte jamais le message, qui peut citer une URL ou un
+nom. Ses valeurs (#1869) :
+`invalid_url` (adresse mal formée), `unsupported_provider` (aucun fournisseur ne
+la reconnaît), `unsupported_url` (fournisseur reconnu, forme d'URL non gérée),
+`results_unavailable` (résultats introuvables, pas encore publiés ou illisibles
+chez le fournisseur), `scraper` (autre échec de lecture : réseau, format de page
+inattendu, bug du scraper),
+`persistence` (enregistrement) et `unexpected`. `cached` signale un court-circuit du cache TTL, qui n'a rien scrapé et
+ne compte donc pas dans un taux de succès. Les deux routes émettent sous
+l'utilisateur quand l'accord est donné, sous `ANONYMOUS_DISTINCT_ID` sinon. Le
+flux SSE lit l'accord dans la requête et le transmet à son thread. Un refus du
+plafond de débit (429) n'émet rien. Côté front,
 `results_import_failed` part une seule fois par import, écran monté ou non
 (`ImportStreamProvider.test.tsx`).
 

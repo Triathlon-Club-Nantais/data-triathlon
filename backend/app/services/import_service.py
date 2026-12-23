@@ -12,7 +12,13 @@ from datetime import datetime
 from sqlalchemy.orm import Session
 
 from app.core.config import Settings
-from app.core.exceptions import InvalidUrlError, ProviderNotSupportedError, ScraperError
+from app.core.exceptions import (
+    DomainError,
+    InvalidUrlError,
+    PersistenceError,
+    ProviderNotSupportedError,
+    ScraperError,
+)
 from app.core.time import utcnow
 from app.repositories import course_repository, lock_repository
 from app.services import import_dispatch, import_persistence
@@ -71,10 +77,13 @@ def import_event(
                     db.commit()
                 else:
                     db.rollback()  # dry-run : traverser la persistance, ne rien écrire
+    except DomainError:
+        db.rollback()
+        raise
     except Exception:
         db.rollback()
         logger.exception("Rollback de l'import %s", url)
-        raise ScraperError("Erreur lors de l'enregistrement des résultats.") from None
+        raise PersistenceError() from None
 
     return {
         **outcome,
@@ -132,7 +141,8 @@ def iter_import_event(
 
     `error_kind` (#1367) range l'échec pour l'analytics, sans le texte du
     message, qui peut citer une URL ou un nom : `invalid_url`,
-    `unsupported_provider`, `scraper` ou `persistence`.
+    `unsupported_provider`, `unsupported_url`, `results_unavailable`, `scraper`
+    ou `persistence`.
 
     La phase `done` porte un contrat stable — `imported`, `updated`, `skipped`,
     `reconciled`, `reassignments`, `passive_sources`, `total`, `courses` — sur
@@ -151,7 +161,7 @@ def iter_import_event(
     try:
         url = import_dispatch.validate_url(url)
     except InvalidUrlError as exc:
-        yield {"phase": "error", "message": exc.message, "error_kind": "invalid_url"}
+        yield {"phase": "error", "message": exc.message, "error_kind": exc.error_kind}
         return
 
     if not force:
@@ -176,8 +186,7 @@ def iter_import_event(
             url, db, settings, single_heat=single_heat, use_cache_probe=not force,
         )
     except (ProviderNotSupportedError, ScraperError) as exc:
-        kind = "unsupported_provider" if isinstance(exc, ProviderNotSupportedError) else "scraper"
-        yield {"phase": "error", "message": exc.message, "error_kind": kind}
+        yield {"phase": "error", "message": exc.message, "error_kind": exc.error_kind}
         return
 
     total = len(results)
@@ -251,7 +260,8 @@ def iter_import_event(
         if not confirmed:
             logger.error("Rollback de l'import streaming %s", url, exc_info=exc)
             yield {
-                "phase": "error", "message": "Erreur lors de l'enregistrement des résultats.",
+                "phase": "error",
+                "message": exc.message if isinstance(exc, DomainError) else "Erreur lors de l'enregistrement des résultats.",
                 "error_kind": "persistence",
             }
             return

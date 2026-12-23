@@ -32,8 +32,15 @@ import httpx
 from bs4 import BeautifulSoup
 
 from app.core import http
+from app.core.exceptions import ScraperError
 
-from .base import STATUS_DNF, FanoutTrace, ScrapedResult
+from .base import (
+    STATUS_DNF,
+    FanoutTrace,
+    MissingResultsError,
+    ScrapedResult,
+    UnhandledUrlError,
+)
 from .classify import classify_event_type
 from .utils import (
     DEFAULT_HEADERS,
@@ -91,7 +98,7 @@ def _parse_url(url: str) -> tuple[str, str]:
     """(slug, id d'épreuve). L'id est "" si l'URL ne pointe que l'événement."""
     m = _URL_RE.match(urlparse(url).path)
     if not m:
-        raise ValueError(f"URL chronoplace.fr non reconnue : {url}")
+        raise UnhandledUrlError(f"URL chronoplace.fr non reconnue : {url}")
     return m.group("slug"), m.group("id") or ""
 
 
@@ -117,21 +124,25 @@ def _race_source_url(slug: str, race_id: str) -> str:
 
 
 def _more_pages(client: httpx.Client, slug: str, race_id: str, first_page: str) -> list[str]:
-    """Pages 2..n du classement, tant que la précédente est pleine.
+    """Pages 2..n du classement, jusqu'à une page vide ou déjà vue.
 
-    Le snapshot Livewire porte la page réellement servie (`paginators.page`) :
-    un site qui ignore `page` rendrait la page 1 en boucle, soit des doublons.
+    Ni le compte de lignes analysées ni `_PAGE_SIZE` ne disent la dernière page :
+    une ligne sautée ou un plafond abaissé par le site tronquerait l'épreuve
+    (#1911, #1842). Le snapshot Livewire porte la page réellement servie (`paginators.page`) :
+    un site qui ignore `page` rendrait la page 1 en boucle, soit des doublons. La
+    page hors limite le porte aussi : une page vide sans lui n'est pas la fin.
     """
     pages: list[str] = []
-    last = first_page
-    while len(_parse_table(last)) >= _PAGE_SIZE:
-        number = len(pages) + 2
+    rows = _raw_rows(first_page)
+    seen: list[list[list[str]]] = []
+    while rows and rows not in seen:
+        seen.append(rows)
+        number = len(seen) + 1
         if number > _MAX_PAGES:
-            logger.warning(
-                "Épreuve chronoplace %s/%s : plafond de %d pages atteint, classement tronqué.",
-                slug, race_id, _MAX_PAGES,
+            raise ScraperError(
+                f"Plafond de {_MAX_PAGES} pages atteint pour l'épreuve chronoplace "
+                f"{slug}/{race_id} : le classement serait tronqué."
             )
-            break
         last = _fetch(client, _race_path(slug, race_id, number))
         served = (_parse_snapshot(last).get("paginators") or {}).get("page")
         if served is not None and served != number:
@@ -140,7 +151,14 @@ def _more_pages(client: httpx.Client, slug: str, race_id: str, first_page: str) 
                 slug, race_id, served, number,
             )
             break
-        pages.append(last)
+        rows = _raw_rows(last)
+        if not rows and served is None:
+            raise ScraperError(
+                f"Page {number} illisible pour l'épreuve chronoplace {slug}/{race_id} : "
+                "le classement serait tronqué."
+            )
+        if rows and rows not in seen:
+            pages.append(last)
     return pages
 
 
@@ -210,6 +228,18 @@ def _find_table(soup: BeautifulSoup):
     if container is not None:
         return container.find("table")
     return soup.find("table")
+
+
+def _raw_rows(html: str) -> list[list[str]]:
+    """Cellules des lignes servies, alignées ou non ; un message sur une cellule n'en est pas une."""
+    table = _find_table(BeautifulSoup(html, "lxml"))
+    if table is None:
+        return []
+    rows = [
+        [td.get_text(" ", strip=True) for td in tr.find_all("td")]
+        for tr in table.select("tbody tr")
+    ]
+    return [cells for cells in rows if len(cells) > 1]
 
 
 def _parse_table(html: str) -> list[dict[str, str]]:
@@ -399,7 +429,7 @@ def _fetch(client: httpx.Client, path: str, *, message_404: str | None = None) -
     """
     response = client.get(f"{BASE_URL}{path}")
     if response.status_code == 404:
-        raise ValueError(
+        raise MissingResultsError(
             message_404
             or f"Épreuve chronoplace introuvable ({path}) : slug obsolète ou épreuve retirée."
         )
@@ -618,7 +648,7 @@ def _resolve_race_id(client: httpx.Client, slug: str) -> str:
     html = _fetch(client, f"/classement/{slug}")
     race_id = str(_parse_snapshot(html).get("epreuveId") or "")
     if not race_id:
-        raise ValueError(f"Aucune épreuve trouvée pour l'événement chronoplace « {slug} ».")
+        raise MissingResultsError(f"Aucune épreuve trouvée pour l'événement chronoplace « {slug} ».")
     return race_id
 
 
@@ -627,7 +657,8 @@ def scrape_event_all(url: str) -> list[ScrapedResult]:
 
     Contrat historique conservé pour les tests et les appelants directs :
     délègue au fan-out (`scrape_event_fanout`) sans `cache_probe` ni
-    `on_heat_start`. Coût : une requête par épreuve (+ 1 pour la date).
+    `on_heat_start`. Coût : une requête par page, plus la page
+    vide qui clôt chaque épreuve et une pour la date.
     """
     results, _trace = scrape_event_fanout(url)
     return results

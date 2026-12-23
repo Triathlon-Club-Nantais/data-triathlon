@@ -15,6 +15,7 @@ import type {
   AdminAthleteUpdate,
   Opposition,
   OppositionIdentity,
+  AdminOppositionPreview,
   OppositionPreview,
   AdminCourseUpdate,
   AdminUser,
@@ -86,6 +87,7 @@ import type {
   Participation,
   ParticipationFilters,
   ParticipationSubmitted,
+  ManualWorkImpact,
   ParticipationsWipeImpact,
   ParticipationsWipeResult,
   PendingProvider,
@@ -461,6 +463,8 @@ export const apiClient = {
       method: "PATCH",
       body: JSON.stringify(body),
     }),
+  getSwitchSourceImpact: (courseId: number) =>
+    request<ManualWorkImpact>(`/admin/courses/${courseId}/sources/switch-impact`),
   // Bascule de la source active (#285) : flux SSE depuis #624
   // (`switchSourceEventStream`, `lib/api/sse.ts`) — plus un appel `request()`
   // classique, le remplacement peut durer plusieurs dizaines de secondes sur
@@ -545,7 +549,7 @@ export const apiClient = {
   // Droit d'opposition (#334), pouvoir `oppositions:manage`.
   listOppositions: () => request<Opposition[]>("/admin/oppositions"),
   previewOpposition: (identity: OppositionIdentity) =>
-    request<OppositionPreview>("/admin/oppositions/preview", {
+    request<AdminOppositionPreview>("/admin/oppositions/preview", {
       method: "POST",
       body: JSON.stringify(identity),
     }),

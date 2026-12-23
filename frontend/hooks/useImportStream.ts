@@ -2,7 +2,7 @@
 import { createContext, useCallback, useContext, useRef, useState } from "react";
 import { ApiError } from "@/lib/api/client";
 import { importEventStream } from "@/lib/api/sse";
-import type { HeatFailure, ImportProgressEvent, ImportedCourse } from "@/lib/types";
+import type { HeatFailure, ImportProgressEvent, ImportedCourse, PassiveSource } from "@/lib/types";
 
 export interface ImportState {
   running: boolean;
@@ -35,6 +35,7 @@ export interface ImportState {
   heatsCached: number;
   heatsFailed: number;
   failures: HeatFailure[];
+  passiveSources: PassiveSource[];
   error: string | null;
   // Cause de l'échec, et non plus son seul message (#491) : `null` = le flux
   // s'est ouvert puis a annoncé un échec de lecture (le seul cas où l'URL est
@@ -71,6 +72,7 @@ const INITIAL: ImportState = {
   heatsCached: 0,
   heatsFailed: 0,
   failures: [],
+  passiveSources: [],
   error: null,
   errorStatus: null,
   retryAfter: null,
@@ -156,6 +158,7 @@ export function useImportStreamController() {
             heatsCached: ev.heats_cached ?? 0,
             heatsFailed: ev.heats_failed ?? 0,
             failures: ev.failures ?? [],
+            passiveSources: ev.passive_sources ?? [],
           }));
         } else if (ev.phase === "error") {
           setState((s) => ({ ...s, running: false, phase: "error", error: ev.message, endedAt: Date.now() }));

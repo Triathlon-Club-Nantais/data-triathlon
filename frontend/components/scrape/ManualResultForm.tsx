@@ -1,5 +1,5 @@
 "use client";
-import { useEffect } from "react";
+import { cloneElement, useEffect, type ReactElement } from "react";
 import { useForm, useWatch } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "@/lib/zod";
@@ -226,7 +226,7 @@ export function ManualResultForm({
           <select
             id="mrf-discipline"
             aria-required="true"
-            className="tcn-input h-9 rounded-md border bg-background px-2"
+            className="tcn-input h-9 rounded-md border bg-background px-2 aria-invalid:border-destructive"
             {...register("discipline")}
           >
             <option value="">—</option>
@@ -313,7 +313,7 @@ export function ManualResultForm({
           </select>
         </Field>
 
-        <Field label="Dossard" htmlFor="mrf-bib" optional>
+        <Field label="Dossard" htmlFor="mrf-bib" optional error={errors.bib_number?.message}>
           <Input id="mrf-bib" {...register("bib_number")} />
         </Field>
         <Field label="Place générale" htmlFor="mrf-rank" optional error={errors.rank_overall?.message}>
@@ -324,6 +324,7 @@ export function ManualResultForm({
           label="Lien vers la page de résultats, si vous en avez un"
           htmlFor="mrf-evidence-url"
           optional
+          error={errors.evidence_url?.message}
         >
           <Input id="mrf-evidence-url" {...register("evidence_url")} />
         </Field>
@@ -331,7 +332,7 @@ export function ManualResultForm({
 
       <Groupe titre="Temps">
         <Field label="Temps total" htmlFor="mrf-total-time" optional error={errors.total_time?.message}>
-          <Input id="mrf-total-time" placeholder="HH:MM:SS" {...register("total_time")} />
+          <Input id="mrf-total-time" placeholder="H:MM:SS" {...register("total_time")} />
         </Field>
         {champsTemps.length > 0 && (
           // Cinq champs de plus que personne n'a sous la main au moment de
@@ -356,7 +357,7 @@ export function ManualResultForm({
                   optional
                   error={errors[c.key]?.message}
                 >
-                  <Input id={`mrf-${c.key}`} placeholder="HH:MM:SS" {...register(c.key)} />
+                  <Input id={`mrf-${c.key}`} placeholder="H:MM:SS" {...register(c.key)} />
                 </Field>
               ))}
             </div>
@@ -398,8 +399,9 @@ function Field({
   error?: string;
   required?: boolean;
   optional?: boolean;
-  children: React.ReactNode;
+  children: ReactElement<React.AriaAttributes>;
 }) {
+  const errorId = `${htmlFor}-error`;
   return (
     <div className="flex flex-col gap-1">
       <span className="flex items-center gap-1">
@@ -418,9 +420,9 @@ function Field({
           </span>
         )}
       </span>
-      {children}
+      {error ? cloneElement(children, { "aria-invalid": true, "aria-describedby": errorId }) : children}
       {error && (
-        <span role="alert" className="text-xs text-[var(--tcn-danger-text)]">
+        <span id={errorId} role="alert" className="text-xs text-[var(--tcn-danger-text)]">
           {error}
         </span>
       )}

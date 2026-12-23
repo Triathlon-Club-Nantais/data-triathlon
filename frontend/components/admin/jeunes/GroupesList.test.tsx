@@ -180,6 +180,8 @@ describe("GroupesList", () => {
     expect(within(dialog).getByText("Adhésion terminée, plus inscrit d'office")).toBeInTheDocument();
     expect(dialog).toHaveClass("max-h-[85dvh]", "overflow-y-auto");
     await userEvent.selectOptions(within(dialog).getByLabelText("Ajouter un jeune"), "3");
+    expect(addTrainingGroupMember).not.toHaveBeenCalled();
+    await userEvent.click(within(dialog).getByRole("button", { name: "Ajouter" }));
 
     await waitFor(() => expect(addTrainingGroupMember).toHaveBeenCalledWith(7, 3));
   });

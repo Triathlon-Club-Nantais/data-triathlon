@@ -66,8 +66,8 @@ def list_for_user(db: Session, user_id: int) -> list[ResultClaim]:
     ))
 
 
-def list_pending(db: Session) -> list[ResultClaim]:
-    return list(db.scalars(
+def list_pending(db: Session, *, course_id: int | None = None) -> list[ResultClaim]:
+    query = (
         select(ResultClaim)
         # Jointure : une réclamation dont le résultat a disparu sans cascade (SQLite) n'est pas rendue.
         .join(Participation, Participation.id == ResultClaim.participation_id)
@@ -78,11 +78,19 @@ def list_pending(db: Session) -> list[ResultClaim]:
         )
         .where(ResultClaim.status == STATUS_PENDING)
         .order_by(ResultClaim.created_at, ResultClaim.id)
-    ))
+    )
+    if course_id is not None:
+        query = query.where(Participation.course_id == course_id)
+    return list(db.scalars(query))
 
 
-def count_pending(db: Session) -> int:
-    return db.scalar(select(func.count(ResultClaim.id)).where(ResultClaim.status == STATUS_PENDING)) or 0
+def count_pending(db: Session, *, course_id: int | None = None) -> int:
+    query = select(func.count(ResultClaim.id)).where(ResultClaim.status == STATUS_PENDING)
+    if course_id is not None:
+        query = query.join(Participation, Participation.id == ResultClaim.participation_id).where(
+            Participation.course_id == course_id
+        )
+    return db.scalar(query) or 0
 
 
 def reject(db: Session, claim: ResultClaim, *, now: datetime) -> None:

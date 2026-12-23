@@ -20,6 +20,7 @@ from app.core.season import season_bounds, season_of
 from app.core.text import deaccent
 from app.core.validation import awaiting_validation_clause, validated_clause
 from app.core.youth import is_youth
+from app.models.admin_action_log import AdminActionLog
 from app.models.athlete import Athlete
 from app.models.course import Course
 from app.models.participation import Participation, ParticipationTeammate
@@ -93,24 +94,32 @@ def teammate_athlete_ids(db: Session, participation_id: int) -> list[int]:
     ]
 
 
-def teammate_names(db: Session, participation_ids: Iterable[int]) -> dict[int, list[str]]:
-    """Noms « Prénom NOM » des équipiers de ces résultats, dans l'ordre (#894).
+def teammate_identities(db: Session, participation_ids: Iterable[int]) -> dict[int, list[tuple]]:
+    """`(prénom, nom, date de naissance)` des équipiers de ces résultats, dans l'ordre (#894).
 
     Une requête pour toute une liste ; un résultat sans équipiers est absent.
     """
     ids = list(participation_ids)
     if not ids:
         return {}
-    names: dict[int, list[str]] = {}
+    teams: dict[int, list[tuple]] = {}
     rows = (
-        db.query(ParticipationTeammate.participation_id, Athlete.prenom, Athlete.nom)
+        db.query(ParticipationTeammate.participation_id, Athlete.prenom, Athlete.nom, Athlete.birth_date)
         .join(Athlete, Athlete.id == ParticipationTeammate.athlete_id)
         .filter(ParticipationTeammate.participation_id.in_(ids))
         .order_by(ParticipationTeammate.participation_id, ParticipationTeammate.position)
     )
-    for participation_id, first_name, last_name in rows:
-        names.setdefault(participation_id, []).append(f"{first_name} {last_name}".strip())
-    return names
+    for participation_id, *identity in rows:
+        teams.setdefault(participation_id, []).append(tuple(identity))
+    return teams
+
+
+def teammate_names(db: Session, participation_ids: Iterable[int]) -> dict[int, list[str]]:
+    """Noms « Prénom NOM » des équipiers, mêmes clés que `teammate_identities`."""
+    return {
+        participation_id: [f"{first_name} {last_name}".strip() for first_name, last_name, _ in team]
+        for participation_id, team in teammate_identities(db, participation_ids).items()
+    }
 
 
 def replace_teammates(
@@ -193,6 +202,53 @@ def count_for_course(db: Session, course_id: int) -> int:
 def count_all(db: Session) -> int:
     """Nombre total de participations en base (#384)."""
     return db.query(func.count(Participation.id)).scalar() or 0
+
+
+def manual_work_clauses() -> dict:
+    """Ce qu'un humain a posé et qu'aucune source ne republie (#1972, #1897)."""
+    return {
+        "manual_entries": and_(
+            Participation.is_rejected.is_(False),
+            or_(
+                Participation.is_pending_validation.is_(True),
+                Participation.validated_at.is_not(None),
+                Participation.evidence_url.is_not(None),
+            ),
+        ),
+        "locked_results": Participation.athlete_locked.is_(True),
+        # L'import compose aussi des relais (#895), et la source les republie : seul le journal dit
+        # lesquels un admin a posés.
+        # shortcut: un relais composé il y a plus de 12 mois n'est plus compté (journal purgé), à
+        # marquer sur la participation si cela arrive.
+        "composed_relays": and_(
+            Participation.teammate_links.any(),
+            Participation.id.in_(
+                select(AdminActionLog.entity_id).where(AdminActionLog.action == "participation.set_teammates")
+            ),
+        ),
+    }
+
+
+def count_manual_work(db: Session, *, course_id: int | None = None) -> dict[str, int]:
+    """Lignes de chaque sorte, d'une épreuve ou de toute la base."""
+    query = select(*(func.count().filter(clause).label(kind) for kind, clause in manual_work_clauses().items()))
+    query = query.select_from(Participation)
+    if course_id is not None:
+        query = query.where(Participation.course_id == course_id)
+    return dict(db.execute(query).one()._mapping)
+
+
+def list_manual_work(db: Session, course_id: int) -> dict[str, list[Participation]]:
+    """Les lignes que `count_manual_work` compte sur cette épreuve."""
+    return {
+        kind: list(db.scalars(
+            select(Participation)
+            .options(joinedload(Participation.athlete))
+            .where(Participation.course_id == course_id, clause)
+            .order_by(Participation.id)
+        ))
+        for kind, clause in manual_work_clauses().items()
+    }
 
 
 def delete(db: Session, participation: Participation) -> None:
@@ -1408,6 +1464,7 @@ def weekend_digest_rows(db: Session, course_ids: list[int]):
         return []
     return (
         db.query(
+            Participation.id,
             Participation.course_id,
             Participation.status,
             Participation.rank_overall,
@@ -1417,6 +1474,7 @@ def weekend_digest_rows(db: Session, course_ids: list[int]):
             Athlete.prenom,
             Athlete.nom,
             Athlete.gender,
+            Athlete.birth_date,
         )
         .join(Athlete, Participation.athlete_id == Athlete.id)
         .filter(Participation.course_id.in_(course_ids))
@@ -2116,21 +2174,27 @@ def athlete_season_times(db: Session, athlete_id: int, season: int, event_type: 
     ))
 
 
-def athlete_race_times(
+def athlete_race_results(
     db: Session, athlete_id: int, *, course_id: int | None, event_date: date | None, event_type: str | None
-) -> list[str | None]:
-    """Résultats exploitables d'une fiche sur une épreuve cible (#1694), `total_time`
-    compris quand il est vide : même exclusions que `athlete_season_times`. L'épreuve
-    se désigne par `course_id`, sinon par sa date (et son format s'il est fixé)."""
+) -> list:
+    """Arrivées validées d'une fiche sur une épreuve cible (#1694), portées ou en
+    équipier (#1893) : `total_time` (parfois vide), `is_relay` et `is_reliable`, qui
+    disent si le temps se compare. L'épreuve se désigne par `course_id`, sinon par sa
+    date (et son format s'il est fixé)."""
     query = (
-        select(Participation.total_time)
+        select(
+            Participation.total_time,
+            or_(
+                Participation.is_relay,
+                func.coalesce(Course.is_relay, False),
+                Participation.athlete_id != athlete_id,
+            ).label("is_relay"),
+            func.coalesce(Course.is_reliable, True).label("is_reliable"),
+        )
         .join(Course, Participation.course_id == Course.id)
         .where(
-            Participation.athlete_id == athlete_id,
+            carried_by(athlete_id),
             validated_clause(Participation.is_pending_validation),
-            Participation.is_relay.is_(False),
-            func.coalesce(Course.is_relay, False).is_(False),
-            func.coalesce(Course.is_reliable, True).is_(True),
             func.upper(func.coalesce(Participation.status, "")).notin_((STATUS_DNF, STATUS_DNS, STATUS_DSQ)),
         )
     )
@@ -2140,7 +2204,7 @@ def athlete_race_times(
         query = query.where(Course.event_date == event_date)
         if event_type is not None:
             query = query.where(Course.event_type == event_type)
-    return list(db.scalars(query))
+    return list(db.execute(query))
 
 
 def athlete_season_count(db: Session, athlete_id: int, season: int, event_type: str | None) -> int:

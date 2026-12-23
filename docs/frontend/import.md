@@ -69,7 +69,20 @@ une `Error` nue.
   soit. `ImportStreamProvider.test.tsx` démonte le formulaire en plein
   import et fixe ces comportements.
 
+- **`passive_sources` du `done` se dit, avec les mots du serveur** (#2018).
+  Rien d'ajouté ni de mis à jour (`estIgnore`) : « Aucun résultat
+  enregistré », jamais « déjà enregistrés », sans rafraîchissement. Sinon le
+  message s'ajoute au bilan. L'écran en liste cinq au plus, comme les séries
+  perdues ; le toast, au-delà d'un, n'en donne que le compte et mène au bilan. Un doublon, lui, est une bonne nouvelle : alerte
+  sans style d'erreur (#1927).
+- **Un formulaire remonté reprend la portée avec l'adresse** (#1902), tant que
+  l'adresse n'est pas retouchée.
+
 ## Saisie manuelle (#1019)
+
+**Les entrées de la saisie manuelle** : sous le champ vide, sur une adresse
+non reconnue et après une lecture impossible. Un clic donne le focus au titre
+de la carte et l'y amène (sur mobile elle s'ouvre hors de l'écran).
 
 **La saisie manuelle suit le contrat de `POST /participations`** (#1019) :
 `ManualResultForm` vérifie avant l'envoi ce que le serveur refuserait en 422

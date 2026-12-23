@@ -356,3 +356,37 @@ def test_an_ambiguous_member_lists_its_candidate_records_with_their_latest_resul
             athlete_id=homonym.id, nom="DURAND", prenom="Paul", course_name=None, event_date=None, club=None,
         ),
     ]}
+
+
+def test_import_file_skips_an_opposed_identity_under_a_spaced_spelling(db_session, admin):
+    _oppose(db_session, admin, "LETESTEC", "Alix")
+    content = b"Nom,Prenom\nLE TESTEC,Alix\nDURAND,Paul\n"
+
+    club_members_service.import_file(db_session, season=2024, content=content, filename="l.csv", user_id=admin.id)
+
+    assert [m.nom for m in club_member_repository.list_season(db_session, 2024)] == ["DURAND"]
+
+
+def test_import_file_names_the_row_of_a_licence_too_long_for_the_database(db_session, admin):
+    content = "Nom,Prenom,Licence\nMARTIN,Anne,{}\n,,\nDURAND,Paul,{}\n".format("1" * 20, "x" * 21).encode()
+
+    with pytest.raises(club_members_service.LicenceTooLongError) as refused:
+        club_members_service.import_file(
+            db_session, season=2024, content=content, filename="l.csv", user_id=admin.id
+        )
+
+    assert refused.value.status_code == 422
+    assert "ligne 4" in refused.value.message
+    assert "DURAND" not in refused.value.message
+    assert "xxx" not in refused.value.message
+    assert club_member_repository.list_season(db_session, 2024) == []
+
+
+def test_import_file_keeps_a_licence_of_the_maximum_length(db_session, admin):
+    content = f"Nom,Prenom,Licence\nMARTIN,Anne,{'1' * 20}\n".encode()
+
+    report = club_members_service.import_file(
+        db_session, season=2024, content=content, filename="l.csv", user_id=admin.id
+    )
+
+    assert report.total == 1

@@ -1,6 +1,7 @@
 import type { LucideIcon } from "lucide-react";
 import {
   Briefcase,
+  CalendarClock,
   CalendarDays,
   ClipboardCheck,
   Fingerprint,
@@ -16,6 +17,7 @@ import {
   Users,
   UserRound,
 } from "lucide-react";
+import type { SessionUser } from "@/lib/types";
 
 /**
  * Table de configuration **unique** de la navigation (proto « Navigation TCN »).
@@ -23,14 +25,17 @@ import {
  */
 
 /**
- * Échelons d'accès. La production n'en connaît que deux : anonyme, ou connecté.
- * `SessionUser` porte bien `roles`/`permissions` (#115) mais rien ne les
- * attribue encore, et `app/admin/layout.tsx` ne garde `/admin` que sur la
- * **présence** d'une session — la nav s'aligne dessus. `ADMIN` est déclaré,
- * inerte : quand #115 livre l'attribution, on renseigne le rang sans rouvrir un
- * composant.
+ * Échelons d'accès : anonyme, connecté, connecté dont le compte est rattaché à
+ * sa fiche (#1976). Les droits fins passent par `permission`. `ADMIN` est
+ * déclaré, inerte : aucune session n'atteint ce rang.
  */
-export const ROLE = { ANON: 0, CONNECTED: 1, ADMIN: 2 } as const;
+export const ROLE = { ANON: 0, CONNECTED: 1, LINKED: 2, ADMIN: 3 } as const;
+
+/** Rang de la session pour `minRole` et `openToLinked`. */
+export function rankOf(session: Pick<SessionUser, "athlete"> | null | undefined): number {
+  if (!session) return ROLE.ANON;
+  return session.athlete ? ROLE.LINKED : ROLE.CONNECTED;
+}
 
 /**
  * Destinations au plus dans la barre basse mobile (#1012), **par espace**,
@@ -77,11 +82,10 @@ export type NavItem = {
   minRole?: number;
   /**
    * Un code, ou plusieurs en **OU** : l'entrée est portée dès que la session en
-   * détient un. Le OU sert `/admin/maintenance`, dont les deux purges relèvent
-   * de pouvoirs distincts et attribuables séparément (`courses:wipe_all`,
-   * `participations:wipe_all`) — n'en nommer qu'un annoncerait l'écran à qui
-   * n'y peut rien faire, exactement le défaut que `a-courses` se reproche
-   * ci-dessous (ADM-6).
+   * détient un. Le OU sert les écrans dont les cartes relèvent de pouvoirs
+   * attribuables séparément (`/admin/maintenance`, `/admin/acces`,
+   * `/admin/adresses-adherents`, #1975) : n'en nommer qu'un cacherait l'écran
+   * à qui porte seulement l'autre.
    */
   permission?: string | string[];
   /**
@@ -92,12 +96,10 @@ export type NavItem = {
    */
   soon?: boolean;
   /**
-   * Écran livré mais retiré du grand public (#879) : l'entrée exige
-   * `pages:preview` **en plus** de son `permission`, là où une liste de
-   * `permission` se lit en OU. La page elle-même le vérifie aussi
-   * (`PreviewRefusal`), le rail n'étant pas une garde.
+   * Ouverte à tout compte rattaché à sa fiche, **en plus** de qui porte
+   * `permission` (#1976).
    */
-  preview?: boolean;
+  openToLinked?: boolean;
   /**
    * Clé du compteur affiché en badge, résolue par `useNavBadges`
    * (`lib/queries/nav-badges.ts`). Une **clé**, jamais un nombre : cette table
@@ -179,6 +181,8 @@ export const NAV: NavSection[] = [
       { id: "accueil", label: "Accueil", href: "/", icon: LayoutGrid, bottomBar: true },
       { id: "monespace", label: "Mon espace", href: "/mon-espace", icon: UserRound },
       { id: "resultats", label: "Résultats", href: "/resultats", icon: List, bottomBar: true },
+      // Sans `bottomBar` : la barre publique est pleine (`BOTTOM_BAR_MAX`), il vit sous « Plus ».
+      { id: "calendrier", label: "Calendrier", href: "/calendrier", icon: CalendarClock },
       // `MapView.tsx` existe déjà, et la route `/carte` répond déjà en
       // direct : `soon` ne masque que l'entrée du rail (#10, #28), pas la
       // page. `pages:preview` (#811) la débloque en avant-première, pour un
@@ -210,15 +214,21 @@ export const NAV: NavSection[] = [
         icon: Users,
         permission: "pages:preview",
       },
-      // Formulaire de crédit bénévole (#815/#823), sous le mot de passe du
-      // site comme le reste du groupe `(public_restricted)`. Masqué derrière
-      // `pages:preview` (#879) tant que le club n'a pas arrêté son usage.
-      { id: "benevolat", label: "Bénévolat", href: "/benevolat", icon: HeartHandshake, preview: true },
+      // Formulaire de crédit bénévole (#815/#823) : ouvert à l'adhérent
+      // rattaché à sa fiche (#1976), et resté ouvert à `pages:preview` (#879).
+      // La page applique la même règle (`benevolat/layout.tsx`).
+      {
+        id: "benevolat",
+        label: "Bénévolat",
+        href: "/benevolat",
+        icon: HeartHandshake,
+        permission: PAGES_PREVIEW,
+        openToLinked: true,
+      },
       // `/benevoles` reste hors du groupe `(public_restricted)` et garde sa
       // propre porte (`AccessGate`, #271) : un bénévole n'a jamais le mot de
       // passe du site, donc pas de `permission` ici non plus : l'entrée sert à
-      // faire trouver la connexion (#832). Hors du masque `pages:preview` de
-      // #879, qui ne vise que les déclarations de crédit (« Précision (29/09) »).
+      // faire trouver la connexion (#832).
       {
         id: "benevoles",
         label: "Validation des épreuves",
@@ -352,10 +362,10 @@ export const NAV: NavSection[] = [
         id: "a-adresses-adherents",
         label: "Adresses d'adhérents",
         description:
-          "Les adresses e-mail des adhérents, saison par saison, importées de l'export AssoConnect ou ajoutées à la main. Elles reconnaissent un adhérent à la connexion.",
+          "Les adresses e-mail des adhérents, saison par saison, importées de l'export AssoConnect ou ajoutées à la main. Elles reconnaissent un adhérent à la connexion. Les demandes d'adhésion s'y traitent aussi.",
         href: "/admin/adresses-adherents",
         helpAnchor: "adresses-adherents",
-        permission: "member_emails:manage",
+        permission: ["member_emails:manage", "member_requests:review"],
         badge: "member_requests",
         group: "Données",
       },
@@ -491,7 +501,7 @@ export const NAV: NavSection[] = [
           "Adresses autorisées au back-office, code d'accès du site, mot de passe bénévoles et fermeture des sessions ouvertes.",
         href: "/admin/acces",
         helpAnchor: "acces-backoffice",
-        permission: "allowed_emails:manage",
+        permission: ["allowed_emails:manage", "site_access:manage", "benevole_access:manage", "sessions:revoke"],
       },
       // `roles:assign` seul, alors que l'écran lit aussi `users:read` et
       // `roles:read` : `permission` reste un code unique, faute d'un rôle
@@ -617,7 +627,6 @@ export const NAV: NavSection[] = [
           "Déclarations de crédit d'athlète en attente, soumises par un membre depuis la page publique de bénévolat : accepter ou refuser.",
         href: "/encadrement/benevolat",
         permission: "athletes:volunteer_validate",
-        preview: true,
         badge: "volunteer",
       },
     ],
@@ -677,6 +686,7 @@ export function estVisible(
 ): item is NavItem & { href: string } {
   const aLePouvoir =
     !item.permission ||
+    (item.openToLinked && rank >= ROLE.LINKED) ||
     (Array.isArray(item.permission)
       ? item.permission.some((code) => pouvoirs.has(code))
       : pouvoirs.has(item.permission));
@@ -687,8 +697,7 @@ export function estVisible(
     // (`pages:preview`, #811) lève le masque — jamais son absence.
     (!item.soon || (!!item.permission && aLePouvoir)) &&
     rank >= (item.minRole ?? ROLE.ANON) &&
-    aLePouvoir &&
-    (!item.preview || pouvoirs.has(PAGES_PREVIEW))
+    aLePouvoir
   );
 }
 

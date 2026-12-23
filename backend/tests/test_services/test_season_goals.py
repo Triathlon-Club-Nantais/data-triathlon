@@ -269,3 +269,61 @@ def test_past_season_time_goal_is_missed(db_session, lea, monkeypatch):
 def test_current_season_unreached_goal_is_upcoming(db_session, lea):
     season_goals.create(db_session, lea, _write(kind="time", event_type="triathlon-m", target=9000))
     assert _progress_of(db_session, lea).outcome == "upcoming"
+
+
+def _relay_result(db, carrier, teammate, **extra):
+    row = _result(db, carrier, day=RACE_DAY, is_relay=True, **extra)
+    participation_repository.replace_teammates(db, row, [carrier.id, teammate.id])
+    return row
+
+
+def test_race_goal_without_target_closes_for_a_relay_carrier(db_session, lea):
+    _relay_result(db_session, db_session.get(Athlete, lea.athlete_id), _athlete(db_session, "Durand"))
+    _race_goal(db_session, lea)
+    assert _progress_of(db_session, lea).outcome == "reached"
+
+
+def test_race_goal_without_target_closes_for_a_relay_teammate(db_session, lea):
+    row = _relay_result(db_session, _athlete(db_session, "Durand"), db_session.get(Athlete, lea.athlete_id))
+    season_goals.create(db_session, lea, _write(kind="race", course_id=row.course_id))
+    assert _progress_of(db_session, lea).outcome == "reached"
+
+
+def test_race_goal_without_target_closes_on_an_unreliable_course(db_session, lea):
+    _result(db_session, db_session.get(Athlete, lea.athlete_id), day=RACE_DAY, reliable=False)
+    _race_goal(db_session, lea)
+    assert _progress_of(db_session, lea).outcome == "reached"
+
+
+@pytest.mark.parametrize("extra", [{"status": "DNF"}, {"status": "DNS"}, {"is_pending_validation": True}])
+def test_race_goal_stays_open_on_an_unfinished_or_pending_relay(db_session, lea, extra):
+    _relay_result(db_session, _athlete(db_session, "Durand"), db_session.get(Athlete, lea.athlete_id), **extra)
+    _race_goal(db_session, lea)
+    assert _progress_of(db_session, lea).reached is False
+
+
+@pytest.mark.parametrize(
+    ("extra", "reason"),
+    [({"is_relay": True}, "relay"), ({"course_relay": True}, "relay"), ({"reliable": False}, "unreliable")],
+)
+def test_race_goal_with_target_says_why_it_is_not_judged(db_session, lea, extra, reason):
+    _result(db_session, db_session.get(Athlete, lea.athlete_id), day=RACE_DAY, time="2:00:00", **extra)
+    _race_goal(db_session, lea, event_type="triathlon-m", target=9000)
+    progress = _progress_of(db_session, lea)
+    assert (progress.reached, progress.best_time, progress.outcome) == (False, None, "awaiting_results")
+    assert progress.not_judged == reason
+
+
+def test_race_goal_with_target_is_not_judged_for_a_relay_teammate(db_session, lea):
+    _relay_result(db_session, _athlete(db_session, "Durand"), db_session.get(Athlete, lea.athlete_id))
+    _race_goal(db_session, lea, event_type="triathlon-m", target=9000)
+    assert _progress_of(db_session, lea).not_judged == "relay"
+
+
+def test_race_goal_with_target_is_judged_on_the_comparable_result_only(db_session, lea):
+    athlete = db_session.get(Athlete, lea.athlete_id)
+    _result(db_session, athlete, day=RACE_DAY, time="2:00:00", is_relay=True)
+    _result(db_session, athlete, day=RACE_DAY, time="3:00:00")
+    _race_goal(db_session, lea, event_type="triathlon-m", target=9000)
+    progress = _progress_of(db_session, lea)
+    assert (progress.outcome, progress.best_time, progress.not_judged) == ("missed", "3:00:00", None)

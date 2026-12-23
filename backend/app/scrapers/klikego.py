@@ -19,7 +19,14 @@ from bs4 import BeautifulSoup
 from app.core import http
 from app.core.exceptions import ScraperError
 
-from .base import STATUS_DNF, STATUS_DNS, STATUS_DSQ, FanoutTrace, ScrapedResult
+from .base import (
+    STATUS_DNF,
+    STATUS_DNS,
+    STATUS_DSQ,
+    FanoutTrace,
+    MissingResultsError,
+    ScrapedResult,
+)
 from .classify import classify_event_type, refine_from_splits
 from .klikego_platform import get_page, norm_heat_label, parse_live_index
 from .utils import (
@@ -42,8 +49,7 @@ HEADERS = {
 }
 
 #: Phase C (#583) — concurrence des requêtes de détail par participant. 10,
-#: prudent envers une JSP dynamique (contre 20 pour `sportinnovation`, sur une
-#: API JSON stable).
+#: prudent envers une JSP dynamique.
 _DETAIL_MAX_WORKERS = 10
 #: Cadence des notifications `on_detail_progress` — tous les N participants
 #: traités, plus la dernière. Sans lot, la barre SSE resterait figée jusqu'à
@@ -68,7 +74,7 @@ def _fetch_event_page(event_id: str, slug: str, client: httpx.Client) -> str:
     # La page générique se déclare elle-même en 404 auprès de gtag ; sans ce
     # marqueur, c'est la page qui a changé, pas le lien qui est faux.
     if "'page_404'" in html:
-        raise ValueError(
+        raise MissingResultsError(
             f"Événement Klikego introuvable : {event_id}. La page de l'événement "
             "n'existe pas ou plus sur Klikego, vérifier le lien."
         )
@@ -264,12 +270,22 @@ def _parse_detail(html: str, result: ScrapedResult, raw: dict):
         splits_raw.append((stage, time_norm, field))
 
     # --- Detect cumulative times ---
-    # If times for mapped stages are strictly increasing → they are cumulative
-    # (checkpoints like KM42 are skipped for this check)
-    mapped_secs = [to_seconds(t) for _, t, f in splits_raw if f and t]
+    # Strictly increasing mapped times whose sum exceeds the total → cumulative
+    # (checkpoints like KM42 are skipped for this check). Increasing alone also
+    # fits plain durations, e.g. a short swim then a longer run (#1917). One
+    # second of slack per stage: published durations are rounded one by one.
+    # A transition in the increasing run settles it too: it would otherwise last
+    # longer than the leg before it. That covers a missed T2 checkpoint, whose
+    # remaining passes can add up to less than the total.
+    mapped = [(f, to_seconds(t)) for _, t, f in splits_raw if f and t]
+    mapped_secs = [secs for _, secs in mapped]
     is_cumulative = (
         len(mapped_secs) >= 2
         and all(mapped_secs[i] < mapped_secs[i + 1] for i in range(len(mapped_secs) - 1))
+        and (
+            sum(mapped_secs) > to_seconds(result.total_time) + len(mapped_secs)
+            or any(f in ("t1", "t2") for f, _ in mapped[1:])
+        )
     )
     raw["cumulative"] = is_cumulative
 
@@ -342,6 +358,21 @@ def _heat_source_url(event_id: str, slug: str, heat: str) -> str:
     )
 
 
+def apply_detail(html: str, r: "ScrapedResult") -> None:
+    """Applique une page détail à `r` ; partagée avec Breizh Chrono (#1919).
+
+    Les splits fins priment sur les inter pré-remplis, d'où la remise à zéro des
+    slots. Une page sans aucun split (ex. non-partant) laisse les inter.
+    """
+    inter_backup = {s: getattr(r, f"{s}_time") for s in _SPLIT_SLOTS}
+    for s in _SPLIT_SLOTS:
+        setattr(r, f"{s}_time", "")
+    _parse_detail(html, r, {})
+    if not any(getattr(r, f"{s}_time") for s in _SPLIT_SLOTS):
+        for s, t in inter_backup.items():
+            setattr(r, f"{s}_time", t)
+
+
 def _fetch_and_apply_detail(event_id: str, heat: str, bib: str, r: "ScrapedResult") -> None:
     """Récupère la page détail d'un participant et lui applique ses splits fins.
 
@@ -368,15 +399,7 @@ def _fetch_and_apply_detail(event_id: str, heat: str, bib: str, r: "ScrapedResul
         return
     if dr.status_code != 200:
         return
-    # Reset des slots pour que les splits fins priment sur les inter pré-remplis.
-    inter_backup = {s: getattr(r, f"{s}_time") for s in _SPLIT_SLOTS}
-    for s in _SPLIT_SLOTS:
-        setattr(r, f"{s}_time", "")
-    _parse_detail(dr.text, r, {})
-    # Page détail sans splits (ex. non-partant) : on restaure les inter.
-    if not any(getattr(r, f"{s}_time") for s in _SPLIT_SLOTS):
-        for s, t in inter_backup.items():
-            setattr(r, f"{s}_time", t)
+    apply_detail(dr.text, r)
 
 
 def _scrape_single_heat(

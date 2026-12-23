@@ -447,6 +447,13 @@ export interface HeatFailure {
   reason: string;
 }
 
+/** URL que le serveur n'a pas enregistrée comme demandé, avec sa raison rédigée (#2018). */
+export interface PassiveSource {
+  url: string;
+  course_name: string;
+  message: string;
+}
+
 // Événements du flux SSE d'import.
 // Fan-out Klikego (#156) : la phase `scraping` peut porter une progression par
 // heat (`heat_index`/`heats_total`/`heat_slug`/`heat_label`). Ces clés sont
@@ -482,6 +489,7 @@ export type ImportProgressEvent =
       heats_cached?: number;
       heats_failed?: number;
       failures?: HeatFailure[];
+      passive_sources?: PassiveSource[];
     }
   | { phase: "error"; message: string };
 
@@ -1188,6 +1196,8 @@ export interface SeasonGoal {
   /** L'objectif s'affiche sur la fiche publique (#1692). */
   public: boolean;
   outcome: "upcoming" | "awaiting_results" | "reached" | "missed";
+  /** Pourquoi le résultat ne se compare pas au temps visé (#1893). */
+  not_judged?: "relay" | "unreliable" | null;
 }
 
 // `public` obligatoire : le PUT remplace tout, l'omettre remettrait l'objectif en privé (#1692).
@@ -1285,6 +1295,14 @@ export interface CourseDeletionImpact {
   athletes: number;
 }
 
+/** Le travail humain détruit avec les résultats, qu'aucune source ne republie (#1972, #1897). */
+export interface ManualWorkImpact {
+  manual_entries: number;
+  locked_results: number;
+  composed_relays: number;
+  pending_claims: number;
+}
+
 /**
  * Ce qu'une purge totale des résultats détruirait (#384).
  *
@@ -1293,7 +1311,7 @@ export interface CourseDeletionImpact {
  * la seule FK vers `Athlete` jamais peuplée — donc c'est le compte de la table
  * entière, pas seulement des coureurs inscrits quelque part.
  */
-export interface ParticipationsWipeImpact {
+export interface ParticipationsWipeImpact extends ManualWorkImpact {
   participations: number;
   athletes: number;
 }
@@ -1305,7 +1323,7 @@ export interface ParticipationsWipeImpact {
  * épreuves elles-mêmes et leurs sources — `courses` s'ajoute donc aux deux
  * compteurs déjà connus.
  */
-export interface CoursesWipeImpact {
+export interface CoursesWipeImpact extends ManualWorkImpact {
   courses: number;
   participations: number;
   athletes: number;
@@ -1910,6 +1928,11 @@ export interface OppositionPreview {
   athletes: number;
   results: number;
   already_opposed: boolean;
+}
+
+export interface AdminOppositionPreview extends OppositionPreview {
+  /** Fiches atteintes par une variante de fusion, sous un autre nom que celui saisi (#1905). */
+  variant_athletes: string[];
 }
 
 /** Une opposition appliquée, sans aucun nom (#334). */

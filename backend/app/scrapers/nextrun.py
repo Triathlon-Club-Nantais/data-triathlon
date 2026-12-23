@@ -16,7 +16,15 @@ from zoneinfo import ZoneInfo
 
 from app.core import http
 
-from .base import STATUS_DNF, STATUS_DNS, STATUS_DSQ, STATUS_FINISHER, ScrapedResult
+from .base import (
+    STATUS_DNF,
+    STATUS_DNS,
+    STATUS_DSQ,
+    STATUS_FINISHER,
+    MissingResultsError,
+    ScrapedResult,
+    UnhandledUrlError,
+)
 from .classify import classify_event_type
 from .utils import (
     DEFAULT_HEADERS,
@@ -103,14 +111,14 @@ def _rows(client, race_id: str) -> list[dict]:
         if not batch or (len(rows) >= total if total else len(batch) < PAGE_SIZE):
             return rows
     # Rendre un classement tronqué le figerait dans le cache.
-    raise ValueError(f"Pagination nextrun interrompue après {_MAX_PAGES} pages (course {race_id}).")
+    raise MissingResultsError(f"Pagination nextrun interrompue après {_MAX_PAGES} pages (course {race_id}).")
 
 
 def scrape_event_all(url: str) -> list[ScrapedResult]:
     """Tous les participants des courses publiées de l'édition visée par l'URL."""
     match = _RE_EDITION.search(urlparse(url).path)
     if not match:
-        raise ValueError(
+        raise UnhandledUrlError(
             f"URL nextrun sans édition : {url} (forme attendue "
             "https://nextrun.fr/events/<épreuve>/editions/<édition>/results)."
         )

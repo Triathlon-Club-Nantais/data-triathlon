@@ -53,6 +53,13 @@ export function ResultClaimAction({ participation }: { participation: Participat
         >
           Annuler la réclamation
         </Button>
+        {annuler.error && (
+          <div role="alert">
+            <Alert status="error" title="Réclamation non annulée">
+              {annuler.error.message}
+            </Alert>
+          </div>
+        )}
       </div>
     );
   }

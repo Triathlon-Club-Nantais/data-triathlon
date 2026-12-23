@@ -217,7 +217,7 @@ describe("ProfileDetail", () => {
   it("propose l'ajout d'une entrée à un porteur de jeunes:write", async () => {
     afficher();
 
-    expect(await screen.findByRole("button", { name: /ajouter/i })).toBeInTheDocument();
+    expect(await screen.findByRole("button", { name: "Ajouter au journal" })).toBeInTheDocument();
   });
 
   it("n'affiche aucun formulaire d'édition sans jeunes:write", async () => {
@@ -333,9 +333,9 @@ describe("ProfileDetail", () => {
     const utilisateur = userEvent.setup();
 
     afficher();
-    await screen.findByRole("button", { name: /ajouter/i });
+    await screen.findByRole("button", { name: "Ajouter au journal" });
     await utilisateur.type(screen.getByLabelText(/nouvelle entrée/i), "Bonne séance");
-    await utilisateur.click(screen.getByRole("button", { name: /ajouter/i }));
+    await utilisateur.click(screen.getByRole("button", { name: "Ajouter au journal" }));
 
     await waitFor(() =>
       expect(addProfileLogEntry).toHaveBeenCalledWith(1, "Bonne séance", expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/)),
@@ -367,6 +367,8 @@ describe("ProfileDetail", () => {
       await waitFor(() => expect(screen.getByRole("option", { name: "Minimes" })).toBeInTheDocument());
       expect(screen.queryByRole("option", { name: "Benjamins mercredi" })).not.toBeInTheDocument();
       await userEvent.selectOptions(choix, "8");
+      expect(addTrainingGroupMember).not.toHaveBeenCalled();
+      await userEvent.click(screen.getByRole("button", { name: "Ajouter au groupe" }));
 
       await waitFor(() => expect(addTrainingGroupMember).toHaveBeenCalledWith(8, 1));
     });

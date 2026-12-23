@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { render, screen, waitFor } from "@testing-library/react";
+import { render, screen, within, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { SessionUser } from "@/lib/types";
@@ -52,7 +52,7 @@ describe("AthleteOppositionAction (#334)", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     getSession.mockResolvedValue(ADMIN);
-    previewOpposition.mockResolvedValue({ athletes: 1, results: 3, already_opposed: false });
+    previewOpposition.mockResolvedValue({ athletes: 1, results: 3, already_opposed: false, variant_athletes: [] });
     applyOpposition.mockResolvedValue({ id: 7 });
   });
 
@@ -98,12 +98,26 @@ describe("AthleteOppositionAction (#334)", () => {
   });
 
   it("prévient quand des homonymes seront aussi anonymisés", async () => {
-    previewOpposition.mockResolvedValue({ athletes: 2, results: 5, already_opposed: false });
+    previewOpposition.mockResolvedValue({ athletes: 2, results: 5, already_opposed: false, variant_athletes: [] });
     const user = userEvent.setup();
     afficher();
 
     await user.click(await screen.findByRole("button", { name: "Appliquer une opposition pour Jean DUPONT" }));
 
     expect(await screen.findByRole("dialog")).toHaveTextContent(/2 fiches.*même nom/i);
+  });
+
+  it("nomme la fiche visée par une variante, sans la compter comme homonyme", async () => {
+    previewOpposition.mockResolvedValue({
+      athletes: 2, results: 5, already_opposed: false, variant_athletes: ["MARTIN Paul"],
+    });
+    const user = userEvent.setup();
+    afficher();
+
+    await user.click(await screen.findByRole("button", { name: "Appliquer une opposition pour Jean DUPONT" }));
+
+    const dialogue = await screen.findByRole("dialog");
+    await within(dialogue).findByText(/vise aussi la fiche MARTIN Paul, qui porte cette graphie en variante/);
+    expect(dialogue).not.toHaveTextContent(/même nom/i);
   });
 });

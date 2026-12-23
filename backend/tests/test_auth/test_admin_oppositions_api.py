@@ -3,8 +3,9 @@ from datetime import date, timedelta
 
 import pytest
 
+from app.core.athlete_identity import athlete_identity_keys
 from app.core.permissions import P
-from app.repositories import athlete_repository
+from app.repositories import athlete_alias_repository, athlete_repository
 from app.services.opposition_service import club_today
 
 BASE = "/api/v1/admin/oppositions"
@@ -28,8 +29,18 @@ def test_preview_counts_without_writing(client, ouvrir_session, jean):
     reponse = client.post(f"{BASE}/preview", json={"athlete_id": jean.id})
 
     assert reponse.status_code == 200
-    assert reponse.json() == {"athletes": 1, "results": 0, "already_opposed": False}
+    assert reponse.json() == {"athletes": 1, "results": 0, "already_opposed": False, "variant_athletes": []}
     assert client.get(BASE).json() == []
+
+
+def test_preview_names_the_record_that_carries_the_spelling_as_a_variant(client, ouvrir_session, db_session, jean):
+    athlete_alias_repository.add(db_session, athlete_identity_keys("DUPOMT", "Jean"), jean.id)
+    db_session.commit()
+    ouvrir_session(P.OPPOSITIONS_MANAGE)
+
+    reponse = client.post(f"{BASE}/preview", json={"nom": "DUPOMT", "prenom": "Jean"})
+
+    assert reponse.json()["variant_athletes"] == ["DUPONT Jean"]
 
 
 def test_applying_creates_then_reuses_the_opposition(client, ouvrir_session, jean):

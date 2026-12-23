@@ -253,6 +253,10 @@ describe("UserRolesTable", () => {
       await screen.findByLabelText(/attribuer un rôle à dominique martin/i),
       String(BENEVOLE.id),
     );
+    expect(grantRole).not.toHaveBeenCalled();
+    await userEvent.click(
+      screen.getByRole("button", { name: "Attribuer le rôle choisi à Dominique Martin" }),
+    );
 
     await waitFor(() =>
       expect(grantRole).toHaveBeenCalledWith(DOMINIQUE.id, BENEVOLE.id),

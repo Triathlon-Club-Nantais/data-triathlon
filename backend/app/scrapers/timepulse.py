@@ -22,7 +22,14 @@ from defusedxml.ElementTree import fromstring as parse_xml
 
 from app.core import http
 
-from .base import STATUS_DNF, STATUS_DNS, STATUS_DSQ, ScrapedResult
+from .base import (
+    STATUS_DNF,
+    STATUS_DNS,
+    STATUS_DSQ,
+    MissingResultsError,
+    ScrapedResult,
+    UnhandledUrlError,
+)
 from .classify import classify_event_type
 from .utils import (
     DEFAULT_HEADERS,
@@ -302,11 +309,11 @@ def scrape_event_all(url: str) -> list[ScrapedResult]:
                 id_event = part
                 break
     if not id_event:
-        raise ValueError("Paramètre id_event manquant dans l'URL TimePulse.")
+        raise UnhandledUrlError("Paramètre id_event manquant dans l'URL TimePulse.")
 
     xml = _fetch_xml(id_event)
     if not xml:
-        raise ValueError(f"Impossible de récupérer les données de l'événement {id_event}.")
+        raise MissingResultsError(f"Impossible de récupérer les données de l'événement {id_event}.")
 
     series_map = _parse_series(xml)
     root = parse_xml(xml)

@@ -185,7 +185,7 @@ jobs:
           TEST_POSTGRES_URL: postgresql://postgres:postgres@localhost:5432/triathlon_tests
         run: |
           psql -h localhost -U postgres -c "CREATE DATABASE triathlon_tests"
-          uv run pytest tests/test_repositories tests/test_services/test_concurrent_imports_postgres.py -m "not integration" -n 0
+          uv run pytest tests/test_repositories tests/test_services/test_concurrent_imports_postgres.py tests/test_services/test_published_identity.py tests/test_core/test_logged_errors_carry_no_names.py -m "not integration" -n 0
 
   frontend:
     needs: changes

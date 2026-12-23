@@ -15,7 +15,7 @@ from sqlalchemy.orm import Session
 from app.core.athlete_identity import athlete_identity_keys
 from app.core.exceptions import DomainError, NotFoundError
 from app.core.gender import normalize_gender
-from app.core.identity import identity_hash
+from app.core.identity import identity_hashes
 from app.core.season import SEASON_MAX, SEASON_MIN, SeasonOutOfRangeError, current_season
 from app.models.club_member import (
     LINK_AMBIGUOUS,
@@ -57,6 +57,19 @@ class RosterUnavailableError(DomainError):
 class MissingMemberColumnsError(DomainError):
     status_code = 422
     message = "Colonnes « Nom » et « Prénom » introuvables dans ce fichier."
+
+
+_LICENCE_MAX = ClubMember.licence_id.type.length
+
+
+class LicenceTooLongError(DomainError):
+    status_code = 422
+
+    def __init__(self, line: int):
+        super().__init__(
+            f"Numéro de licence trop long à la ligne {line} du fichier ({_LICENCE_MAX} caractères au plus)."
+            " Aucun licencié n'a été importé."
+        )
 
 
 @dataclass(frozen=True)
@@ -120,7 +133,7 @@ def _replace(db: Session, season: int, incoming: list[RosterMember], source: str
     Une personne inscrite au registre des oppositions (#334) n'y entre pas.
     """
     opposed = opposition_repository.all_hashes(db)
-    incoming = [m for m in incoming if identity_hash(m.nom, m.prenom) not in opposed]
+    incoming = [m for m in incoming if opposed.isdisjoint(identity_hashes(m.nom, m.prenom))]
     previous = club_member_repository.list_season(db, season)
     # Les rattachements faits à la main suivent la personne d'une saison à la
     # suivante : sans quoi la première synchro de septembre rendait « ambigu » un
@@ -221,6 +234,11 @@ def import_file(
 
     def cell(line: list[str], at: int | None) -> str:
         return line[at].strip() if at is not None and at < len(line) else ""
+
+    # La ligne 1 du fichier porte les en-têtes.
+    for number, line in enumerate(lines, 2):
+        if cell(line, last_name_at) and len(cell(line, licence_at)) > _LICENCE_MAX:
+            raise LicenceTooLongError(number)
 
     members = [
         RosterMember(

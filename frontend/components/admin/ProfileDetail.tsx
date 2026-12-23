@@ -19,6 +19,7 @@ import {
 import { useSession } from "@/lib/queries/auth";
 import { messageDeRefus } from "@/lib/api/refus";
 import { formatDate, localToday } from "@/lib/utils/date";
+import { AddFromList } from "@/components/admin/AddFromList";
 import { useDangerConfirm } from "@/components/admin/DangerConfirm";
 import { calculerAge } from "@/lib/utils/age";
 import { profilePurgeDate } from "@/lib/utils/season";
@@ -341,31 +342,14 @@ function GroupesDuProfil({
         </ul>
       )}
       {peutEcrire && (
-        <div className="space-y-1.5">
-          <Label htmlFor="jeune-ajouter-groupe">Ajouter à un groupe</Label>
-          <select
-            id="jeune-ajouter-groupe"
-            className="border-input h-9 min-h-11 w-full rounded-md border bg-transparent px-2 text-sm md:min-h-0"
-            value=""
-            disabled={ajouter.isPending || ajoutables.length === 0}
-            onChange={(e) =>
-              e.target.value &&
-              agir(
-                () => ajouter.mutateAsync({ groupId: Number(e.target.value), profileId }),
-                "Ajouté au groupe.",
-              )
-            }
-          >
-            <option value="" disabled>
-              Choisir un groupe…
-            </option>
-            {ajoutables.map((groupe) => (
-              <option key={groupe.id} value={groupe.id}>
-                {groupe.name}
-              </option>
-            ))}
-          </select>
-        </div>
+        <AddFromList
+          label="Ajouter à un groupe"
+          placeholder="Choisir un groupe…"
+          options={ajoutables.map((groupe) => ({ value: groupe.id, label: groupe.name }))}
+          actionName="Ajouter au groupe"
+          success="Ajouté au groupe."
+          onAdd={(groupId) => ajouter.mutateAsync({ groupId, profileId })}
+        />
       )}
     </Card>
   );

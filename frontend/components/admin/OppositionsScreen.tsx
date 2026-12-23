@@ -12,7 +12,7 @@ import { useDangerConfirm } from "@/components/admin/DangerConfirm";
 import { apiClient } from "@/lib/api/client";
 import { messageDeRefus } from "@/lib/api/refus";
 import { useApplyOpposition, useOppositions } from "@/lib/queries/admin";
-import { messageApplique } from "@/lib/opposition";
+import { avertissementFiches, messageApplique } from "@/lib/opposition";
 import { formatDate, localToday } from "@/lib/utils/date";
 import { motCompte, plural } from "@/lib/utils/format";
 
@@ -36,11 +36,9 @@ export function OppositionsScreen() {
     const identite = { nom: nom.trim(), prenom: prenom.trim() };
     try {
       const apercu = await apiClient.previewOpposition(identite);
-      const homonymes =
-        apercu.athletes > 1 ? ` ${apercu.athletes} fiches portent ce nom, elles seront toutes anonymisées.` : "";
       const accord = await confirmer({
         titre: `Anonymiser ${identite.prenom} ${identite.nom} ?`,
-        description: `${motCompte(apercu.results, "résultat")} ${plural(apercu.results, "concerné")}.${homonymes} Ce geste est définitif, et tout résultat importé ensuite à ce nom arrivera anonyme.`,
+        description: `${motCompte(apercu.results, "résultat")} ${plural(apercu.results, "concerné")}.${avertissementFiches(apercu)} Ce geste est définitif, et tout résultat importé ensuite à ce nom arrivera anonyme.`,
         libelleAction: "Anonymiser définitivement",
       });
       if (!accord) return;
