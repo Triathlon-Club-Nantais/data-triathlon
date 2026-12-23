@@ -36,6 +36,13 @@ describe("page /admin/batches (#2026)", () => {
     expect(screen.queryByRole("heading", { name: "Import d'un fichier" })).not.toBeInTheDocument();
   });
 
+  it("only says access is refused when neither permission is held", async () => {
+    afficher(["feedback:read"]);
+
+    expect(await screen.findByText(/lancer ou consulter les batches/)).toBeInTheDocument();
+    expect(screen.queryByText(/en consultation/)).not.toBeInTheDocument();
+  });
+
   it("offers both launch forms with `batch:run`", async () => {
     afficher(["batch:run", "batch:read"]);
 
