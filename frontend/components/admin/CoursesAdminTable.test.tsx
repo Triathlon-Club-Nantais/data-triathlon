@@ -238,6 +238,23 @@ describe("CoursesAdminTable", () => {
     expect(countCourses).toHaveBeenCalledWith(expect.objectContaining({ id: "12" }));
   });
 
+  it.each([
+    ["", "false"],
+    ["name=nantes", "false"],
+    ["name=nantes&event_type=triathlon-m", "true"],
+  ])("with ?%s, the secondary filters start with aria-expanded=%s on a phone", async (url, expanded) => {
+    listCourses.mockResolvedValue([]);
+    afficher(url);
+    const toggle = await screen.findByRole("button", { name: /(Plus|Moins) de filtres/ });
+    expect(toggle).toHaveAttribute("aria-expanded", expanded);
+    const secondary = document.getElementById(toggle.getAttribute("aria-controls")!)!;
+    expect(secondary).toContainElement(screen.getByLabelText("Discipline"));
+    expect(secondary).not.toContainElement(screen.getByLabelText("Épreuve"));
+
+    await userEvent.click(toggle);
+    expect(toggle).toHaveAttribute("aria-expanded", String(expanded === "false"));
+  });
+
   it("filtre par identifiant d'épreuve et revient en page 1", async () => {
     listCourses.mockResolvedValue(pleine());
     countCourses.mockResolvedValue({ total: 45 });
