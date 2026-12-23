@@ -397,7 +397,8 @@ def _row_is_youth(r: ScrapedResult) -> bool:
 def _importable(url: str, results: list[ScrapedResult]) -> list[ScrapedResult]:
     """Les résultats scrapés que l'import écrit : l'épreuve doit avoir un nom, et
     les épreuves jeunes (jusqu'à Minime) sont écartées (#881, RGPD), sauf dans
-    un heat qui porte au moins un jeune TCN : celui-ci est gardé entier (#1221).
+    un heat qui porte au moins un jeune TCN : celui-ci est gardé entier (#1221),
+    ses jeunes d'autres clubs anonymisés à l'écriture (`youth_anonymity`, #1906).
 
     Ici et non dans chaque scraper : les deux chemins de scrape (bloquant et
     SSE) aboutissent là, et tout chemin d'écriture, import comme re-scrape

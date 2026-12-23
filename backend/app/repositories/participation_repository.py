@@ -823,6 +823,16 @@ def categories_and_clubs_for_course(db: Session, course_id: int) -> list[tuple[s
     ]
 
 
+def course_category_rows(db: Session) -> list[tuple]:
+    """Distinct `(course_id, category, course name, event date)` of every stored result."""
+    return (
+        db.query(Participation.course_id, Participation.category, Course.name, Course.event_date)
+        .join(Course, Participation.course_id == Course.id)
+        .distinct()
+        .all()
+    )
+
+
 def list_for_course(db: Session, course_id: int) -> list[Participation]:
     return (
         db.query(Participation)

@@ -60,6 +60,7 @@ from app.services import (
     opposition_service,
     published_identity,
     quality,
+    youth_anonymity,
 )
 from app.services.challenge_service import ChallengeRow
 
@@ -403,6 +404,9 @@ class _Persister:
         if course_id in self._by_bib:
             return
         rows = participation_repository.list_for_course(self.db, course_id)
+        # Stored youth of other clubs lose their name before anything is matched (#1906).
+        if youth_anonymity.anonymise_course(self.db, self._courses[course_id], rows)[0]:
+            rows = participation_repository.list_for_course(self.db, course_id)
         by_bib: dict[str, Participation] = {}
         without: dict[str | None, list[Participation]] = {}
         for row in rows:
@@ -556,6 +560,11 @@ class _Persister:
                 scraped, athlete_name=f"Anonyme {course.id}-{scraped.bib_number}",
                 athlete_firstname="",
             )
+            if scraped.youth_masked and scraped.teammates:
+                scraped = replace(scraped, teammates=tuple(
+                    (f"{scraped.athlete_name}-{position}", "") if pair[0] == youth_anonymity.MASKED else pair
+                    for position, pair in enumerate(scraped.teammates, start=1)
+                ))
         if opposed:
             # Opposition (#334) : rien de ce qui désigne la personne n'est gardé, rangs et temps si.
             # Un relais qui la compte reste entier mais anonyme : son libellé la nomme, et le
@@ -575,6 +584,8 @@ class _Persister:
             existing = self._by_bib[course.id].get(bib)
             if existing is not None:
                 added.add(bib)
+                if scraped.youth_masked:
+                    youth_anonymity.anonymise_published(self.db, existing, scraped)
                 if existing.teammate_links or existing.athlete_locked:
                     # Relais attribué à ses équipiers (#894), ou fiche choisie par
                     # un admin (#896) : l'identité scrapée n'est ni résolue ni
@@ -1805,6 +1816,7 @@ def persist_steps(
     ligne, pour qu'un flux SSE rapporte sa progression. Le persister est finalisé
     une fois le générateur épuisé.
     """
+    results = youth_anonymity.mask(db, results)
     published = {(r.source_url or url, published_identity.published_of(r)) for r in results}
     scraped_all = results
     held = [r for r in results if heat_is_challenge(r.event_name)]

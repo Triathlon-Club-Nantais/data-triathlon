@@ -55,8 +55,17 @@ export const PRIVACY_POLICY: LegalDocument = {
             </li>
           </List>
           <p>
-            Les épreuves et catégories jeunes, jusqu&apos;à minime inclus, ne sont pas importées depuis les
-            chronométreurs.
+            <strong>Les résultats des jeunes.</strong> Une épreuve ou une catégorie jeune (jusqu&apos;à minime inclus)
+            n&apos;est importée depuis les chronométreurs que si l&apos;un de ses jeunes y est publié sous le nom du
+            club. Elle est alors importée en entier, et les jeunes des autres clubs sont anonymisés : leur rang,
+            leurs temps, leur dossard et leur sexe restent, sous un nom de la forme « Anonyme » suivi d&apos;un
+            numéro. Leur nom, leur prénom, leur date de naissance, leur club, leur catégorie, le nom de leur équipe
+            et la ligne publiée par le chronométreur ne sont pas enregistrés. Sans dossard, leur résultat n&apos;est
+            pas enregistré du tout. Un jeune reste nommé quand le chronométreur publie pour lui le nom du club, sans
+            ambiguïté avec un autre, ou quand il figure sur la liste des licenciés de la saison de l&apos;épreuve et
+            qu&apos;aucun autre club n&apos;est publié pour lui. Dans un relais publié sans le nom du club, seuls ces
+            licenciés restent nommés. Un jeune enregistré avant cette règle est anonymisé quand l&apos;épreuve est
+            relue, ou lors d&apos;une reprise lancée par le club.
           </p>
           <p>
             <strong>La liste des licenciés du club.</strong> Nom, prénom, sexe et numéro de licence des adhérents
@@ -141,7 +150,7 @@ export const PRIVACY_POLICY: LegalDocument = {
             <li>
               le site est réservé aux adhérents, par un code d&apos;accès, et il est exclu des moteurs de recherche ;
             </li>
-            <li>les résultats des jeunes ne sont pas importés depuis les chronométreurs ;</li>
+            <li>les jeunes des autres clubs sont anonymisés dès l&apos;import ;</li>
             <li>aucune donnée n&apos;est vendue, cédée ni utilisée à des fins commerciales.</li>
           </List>
           <p>

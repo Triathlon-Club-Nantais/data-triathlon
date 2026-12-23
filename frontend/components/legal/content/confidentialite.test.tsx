@@ -265,6 +265,13 @@ describe("Politique de confidentialité (#333)", () => {
     );
   });
 
+  it("dit que les jeunes des autres clubs sont anonymisés (#1906)", () => {
+    const texte = rendre();
+    expect(texte).toMatch(/les jeunes des autres clubs sont anonymisés : leur rang, leurs temps/);
+    expect(texte).toMatch(/Sans dossard, leur résultat n.est pas enregistré du tout/);
+    expect(texte).not.toMatch(/jeunes[^.]*ne sont pas importé/);
+  });
+
   it("date la politique du jour de sa dernière modification", () => {
     expect(PRIVACY_POLICY.updatedAt).toBe("2026-12-23");
   });

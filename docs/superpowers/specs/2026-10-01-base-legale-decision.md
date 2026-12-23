@@ -31,7 +31,7 @@ atteints par le lien d'une épreuve collé par un membre ou par un fichier de
 liens importé par un administrateur (`admin_batches`, `sheet_source` : le
 fichier ne porte que des liens, jamais de résultats), et la saisie manuelle,
 ouverte sans compte et masquée de tout agrégat tant qu'un bénévole ne l'a pas
-validée. La saisie manuelle ne passe pas par le filtre des jeunes (#881).
+validée. Elle refuse un résultat jeune publié hors du club (#1280).
 
 Trois garde-fous déjà en place pèsent dans la balance :
 
@@ -41,8 +41,9 @@ Trois garde-fous déjà en place pèsent dans la balance :
 - **Non-indexation** : le front renvoie `X-Robots-Tag: noindex, nofollow` sur
   toutes ses routes (#860). Le constat DP-1 de l'audit OWASP (API servant des
   noms sans session) est caduc depuis #509.
-- **Mineurs** : les épreuves et catégories jusqu'à Minime inclus ne sont pas
-  importées (#881, `core/youth.py`).
+- **Mineurs** : une épreuve ou une catégorie jusqu'à Minime inclus n'est
+  importée que si un jeune du club y figure (#881, #1221), et les jeunes des
+  autres clubs y sont anonymisés (#1906, avenant du 2026-12-23).
 
 ## Décision : intérêt légitime (article 6.1.f du RGPD)
 
@@ -61,7 +62,7 @@ adhérent n'a pas de sens.
   fins identiques (faire connaître le classement) ;
 - la réutilisation reste interne au club : accès par code, non-indexation,
   aucun usage commercial, aucune cession ;
-- les mineurs de moins de 15 ans environ sont exclus ;
+- des mineurs de moins de 15 ans environ, seuls ceux du club sont nommés ;
 - la CNIL admet la publication de résultats sportifs sous réserve d'information
   des personnes et d'un droit d'opposition effectif
   ([FAQ sport amateur](https://www.cnil.fr/fr/sport-amateur-hors-contrat/questions-reponses)).
@@ -107,7 +108,8 @@ l'encadrement.
 
 ## Données déjà en base
 
-Conservées telles quelles : aucune anonymisation rétroactive. Elles ont été
+Conservées telles quelles, sans anonymisation rétroactive, sauf les jeunes des
+autres clubs (avenant du 2026-12-23). Elles ont été
 collectées dans les mêmes conditions que celles qui suivront, et la politique
 publiée vaut information pour elles aussi. Les oppositions reçues s'y
 appliquent dès #334.
@@ -336,6 +338,32 @@ base supprimerait des comptes vivants.
 **Base légale.** Inchangée : intérêt légitime. La durée de 5 ans couvre
 largement une interruption d'adhésion de quelques saisons sans faire perdre
 son compte à un adhérent qui revient.
+
+## Avenant du 2026-12-23 : jeunes des autres clubs (#1906)
+
+**Constat.** Depuis #1221, une manche jeunes où figure un jeune du club était
+importée entière : les jeunes des autres clubs y arrivaient nommés.
+
+**Règle.** Leur rang, leurs temps, leur dossard et leur sexe restent, sous une
+fiche « Anonyme <épreuve>-<dossard> ». Ni nom, ni prénom, ni date de naissance,
+ni club, ni catégorie, ni nom d'équipe, ni ligne brute ne sont stockés ni
+journalisés. Sans dossard, la ligne n'est pas enregistrée.
+
+**Jeune du club**, donc nommé : le libellé de sa ligne est un libellé du club
+non ambigu ; ou il figure sur la liste des licenciés de la saison de l'épreuve
+et la ligne ne porte aucun autre club (libellé vide, ville, ou libellé
+ambigu). Un homonyme publié sous un autre club est anonymisé, et un licencié
+d'une autre saison aussi. Dans un relais sans libellé clair du club, seuls les
+équipiers licenciés restent nommés.
+
+**Stock.** La commande `anonymize-youth` applique la même règle aux résultats
+déjà enregistrés, et supprime les fiches devenues sans résultat. Elle est
+irréversible et se lance à la main ; la relecture d'une épreuve applique aussi
+la règle à ses lignes. Les entrées passées du journal d'administration ne sont
+pas réécrites (12 mois de conservation).
+
+**Limite.** Le dossard reste : il permet de retrouver la personne sur le site du
+chronométreur, qui publie déjà son nom.
 
 ## Hors de cette décision, signalé
 

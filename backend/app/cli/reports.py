@@ -13,6 +13,7 @@ from app.services.member_emails_service import MemberEmailsImportReport
 from app.services.rescrape_service import RescrapeOutcome
 from app.services.retention_service import RetentionOutcome
 from app.services.weather_service import WeatherOutcome
+from app.services.youth_anonymity import YouthOutcome
 
 Outcome = SheetOutcome | RescrapeOutcome | GeocodeOutcome | WeatherOutcome
 
@@ -197,6 +198,17 @@ def render_weather_report(outcome: WeatherOutcome, *, dry_run: bool) -> str:
         lines.append(_TOTAL_FAILURE_LINE)
     lines.extend(_failure_lines(outcome))
     return "\n".join(lines)
+
+
+def render_youth_report(outcome: YouthOutcome) -> str:
+    """Jeunes des autres clubs (#1906) : des nombres, jamais un nom."""
+    verb = "à anonymiser" if outcome.dry_run else "anonymisés"
+    return "\n".join([
+        _title("ANONYMISATION DES JEUNES", dry_run=outcome.dry_run, interrupted=False),
+        _line("Épreuves concernées", outcome.courses),
+        _line(f"Résultats {verb}", outcome.results),
+        _line(f"Fiches orphelines {'à supprimer' if outcome.dry_run else 'supprimées'}", outcome.athletes_deleted),
+    ])
 
 
 def render_retention_report(outcome: RetentionOutcome) -> str:

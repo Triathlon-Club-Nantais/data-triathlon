@@ -73,3 +73,14 @@ du compte `--by-email`. Elle applique le test de l'import : nom passant
 `heat_is_challenge`, et au moins 90 % des athlètes présents sur au moins deux
 autres épreuves du même jour. La logique vit dans
 `services/challenge_requalification.py`. À lancer une fois après le déploiement.
+
+## `anonymize-youth` (#1906)
+
+Reprise des manches jeunes déjà importées : les jeunes des autres clubs perdent
+nom, club, catégorie, équipe et ligne brute, rang et temps restent, et les fiches
+devenues orphelines sont supprimées (`delete_orphans_among`). **Irréversible** :
+seul un rescrape ou une sauvegarde rendrait un nom, et le rescrape ne le rend
+pas. `--dry-run` calcule tout puis annule, et n'affiche que des nombres. Sans
+réseau, rejouable sans effet. Vérifier avant que la liste des licenciés des
+saisons concernées est à jour : un jeune du club sans libellé clair et absent de
+la liste est anonymisé. Logique : `services/youth_anonymity.py`.
