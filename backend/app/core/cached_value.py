@@ -64,6 +64,9 @@ class CachedValue[T]:
 
 
 @event.listens_for(Session, "after_commit")
-def _clear_all(_session: Session) -> None:
+def _clear_all(session: Session) -> None:
+    # La libération d'un SAVEPOINT passe aussi ici : rien n'est encore écrit.
+    if session.in_nested_transaction():
+        return
     for instance in _instances:
         instance.clear()

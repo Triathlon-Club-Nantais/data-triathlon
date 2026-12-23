@@ -83,7 +83,9 @@ page de la ligne concernée **avant** de toucher à ce qu'elle nomme.
 
 - **Course** — `UNIQUE(name, event_date, event_type, is_relay)`
   (`uq_course_identity`) : le relais est un **heat distinct** du solo, sans quoi
-  les deux fusionnaient dans la même ligne. Quatre colonnes, pas trois — la
+  les deux fusionnaient dans la même ligne. Sous PostgreSQL, `NULLS NOT
+  DISTINCT` (#1981) : deux dates vides désignent la même épreuve. SQLite n'a pas
+  l'option. Quatre colonnes, pas trois — la
   vérité est dans `backend/app/models/course.py`. `source_url` et `provider`
   n'en font **plus** partie (#279) : deux `hybrid_property` lisant la source
   active, cf. plus bas. `source_url` reste la clé du cache TTL.
