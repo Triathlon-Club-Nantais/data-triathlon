@@ -34,7 +34,13 @@ from bs4 import BeautifulSoup
 from app.core import http
 from app.core.exceptions import ScraperError
 
-from .base import STATUS_DNF, FanoutTrace, ScrapedResult
+from .base import (
+    STATUS_DNF,
+    FanoutTrace,
+    MissingResultsError,
+    ScrapedResult,
+    UnhandledUrlError,
+)
 from .classify import classify_event_type
 from .utils import (
     DEFAULT_HEADERS,
@@ -92,7 +98,7 @@ def _parse_url(url: str) -> tuple[str, str]:
     """(slug, id d'épreuve). L'id est "" si l'URL ne pointe que l'événement."""
     m = _URL_RE.match(urlparse(url).path)
     if not m:
-        raise ValueError(f"URL chronoplace.fr non reconnue : {url}")
+        raise UnhandledUrlError(f"URL chronoplace.fr non reconnue : {url}")
     return m.group("slug"), m.group("id") or ""
 
 
@@ -423,7 +429,7 @@ def _fetch(client: httpx.Client, path: str, *, message_404: str | None = None) -
     """
     response = client.get(f"{BASE_URL}{path}")
     if response.status_code == 404:
-        raise ValueError(
+        raise MissingResultsError(
             message_404
             or f"Épreuve chronoplace introuvable ({path}) : slug obsolète ou épreuve retirée."
         )
@@ -642,7 +648,7 @@ def _resolve_race_id(client: httpx.Client, slug: str) -> str:
     html = _fetch(client, f"/classement/{slug}")
     race_id = str(_parse_snapshot(html).get("epreuveId") or "")
     if not race_id:
-        raise ValueError(f"Aucune épreuve trouvée pour l'événement chronoplace « {slug} ».")
+        raise MissingResultsError(f"Aucune épreuve trouvée pour l'événement chronoplace « {slug} ».")
     return race_id
 
 

@@ -4,7 +4,8 @@ Les durées viennent de la décision `docs/superpowers/specs/2026-10-01-base-leg
 (#332) et sont publiées dans `frontend/components/legal/content/confidentialite.tsx` :
 changer l'une sans l'autre rend la politique fausse. Les durées couvrent aussi la
 liste des licenciés du club (#1202), les adresses d'adhérents (#1334) et les
-comptes sans rôle inactifs depuis 5 ans (#1326) et les demandes d'adhésion (#1785).
+comptes sans rôle inactifs depuis 5 ans (#1326), les demandes d'adhésion (#1785) et les
+notes de séance de l'école de triathlon (#1965).
 """
 from dataclasses import dataclass
 from datetime import date, datetime, timedelta
@@ -35,6 +36,7 @@ class RetentionOutcome:
     feedback: int
     admin_log: int
     profiles: int
+    session_notes: int
     club_members: int
     member_emails: int
     member_requests_rejected: int
@@ -64,7 +66,8 @@ def purge_expired(db: Session, *, now: datetime, dry_run: bool = False) -> Reten
     rejected_cutoff = now - member_requests.REQUEST_AGAIN_AFTER
     pending_cutoff = now - PENDING_MEMBER_REQUEST_RETENTION
     members_cutoff = club_members_cutoff(now.date())
-    profiles = profile_repository.list_membership_ended_before(db, youth_profile_cutoff(now.date()))
+    youth_cutoff = youth_profile_cutoff(now.date())
+    profiles = profile_repository.list_membership_ended_before(db, youth_cutoff)
 
     if dry_run:
         # Le journal n'est pas purgé ici : un compte cité seulement par des lignes de
@@ -74,6 +77,7 @@ def purge_expired(db: Session, *, now: datetime, dry_run: bool = False) -> Reten
             feedback=feedback_repository.count_created_before(db, feedback_cutoff),
             admin_log=admin_action_log_repository.count_created_before(db, admin_log_cutoff),
             profiles=len(profiles),
+            session_notes=training_session_repository.count_notes_before(db, youth_cutoff),
             club_members=club_member_repository.purge_before(db, members_cutoff, dry_run=True),
             member_emails=member_email_repository.purge_before(db, members_cutoff, dry_run=True),
             member_requests_rejected=member_request_repository.count_rejected_before(db, rejected_cutoff),
@@ -95,6 +99,8 @@ def purge_expired(db: Session, *, now: datetime, dry_run: bool = False) -> Reten
         feedback=feedback,
         admin_log=admin_log,
         profiles=len(profiles),
+        # Une note peut nommer un enfant : elle ne survit pas à son profil (#1965).
+        session_notes=training_session_repository.clear_notes_before(db, youth_cutoff),
         club_members=club_member_repository.purge_before(db, members_cutoff, dry_run=False),
         member_emails=member_email_repository.purge_before(db, members_cutoff, dry_run=False),
         member_requests_rejected=member_request_repository.delete_rejected_before(db, rejected_cutoff),

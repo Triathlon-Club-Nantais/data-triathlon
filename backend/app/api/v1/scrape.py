@@ -7,7 +7,7 @@ from sqlalchemy.orm import Session
 
 from app.api import sse
 from app.api.deps import optional_user, scrape_rate_limit
-from app.core.analytics import ANONYMOUS_DISTINCT_ID, capture_event
+from app.core.analytics import ANONYMOUS_DISTINCT_ID, capture_event, has_consent
 from app.core.config import Settings, get_settings
 from app.core.database import SessionLocal, get_db
 from app.models.user import User
@@ -30,20 +30,17 @@ def scrape_event(
     user: User | None = Depends(optional_user),
 ):
     """Importe tous les participants d'une épreuve (bloquant)."""
-    result = import_service.import_event(
-        db, str(body.url), settings, single_heat=body.single_heat,
-    )
-    capture_event(
-        "event_scraped",
-        distinct_id=str(user.id) if user else ANONYMOUS_DISTINCT_ID,
-        properties={
-            "provider": detect_provider(str(body.url)),
-            "imported": result["imported"],
-            "updated": result["updated"],
-            "skipped": result["skipped"],
-            "cached": bool(result.get("cached")),
-        },
-    )
+    distinct_id = str(user.id) if user else ANONYMOUS_DISTINCT_ID
+    try:
+        result = import_service.import_event(
+            db, str(body.url), settings, single_heat=body.single_heat,
+        )
+    except Exception as exc:
+        _capture_outcome(str(body.url), {
+            "phase": "error", "error_kind": getattr(exc, "error_kind", "unexpected"),
+        }, distinct_id)
+        raise
+    _capture_outcome(str(body.url), {"phase": "done", **result}, distinct_id)
     return result
 
 
@@ -66,6 +63,10 @@ def scrape_event_stream(
         request.client.host if request.client else "unknown",
         body.url,
     )
+
+    # Lus ici : le thread ci-dessous n'a ni la requête ni l'accord qu'elle porte.
+    distinct_id = str(user.id) if user else ANONYMOUS_DISTINCT_ID
+    consent = has_consent(request)
 
     # Le travail tourne dans son propre thread (`sse_relay`), avec sa propre
     # Session (`SessionLocal()`, cycle de vie isolé du streaming) — jamais celle
@@ -99,23 +100,20 @@ def scrape_event_stream(
             emit(outcome)
         finally:
             db.close()
-        _capture_stream_outcome(str(body.url), outcome)
+        if outcome is not None:
+            _capture_outcome(str(body.url), outcome, distinct_id, consent=consent)
 
     return sse.event_stream(sse_relay.relay(produce))
 
 
-def _capture_stream_outcome(url: str, outcome: dict | None) -> None:
-    """Issue de l'import SSE vers PostHog (#1367) : le slug du fournisseur et des
-    compteurs, jamais l'URL ni le message, qui peuvent porter un nom.
-
-    Toujours anonyme : le travail tourne dans le thread de `sse_relay`, hors du
-    contexte où `AnalyticsConsentMiddleware` a lu l'accord, et un taux d'échec
-    par fournisseur n'a pas besoin de savoir qui a importé."""
-    if outcome is None:
-        return
+def _capture_outcome(
+    url: str, outcome: dict, distinct_id: str, *, consent: bool | None = None,
+) -> None:
+    """Issue d'un import vers PostHog (#1367) : le slug du fournisseur et des
+    compteurs, jamais l'URL ni le message, qui peuvent porter un nom."""
     provider = detect_provider(url)
     if outcome["phase"] == "done":
-        capture_event("event_scraped", distinct_id=ANONYMOUS_DISTINCT_ID, properties={
+        event, properties = "event_scraped", {
             "provider": provider,
             "imported": outcome["imported"],
             "updated": outcome["updated"],
@@ -123,12 +121,13 @@ def _capture_stream_outcome(url: str, outcome: dict | None) -> None:
             # Un court-circuit du cache TTL n'a rien scrapé : le taux de succès
             # par fournisseur doit pouvoir l'écarter.
             "cached": bool(outcome.get("cached")),
-        })
+        }
     else:
-        capture_event("event_scrape_failed", distinct_id=ANONYMOUS_DISTINCT_ID, properties={
+        event, properties = "event_scrape_failed", {
             "provider": provider,
             "error_kind": outcome.get("error_kind", "unexpected"),
-        })
+        }
+    capture_event(event, distinct_id=distinct_id, properties=properties, consent=consent)
 
 
 @router.get("/scrape/detect", response_model=ProviderDetection)

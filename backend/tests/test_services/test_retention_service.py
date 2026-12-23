@@ -21,6 +21,7 @@ from app.models.role import Role
 from app.models.season_validation import SeasonValidation
 from app.models.training_group import TrainingGroup, TrainingGroupMember
 from app.models.training_participant import TrainingParticipant
+from app.models.training_session import TrainingSession
 from app.models.user import SYSTEM_USER_EMAIL, User
 from app.models.user_feedback import UserFeedback
 from app.repositories import (
@@ -145,6 +146,36 @@ def test_purging_a_profile_removes_its_group_memberships(db_session, organisatio
 
     assert db_session.query(TrainingGroupMember).count() == 0
     assert db_session.get(TrainingGroup, group.id) is not None
+
+
+def _session(db, day, note="Chute dans le bassin"):
+    session = training_session_repository.create(db, date=day)
+    session.note = note
+    db.flush()
+    return session
+
+
+@pytest.mark.parametrize(
+    ("now", "last_emptied"),
+    [
+        (datetime(2027, 8, 31, 12, 0), date(2025, 8, 31)),
+        (datetime(2027, 9, 1, 12, 0), date(2026, 8, 31)),
+    ],
+)
+def test_session_notes_are_emptied_up_to_the_youth_retention_bound(db_session, now, last_emptied):
+    emptied = _session(db_session, last_emptied)
+    kept = _session(db_session, last_emptied + timedelta(days=1))
+    without_note = _session(db_session, last_emptied, note="")
+
+    announced = retention_service.purge_expired(db_session, now=now, dry_run=True)
+    assert (emptied.note, kept.note) == ("Chute dans le bassin", "Chute dans le bassin")
+
+    outcome = retention_service.purge_expired(db_session, now=now)
+
+    assert announced.session_notes == outcome.session_notes == 1
+    assert (emptied.note, kept.note, without_note.note) == ("", "Chute dans le bassin", "")
+    assert db_session.query(TrainingSession).count() == 3
+    assert retention_service.purge_expired(db_session, now=now).session_notes == 0
 
 
 def test_dry_run_counts_without_deleting(db_session, organisation):

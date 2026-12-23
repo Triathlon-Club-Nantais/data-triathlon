@@ -17,7 +17,7 @@ import logging
 from contextvars import ContextVar
 
 from posthog import Posthog
-from starlette.requests import Request
+from starlette.requests import ClientDisconnect, Request
 from starlette.types import ASGIApp, Receive, Scope, Send
 
 logger = logging.getLogger(__name__)
@@ -41,6 +41,10 @@ ANALYTICS_CONSENT_COOKIE = "tcn_analytics_consent"
 _consent_granted: ContextVar[bool] = ContextVar("analytics_consent_granted", default=False)
 
 
+def has_consent(request: Request) -> bool:
+    return request.cookies.get(ANALYTICS_CONSENT_COOKIE) == "granted"
+
+
 class AnalyticsConsentMiddleware:
     """Lit le choix du navigateur une fois par requête, pour que `capture_event`
     et `set_person_properties` le respectent sans que chaque route s'en charge."""
@@ -52,12 +56,45 @@ class AnalyticsConsentMiddleware:
         if scope["type"] != "http":
             await self.app(scope, receive, send)
             return
-        granted = Request(scope).cookies.get(ANALYTICS_CONSENT_COOKIE) == "granted"
-        token = _consent_granted.set(granted)
+        token = _consent_granted.set(has_consent(Request(scope)))
         try:
             await self.app(scope, receive, send)
         finally:
             _consent_granted.reset(token)
+
+
+def _capture_exception(exc: Exception) -> None:
+    """Type et pile seulement (#1932) : un message recopie ses valeurs (SQLAlchemy
+    y met les paramètres de la requête), et les causes chaînées aussi."""
+    if posthog_client is None:
+        return
+    try:
+        kind = type(exc)
+        bare = type(kind.__name__, (Exception,), {"__module__": kind.__module__})()
+        posthog_client.capture_exception(
+            bare.with_traceback(exc.__traceback__),
+            distinct_id=ANONYMOUS_DISTINCT_ID,
+            properties={"$process_person_profile": False},
+        )
+    except Exception:
+        logger.exception("PostHog exception capture failed")
+
+
+class ErrorTrackingMiddleware:
+    """Signale l'exception qu'aucun handler n'a traitée, puis la relance : la
+    réponse 500 reste celle de Starlette. L'autocapture du SDK ne la voit pas."""
+
+    def __init__(self, app: ASGIApp) -> None:
+        self.app = app
+
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        try:
+            await self.app(scope, receive, send)
+        except ClientDisconnect:  # le navigateur est parti : pas une panne
+            raise
+        except Exception as exc:
+            _capture_exception(exc)
+            raise
 
 
 def init_posthog(token: str, host: str, debug: bool = False) -> None:
@@ -77,14 +114,10 @@ def init_posthog(token: str, host: str, debug: bool = False) -> None:
             )
         return
 
-    # Décision explicite : l'autocapture des exceptions est activée — c'est le
-    # produit « Error Tracking » de PostHog, la raison d'être de cette variable.
-    # Elle expose la trace complète (message, args) de toute exception non
-    # gérée par `register_exception_handlers` (seul `DomainError` l'est) au
-    # cloud EU. Les `DomainError` connus embarquant des données identifiantes
-    # (ex. nom d'athlète dans `admin_data.py`) sont eux capturés proprement et
-    # n'atteignent jamais l'autocapture ; le risque résiduel est un bug non
-    # prévu qui logue accidentellement une donnée similaire dans son message.
+    # Décision explicite : l'autocapture des exceptions est activée pour ce qui
+    # échappe hors requête (hooks `sys` et `threading`). Elle envoie trace et
+    # message au cloud EU : risque résiduel d'un message portant une donnée.
+    # Les requêtes passent par `ErrorTrackingMiddleware`, sans message (#1932).
     # `project_api_key` et non `api_key` : le SDK nomme ainsi le **paramètre**
     # du constructeur, alors qu'il expose la valeur sous l'attribut `api_key` —
     # asymétrie qui a coûté un démarrage en production (`TypeError` dans le
@@ -93,6 +126,7 @@ def init_posthog(token: str, host: str, debug: bool = False) -> None:
         project_api_key=token,
         host=host,
         enable_exception_autocapture=True,
+        capture_exception_code_variables=False,
         debug=debug,
     )
     atexit.register(posthog_client.shutdown)
@@ -110,17 +144,22 @@ def capture_event(
     *,
     distinct_id: str,
     properties: dict | None = None,
+    consent: bool | None = None,
 ) -> None:
     """Capture un événement si le client est initialisé.
 
     Sans accord du navigateur, l'événement part sous `ANONYMOUS_DISTINCT_ID`,
-    quel que soit le `distinct_id` demandé (#1359).
+    quel que soit le `distinct_id` demandé (#1359). `consent` ne se passe que
+    depuis un thread hors requête, avec l'accord lu dans celle-ci.
     Ne lève jamais : un échec PostHog ne doit pas casser la réponse HTTP.
     """
     if posthog_client is None:
         return
-    if not _consent_granted.get():
+    if not (_consent_granted.get() if consent is None else consent):
         distinct_id = ANONYMOUS_DISTINCT_ID
+    if distinct_id == ANONYMOUS_DISTINCT_ID:
+        # Sans quoi PostHog cumule tous les anonymes en une seule personne (#1865).
+        properties = {**(properties or {}), "$process_person_profile": False}
     try:
         posthog_client.capture(
             distinct_id=distinct_id,

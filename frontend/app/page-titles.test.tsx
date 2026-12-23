@@ -6,6 +6,8 @@ import { describe, expect, it, vi } from "vitest";
 import { ecran } from "@/components/layout/nav.config";
 
 vi.mock("server-only", () => ({}));
+// Vite ne résout pas `server-only` (fourni par Next) : le module serveur du calendrier est remplacé.
+vi.mock("@/lib/calendar/fetch-races", () => ({ fetchRaces: vi.fn() }));
 
 /**
  * Un titre de document par écran (#1040, WCAG 2.4.2). Le gabarit `%s · TCN`
@@ -16,6 +18,7 @@ const TITRES: [string, () => Promise<{ metadata?: Metadata }>, string][] = [
   ["/", () => import("./(public_restricted)/(accueil)/page"), "Accueil"],
   ["/mon-espace", () => import("./(public_restricted)/mon-espace/page"), "Mon espace"],
   ["/resultats", () => import("./(public_restricted)/resultats/page"), "Résultats"],
+  ["/calendrier", () => import("./(public_restricted)/calendrier/page"), "Calendrier"],
   ["/club", () => import("./(public_restricted)/club/page"), "Espace club"],
   ["/club/athletes", () => import("./(public_restricted)/club/athletes/page"), "Athlètes par saison"],
   ["/guide", () => import("./(public_restricted)/guide/page"), "Guide utilisateur"],

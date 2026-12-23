@@ -33,7 +33,14 @@ from app.core import http
 from app.core.club import is_tcn
 from app.core.text import strip_accents
 
-from .base import STATUS_DNF, STATUS_DNS, STATUS_DSQ, ScrapedResult
+from .base import (
+    STATUS_DNF,
+    STATUS_DNS,
+    STATUS_DSQ,
+    MissingResultsError,
+    ScrapedResult,
+    UnhandledUrlError,
+)
 from .classify import classify_event_type
 from .utils import (
     DEFAULT_HEADERS,
@@ -70,26 +77,26 @@ def _parse_url(url: str) -> tuple[str, str, str]:
     """
     parsed = urlparse(url)
     if (parsed.hostname or "").lower() != HOST:
-        raise ValueError(f"URL hors fftri.t2area.com : {url}")
+        raise UnhandledUrlError(f"URL hors fftri.t2area.com : {url}")
     path = parsed.path
     if not path.startswith(_PREFIX) or not path.endswith(".html"):
-        raise ValueError(f"URL fftri.t2area.com non reconnue : {url}")
+        raise UnhandledUrlError(f"URL fftri.t2area.com non reconnue : {url}")
     parts = path[len(_PREFIX):-len(".html")].split("/")
     if not all(parts):
-        raise ValueError(f"URL fftri.t2area.com non reconnue : {url}")
+        raise UnhandledUrlError(f"URL fftri.t2area.com non reconnue : {url}")
     if len(parts) == 1:
-        raise ValueError(
+        raise UnhandledUrlError(
             f"URL d'événement fftri.t2area.com ({parts[0]}) : pointez une épreuve "
             "ou une édition, un événement en porte plusieurs."
         )
     if len(parts) > 4:
-        raise ValueError(f"URL fftri.t2area.com non reconnue : {url}")
+        raise UnhandledUrlError(f"URL fftri.t2area.com non reconnue : {url}")
     event, race = parts[0], parts[1]
     if len(parts) == 2:
         return event, race, ""
     year = parts[2]
     if not _YEAR_RE.match(year):
-        raise ValueError(f"Année illisible dans l'URL fftri.t2area.com : {url}")
+        raise UnhandledUrlError(f"Année illisible dans l'URL fftri.t2area.com : {url}")
     return event, race, year
 
 
@@ -107,7 +114,7 @@ def _fetch(client: httpx.Client, url: str) -> str:
     return response.text
 
 
-class EditionNotFoundError(ValueError):
+class EditionNotFoundError(MissingResultsError):
     """L'édition n'existe pas : le site répond **303 vers son calendrier**."""
 
 
@@ -139,7 +146,7 @@ def _resolve_year(client: httpx.Client, event: str, race: str) -> str:
     )
     years = set(pattern.findall(html))
     if not years:
-        raise ValueError(f"Aucune édition publiée pour l'épreuve fftri.t2area.com : {url}")
+        raise MissingResultsError(f"Aucune édition publiée pour l'épreuve fftri.t2area.com : {url}")
     return max(years)
 
 

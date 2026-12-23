@@ -74,7 +74,8 @@ l'arborescence, et chaque dossier qui a ses propres pièges porte son
   d'office : elle ne touche qu'une séance à venir sans appel commencé, ajoute les
   membres actifs des groupes visés et ne retire que les inscrits d'office
   (`added_manually` faux). Appelée, de façon synchrone, sur ce qui change
-  seulement (groupes ou date d'une séance, le seul membre ajouté ou retiré) :
+  seulement (groupes ou date d'une séance, le seul membre ajouté ou retiré, les
+  séances qu'un changement de fin d'adhésion fait basculer, #1967) :
   une resynchronisation complète à chaque écriture réinscrivait un jeune retiré
   à la main.
 - `app/cli/` — Typer, **couche mince** (zéro logique métier).

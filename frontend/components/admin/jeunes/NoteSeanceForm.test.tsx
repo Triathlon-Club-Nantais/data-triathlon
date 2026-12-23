@@ -34,6 +34,12 @@ describe("NoteSeanceForm", () => {
     expect(screen.getByDisplayValue("Bassin partagé.")).toBeInTheDocument();
   });
 
+  it("demande de ne nommer aucun enfant (#1965)", () => {
+    afficher();
+
+    expect(screen.getByLabelText(/note de séance/i)).toHaveAccessibleDescription(/ne nommez aucun enfant/i);
+  });
+
   it("follows the server note until something is typed, then again once it is saved (#1900)", async () => {
     updateTrainingSession.mockResolvedValue({});
     const client = new QueryClient();
