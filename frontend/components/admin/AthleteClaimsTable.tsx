@@ -1,5 +1,4 @@
 "use client";
-import { useRef } from "react";
 import Link from "next/link";
 import { toast } from "sonner";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
@@ -10,7 +9,7 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { ClaimKind } from "@/components/admin/ClaimKind";
 import { nomComplet } from "@/components/layout/AthletePicker";
 import { useAthleteClaims, useDecideAthleteClaim } from "@/lib/queries/admin";
-import { QUEUE_CARDS, QUEUE_FOCUS } from "@/components/admin/queue-cards";
+import { QUEUE_CARDS, QUEUE_FOCUS, useQueueFocus } from "@/components/admin/queue-cards";
 import { messageDeRefus } from "@/lib/api/refus";
 import { formatDate } from "@/lib/utils/date";
 import { motCompte, plural } from "@/lib/utils/format";
@@ -24,10 +23,10 @@ const REFUS = { sujet: "demandes de rattachement", action: "valider les rattache
  * à côté du licencié de la saison et des comptes déjà rattachés.
  */
 export function AthleteClaimsTable() {
-  const file = useRef<HTMLDivElement>(null);
+  const [file, refocus] = useQueueFocus();
   return (
     <div ref={file} tabIndex={-1} role="group" aria-label="Demandes de rattachement" className={QUEUE_FOCUS}>
-      <AthleteClaims onDecided={() => file.current?.focus()} />
+      <AthleteClaims onDecided={refocus} />
     </div>
   );
 }

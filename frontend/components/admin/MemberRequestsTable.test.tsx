@@ -105,3 +105,19 @@ describe("MemberRequestsTable (#1785)", () => {
     expect(await screen.findByText("Aucune demande d'adhésion en attente.")).toBeInTheDocument();
   });
 });
+
+describe("MemberRequestsTable on a phone", () => {
+  it("keeps the table semantics of the card layout and labels each value", async () => {
+    getMemberRequests.mockResolvedValue([DEMANDE]);
+    afficher();
+
+    const table = await screen.findByRole("table");
+    expect(table).toHaveClass("max-sm:block");
+    expect(table).toHaveAttribute("role", "table");
+    const ligne = screen.getByText("Léa Martin").closest("tr") as HTMLElement;
+    expect(ligne).toHaveAttribute("role", "row");
+    expect(ligne).toHaveTextContent("Date de naissance : 05/03/1990");
+    expect(ligne).toHaveTextContent("Téléphone : 0601020304");
+    expect(ligne.querySelector(".sticky")).toBeNull();
+  });
+});

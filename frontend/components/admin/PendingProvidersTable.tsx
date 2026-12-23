@@ -1,5 +1,4 @@
 "use client";
-import { useRef } from "react";
 import { toast } from "sonner";
 import {
   Table,
@@ -15,7 +14,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { EmptyState } from "@/components/ui/empty-state";
 import { usePendingProviders, useMarkProviderHandled } from "@/lib/queries/admin";
 import { useSession } from "@/lib/queries/auth";
-import { QUEUE_CARDS, QUEUE_FOCUS } from "@/components/admin/queue-cards";
+import { QUEUE_CARDS, QUEUE_FOCUS, useQueueFocus } from "@/components/admin/queue-cards";
 import { messageDeRefus } from "@/lib/api/refus";
 import { formatDate } from "@/lib/utils/date";
 import type { PendingProvider } from "@/lib/types";
@@ -29,10 +28,10 @@ import type { PendingProvider } from "@/lib/types";
 const REFUS = { sujet: "signalements", action: "consulter les chronométreurs signalés" };
 
 export function PendingProvidersTable() {
-  const file = useRef<HTMLDivElement>(null);
+  const [file, refocus] = useQueueFocus();
   return (
     <div ref={file} tabIndex={-1} role="group" aria-label="Fournisseurs signalés" className={QUEUE_FOCUS}>
-      <PendingProviders onDecided={() => file.current?.focus()} />
+      <PendingProviders onDecided={refocus} />
     </div>
   );
 }

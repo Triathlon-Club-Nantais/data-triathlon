@@ -1,5 +1,4 @@
 "use client";
-import { useRef } from "react";
 import Link from "next/link";
 import { toast } from "sonner";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
@@ -11,7 +10,7 @@ import { ClaimKind } from "@/components/admin/ClaimKind";
 import { useDangerConfirm } from "@/components/admin/DangerConfirm";
 import { nomComplet } from "@/components/layout/AthletePicker";
 import { useDecideResultClaim, useResultClaims } from "@/lib/queries/admin";
-import { QUEUE_CARDS, QUEUE_FOCUS } from "@/components/admin/queue-cards";
+import { QUEUE_CARDS, QUEUE_FOCUS, useQueueFocus } from "@/components/admin/queue-cards";
 import { messageDeRefus } from "@/lib/api/refus";
 import { formatDate } from "@/lib/utils/date";
 import type { ResultClaimReview } from "@/lib/types";
@@ -28,10 +27,10 @@ const REFUS = { sujet: "réclamations de résultat", action: "valider les rattac
  * d'équipe (porteur sans prénom), avec confirmation si celle-ci est supprimée.
  */
 export function ResultClaimsTable() {
-  const file = useRef<HTMLDivElement>(null);
+  const [file, refocus] = useQueueFocus();
   return (
     <div ref={file} tabIndex={-1} role="group" aria-label="Résultats réclamés" className={QUEUE_FOCUS}>
-      <ResultClaims onDecided={() => file.current?.focus()} />
+      <ResultClaims onDecided={refocus} />
     </div>
   );
 }
