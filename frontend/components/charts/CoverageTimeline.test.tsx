@@ -17,6 +17,7 @@ describe("CoverageTimeline", () => {
     const { container } = render(<CoverageTimeline months={months} />);
     const labels = [...container.querySelectorAll(".micro-label")].map((l) => l.textContent);
     expect(labels).toEqual(["janv", "févr", "mars"]);
+    expect(container.querySelector("[data-annee]")).toBeNull();
   });
 
   it("affiche l'année sur le premier mois et au changement d'année quand l'historique dépasse un an (#700)", () => {
@@ -31,7 +32,10 @@ describe("CoverageTimeline", () => {
     ];
     const { container } = render(<CoverageTimeline months={months} />);
     const labels = [...container.querySelectorAll(".micro-label")].map((l) => l.textContent);
-    expect(labels).toEqual(["nov 2025", "déc", "janv 2026", "févr"]);
+    expect(labels).toEqual(["nov", "déc", "janv", "févr"]);
+    // L'année a sa propre ligne, réservée sous chaque mois pour garder les barres alignées.
+    const annees = [...container.querySelectorAll("[data-annee]")].map((l) => l.textContent);
+    expect(annees).toEqual(["2025", "\u00a0", "2026", "\u00a0"]);
   });
 
   it("porte l'année dans le résumé accessible quand l'historique dépasse un an", () => {

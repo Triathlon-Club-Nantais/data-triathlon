@@ -44,6 +44,7 @@ export function Histogram({
   startSec,
   bucketSec,
   markerSec,
+  markerLabel,
 }: {
   bars: number[];
   max: number;
@@ -52,6 +53,8 @@ export function Histogram({
   /** Temps de l'athlète en secondes, pour un repère sur sa position (US2, #466).
    *  `null`/`undefined`/hors de `[startSec, endSec]` : aucun repère rendu. */
   markerSec?: number | null;
+  /** Nom écrit au-dessus du repère : la page se lit aussi par d'autres que l'athlète. */
+  markerLabel?: string;
 }) {
   const barGap = W / Math.max(1, bars.length);
   const barW = Math.max(4, barGap * 0.72);
@@ -168,14 +171,15 @@ export function Histogram({
           SVG (même contrainte que la rangée d'axe X ci-dessous) : `left` s'y
           exprime en pourcentage de `secToPct`, jamais du conteneur padding
           compris. */}
-      {hasMarker && (
+      {hasMarker && markerLabel && (
         <div style={{ position: "absolute", left: 34, right: 0, top: TOP - 18, height: 14 }}>
           <span
             aria-hidden
             style={{
               position: "absolute",
               left: `${secToPct(markerSec!)}%`,
-              transform: "translateX(-50%)",
+              // Décalé d'autant qu'il est à droite : un nom long ne sort jamais du tracé.
+              transform: `translateX(-${secToPct(markerSec!)}%)`,
               fontSize: 11,
               fontWeight: 700,
               color: "var(--tcn-ink)",
@@ -183,7 +187,7 @@ export function Histogram({
               whiteSpace: "nowrap",
             }}
           >
-            Vous
+            {markerLabel}
           </span>
         </div>
       )}
