@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { DangerConfirm } from "@/components/admin/DangerConfirm";
+import { ManualWorkLoss } from "@/components/admin/ManualWorkLoss";
 import { useCoursesWipeImpact, useWipeAllCourses } from "@/lib/queries/admin";
 import { useSession } from "@/lib/queries/auth";
 import { motCompte, plural } from "@/lib/utils/format";
@@ -113,6 +114,7 @@ export function WipeCoursesCard() {
             </li>
           </ul>
         )}
+        {impact.data && <ManualWorkLoss impact={impact.data} />}
       </DangerConfirm>
     </>
   );

@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Card } from "@/components/tcn";
+import { Card, SegmentedControl } from "@/components/tcn";
 import { EmptyState } from "@/components/ui/empty-state";
 import type { Participation } from "@/lib/types";
 import { formatEventName } from "@/lib/utils/event";
@@ -31,24 +31,16 @@ export function ValidationQueue({
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
       <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
-        {/* `minHeight: 28`, `padding` : plancher tactile WCAG 2.2 2.5.8, contre
-            ~20 px sans padding avant #479. */}
-        <button
-          type="button"
-          onClick={() => setOnglet("file")}
-          aria-pressed={onglet === "file"}
-          style={{ fontWeight: onglet === "file" ? 700 : 400, background: "none", border: "none", cursor: "pointer", padding: "6px 4px", minHeight: 28, display: "inline-flex", alignItems: "center" }}
-        >
-          File ({participations.length})
-        </button>
-        <button
-          type="button"
-          onClick={() => setOnglet("non-conformes")}
-          aria-pressed={onglet === "non-conformes"}
-          style={{ fontWeight: onglet === "non-conformes" ? 700 : 400, background: "none", border: "none", cursor: "pointer", padding: "6px 4px", minHeight: 28, display: "inline-flex", alignItems: "center" }}
-        >
-          Non conformes ({rejected.length})
-        </button>
+        <div role="group" aria-label="Résultats affichés">
+          <SegmentedControl
+            options={[
+              { value: "file", label: `File (${participations.length})` },
+              { value: "non-conformes", label: `Non conformes (${rejected.length})` },
+            ]}
+            value={onglet}
+            onChange={(valeur) => setOnglet(valeur as typeof onglet)}
+          />
+        </div>
         {traitees > 0 && (
           <span style={{ marginLeft: "auto", alignSelf: "center", fontSize: 13, color: "var(--tcn-text-faint)" }}>
             {motCompte(traitees, "traité")}

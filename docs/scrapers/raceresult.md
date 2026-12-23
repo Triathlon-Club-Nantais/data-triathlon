@@ -53,6 +53,14 @@ cible rien et vaut l'épreuve entière ; un contest absent des listes publiées
 lève. `GET /scrape/detect` masque la bascule « import unique » sur une telle
 URL, comme sur une URL Breizh Chrono déjà ciblée.
 
+**Contest incomplet (#1909).** Un contest dont une liste échoue, publiée ou
+`hidden`, n'enregistre aucune ligne et figure dans `trace.failures` : ses lignes
+chronométrées le diraient terminé, et le cache le sauterait 30 jours. En
+`--single-heat`, qui ne rend pas de trace, l'import échoue. Quand des lignes
+gardées portent l'URL d'événement (`Contest="0"` sans contest explicite), un
+contest en échec fait échouer l'épreuve entière : ces lignes mettraient tout
+l'événement en cache, et le contest ne serait pas relu.
+
 **Épreuve mixte (#977).** Quand une épreuve publie à la fois des listes à
 contest explicite et des listes `Contest="0"`, le repli « tout ou rien » de
 `_zero_groups_reliable` ne vaut plus : le qualifiant vide y créait une `Course`

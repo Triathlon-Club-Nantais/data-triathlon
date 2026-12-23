@@ -1,7 +1,7 @@
 "use client";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
-import { Label } from "@/components/ui/label";
+import { AddFromList } from "@/components/admin/AddFromList";
 import { Skeleton } from "@/components/ui/skeleton";
 import {
   useAddTrainingParticipant,
@@ -13,8 +13,8 @@ import {
 /**
  * La liste des participants inscrits à un entraînement (#868).
  *
- * Inscription par nom, depuis la liste des profils (#867) : même `<select>`
- * natif que l'ajout d'un jeune dans `AppelPresence`. Le contrat de la
+ * Inscription par nom, depuis la liste des profils (#867) : même
+ * liste que l'ajout d'un jeune dans `AppelPresence`. Le contrat de la
  * ressource reste l'identifiant, seul l'écran résout le nom.
  */
 export function ParticipantsList({
@@ -39,15 +39,6 @@ export function ParticipantsList({
     return profil ? `${profil.first_name} ${profil.last_name}` : `Jeune n° ${profileId}`;
   }
 
-  async function inscrireJeune(profileId: number) {
-    try {
-      await inscrire.mutateAsync({ sessionId, profileId });
-      toast.success("Jeune inscrit.");
-    } catch (e) {
-      toast.error((e as Error).message);
-    }
-  }
-
   async function retirer(profile_id: number) {
     // Sans confirmation, délibérément : désinscrire quelqu'un d'un
     // entraînement ne détruit rien, le geste se refait d'un clic (même
@@ -64,23 +55,17 @@ export function ParticipantsList({
     <div className="space-y-3">
       {peutEcrire && (
         <div className="space-y-1.5">
-          <Label htmlFor="participant-jeune">Inscrire un jeune</Label>
-          <select
-            id="participant-jeune"
-            className="border-input h-9 w-full rounded-md border bg-transparent px-2 text-sm"
-            value=""
-            disabled={inscrire.isPending || inscriptibles.length === 0}
-            onChange={(e) => e.target.value && inscrireJeune(Number(e.target.value))}
-          >
-            <option value="" disabled>
-              Choisir un jeune…
-            </option>
-            {inscriptibles.map((profil) => (
-              <option key={profil.id} value={profil.id}>
-                {profil.first_name} {profil.last_name}
-              </option>
-            ))}
-          </select>
+          <AddFromList
+            label="Inscrire un jeune"
+            placeholder="Choisir un jeune…"
+            options={inscriptibles.map((profil) => ({
+              value: profil.id,
+              label: `${profil.first_name} ${profil.last_name}`,
+            }))}
+            action="Inscrire"
+            success="Jeune inscrit."
+            onAdd={(profileId) => inscrire.mutateAsync({ sessionId, profileId })}
+          />
           {profils.error && (
             <p className="text-[var(--tcn-text-faint)] text-xs">
               La liste des jeunes n&apos;a pas pu être chargée : inscrire un

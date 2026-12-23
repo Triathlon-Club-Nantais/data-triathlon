@@ -28,6 +28,7 @@ from app.repositories import (
     participation_repository,
     tcn_count_repository,
 )
+from app.services import published_identity
 from app.services.course_locks import lock_courses_or_409
 from app.services.not_found import course_or_404
 
@@ -183,7 +184,7 @@ def merge_courses(db: Session, *, course_id: int, absorbed_id: int, user_id: int
     # L'URL de l'absorbée peut rester active sur ses sœurs, qui la re-scrapent
     # (#983) : son identité est retenue pour que ses lignes rejoignent la cible
     # au lieu de la recréer. Avant `move_to`, qui lui retire son URL active.
-    absorbed_course_repository.record(db, absorbed=absorbed, target=target)
+    published_identity.absorb(db, absorbed=absorbed, target=target)
     absorbed_course_repository.repoint(db, source=absorbed, target=target)
     challenge_repository.move_course_links(db, from_course_id=absorbed.id, to_course_id=target.id)
     if to_move is not None:

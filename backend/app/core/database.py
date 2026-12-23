@@ -73,7 +73,7 @@ def _create_engine(settings) -> Engine:
             connect_args={"check_same_thread": False},
             poolclass=StaticPool,
         )
-    return create_engine(
+    engine = create_engine(
         url,
         connect_args={"check_same_thread": False}
         if settings.is_sqlite
@@ -85,6 +85,25 @@ def _create_engine(settings) -> Engine:
         max_overflow=settings.db_max_overflow,
         pool_timeout=settings.db_pool_timeout_seconds,
     )
+    if url.get_backend_name() == "sqlite":
+        _begin_before_savepoint(engine)
+    return engine
+
+
+def _begin_before_savepoint(engine: Engine) -> None:
+    """pysqlite n'ouvre la transaction qu'à la première écriture par DML : un
+    SAVEPOINT posé avant vaut alors `COMMIT` à sa libération, et `rollback()`
+    n'annule plus rien.
+
+    Le `BEGIN` n'est posé qu'à cet endroit : l'ouvrir à chaque transaction fige la
+    lecture avant un long scrape, et l'écriture qui suit échoue en
+    « database is locked » si un autre a écrit entre-temps (#1898).
+    """
+
+    @event.listens_for(engine, "savepoint")
+    def _begin(connection, _name):
+        if not connection.connection.dbapi_connection.in_transaction:
+            connection.exec_driver_sql("BEGIN")
 
 
 def bound_statement_duration(engine: Engine, timeout: str = WEB_STATEMENT_TIMEOUT) -> None:

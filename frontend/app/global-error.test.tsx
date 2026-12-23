@@ -96,6 +96,9 @@ describe("app/global-error", () => {
   it("compte l'affichage comme la frontière de page, la panne étant pire ici", () => {
     render(<>{documenter().corps}</>);
 
-    expect(captureEvent).toHaveBeenCalledWith("error_screen_shown", { digest: "4f3c9a12" });
+    expect(captureEvent).toHaveBeenCalledWith("error_screen_shown", {
+      digest: "4f3c9a12",
+      during_nightly_sleep: expect.any(Boolean),
+    });
   });
 });

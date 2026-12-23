@@ -52,6 +52,9 @@ class ScrapedResult:
     #: Épreuve classée au nombre de tours sur une durée fixe (#993) : le temps
     #: ne mesure pas la performance et sort des statistiques de temps.
     ranked_by_laps: bool = False
+    #: `(nom, date, type, relais)` publiés, retenus avant qu'une correction d'admin
+    #: ou un rattrapage de lot ne les réécrive (`services/published_identity`, #1898).
+    published_identity: tuple[str, date | None, str, bool] | None = None
     # "" = le scraper ne se prononce pas → l'infra retombe sur l'heuristique.
     # Un scraper qui sait (prolivesport) le renseigne explicitement.
     status: str = ""

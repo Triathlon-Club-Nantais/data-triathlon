@@ -164,6 +164,8 @@ describe("GroupDetailDialog", () => {
       screen.getByLabelText(/ajouter un membre/i),
       String(ALIX.id),
     );
+    expect(addGroupMember).not.toHaveBeenCalled();
+    await userEvent.click(screen.getByRole("button", { name: "Ajouter" }));
 
     await waitFor(() => expect(addGroupMember).toHaveBeenCalledWith(CODIR.id, ALIX.id));
   });
@@ -245,6 +247,8 @@ describe("GroupDetailDialog", () => {
       screen.getByLabelText(/ajouter un membre/i),
       String(ALIX.id),
     );
+    expect(addGroupMember).not.toHaveBeenCalled();
+    await userEvent.click(screen.getByRole("button", { name: "Ajouter" }));
 
     await waitFor(() => expect(getSession).toHaveBeenCalledTimes(2));
   });

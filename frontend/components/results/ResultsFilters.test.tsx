@@ -27,6 +27,32 @@ vi.mock("next/navigation", () => ({
   useSearchParams: () => searchParams,
 }));
 
+describe("ResultsFilters: selected season (#1899)", () => {
+  beforeEach(() => {
+    push.mockReset();
+    replace.mockReset();
+    searchParams = new URLSearchParams("seasons=2024&event_type=triathlon-m");
+  });
+
+  it("keeps the season on a live search", async () => {
+    render(<ResultsFilters />);
+    await userEvent.type(screen.getByPlaceholderText("Rechercher un athlète"), "mar");
+    await waitFor(() => {
+      expect(replace).toHaveBeenLastCalledWith("/resultats?name=mar&event_type=triathlon-m&seasons=2024");
+    });
+  });
+
+  it.each([
+    ["Filtrer", "/resultats?event_type=triathlon-m&seasons=2024"],
+    [/^Retirer/, "/resultats?seasons=2024"],
+    ["Réinitialiser", "/resultats?seasons=2024"],
+  ])("keeps the season on « %s »", async (name, url) => {
+    render(<ResultsFilters />);
+    await userEvent.click(screen.getByRole("button", { name }));
+    expect(push).toHaveBeenCalledExactlyOnceWith(url);
+  });
+});
+
 describe("ResultsFilters — recherche live", () => {
   beforeEach(() => {
     push.mockReset();

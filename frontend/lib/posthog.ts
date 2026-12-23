@@ -10,18 +10,30 @@ export function isPostHogEnabled(): boolean {
   return Boolean(process.env.NEXT_PUBLIC_POSTHOG_PROJECT_TOKEN && process.env.NEXT_PUBLIC_POSTHOG_HOST);
 }
 
-// Écrans jeunes (#1307) : un événement lié à un élément ($autocapture, $rageclick, $dead_click,
-// $dead_swipe...) emporte son texte, donc le nom d'un mineur ; une copie ou une erreur aussi. Le
-// tri se fait sur la forme de l'événement, pas sur son nom, pour couvrir les événements qu'une
-// version future de posthog-js ajoutera. Filtré au seul point de sortie : tout écran futur sous ce
-// chemin est couvert, comme les dialogues en portail qu'un `ph-no-capture` ne couvrirait pas.
+// Écrans réservés (#1904) : un événement lié à un élément ($autocapture, $rageclick, $dead_click,
+// $dead_swipe...) emporte son texte et ses attributs, dont des `aria-label` qui citent un nom ou une
+// adresse ; une copie aussi. Le tri se fait sur la forme de l'événement, pas sur son nom, pour couvrir
+// les événements qu'une version future de posthog-js ajoutera. Filtré au seul point de sortie : tout
+// écran futur sous ces chemins est couvert, comme les dialogues en portail qu'un `ph-no-capture` ne
+// couvrirait pas. Sur les écrans jeunes (#1307), une erreur est jetée aussi : son message peut citer
+// le nom d'un mineur.
+const STAFF_PATH = /^\/(admin|benevoles|encadrement)(\/|$)/;
 const YOUTH_PATH = /^\/encadrement\/jeunes(\/|$)/;
 const ELEMENT_PROPERTIES = ["$elements", "$elements_chain", "$el_text"];
-const TEXT_EVENTS = new Set(["$copy_autocapture", "$exception"]);
 
-function leaksYouthData(event: CaptureResult): boolean {
-  if (!YOUTH_PATH.test(window.location.pathname)) return false;
-  return TEXT_EVENTS.has(event.event) || ELEMENT_PROPERTIES.some((key) => key in (event.properties ?? {}));
+// posthog-js envoie un clic mort jusqu'à 3 s après le geste : la page a pu changer entre-temps. La
+// page vue émise à chaque navigation passe ici et date la sortie de l'écran réservé.
+let lastPathname = "";
+let leftStaffAt = 0;
+
+function leaksStaffData({ event, properties, timestamp }: CaptureResult): boolean {
+  const { pathname } = window.location;
+  if (STAFF_PATH.test(lastPathname) && !STAFF_PATH.test(pathname)) leftStaffAt = Date.now();
+  lastPathname = pathname;
+  const capturedOnStaffPath = STAFF_PATH.test(pathname) || (timestamp !== undefined && timestamp.getTime() < leftStaffAt);
+  if (!capturedOnStaffPath) return false;
+  if (event === "$exception") return YOUTH_PATH.test(pathname);
+  return event === "$copy_autocapture" || ELEMENT_PROPERTIES.some((key) => key in (properties ?? {}));
 }
 
 // Query string et fragment (#1530) : `ResultsFilters` y pousse `name=`, `RaceFinishers` `q=`. Tri
@@ -70,7 +82,7 @@ function init(posthog: PostHog): void {
     // clics ni clics morts ne partent.
     capture_heatmaps: granted,
     capture_dead_clicks: granted,
-    before_send: (event) => (!event || leaksYouthData(event) ? null : (stripUrls(event) as CaptureResult)),
+    before_send: (event) => (!event || leaksStaffData(event) ? null : (stripUrls(event) as CaptureResult)),
     disable_session_recording: true,
     // Core Web Vitals (LCP, INP, CLS) fixés ici plutôt que laissés aux réglages distants (#1318).
     // Envoyés aussi en mode sans cookie, sans identifiant de session client.

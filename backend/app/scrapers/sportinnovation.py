@@ -32,6 +32,7 @@ import httpx
 from bs4 import BeautifulSoup
 
 from app.core import http
+from app.core.exceptions import ScraperError
 from app.core.youth import is_youth
 
 from .base import STATUS_DNF, STATUS_DNS, STATUS_DSQ, ScrapedResult
@@ -55,6 +56,7 @@ API_BASE = "https://sportinnovation.fr/api"
 # Page size of the HTML format. Same pattern as the other paginated scrapers
 # (sporthive, runnerbreizh, klikego_platform): a module constant, not a local.
 _PAGE_SIZE = 250
+_MAX_PAGES = 20  # 5000 participants
 
 
 # ── Helpers — HTML format (www.sportinnovation.fr) ───────────────────────────
@@ -362,7 +364,7 @@ def _fetch_all_pages(event_id: str, client: httpx.Client) -> tuple[str, list[lis
     race_name = ""
     col: dict[str, int] = {}
 
-    for page in range(1, 20):  # safety cap at 20 pages = 5000 participants
+    for page in range(1, _MAX_PAGES + 1):
         rn, rows, c = _fetch_html_results(event_id, client, search="", page=page)
         if not race_name:
             race_name, col = rn, c
@@ -371,6 +373,11 @@ def _fetch_all_pages(event_id: str, client: httpx.Client) -> tuple[str, list[lis
         all_rows.extend(rows)
         if len(rows) < _PAGE_SIZE:
             break  # last page
+    else:
+        raise ScraperError(
+            f"Plafond de {_MAX_PAGES} pages atteint pour la course Sportinnovation "
+            f"{event_id} : le classement serait tronqué."
+        )
 
     return race_name, all_rows, col
 

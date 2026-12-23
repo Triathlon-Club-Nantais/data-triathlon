@@ -45,6 +45,7 @@ export const queryKeys = {
     ["admin-course-detail", courseId, q] as const,
   courseDeletionImpact: (courseId: number) =>
     ["course-deletion-impact", courseId] as const,
+  switchSourceImpact: (courseId: number) => ["switch-source-impact", courseId] as const,
   participationsWipeImpact: () => ["participations-wipe-impact"] as const,
   coursesWipeImpact: () => ["courses-wipe-impact"] as const,
   courseDuplicates: () => ["course-duplicates"] as const,
