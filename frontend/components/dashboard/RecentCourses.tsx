@@ -5,9 +5,12 @@ import { AddEventLink } from "./SeasonEmptyState";
 import { formatDate } from "@/lib/utils/date";
 import { formatEventName } from "@/lib/utils/event";
 import { formatToken } from "@/lib/utils/format";
+import { CLUB_NAME, CLUB_NAME_SHORT } from "@/lib/club";
 import type { EventOut } from "@/lib/types";
 
-const GRID_COLUMNS = "88px 1fr auto auto";
+// Sous-grille : en-tête et lignes partagent les pistes du tableau, là où des pistes
+// `auto` calculées ligne par ligne désalignaient les colonnes et débordaient à 360 px.
+const ROW_GRID = { display: "grid", gridColumn: "1 / -1", gridTemplateColumns: "subgrid" } as const;
 
 /**
  * Les dernières épreuves du club, triées par date décroissante (#483,
@@ -50,14 +53,16 @@ export function RecentCourses({ events, href = "/resultats" }: { events: EventOu
           action={<AddEventLink />}
         />
       ) : (
-        <table className="tcn-table" role="table">
-          <thead role="rowgroup">
+        <table
+          className="tcn-table"
+          role="table"
+          style={{ display: "grid", gridTemplateColumns: "auto minmax(0, 1fr) auto auto", columnGap: "clamp(8px, 2vw, 14px)" }}
+        >
+          <thead role="rowgroup" style={ROW_GRID}>
             <tr
               role="row"
               style={{
-                display: "grid",
-                gridTemplateColumns: GRID_COLUMNS,
-                gap: "0 14px",
+                ...ROW_GRID,
                 fontSize: 12,
                 fontWeight: 700,
                 textTransform: "uppercase",
@@ -70,19 +75,17 @@ export function RecentCourses({ events, href = "/resultats" }: { events: EventOu
               <th role="columnheader" scope="col">Date</th>
               <th role="columnheader" scope="col">Épreuve</th>
               <th role="columnheader" scope="col">Format</th>
-              <th role="columnheader" scope="col" style={{ textAlign: "right" }}>Dossards</th>
+              <th role="columnheader" scope="col" title={CLUB_NAME} style={{ textAlign: "right" }}>{CLUB_NAME_SHORT}</th>
             </tr>
           </thead>
-          <tbody role="rowgroup">
+          <tbody role="rowgroup" style={ROW_GRID}>
             {events.map((e, i) => (
               <tr
                 key={e.id}
                 role="row"
                 className="tcn-rowlink"
                 style={{
-                  display: "grid",
-                  gridTemplateColumns: GRID_COLUMNS,
-                  gap: "0 14px",
+                  ...ROW_GRID,
                   alignItems: "center",
                   padding: "12px 0",
                   borderBottom: i < events.length - 1 ? "1px solid var(--tcn-border-faint)" : "none",
@@ -92,7 +95,7 @@ export function RecentCourses({ events, href = "/resultats" }: { events: EventOu
                 <td role="cell" style={{ fontFamily: "var(--tcn-font-display)", color: "var(--tcn-text-muted)" }}>
                   {formatDate(e.event_date) || "—"}
                 </td>
-                <td role="cell" style={{ color: "var(--tcn-ink)", fontWeight: 600 }}>
+                <td role="cell" style={{ color: "var(--tcn-ink)", fontWeight: 600, overflowWrap: "break-word" }}>
                   {/* prefetch={false} (#425) : jusqu'à 6 liens au-dessus de la
                       ligne de flottaison, next/link les prefetch tous par défaut
                       dès l'atterrissage sur l'accueil — un coût réseau pour des
