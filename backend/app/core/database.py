@@ -86,22 +86,24 @@ def _create_engine(settings) -> Engine:
         pool_timeout=settings.db_pool_timeout_seconds,
     )
     if url.get_backend_name() == "sqlite":
-        _let_sqlalchemy_begin(engine)
+        _begin_before_savepoint(engine)
     return engine
 
 
-def _let_sqlalchemy_begin(engine: Engine) -> None:
+def _begin_before_savepoint(engine: Engine) -> None:
     """pysqlite n'ouvre la transaction qu'à la première écriture par DML : un
     SAVEPOINT posé avant vaut alors `COMMIT` à sa libération, et `rollback()`
-    n'annule plus rien. Contournement de la documentation SQLAlchemy 2.0."""
+    n'annule plus rien.
 
-    @event.listens_for(engine, "connect")
-    def _no_implicit_begin(dbapi_connection, _record):
-        dbapi_connection.isolation_level = None
+    Le `BEGIN` n'est posé qu'à cet endroit : l'ouvrir à chaque transaction fige la
+    lecture avant un long scrape, et l'écriture qui suit échoue en
+    « database is locked » si un autre a écrit entre-temps (#1898).
+    """
 
-    @event.listens_for(engine, "begin")
-    def _begin(connection):
-        connection.exec_driver_sql("BEGIN")
+    @event.listens_for(engine, "savepoint")
+    def _begin(connection, _name):
+        if not connection.connection.dbapi_connection.in_transaction:
+            connection.exec_driver_sql("BEGIN")
 
 
 def bound_statement_duration(engine: Engine, timeout: str = WEB_STATEMENT_TIMEOUT) -> None:

@@ -51,3 +51,19 @@ def test_a_rollback_undoes_a_savepoint_taken_as_first_write_on_dev_sqlite(tmp_pa
         session.rollback()
         assert session.execute(text("SELECT count(*) FROM t")).scalar() == 0
     engine.dispose()
+
+
+def test_a_write_after_a_long_read_is_not_locked_out_on_dev_sqlite(tmp_path):
+    """An admin rescrape reads, scrapes for long, then writes."""
+    engine = _create_engine(Settings(database_url=f"sqlite:///{tmp_path / 'dev.db'}"))
+    with engine.begin() as connection:
+        connection.exec_driver_sql("CREATE TABLE t (x INTEGER)")
+    with Session(engine) as scraping, Session(engine) as other:
+        scraping.execute(text("SELECT count(*) FROM t"))
+        other.execute(text("INSERT INTO t VALUES (1)"))
+        other.commit()
+        with scraping.begin_nested():
+            scraping.execute(text("INSERT INTO t VALUES (2)"))
+        scraping.commit()
+        assert scraping.execute(text("SELECT count(*) FROM t")).scalar() == 2
+    engine.dispose()
