@@ -17,7 +17,7 @@ import logging
 from contextvars import ContextVar
 
 from posthog import Posthog
-from starlette.requests import Request
+from starlette.requests import ClientDisconnect, Request
 from starlette.types import ASGIApp, Receive, Scope, Send
 
 logger = logging.getLogger(__name__)
@@ -90,6 +90,8 @@ class ErrorTrackingMiddleware:
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
         try:
             await self.app(scope, receive, send)
+        except ClientDisconnect:  # le navigateur est parti : pas une panne
+            raise
         except Exception as exc:
             _capture_exception(exc)
             raise

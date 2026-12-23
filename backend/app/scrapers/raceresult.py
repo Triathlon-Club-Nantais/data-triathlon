@@ -50,6 +50,7 @@ from .base import (
     STATUS_DNS,
     STATUS_DSQ,
     STATUS_FINISHER,
+    MissingResultsError,
     ScrapedResult,
     UnhandledUrlError,
 )
@@ -1773,7 +1774,7 @@ def _run_pipeline(
         target = target_contest(url)
         if target:
             if target not in explicit_contests:
-                raise ValueError(
+                raise MissingResultsError(
                     f"Épreuve RaceResult {event_id} : contest {target} absent des "
                     "listes publiées."
                 )
@@ -2155,7 +2156,7 @@ def _run_pipeline(
     # scrapé ni caché : c'est l'ancien contrat de `scrape_event_all`.
     if not merged and not trace.cached_urls and not trace.failures:
         tried = ", ".join(name for name, _ in specs) or "aucune liste publiée"
-        raise ValueError(
+        raise MissingResultsError(
             f"Épreuve RaceResult {event_id} : aucune liste exploitable "
             f"(listes essayées : {tried})."
         )

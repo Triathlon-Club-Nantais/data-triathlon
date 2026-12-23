@@ -12,9 +12,14 @@ STATUS_DSQ = "DSQ"  # disqualifié
 
 
 class UnhandledUrlError(ValueError):
-    """Fournisseur reconnu, mais cette forme d'URL n'est pas gérée (#1869).
+    """Fournisseur reconnu, mais cette forme d'URL n'est pas gérée (#1869)."""
 
-    Tout autre `ValueError` d'un scraper dit que les résultats manquent.
+
+class MissingResultsError(ValueError):
+    """Le fournisseur n'a pas, ou pas en entier, les résultats demandés (#1869).
+
+    Son message est montré à l'utilisateur. Un `ValueError` nu dit au contraire
+    que le scraper a échoué (bug, format inattendu).
     """
 
 

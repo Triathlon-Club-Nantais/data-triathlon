@@ -32,7 +32,12 @@ from app.core.youth import is_youth
 from app.repositories import course_repository, participation_repository
 from app.scrapers import registry
 from app.scrapers import scrape_event_all as registry_scrape_event_all
-from app.scrapers.base import FanoutTrace, ScrapedResult, UnhandledUrlError
+from app.scrapers.base import (
+    FanoutTrace,
+    MissingResultsError,
+    ScrapedResult,
+    UnhandledUrlError,
+)
 from app.services import cache
 
 logger = logging.getLogger(__name__)
@@ -76,10 +81,13 @@ def _cause(exc: ValueError, provider) -> DomainError:
         )
     if isinstance(exc, UnhandledUrlError):
         return UnsupportedUrlError(str(exc))
+    if isinstance(exc, MissingResultsError):
+        return ResultsUnavailableError(str(exc))
     # Une réponse illisible : le message du décodeur ne dit rien à l'utilisateur.
     if isinstance(exc, (json.JSONDecodeError, UnicodeDecodeError)):
         return ResultsUnavailableError()
-    return ResultsUnavailableError(str(exc))
+    logger.warning("Scraper failure: %s", type(exc).__name__, exc_info=exc)
+    return ScraperError("Erreur lors de la lecture des résultats chez le chronométreur.")
 
 
 def merge_cached_courses(

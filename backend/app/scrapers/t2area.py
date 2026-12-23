@@ -33,7 +33,14 @@ from app.core import http
 from app.core.club import is_tcn
 from app.core.text import strip_accents
 
-from .base import STATUS_DNF, STATUS_DNS, STATUS_DSQ, ScrapedResult, UnhandledUrlError
+from .base import (
+    STATUS_DNF,
+    STATUS_DNS,
+    STATUS_DSQ,
+    MissingResultsError,
+    ScrapedResult,
+    UnhandledUrlError,
+)
 from .classify import classify_event_type
 from .utils import (
     DEFAULT_HEADERS,
@@ -107,7 +114,7 @@ def _fetch(client: httpx.Client, url: str) -> str:
     return response.text
 
 
-class EditionNotFoundError(ValueError):
+class EditionNotFoundError(MissingResultsError):
     """L'édition n'existe pas : le site répond **303 vers son calendrier**."""
 
 
@@ -139,7 +146,7 @@ def _resolve_year(client: httpx.Client, event: str, race: str) -> str:
     )
     years = set(pattern.findall(html))
     if not years:
-        raise ValueError(f"Aucune édition publiée pour l'épreuve fftri.t2area.com : {url}")
+        raise MissingResultsError(f"Aucune édition publiée pour l'épreuve fftri.t2area.com : {url}")
     return max(years)
 
 

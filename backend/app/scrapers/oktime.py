@@ -38,6 +38,7 @@ from .base import (
     STATUS_DSQ,
     STATUS_FINISHER,
     FanoutTrace,
+    MissingResultsError,
     ScrapedResult,
     UnhandledUrlError,
 )
@@ -118,7 +119,7 @@ def _resolve_event_id(client: httpx.Client, slug: str) -> str:
     response.raise_for_status()
     landing = _SLUG_PATH_RE.match(urlparse(str(response.url)).path or "/")
     if not landing:
-        raise ValueError(
+        raise MissingResultsError(
             f"Page ok-time.fr « {slug} » redirigée hors de /evenement/ "
             f"(vers {response.url}) : slug retiré du site, aucun id de classement "
             "à en tirer sans risquer celui d'un autre événement. Utiliser l'URL "
@@ -126,7 +127,7 @@ def _resolve_event_id(client: httpx.Client, slug: str) -> str:
         )
     ids = list(dict.fromkeys(_RANKING_ID_RE.findall(response.text)))
     if not ids:
-        raise ValueError(
+        raise MissingResultsError(
             f"Page ok-time.fr « {slug} » sans aucun lien de classement : "
             "événement sans résultats publiés, ou slug redirigé vers le listing."
         )
@@ -151,12 +152,12 @@ def _fetch_results(client: httpx.Client, event_id: str) -> dict:
     url = f"{BASE_URL}{API_PATH.format(event_id=event_id)}"
     response = client.get(url)
     if response.status_code == 404:
-        raise ValueError(
+        raise MissingResultsError(
             f"Événement ok-time introuvable (id {event_id}) : seul un id "
             "d'événement est accepté, pas un id d'épreuve."
         )
     if response.status_code == 400:
-        raise ValueError(
+        raise MissingResultsError(
             f"Événement ok-time {event_id} : aucun résultat publié à ce jour."
         )
     response.raise_for_status()

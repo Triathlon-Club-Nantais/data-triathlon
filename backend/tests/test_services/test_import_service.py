@@ -26,7 +26,12 @@ from app.repositories import (
     tcn_count_repository,
     user_repository,
 )
-from app.scrapers.base import FanoutTrace, ScrapedResult, UnhandledUrlError
+from app.scrapers.base import (
+    FanoutTrace,
+    MissingResultsError,
+    ScrapedResult,
+    UnhandledUrlError,
+)
 from app.services import (
     admin_actions,
     deadlock,
@@ -719,7 +724,7 @@ def test_reimport_sans_dossard_ambigu_ne_met_pas_a_jour(db_session, patch_scrape
 
 def test_scraper_value_error_raises_a_domain_error(db_session, monkeypatch):
     def _raise(url, **kwargs):
-        raise ValueError("Course introuvable.")
+        raise MissingResultsError("Course introuvable.")
 
     monkeypatch.setattr(import_dispatch, "registry_scrape_event_all", _raise)
     with pytest.raises(ResultsUnavailableError):
@@ -768,7 +773,7 @@ def _lever(exc):
     [
         pytest.param(RuntimeError("boom"), "Erreur lors de l'import : boom", "scraper", id="scrape-failure"),
         pytest.param(
-            ValueError("Course introuvable."), "Course introuvable.", "results_unavailable",
+            MissingResultsError("Course introuvable."), "Course introuvable.", "results_unavailable",
             id="value-error-is-results-unavailable",
         ),
     ],
@@ -3034,8 +3039,12 @@ def test_cache_probe_ends_its_read_transaction_after_each_heat(db_session):
             "unsupported_url", "Forme d'adresse non gérée.",
         ),
         (
-            "https://www.klikego.com/x", ValueError("Course introuvable."),
+            "https://www.klikego.com/x", MissingResultsError("Course introuvable."),
             "results_unavailable", "Course introuvable.",
+        ),
+        (
+            "https://www.klikego.com/x", ValueError("too many values to unpack"),
+            "scraper", "Erreur lors de la lecture des résultats chez le chronométreur.",
         ),
         (
             "https://www.klikego.com/x", json.JSONDecodeError("Expecting value", "<html>", 0),
@@ -3070,3 +3079,17 @@ def test_scraper_url_shape_refusal_is_unsupported_url(db_session, url):
     phases = list(import_service.iter_import_event(db_session, url, get_settings()))
 
     assert phases[-1]["error_kind"] == "unsupported_url"
+
+
+def test_bare_value_error_is_logged_with_its_traceback(db_session, monkeypatch, caplog):
+    bug = ValueError("too many values to unpack")
+
+    def boom(*args, **kwargs):
+        raise bug
+
+    monkeypatch.setattr(import_dispatch, "registry_scrape_event_all", boom)
+
+    with caplog.at_level("WARNING", logger=import_dispatch.__name__):
+        list(import_service.iter_import_event(db_session, URL, _settings()))
+
+    assert [r.exc_info[1] for r in caplog.records if r.exc_info] == [bug]

@@ -59,6 +59,7 @@ from .base import (
     STATUS_DNS,
     STATUS_DSQ,
     STATUS_FINISHER,
+    MissingResultsError,
     ScrapedResult,
     UnhandledUrlError,
 )
@@ -161,7 +162,7 @@ def _fetch_next_data(client: httpx.Client, uuid: str) -> dict:
     # Un uuid inconnu ne renvoie pas 404 : la page sort en 200 avec un pageProps
     # vide. C'est `subevents` qui fait foi.
     if not props.get("subevents"):
-        raise ValueError(
+        raise MissingResultsError(
             f"Épreuve Competitor introuvable : {uuid} — aucune édition publiée."
         )
     return props
@@ -238,7 +239,7 @@ def _rows(client: httpx.Client, edition_id: str) -> list[dict]:
         # figerait un classement tronqué dans le cache 30 jours. Atteindre le
         # garde-fou n'est pas une épreuve trop grosse (25 000 participants),
         # c'est un `nextLink` qui boucle — donc une panne, pas une limite.
-        raise ValueError(
+        raise MissingResultsError(
             f"Pagination Competitor interrompue après {_MAX_PAGES} pages pour "
             f"l'édition {edition_id} : le classement serait tronqué."
         )
@@ -396,7 +397,7 @@ def scrape_event_all(url: str) -> list[ScrapedResult]:
 
         rows = _rows(client, edition_id)
         if not rows:
-            raise ValueError(
+            raise MissingResultsError(
                 f"Épreuve Competitor « {event_name} » : aucun résultat publié."
             )
         logger.info(

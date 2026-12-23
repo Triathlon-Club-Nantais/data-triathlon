@@ -30,7 +30,15 @@ from app.core.athlete_identity import athlete_identity_keys
 from app.core.text import strip_accents
 from app.core.youth import is_youth
 
-from .base import STATUS_DNF, STATUS_DNS, STATUS_DSQ, FanoutTrace, ScrapedResult, UnhandledUrlError
+from .base import (
+    STATUS_DNF,
+    STATUS_DNS,
+    STATUS_DSQ,
+    FanoutTrace,
+    MissingResultsError,
+    ScrapedResult,
+    UnhandledUrlError,
+)
 from .classify import classify_event_type
 from .utils import (
     DEFAULT_HEADERS,
@@ -222,7 +230,7 @@ def _resolve_to_wiclax_url(url: str, client: httpx.Client, _hops: int = 0) -> st
     G-Live. Une page portant directement l'iframe court-circuite les sauts.
     """
     if _hops >= _MAX_RESOLVE_HOPS:
-        raise ValueError(
+        raise MissingResultsError(
             f"Trop de sauts en cherchant le moteur G-Live depuis : {url}"
         )
 
@@ -237,7 +245,7 @@ def _resolve_to_wiclax_url(url: str, client: httpx.Client, _hops: int = 0) -> st
     if link:
         return _resolve_to_wiclax_url(link, client, _hops + 1)
 
-    raise ValueError(f"Impossible de trouver le lien G-Live dans la page Wiclax : {url}")
+    raise MissingResultsError(f"Impossible de trouver le lien G-Live dans la page Wiclax : {url}")
 
 
 def _clax_event_date(event_elem: ET.Element):
@@ -282,7 +290,7 @@ def _clax_url(glive_url: str) -> str:
     except httpx.InvalidURL as exc:
         raise UnhandledUrlError(f"Paramètre f= illisible dans l'URL G-Live : {glive_url}") from exc
     if clax_host != glive_host and not _is_results_host(clax_host):
-        raise ValueError(f"Fichier de résultats hébergé hors du chronométreur : {glive_url}")
+        raise MissingResultsError(f"Fichier de résultats hébergé hors du chronométreur : {glive_url}")
     return clax_url
 
 

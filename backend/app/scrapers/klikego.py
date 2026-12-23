@@ -19,7 +19,14 @@ from bs4 import BeautifulSoup
 from app.core import http
 from app.core.exceptions import ScraperError
 
-from .base import STATUS_DNF, STATUS_DNS, STATUS_DSQ, FanoutTrace, ScrapedResult
+from .base import (
+    STATUS_DNF,
+    STATUS_DNS,
+    STATUS_DSQ,
+    FanoutTrace,
+    MissingResultsError,
+    ScrapedResult,
+)
 from .classify import classify_event_type, refine_from_splits
 from .klikego_platform import get_page, norm_heat_label, parse_live_index
 from .utils import (
@@ -67,7 +74,7 @@ def _fetch_event_page(event_id: str, slug: str, client: httpx.Client) -> str:
     # La page générique se déclare elle-même en 404 auprès de gtag ; sans ce
     # marqueur, c'est la page qui a changé, pas le lien qui est faux.
     if "'page_404'" in html:
-        raise ValueError(
+        raise MissingResultsError(
             f"Événement Klikego introuvable : {event_id}. La page de l'événement "
             "n'existe pas ou plus sur Klikego, vérifier le lien."
         )
