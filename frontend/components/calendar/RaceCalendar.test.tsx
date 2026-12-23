@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import { parseFeed } from "@/lib/calendar/races";
@@ -77,5 +77,31 @@ describe("RaceCalendar", () => {
 
     expect(await screen.findByTestId("map")).toBeInTheDocument();
     expect(screen.getByText(/1 épreuve sans position ne figure pas sur la carte/)).toBeInTheDocument();
+  });
+
+  it("downloads the shown races and keeps the blob URL until the next tick", async () => {
+    // Safari loses the download when the URL is revoked in the same tick.
+    const revoke = vi.fn();
+    vi.stubGlobal("URL", Object.assign(class extends URL {}, { createObjectURL: () => "blob:ics", revokeObjectURL: revoke }));
+    let revokedAtClick = true;
+    let downloaded = "";
+    const click = vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(function (this: HTMLAnchorElement) {
+      downloaded = `${this.download} ${this.href}`;
+      revokedAtClick = revoke.mock.calls.length > 0;
+    });
+    render(<RaceCalendar races={races} />);
+    vi.useFakeTimers();
+
+    fireEvent.click(screen.getByRole("button", { name: "Exporter (.ics)" }));
+
+    expect(downloaded).toBe("calendrier-tcn.ics blob:ics");
+    expect(revokedAtClick).toBe(false);
+    expect(revoke).not.toHaveBeenCalled();
+    vi.runAllTimers();
+    expect(revoke).toHaveBeenCalledWith("blob:ics");
+
+    vi.useRealTimers();
+    click.mockRestore();
+    vi.unstubAllGlobals();
   });
 });
