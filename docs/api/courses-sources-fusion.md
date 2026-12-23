@@ -76,6 +76,14 @@ La purge des fiches coureur devenues vides relève ses candidats **avant** la
 suppression et ne tranche qu'**après** le réimport — même primitive et même piège
 que `DELETE /admin/courses/{id}`.
 
+**Le travail fait à la main part avec le classement** (#1897) : saisies manuelles,
+résultats rattachés par un admin, relais composés par un admin, réclamations en
+attente. `GET /admin/courses/{id}/sources/switch-impact` (même pouvoir) les compte
+avant la confirmation, et l'entrée `course.source.switch` du journal les décrit
+(résultat, dossard, fiche, nom) pour les refaire. Le compte et la trace lisent les
+mêmes clauses (`participation_repository.manual_work_clauses`), les noms sont dans
+la forme que masque une opposition.
+
 Le réimport résout les identités comme un import neuf : une ligne non
 verrouillée publiée sous un autre club que ceux d'une fiche de membre TCN part
 sur une fiche d'homonyme (#1209), exactement comme à l'import.

@@ -92,6 +92,30 @@ def test_a_holder_of_courses_write_alone_is_refused(client, db_session, organisa
     assert reponse.status_code == 403
 
 
+def test_the_switch_impact_needs_courses_sources(client, db_session, organisation):
+    url = "/api/v1/admin/courses/1/sources/switch-impact"
+    client.cookies.clear()
+    assert client.get(url).status_code == 401
+    connecte(client, db_session, organisation, P.COURSES_WRITE.code)
+    assert client.get(url).status_code == 403
+
+
+def test_the_switch_impact_counts_the_manual_work(client, db_session, organisation):
+    connecte(client, db_session, organisation, P.COURSES_SOURCES.code)
+    course = course_repository.get_or_create(
+        db_session, name="Tri", event_date=date(2026, 5, 17), event_type="triathlon-m",
+        source_url="https://k/tri", provider="klikego",
+    )
+    db_session.commit()
+
+    answer = client.get(f"/api/v1/admin/courses/{course.id}/sources/switch-impact")
+
+    assert answer.json() == {
+        "manual_entries": 0, "locked_results": 0, "composed_relays": 0, "pending_claims": 0,
+    }
+    assert client.get("/api/v1/admin/courses/4242/sources/switch-impact").status_code == 404
+
+
 def test_deactivating_a_source_is_refused_before_any_session(
     client, db_session, organisation
 ):

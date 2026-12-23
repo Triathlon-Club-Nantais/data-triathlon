@@ -27,6 +27,7 @@ from app.services import (
     admin_actions,
     import_dispatch,
     import_persistence,
+    manual_work,
     not_found,
     sse_relay,
 )
@@ -212,6 +213,7 @@ def _stream_switch_course_source(
                         raise NotFoundError("Source introuvable pour cette épreuve.")
 
                     previous_athlete_ids = participation_repository.athlete_ids_on_course(db, course_id)
+                    lost = manual_work.describe(db, course_id=course_id)
                     deleted_count = participation_repository.delete_for_course(db, course)
                     course_source_repository.set_active(db, source)
 
@@ -236,6 +238,7 @@ def _stream_switch_course_source(
                             "participations_deleted": deleted_count,
                             "participations_imported": outcome["imported"],
                             "athletes_purged": len(purges),
+                            **lost,
                         },
                     )
                     db.commit()
