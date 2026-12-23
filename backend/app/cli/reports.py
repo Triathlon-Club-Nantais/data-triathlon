@@ -207,6 +207,7 @@ def render_retention_report(outcome: RetentionOutcome) -> str:
         _line(f"Signalements {verb}", outcome.feedback),
         _line(f"Entrées du journal {verb}", outcome.admin_log),
         _line(f"Profils jeunes {verb}", outcome.profiles),
+        _line(f"Notes de séance {'à vider' if outcome.dry_run else 'vidées'}", outcome.session_notes),
         _line(f"Licenciés de saisons anciennes {verb}", outcome.club_members),
         _line(
             f"Adresses d'adhérents de saisons anciennes {'à supprimer' if outcome.dry_run else 'supprimées'}",

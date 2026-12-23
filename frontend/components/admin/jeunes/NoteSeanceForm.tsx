@@ -59,7 +59,11 @@ export function NoteSeanceForm({
         value={valeur}
         onChange={(e) => setValeur(e.target.value)}
         placeholder="Observations sur la séance, incidents à signaler…"
+        aria-describedby="appel-note-seance-aide"
       />
+      <p id="appel-note-seance-aide" className="text-xs text-muted-foreground">
+        Ne nommez aucun enfant ici : ce qui concerne un jeune se note dans le journal de son profil.
+      </p>
       <Button type="submit" size="sm" disabled={modifier.isPending || rienAEnregistrer}>
         Enregistrer la note
       </Button>
