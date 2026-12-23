@@ -1,6 +1,7 @@
 "use client";
 import dynamic from "next/dynamic";
 import { useState } from "react";
+import { ChevronDown } from "lucide-react";
 import { Alert, AnnonceStatut, Badge, Button, Card, Input, SegmentedControl } from "@/components/tcn";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -97,9 +98,10 @@ function RaceCard({ race }: { race: Race }) {
           </Badge>
           {checked && <span className="text-xs text-[var(--tcn-text-faint)]">{checked}</span>}
         </div>
-        <details>
-          <summary className="flex min-h-11 cursor-pointer items-center md:min-h-7">
+        <details className="group">
+          <summary className="flex min-h-11 cursor-pointer items-center gap-1 md:min-h-7">
             Accès depuis Nantes : {race.access}
+            <ChevronDown className="size-4 shrink-0 group-open:rotate-180" aria-hidden />
           </summary>
           <div className="space-y-1 pb-1">
             {race.journey && <p>{race.journey}</p>}
