@@ -334,12 +334,12 @@ def test_parse_detail_run_derived_when_cumulative_and_absent():
     Cas Lacanau sans ligne run : le run est déduit de total - dernier segment mappé.
     Même fixture que le test cumulatif, mais sans ligne T2 pour forcer la dérivation.
     """
-    # Natation + Vélo seulement (T1 et T2 absents) — reste cumulatif
+    # Natation + Vélo seulement (T1 et T2 absents) : 900 + 4800 > 5400 → cumulatif
     splits = [
-        ("Natation", "00:15:00"),   # 900 s
-        ("Vélo", "01:20:00"),        # 4800 s  > 900 → cumulatif
+        ("Natation", "00:15:00"),
+        ("Vélo", "01:20:00"),
     ]
-    html = make_detail_html(total_time="02:05:00", splits=splits)
+    html = make_detail_html(total_time="01:30:00", splits=splits)
     result, raw = fresh_result()
 
     _parse_detail(html, result, raw)
@@ -347,7 +347,36 @@ def test_parse_detail_run_derived_when_cumulative_and_absent():
     assert raw["cumulative"] is True
     assert result.swim_time == "00:15:00"   # 900 - 0
     assert result.bike_time == "01:05:00"   # 4800 - 900
-    assert result.run_time  == "00:45:00"   # 7500 - 4800
+    assert result.run_time  == "00:10:00"   # 5400 - 4800
+
+
+@pytest.mark.parametrize("total", ["00:28:00", "00:27:59"])
+def test_parse_detail_two_increasing_segments_are_not_cumulative(total):
+    """#1917 : deux segments croissants dont la somme fait le total sont des
+    durées, à la seconde d'arrondi près."""
+    html = make_detail_html(
+        total_time=total, splits=[("Natation", "00:10:00"), ("Course à pied", "00:18:00")],
+    )
+    result, raw = fresh_result()
+
+    _parse_detail(html, result, raw)
+
+    assert raw["cumulative"] is False
+    assert result.swim_time == "00:10:00"
+    assert result.run_time == "00:18:00"
+
+
+def test_parse_detail_two_cumulative_checkpoints_stay_cumulative():
+    """Le dernier pointage est le total : la somme le dépasse."""
+    html = make_detail_html(
+        total_time="00:28:00", splits=[("Natation", "00:10:00"), ("Course à pied", "00:28:00")],
+    )
+    result, raw = fresh_result()
+
+    _parse_detail(html, result, raw)
+
+    assert raw["cumulative"] is True
+    assert result.run_time == "00:18:00"
 
 
 # ── Classements ──────────────────────────────────────────────────────────────
