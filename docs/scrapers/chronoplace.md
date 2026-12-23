@@ -13,7 +13,9 @@ sans POST `/livewire/update`.
   au lieu de 260 pour l'événement.
 - Valeurs de `perPage` acceptées : 50 (défaut), 75, 100, `all`. Toute autre
   valeur retombe sur 50.
-- `?perPage=100&page=N` pagine ; une page hors limite est vide. Le scraper
+- `?perPage=100&page=N` pagine ; une page hors limite est vide,
+  sans `<table>` mais avec son `wire:snapshot` (sondé le 23/12/2026). Une page
+  vide sans `wire:snapshot` met donc l'épreuve en échec. Le scraper
   enchaîne les pages jusqu'à une page vide ou déjà vue (#1911), jamais selon le
   nombre de lignes : une ligne désalignée ou un plafond abaissé tronquerait
   l'épreuve. Au plafond de sécurité (50 pages), l'épreuve est en échec.

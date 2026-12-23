@@ -123,7 +123,8 @@ def _more_pages(client: httpx.Client, slug: str, race_id: str, first_page: str) 
     Ni le compte de lignes analysées ni `_PAGE_SIZE` ne disent la dernière page :
     une ligne sautée ou un plafond abaissé par le site tronquerait l'épreuve
     (#1911, #1842). Le snapshot Livewire porte la page réellement servie (`paginators.page`) :
-    un site qui ignore `page` rendrait la page 1 en boucle, soit des doublons.
+    un site qui ignore `page` rendrait la page 1 en boucle, soit des doublons. La
+    page hors limite le porte aussi : une page vide sans lui n'est pas la fin.
     """
     pages: list[str] = []
     rows = _raw_rows(first_page)
@@ -145,6 +146,11 @@ def _more_pages(client: httpx.Client, slug: str, race_id: str, first_page: str) 
             )
             break
         rows = _raw_rows(last)
+        if not rows and served is None:
+            raise ScraperError(
+                f"Page {number} illisible pour l'épreuve chronoplace {slug}/{race_id} : "
+                "le classement serait tronqué."
+            )
         if rows and rows not in seen:
             pages.append(last)
     return pages
@@ -645,7 +651,8 @@ def scrape_event_all(url: str) -> list[ScrapedResult]:
 
     Contrat historique conservé pour les tests et les appelants directs :
     délègue au fan-out (`scrape_event_fanout`) sans `cache_probe` ni
-    `on_heat_start`. Coût : une requête par épreuve (+ 1 pour la date).
+    `on_heat_start`. Coût : une requête par page, plus la page
+    vide qui clôt chaque épreuve et une pour la date.
     """
     results, _trace = scrape_event_fanout(url)
     return results

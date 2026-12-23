@@ -174,7 +174,7 @@ class FanoutProvider(HostMatchedProvider):
         fan-out », jamais « cibler cette sous-unité précise » : il rend
         **exactement le même volume** de participants que le fan-out, en
         perdant au passage la `source_url` par sous-unité, le cache TTL par
-        sous-unité et la vraie `FanoutTrace`. Le défaut est donc bien `False`
+        sous-unité et la vraie `FanoutTrace` (gardée par Chronoplace, #1911). Le défaut est donc bien `False`
         pour eux — pré-cocher « import unique » y serait strictement moins bon
         pour zéro contrepartie (revue finale #698).
 
