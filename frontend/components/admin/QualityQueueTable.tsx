@@ -48,6 +48,7 @@ import { useSession } from "@/lib/queries/auth";
 import { queryKeys } from "@/lib/queries/keys";
 import { formatDate } from "@/lib/utils/date";
 import { motCompte } from "@/lib/utils/format";
+import { useLeaveEmptyPage } from "@/hooks/useLeaveEmptyPage";
 import { useRescrapeStream } from "@/hooks/useRescrapeStream";
 import type { CourseBrief } from "@/lib/types";
 import { Champ } from "./AdminFilterField";
@@ -94,8 +95,10 @@ export function QualityQueueTable({
   const requete = includeJudged
     ? { ...filtres, unreliable: true as const }
     : { ...filtres, awaiting_review: true as const };
-  const { data, isPending, error } = useAdminCourses(page, requete);
-  const { data: comptage } = useAdminCoursesCount(requete);
+  const liste = useAdminCourses(page, requete);
+  const { data, isPending, error } = liste;
+  const decompte = useAdminCoursesCount(requete);
+  const comptage = decompte.data;
   const session = useSession();
   const rescrape = useRescrapeStream();
 
@@ -158,13 +161,21 @@ export function QualityQueueTable({
   const total = comptage?.total ?? 0;
   const pages = Math.max(1, Math.ceil(total / TAILLE_PAGE_ADMIN));
 
-  function naviguer(valeurs: FiltresCourses, versLaPage: number, judged = includeJudged) {
+  function adresse(valeurs: FiltresCourses, versLaPage: number, judged = includeJudged) {
     const qs = new URLSearchParams();
     Object.entries(valeurs).forEach(([cle, valeur]) => valeur && qs.set(cle, String(valeur)));
     if (judged) qs.set("jugees", "1");
     if (versLaPage > 1) qs.set("page", String(versLaPage));
-    router.push(qs.size ? `${chemin}?${qs}` : chemin);
+    return qs.size ? `${chemin}?${qs}` : chemin;
   }
+
+  function naviguer(...vue: Parameters<typeof adresse>) {
+    router.push(adresse(...vue));
+  }
+
+  const pageQuittee = useLeaveEmptyPage(page, liste, decompte, (versLaPage) =>
+    router.replace(adresse(filtres, versLaPage)),
+  );
 
   // Notifie en fin de flux plutôt qu'après l'`await` : `start()` ne rejette
   // **jamais** — le hook capture ses propres erreurs dans `state.error` — donc
@@ -218,7 +229,7 @@ export function QualityQueueTable({
   // `CoursesAdminTable.filtresActifs`).
   const filtresActifs = Object.values(filtres).some(Boolean);
 
-  if (isPending) {
+  if (isPending || pageQuittee) {
     return (
       <div className="space-y-4">
         {barre}
