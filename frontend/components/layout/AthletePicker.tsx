@@ -319,15 +319,18 @@ export function AthletePicker({
         aria-activedescendant={actifId}
         onKeyDown={(e) => {
           if (visibles.length === 0) return;
+          // Un seul résultat à l'écran : Entrée le choisit sans passer par la flèche,
+          // sauf pendant un chargement, où il répond encore à la saisie précédente.
+          const choix = visibles[actif] ?? (rows.length === 1 && matchedScreens.length === 0 && !loading ? rows[0] : undefined);
           if (e.key === "ArrowDown") {
             e.preventDefault();
             setActif((i) => Math.min(i + 1, visibles.length - 1));
           } else if (e.key === "ArrowUp") {
             e.preventDefault();
             setActif((i) => Math.max(i - 1, 0));
-          } else if (e.key === "Enter" && actif >= 0) {
+          } else if (e.key === "Enter" && choix) {
             e.preventDefault();
-            choisir(visibles[actif]);
+            choisir(choix);
           }
         }}
         placeholder={withScreens ? "Rechercher un nom ou un écran…" : "Rechercher un nom…"}
@@ -441,14 +444,22 @@ export function AthletePicker({
           <EmptyState
             bare
             title="Aucun athlète trouvé"
+            description={designation ? "Votre fiche apparaîtra avec votre premier résultat publié." : undefined}
             action={
-              <button
-                type="button"
-                onClick={() => setQuery("")}
-                style={{ background: "none", border: "none", padding: 0, font: "inherit", fontWeight: 700, color: "var(--tcn-ink)", cursor: "pointer" }}
-              >
-                Effacer la recherche
-              </button>
+              <div style={{ display: "flex", gap: 16, justifyContent: "center", alignItems: "center", flexWrap: "wrap" }}>
+                {designation && (
+                  <Link href="/ajouter" onClick={onClose} className="tcn-lien-action tcn-lien-action--tactile">
+                    Ajouter une épreuve
+                  </Link>
+                )}
+                <button
+                  type="button"
+                  onClick={() => setQuery("")}
+                  style={{ background: "none", border: "none", padding: 0, font: "inherit", fontWeight: 700, color: "var(--tcn-ink)", cursor: "pointer" }}
+                >
+                  Effacer la recherche
+                </button>
+              </div>
             }
           />
         )}
