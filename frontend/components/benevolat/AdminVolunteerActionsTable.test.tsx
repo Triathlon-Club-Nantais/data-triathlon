@@ -1,7 +1,7 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import type { AdminVolunteerActionOut } from "@/lib/types";
 import { DangerConfirmProvider } from "@/components/admin/DangerConfirm";
 import { confirmerDansLeDialog } from "@/components/admin/__tests__/dangerConfirm";
@@ -167,9 +167,47 @@ describe("AdminVolunteerActionsTable", () => {
     afficher();
     const bouton = await screen.findByRole("button", { name: /refuser/i });
     await userEvent.click(bouton);
+    await confirmerDansLeDialog("Refuser la déclaration");
 
     await waitFor(() => expect(rejectVolunteerAction).toHaveBeenCalledWith(1));
     await waitFor(() => expect(screen.queryByText("Ravitaillement")).not.toBeInTheDocument());
+  });
+
+  it("refuser prévient que c'est définitif, et renoncer n'envoie rien", async () => {
+    listPendingVolunteerActions.mockResolvedValue([EN_ATTENTE]);
+
+    afficher();
+    await userEvent.click(await screen.findByRole("button", { name: /refuser/i }));
+
+    const confirmation = await screen.findByRole("dialog", {
+      name: "Refuser la déclaration de Jean-Marc LEMÉE ?",
+    });
+    expect(confirmation).toHaveTextContent(/définitif.*nouvelle déclaration/i);
+    await userEvent.click(within(confirmation).getByRole("button", { name: "Renoncer" }));
+
+    expect(rejectVolunteerAction).not.toHaveBeenCalled();
+    expect(screen.getByText("Ravitaillement")).toBeInTheDocument();
+  });
+
+  it("rend une carte par déclaration sur petit écran, avec tous ses gestes", async () => {
+    vi.stubGlobal("matchMedia", () => ({
+      matches: true,
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+    }));
+    onTestFinished(() => void vi.unstubAllGlobals());
+    listPendingVolunteerActions.mockResolvedValue([EN_ATTENTE, SANS_TITRE]);
+
+    afficher();
+
+    const cartes = await screen.findAllByRole("listitem");
+    expect(cartes).toHaveLength(2);
+    expect(screen.queryByRole("table")).not.toBeInTheDocument();
+    expect(cartes[0]).toHaveTextContent(/Jean-Marc LEMÉE.*Ravitaillement.*Poste eau km 15\./);
+    expect(cartes[0]).toHaveTextContent(seasonLabel(2025));
+    for (const geste of [/^voir/i, /^accepter/i, /^refuser/i, /^supprimer/i]) {
+      expect(within(cartes[0]).getByRole("button", { name: geste })).toHaveClass("tcn-cible-tactile");
+    }
   });
 
   it("supprimer demande une confirmation avant d'agir", async () => {
@@ -271,6 +309,7 @@ describe("AdminVolunteerActionsTable", () => {
     await userEvent.click(await screen.findByRole("button", { name: /voir/i }));
     const dialogue = await screen.findByRole("dialog");
     await userEvent.click(within(dialogue).getByRole("button", { name: /refuser/i }));
+    await userEvent.click(await screen.findByRole("button", { name: "Refuser la déclaration" }));
 
     await waitFor(() => expect(rejectVolunteerAction).toHaveBeenCalledWith(1));
     await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
