@@ -35,7 +35,15 @@ from app.core import http
 from app.core.exceptions import ScraperError
 from app.core.youth import is_youth
 
-from .base import STATUS_DNF, STATUS_DNS, STATUS_DSQ, FanoutTrace, ScrapedResult, UnhandledUrlError
+from .base import (
+    STATUS_DNF,
+    STATUS_DNS,
+    STATUS_DSQ,
+    FanoutTrace,
+    MissingResultsError,
+    ScrapedResult,
+    UnhandledUrlError,
+)
 from .classify import classify_event_type
 from .utils import (
     DEFAULT_HEADERS,
@@ -654,7 +662,7 @@ def _race_results_api(
     athletes = client.get(f"{API_BASE}/races/{race_slug}/results", timeout=20).json()
     if not isinstance(athletes, list):
         # L'API répond 500 avec un objet d'erreur sur certaines courses.
-        raise ValueError(f"Résultats indisponibles pour la course {race_slug} : {athletes}")
+        raise MissingResultsError(f"Résultats indisponibles pour la course {race_slug} : {athletes}")
     splits_by_bib = _fetch_splits_parallel(athletes)
     results = [
         _parse_api_athlete(
@@ -748,7 +756,7 @@ def _scrape_results_race(slug: str, url: str, client: httpx.Client) -> list[Scra
     # Une course supprimée chez le fournisseur répond 404 avec une page HTML (#1350).
     meta = {} if resp.status_code == 404 else resp.json()
     if "error" in meta or not meta.get("slug"):
-        raise ValueError(f"Course Sportinnovation introuvable : {slug}")
+        raise MissingResultsError(f"Course Sportinnovation introuvable : {slug}")
     event_name = ""
     event_date = None
     event_slug = meta.get("eventSlug", "")
@@ -774,11 +782,11 @@ def _scrape_event_api(
     events = client.get(f"{API_BASE}/events", timeout=15).json()
     event = next((e for e in events if ident in (e.get("customUrl"), e.get("slug"))), None)
     if not event:
-        raise ValueError(f"Événement {ident} introuvable.")
+        raise MissingResultsError(f"Événement {ident} introuvable.")
 
     event_slug = event.get("slug")
     if not event_slug:
-        raise ValueError(
+        raise MissingResultsError(
             f"Événement {ident} non adressable : l'API ne lui donne pas de slug. "
             "Ses résultats ne sont probablement publiés que sur le site historique."
         )
@@ -786,7 +794,7 @@ def _scrape_event_api(
     event_name, event_date = _fetch_event_meta_api(event_slug, client)
     races = client.get(f"{API_BASE}/events/{event_slug}/races", timeout=15).json()
     if not isinstance(races, list):
-        raise ValueError(f"Liste des courses indisponible pour {ident} : {races}")
+        raise MissingResultsError(f"Liste des courses indisponible pour {ident} : {races}")
 
     results: list[ScrapedResult] = []
     trace = FanoutTrace(heats_enumerated=len(races))
@@ -851,7 +859,7 @@ def scrape_event_fanout(url: str, **_unused) -> tuple[list[ScrapedResult], Fanou
                 result_meta = client.get(f"{API_BASE}/results/{ident}", timeout=15).json()
                 race_slug = result_meta.get("raceSlug")
                 if not race_slug:
-                    raise ValueError(f"Impossible de résoudre le raceSlug depuis le détail : {ident}")
+                    raise MissingResultsError(f"Impossible de résoudre le raceSlug depuis le détail : {ident}")
                 return _scrape_results_race(race_slug, url, client), single_race
 
             # Forme /{customUrl} : niveau événement (toutes ses courses).

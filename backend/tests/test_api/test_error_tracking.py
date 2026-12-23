@@ -4,6 +4,7 @@ from unittest.mock import MagicMock
 
 import pytest
 from fastapi.testclient import TestClient
+from starlette.requests import ClientDisconnect
 
 from app.core import analytics
 from app.main import create_app
@@ -28,6 +29,10 @@ def crashing_client():
             raise KeyError(body["email"])
         except KeyError as exc:
             raise ValueError(f"INSERT failed, parameters: {body['email']}") from exc
+
+    @app.post("/gone")
+    def gone():
+        raise ClientDisconnect()
 
     return TestClient(app, raise_server_exceptions=False)
 
@@ -63,9 +68,17 @@ def test_nothing_personal_reaches_the_sdk_payload(crashing_client, monkeypatch):
     assert SECRET not in json.dumps(sent, default=str)
 
 
-def test_posthog_failure_does_not_change_the_response(crashing_client, posthog):
+def test_posthog_failure_does_not_replace_the_original_exception(crashing_client, posthog):
     posthog.capture_exception.side_effect = RuntimeError("PostHog down")
+    raising = TestClient(crashing_client.app, raise_server_exceptions=True)
 
-    response = crashing_client.post("/boom", json={"email": SECRET})
+    with pytest.raises(ValueError, match="INSERT failed"):
+        raising.post("/boom", json={"email": SECRET})
 
-    assert (response.status_code, response.text) == (500, "Internal Server Error")
+    posthog.capture_exception.assert_called_once()
+
+
+def test_a_client_that_left_is_not_an_error(crashing_client, posthog):
+    crashing_client.post("/gone")
+
+    posthog.capture_exception.assert_not_called()
