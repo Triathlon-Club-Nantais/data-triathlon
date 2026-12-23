@@ -1912,6 +1912,11 @@ export interface OppositionPreview {
   already_opposed: boolean;
 }
 
+export interface AdminOppositionPreview extends OppositionPreview {
+  /** Fiches atteintes par une variante de fusion, sous un autre nom que celui saisi (#1905). */
+  variant_athletes: string[];
+}
+
 /** Une opposition appliquée, sans aucun nom (#334). */
 export interface Opposition {
   id: number;

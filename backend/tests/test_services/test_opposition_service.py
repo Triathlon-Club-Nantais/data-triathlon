@@ -3,6 +3,7 @@ from datetime import date
 
 import pytest
 
+from app.core.athlete_identity import athlete_identity_keys
 from app.core.exceptions import DomainError
 from app.core.identity import identity_hash
 from app.models.admin_action_log import AdminActionLog
@@ -12,6 +13,7 @@ from app.models.club_member import LINK_AUTO, SOURCE_FFTRI, ClubMember
 from app.models.season_validation import SeasonValidation
 from app.models.volunteer_action import VolunteerAction
 from app.repositories import (
+    athlete_alias_repository,
     athlete_claim_repository,
     athlete_repository,
     club_member_repository,
@@ -24,7 +26,7 @@ from app.repositories import (
     volunteer_action_repository,
 )
 from app.scrapers.base import ScrapedResult
-from app.services import athlete_merge, opposition_service
+from app.services import admin_actions, athlete_merge, opposition_service
 from app.services.import_persistence import _Persister
 
 TODAY = date(2026, 10, 1)
@@ -427,3 +429,84 @@ def test_a_licensee_listed_under_an_absorbed_spelling_leaves_the_roster(db, cour
     opposition_service.apply(db, admin, athlete_id=kept.id, requested_on=TODAY, today=TODAY)
 
     assert db.query(ClubMember).count() == 0
+
+
+def _with_variant(db, athlete, last, first):
+    athlete_alias_repository.add(db, athlete_identity_keys(last, first), athlete.id)
+
+
+def test_preview_names_the_records_reached_only_through_a_variant(db, course, admin):
+    paul = _athlete(db, "MARTIN", "Paul")
+    _with_variant(db, paul, "MARTIN", "Paule")
+    paule = _athlete(db, "DURAND", "Paule")
+    _classer(db, course, paul, 1, "1")
+
+    assert opposition_service.preview(db, nom="MARTIN", prenom="Paule").variant_athletes == ["MARTIN Paul"]
+    assert opposition_service.preview(db, athlete_id=paul.id).variant_athletes == []
+    assert opposition_service.preview(db, athlete_id=paule.id).variant_athletes == []
+
+
+def test_a_name_corrected_without_a_merge_stays_opposed(db, course, admin):
+    jean = _athlete(db, "DUPOMT", "Jean")
+    admin_actions.update_athlete(db, athlete_id=jean.id, fields={"nom": "DUPONT"}, user_id=admin.id)
+
+    opposition_service.apply(db, admin, athlete_id=jean.id, requested_on=TODAY, today=TODAY)
+
+    assert opposition_service.names_opposed(db, "DUPOMT", "Jean")
+    assert "dupomt" not in str([entry.payload for entry in db.query(AdminActionLog).all()]).lower()
+
+
+@pytest.mark.parametrize("locked", [False, True])
+def test_the_source_spelling_of_a_result_is_opposed_unless_an_admin_chose_the_record(db, course, admin, locked):
+    jean = _athlete(db, "DUPONT", "Jean")
+    row = _classer(db, course, jean, 1, "1")
+    row.source_identity_key, row.athlete_locked = "dupomt|jean", locked
+    db.flush()
+
+    opposition_service.apply(db, admin, athlete_id=jean.id, requested_on=TODAY, today=TODAY)
+
+    assert opposition_service.names_opposed(db, "DUPOMT", "Jean") is not locked
+
+
+def test_a_licensee_attached_under_another_spelling_does_not_come_back(db, admin):
+    jean = _athlete(db, "DUPONT", "Jean")
+    db.add(ClubMember(
+        season=2026, licence_id="A1", nom="DUPOMT", prenom="Jean", gender="M", athlete_id=jean.id,
+        link_status=LINK_AUTO, source=SOURCE_FFTRI,
+    ))
+    db.flush()
+
+    opposition_service.apply(db, admin, athlete_id=jean.id, requested_on=TODAY, today=TODAY)
+
+    assert opposition_service.names_opposed(db, "DUPOMT", "Jean")
+
+
+def test_an_extra_spelling_never_removes_someone_else(db, course, admin):
+    jean = _athlete(db, "DUPONT", "Jean")
+    _classer(db, course, jean, 1, "1").source_identity_key = "martin|paul"
+    paul = _athlete(db, "MARTIN", "Paul")
+    db.add(ClubMember(
+        season=2026, licence_id="B2", nom="MARTIN", prenom="Paul", gender="M",
+        link_status=LINK_AUTO, source=SOURCE_FFTRI,
+    ))
+    db.flush()
+
+    opposition_service.apply(db, admin, athlete_id=jean.id, requested_on=TODAY, today=TODAY)
+
+    assert db.get(Athlete, paul.id) is not None
+    assert db.query(ClubMember).count() == 1
+
+
+def test_a_one_word_variant_names_no_one_else(db, course, admin):
+    jean = _athlete(db, "DUPONT", "Jean")
+    _with_variant(db, jean, "DUPONT", "")
+    team = _athlete(db, "DUPONT / MARTIN", "")
+
+    opposition_service.apply(db, admin, athlete_id=jean.id, requested_on=TODAY, today=TODAY)
+
+    assert db.get(Athlete, team.id) is not None
+    assert not opposition_service.names_opposed(db, "DUPONT", "")
+
+
+def test_a_comma_separated_relay_names_its_member_under_the_record_key():
+    assert identity_hash("jeanletestec", "") in opposition_service.named_hashes("Jean LE TESTEC, Paul MARTIN")

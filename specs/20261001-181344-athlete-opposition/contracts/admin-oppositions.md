@@ -16,8 +16,11 @@ Tri : `applied_at` décroissant. `overdue` = délai > 30 jours. Aucun nom de la 
 Corps : `{ "athlete_id": 12 }` **ou** `{ "nom": "Dupont", "prenom": "Jean" }` (l'un ou l'autre, 422 sinon).
 
 ```json
-{ "athletes": 2, "results": 5, "already_opposed": false }
+{ "athletes": 2, "results": 5, "already_opposed": false, "variant_athletes": ["MARTIN Paul"] }
 ```
+
+`variant_athletes` nomme les fiches visées par une variante de fusion dont le nom n'est pas celui saisi (#1905).
+La route de l'adhérent (`/auth/me/opposition/preview`) ne la rend pas.
 
 `athletes` > 1 signale des homonymes.
 
