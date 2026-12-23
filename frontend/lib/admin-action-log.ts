@@ -141,6 +141,10 @@ const PAYLOAD_KEY_LABELS: Record<string, string> = {
   computed: "Verdict calculé",
   course_id_a: "Première épreuve",
   course_id_b: "Seconde épreuve",
+  athlete_id_a: "Première fiche",
+  athlete_id_b: "Seconde fiche",
+  claim_id: "Demande de rattachement",
+  request_id: "Demande d'adhésion",
   season: "Saison",
   added: "Adresses ajoutées",
   removed: "Adresses retirées",
@@ -187,12 +191,14 @@ const LIEN_PAR_CLE: Record<string, string> = {
   athlete_id: "/athletes",
   from_athlete_id: "/athletes",
   to_athlete_id: "/athletes",
+  athlete_id_a: "/athletes",
+  athlete_id_b: "/athletes",
   course_id: "/courses",
   course_id_a: "/courses",
   course_id_b: "/courses",
 };
 
-/** L'entité visée, pour les gestes qui ne consignent aucun payload. */
+/** L'entité visée, en tête du détail quand le payload n'y mène pas déjà. */
 const ENTITES: Record<string, { label: string; href?: string }> = {
   athlete: { label: "Athlète", href: "/athletes" },
   course: { label: "Épreuve", href: "/courses" },
@@ -212,6 +218,7 @@ const ENTITES: Record<string, { label: string; href?: string }> = {
   user: { label: "Utilisateur" },
   group: { label: "Groupe" },
   allowed_email: { label: "Adresse autorisée" },
+  opposition: { label: "Opposition" },
   sessions: { label: "Sessions" },
   pending_provider: { label: "Chronométreur signalé" },
 };
@@ -302,19 +309,34 @@ export function formatPayload(payload: Record<string, unknown> | null): LigneDet
 }
 
 /**
- * Le détail d'une entrée du journal : son payload traduit, ou à défaut
- * l'entité qu'elle vise, pour qu'aucune ligne ne reste muette (#1043).
+ * Le détail d'une entrée du journal : l'entité qu'elle vise, puis son payload
+ * traduit. Aucune ligne ne reste muette (#1043) ni ne tait sur quoi porte le
+ * geste.
  */
 export function detailLines(entree: {
+  action?: string;
   entity_type: string;
   entity_id: number;
   payload: Record<string, unknown> | null;
 }): LigneDetail[] {
   const lignes = formatPayload(entree.payload);
-  if (lignes.length > 0) return lignes;
-  const entite = ENTITES[entree.entity_type];
-  if (!entite) return [{ label: entree.entity_type, value: `n° ${entree.entity_id}` }];
-  return entite.href
-    ? [{ label: entite.label, value: String(entree.entity_id), href: `${entite.href}/${entree.entity_id}` }]
-    : [{ label: entite.label, value: `n° ${entree.entity_id}` }];
+  const cible = ligneCible(entree);
+  const dejaDite =
+    // 0 : sentinelle « base entière » du backend, aucune entité à désigner.
+    entree.entity_id === 0 ||
+    // L'identifiant d'une paire n'est que celui de sa première épreuve.
+    entree.entity_type === "course_duplicate" ||
+    lignes.some((ligne) => ligne.href !== undefined && ligne.href === cible.href);
+  return lignes.length > 0 && dejaDite ? lignes : [cible, ...lignes];
+}
+
+function ligneCible(entree: { action?: string; entity_type: string; entity_id: number }): LigneDetail {
+  const { label, href } = ENTITES[entree.entity_type] ?? { label: entree.entity_type };
+  // L'épreuve supprimée n'a plus de page.
+  if (href && entree.action !== "course.delete") {
+    return { label, value: String(entree.entity_id), href: `${href}/${entree.entity_id}` };
+  }
+  // L'identifiant d'une liste de saison est l'année.
+  const estUneSaison = entree.entity_type.endsWith("_season");
+  return { label, value: estUneSaison ? String(entree.entity_id) : `n° ${entree.entity_id}` };
 }
