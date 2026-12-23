@@ -7,7 +7,7 @@ import pytest
 from sqlalchemy import event
 
 from app.core.config import get_settings
-from app.repositories import participation_repository, tcn_count_repository
+from app.repositories import athlete_repository, participation_repository, tcn_count_repository
 from app.scrapers.base import ScrapedResult
 from app.services import import_service
 
@@ -104,3 +104,21 @@ def test_a_second_identical_recompute_writes_no_row(db_session, patch_scraper):
     tcn_count_repository.recompute_counts_for_tcn(db_session)
 
     assert written == [0, 0]
+
+
+def test_club_totals_do_not_build_the_credits_union(db_session, patch_scraper):
+    patch_scraper(_scraped(3, club="TCN") + _scraped(5, club="TCN", event_name="Relais", is_relay=True)[3:])
+    import_service.import_event(db_session, URL, get_settings())
+    people = [athlete_repository.get_or_create(db_session, nom=f"EQUIPIER{i}", prenom="A") for i in range(3)]
+    team = participation_repository.list_participations(db_session, name="NOM4")[0]
+    participation_repository.replace_teammates(db_session, team, [p.id for p in people])
+    pending = participation_repository.list_participations(db_session, name="NOM5")[0]
+    participation_repository.update(db_session, pending, is_pending_validation=True)
+    db_session.commit()
+
+    with _statements(db_session) as seen:
+        totals = participation_repository.stats_totals(db_session, club_only=True)
+
+    # Trois résultats individuels, un relais à trois équipiers, un en attente.
+    assert totals == (4, 6, 2)
+    assert "UNION" not in seen[0]
