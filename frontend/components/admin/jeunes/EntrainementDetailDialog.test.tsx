@@ -1,10 +1,14 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { render, screen, waitFor } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import type { Profile, TrainingSession, TrainingSessionDetail } from "@/lib/types";
 
 vi.mock("sonner", () => ({ toast: { error: vi.fn(), success: vi.fn() } }));
+import { toast } from "sonner";
+
+const { push } = vi.hoisted(() => ({ push: vi.fn() }));
+vi.mock("next/navigation", () => ({ useRouter: () => ({ push }) }));
 
 const { getTrainingSession, updateTrainingSession, listProfiles, listTrainingGroups } = vi.hoisted(() => ({
   getTrainingSession: vi.fn(),
@@ -58,12 +62,12 @@ const INSCRITE: TrainingSessionDetail = {
   ],
 };
 
-function afficher() {
+function afficher(onOpenChange = vi.fn()) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
     <QueryClientProvider client={client}>
       <DangerConfirmProvider>
-        <EntrainementDetailDialog entrainement={SEANCE} peutEcrire open onOpenChange={vi.fn()} />
+        <EntrainementDetailDialog entrainement={SEANCE} peutEcrire open onOpenChange={onOpenChange} />
       </DangerConfirmProvider>
     </QueryClientProvider>,
   );
@@ -105,5 +109,82 @@ describe("EntrainementDetailDialog, groupes visés (#1291)", () => {
 
     await waitFor(() => expect(updateTrainingSession).toHaveBeenCalled());
     expect(updateTrainingSession.mock.calls[0][1]).not.toHaveProperty("group_ids");
+  });
+});
+
+describe("EntrainementDetailDialog, saisie en cours", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    listProfiles.mockResolvedValue([]);
+    listTrainingGroups.mockResolvedValue([]);
+    getTrainingSession.mockResolvedValue(VIDE);
+  });
+
+  const confirmation = () => screen.findByRole("dialog", { name: "Quitter sans enregistrer ?" });
+
+  it("place « Ouvrir l'appel » avant le formulaire", async () => {
+    afficher();
+
+    const lien = await screen.findByRole("link", { name: "Ouvrir l'appel" });
+    expect(lien).toHaveClass("tcn-cible-tactile");
+    expect(
+      lien.compareDocumentPosition(screen.getByLabelText("Lieu")) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+  });
+
+  it("se ferme sans question quand rien n'a changé", async () => {
+    const onOpenChange = vi.fn();
+    afficher(onOpenChange);
+    await screen.findByLabelText("Lieu");
+
+    await userEvent.keyboard("{Escape}");
+
+    expect(onOpenChange).toHaveBeenCalledWith(false);
+  });
+
+  it("demande confirmation avant de perdre une modification", async () => {
+    const onOpenChange = vi.fn();
+    afficher(onOpenChange);
+    await userEvent.type(await screen.findByLabelText("Lieu"), " nord");
+
+    await userEvent.keyboard("{Escape}");
+    await userEvent.click(within(await confirmation()).getByRole("button", { name: "Renoncer" }));
+    expect(onOpenChange).not.toHaveBeenCalled();
+    expect(screen.getByLabelText("Lieu")).toHaveValue("Piscine nord");
+
+    await userEvent.keyboard("{Escape}");
+    await userEvent.click(
+      within(await confirmation()).getByRole("button", { name: "Quitter sans enregistrer" }),
+    );
+    await waitFor(() => expect(onOpenChange).toHaveBeenCalledWith(false));
+  });
+
+  it("demande la même confirmation avant d'ouvrir l'appel", async () => {
+    afficher();
+    await userEvent.type(await screen.findByLabelText("Lieu"), " nord");
+
+    await userEvent.click(screen.getByRole("link", { name: "Ouvrir l'appel" }));
+    const dialogue = await confirmation();
+    expect(push).not.toHaveBeenCalled();
+    await userEvent.click(within(dialogue).getByRole("button", { name: "Quitter sans enregistrer" }));
+
+    await waitFor(() => expect(push).toHaveBeenCalledWith("/encadrement/jeunes/appel/1"));
+  });
+
+  it("ne demande plus rien une fois la modification enregistrée, mais redemande si elle échoue", async () => {
+    updateTrainingSession.mockRejectedValueOnce(new Error("Refusé")).mockResolvedValue(VIDE);
+    const onOpenChange = vi.fn();
+    afficher(onOpenChange);
+    await userEvent.type(await screen.findByLabelText("Lieu"), " nord");
+
+    await userEvent.click(screen.getByRole("button", { name: "Enregistrer" }));
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith("Refusé"));
+    await userEvent.keyboard("{Escape}");
+    await userEvent.click(within(await confirmation()).getByRole("button", { name: "Renoncer" }));
+
+    await userEvent.click(screen.getByRole("button", { name: "Enregistrer" }));
+    await waitFor(() => expect(toast.success).toHaveBeenCalledWith("Séance modifiée."));
+    await userEvent.keyboard("{Escape}");
+    await waitFor(() => expect(onOpenChange).toHaveBeenCalledWith(false));
   });
 });
