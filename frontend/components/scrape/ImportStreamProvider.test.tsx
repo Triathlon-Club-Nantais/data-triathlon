@@ -28,7 +28,7 @@ vi.mock("@/lib/api/client", async (importOriginal) => {
   };
 });
 
-import { ApiError } from "@/lib/api/client";
+import { ApiError, apiClient } from "@/lib/api/client";
 import { ImportStreamProvider } from "./ImportStreamProvider";
 import { TcnScrapeForm } from "./TcnScrapeForm";
 
@@ -87,20 +87,20 @@ async function lancerPuisQuitter() {
 }
 
 const TRIATHLON = { id: 7, name: "Triathlon de Nantes", event_type: "triathlon-m", event_date: "2026-05-16" };
-const FIN = {
+const FIN: Extract<ImportProgressEvent, { phase: "done" }> = {
   phase: "done",
   total: 120,
   imported: 118,
   updated: 2,
   skipped: 0,
   courses: [TRIATHLON],
-} as unknown as ImportProgressEvent;
-const PARTIEL = {
+};
+const PARTIEL: ImportProgressEvent = {
   ...FIN,
   heats_enumerated: 12,
   heats_failed: 3,
   failures: ["a", "b", "c"].map((heat_slug) => ({ heat_slug, reason: "x" })),
-} as unknown as ImportProgressEvent;
+};
 
 /** Dernier appel d'un toast : [titre, options]. */
 const dernier = (fn: ReturnType<typeof vi.fn>) => fn.mock.calls[fn.mock.calls.length - 1];
@@ -338,5 +338,85 @@ describe("ImportStreamProvider — télémétrie d'échec", () => {
     await waitFor(() => expect(echecs()).toHaveLength(1));
     await act(async () => {});
     expect(echecs()).toHaveLength(1);
+  });
+});
+
+const NOTICE = {
+  url: URL_KLIKEGO,
+  course_name: "Triathlon de Nantes",
+  message: "Des résultats appartiennent à une épreuve absorbée : ils n'ont pas été enregistrés.",
+};
+
+describe("ImportStreamProvider — import ignoré (#2018)", () => {
+  it("toast et écran disent le message du serveur, jamais « déjà enregistrés »", async () => {
+    const { terminer, naviguer } = await lancerPuisQuitter();
+    await act(async () =>
+      terminer({ ...FIN, imported: 0, updated: 0, skipped: 120, courses: [], passive_sources: [NOTICE] }),
+    );
+
+    await waitFor(() => expect(toast.warning).toHaveBeenCalledTimes(1));
+    const [titre, options] = dernier(toast.warning);
+    expect(titre).toBe("Aucun résultat enregistré");
+    expect(options.description).toBe(NOTICE.message);
+    expect(toast.message).not.toHaveBeenCalled();
+    expect(refresh).not.toHaveBeenCalled();
+
+    naviguer(true);
+    expect(screen.getByText("Aucun résultat enregistré")).toBeInTheDocument();
+    expect(screen.getByText(NOTICE.message)).toBeInTheDocument();
+    expect(screen.queryByText("Résultats déjà enregistrés")).not.toBeInTheDocument();
+  });
+
+  it("ajoute le message au bilan quand des résultats sont importés", async () => {
+    const { terminer } = await lancerPuisQuitter();
+    await act(async () => terminer({ ...FIN, passive_sources: [NOTICE] }));
+
+    await waitFor(() => expect(toast.success).toHaveBeenCalledTimes(1));
+    const [, options] = dernier(toast.success);
+    expect(options.description).toContain("118 résultats ajoutés");
+    expect(options.description).toContain(NOTICE.message);
+  });
+});
+
+describe("ImportStreamProvider — plusieurs explications", () => {
+  const passive_sources = [NOTICE, { ...NOTICE, message: "Autre explication." }];
+
+  it.each([
+    ["ignoré", { imported: 0, updated: 0, skipped: 120 }, "warning"],
+    ["abouti", {}, "success"],
+  ] as const)("toast d'un import %s : un compte, et « Voir le bilan »", async (_cas, chiffres, ton) => {
+    const { terminer } = await lancerPuisQuitter();
+    await act(async () => terminer({ ...FIN, ...chiffres, passive_sources }));
+
+    await waitFor(() => expect(toast[ton]).toHaveBeenCalledTimes(1));
+    const [, options] = dernier(toast[ton]);
+    expect(options.description).toContain("2 explications à lire dans le bilan.");
+    expect(options.description).not.toContain(NOTICE.message);
+    expect(options.action.label).toBe("Voir le bilan");
+  });
+});
+
+describe("ImportStreamProvider — portée d'un import repris (#1902)", () => {
+  it("réaffiche la portée choisie et relance avec elle", async () => {
+    vi.mocked(apiClient.detectProvider).mockResolvedValue({
+      provider: "klikego", supported: true, fanout: true, default_single_heat: true,
+    });
+    const pilote = fluxPilote();
+    importEventStream.mockReturnValueOnce(pilote.flux()).mockReturnValue(fluxPilote().flux());
+    const { naviguer } = monter();
+    fireEvent.change(screen.getByRole("textbox", { name: /Adresse des résultats/ }), {
+      target: { value: URL_KLIKEGO },
+    });
+    fireEvent.click(await screen.findByRole("radio", { name: /tout l'événement/ }));
+    fireEvent.click(screen.getByRole("button", { name: /Enregistrer les résultats/ }));
+    naviguer(false);
+    await act(async () => pilote.terminer(PARTIEL));
+    naviguer(true);
+
+    expect(await screen.findByRole("radio", { name: /tout l'événement/ })).toBeChecked();
+    fireEvent.click(screen.getByRole("button", { name: "Relancer l'import" }));
+
+    await waitFor(() => expect(importEventStream).toHaveBeenCalledTimes(2));
+    expect(importEventStream.mock.calls[1][2]).toBe(false);
   });
 });

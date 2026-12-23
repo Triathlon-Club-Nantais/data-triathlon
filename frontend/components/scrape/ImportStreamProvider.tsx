@@ -11,7 +11,7 @@ import {
   useImportStreamController,
   type ImportState,
 } from "@/hooks/useImportStream";
-import { bilanResultats, echecImport, estDoublon, estPartiel, motifEchec } from "@/lib/import-outcome";
+import { avisSources, bilanResultats, echecImport, estDoublon, estIgnore, estPartiel, motifEchec } from "@/lib/import-outcome";
 
 /** Un seul import à la fois, donc un seul toast de bilan : un identifiant fixe. */
 const TOAST_ID = "import-outcome";
@@ -59,7 +59,7 @@ export function ImportStreamProvider({ children }: { children: ReactNode }) {
     if (attaches.current > 0) return;
 
     if (motifEchec(state) === "lecture") apiClient.reportPendingProvider(url).catch(() => {});
-    if (state.phase === "done" && !estDoublon(state)) router.refresh();
+    if (state.phase === "done" && !estDoublon(state) && !estIgnore(state)) router.refresh();
 
     const fermer = () => {
       if (!bilanEnAttente.current) return;
@@ -146,7 +146,20 @@ function annoncer(
       : seule
         ? { label: "Voir les résultats", onClick: () => aller(`/courses/${seule.id}`) }
         : undefined;
-  const bilan = bilanResultats(state.imported, state.updated, state.skipped);
+  const avis = avisSources(state);
+  // Une source secondaire de dix épreuves en rend dix : au-delà d'un, le détail reste à l'écran.
+  const explications = avis.length > 1 ? [`${avis.length} explications à lire dans le bilan.`] : avis;
+  const voirBilan = { label: "Voir le bilan", onClick: () => aller("/ajouter") };
+
+  if (estIgnore(state)) {
+    toast.warning("Aucun résultat enregistré", {
+      ...persistant,
+      description: explications.join(" "),
+      action: voirBilan,
+    });
+    return;
+  }
+  const bilan = [bilanResultats(state.imported, state.updated, state.skipped), ...explications].join(" ");
 
   if (estPartiel(state)) {
     const perdues = state.failures.length;
@@ -154,11 +167,11 @@ function annoncer(
     toast.warning(nom ? `Import partiel : ${nom}` : "Import partiel", {
       ...persistant,
       description: `${motCompte(perdues, "série")} sur ${series} ${plural(perdues, "manque", "manquent")}. ${bilan}`,
-      action: { label: "Voir le bilan", onClick: () => aller("/ajouter") },
+      action: voirBilan,
     });
     return;
   }
-  const passager = { id: TOAST_ID, duration: DUREE_SUCCES, onDismiss: fermer, onAutoClose: fermer, action: voir };
+  const passager = { id: TOAST_ID, duration: DUREE_SUCCES, onDismiss: fermer, onAutoClose: fermer, action: avis.length > 1 ? voirBilan : voir };
   if (estDoublon(state)) {
     toast.message("Résultats déjà enregistrés", {
       ...passager,

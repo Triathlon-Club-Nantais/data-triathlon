@@ -14,7 +14,7 @@ import { formatAttente, motCompte, plural } from "@/lib/utils/format";
 import { isHttpUrl } from "@/lib/utils/url";
 import { useSaveParticipation } from "@/lib/queries/participations";
 import { useImportStream, type ImportState } from "@/hooks/useImportStream";
-import { echecImport, estDoublon, estPartiel, motifEchec as motifEchecDe } from "@/lib/import-outcome";
+import { avisSources, echecImport, estDoublon, estIgnore, estPartiel, motifEchec as motifEchecDe } from "@/lib/import-outcome";
 import { ProviderDetector, ID_VERDICT } from "./ProviderDetector";
 import { Skeleton } from "@/components/ui/skeleton";
 import type { ImportedCourse, ParticipationSubmitted, ScrapedPreview } from "@/lib/types";
@@ -45,6 +45,7 @@ export function TcnScrapeForm() {
   const [montage] = useState(() => ({
     url: importStream.state.phase !== "idle" ? importStream.url : "",
     dejaTermine: importStream.state.phase === "done" || importStream.state.phase === "error",
+    singleHeat: importStream.state.phase !== "idle" ? importStream.singleHeat : null,
   }));
   const [url, setUrl] = useState(montage.url);
   const [manual, setManual] = useState(
@@ -70,7 +71,9 @@ export function TcnScrapeForm() {
   // nouvelle détection — le front ne recalcule jamais ce défaut lui-même,
   // même principe que `providerUnsupported`.
   const [fanout, setFanout] = useState(false);
-  const [singleHeat, setSingleHeat] = useState(true);
+  const [singleHeat, setSingleHeat] = useState(montage.singleHeat ?? true);
+  // La détection de l'adresse reprise ne doit pas rétablir la portée par défaut (#1902).
+  const porteeRepriseRef = useRef(montage.singleHeat);
   // Slug du fournisseur détecté, seule trace de l'URL envoyée à l'analytics :
   // l'URL brute peut porter une query string (#1528). Remis à `null` à chaque
   // saisie, sinon celui de l'adresse d'avant survit jusqu'à la détection
@@ -81,7 +84,7 @@ export function TcnScrapeForm() {
       setProviderSlug(detected?.provider || null);
       setProviderUnsupported(detected !== null && !detected.supported);
       setFanout(detected?.fanout ?? false);
-      setSingleHeat(detected?.default_single_heat ?? true);
+      setSingleHeat(porteeRepriseRef.current ?? detected?.default_single_heat ?? true);
     },
     [],
   );
@@ -111,6 +114,8 @@ export function TcnScrapeForm() {
   // la même lecture que le toast global du provider (#491, #1062).
   const partiel = estPartiel(importStream.state);
   const isDuplicate = estDoublon(importStream.state);
+  const ignore = estIgnore(importStream.state);
+  const avis = avisSources(importStream.state);
   // Un 429 ou un 500 signalés en « fournisseur non supporté » polluaient
   // `pending-providers` de liens parfaitement lisibles : seule la lecture
   // impossible signale et ouvre la saisie manuelle.
@@ -128,6 +133,7 @@ export function TcnScrapeForm() {
   // Effacer puis rendre la main au champ : sans le focus, il faut le viser une
   // seconde fois au doigt pour recoller (ACT-5).
   const effacer = useCallback(() => {
+    porteeRepriseRef.current = null;
     setUrl("");
     setProviderSlug(null);
     setSaved(null);
@@ -141,6 +147,7 @@ export function TcnScrapeForm() {
     try {
       const texte = (await navigator.clipboard.readText()).trim();
       if (!texte) return;
+      porteeRepriseRef.current = null;
       setUrl(texte);
       setProviderSlug(null);
       setSaved(null);
@@ -197,9 +204,9 @@ export function TcnScrapeForm() {
   // rafraîchir. Le ref garde l'URL déjà rafraîchie, réinitialisé au submit
   // suivant — sinon un re-render sur `phase === "done"` rappellerait refresh.
   useEffect(() => {
-    if (phase !== "done" || isDuplicate) return;
-    if (refreshedRef.current === url) return;
-    refreshedRef.current = url;
+    if (phase !== "done" || isDuplicate || ignore) return;
+    if (refreshedRef.current === soumiseRef.current) return;
+    refreshedRef.current = soumiseRef.current;
     router.refresh();
     // Même garde `refreshedRef` que router.refresh() ci-dessus : un seul tir
     // par import, malgré les 3 dépendances ajoutées pour satisfaire
@@ -209,7 +216,7 @@ export function TcnScrapeForm() {
       skipped_count: skipped,
       course_count: courses.length,
     });
-  }, [phase, isDuplicate, url, router, imported, skipped, courses.length]);
+  }, [phase, isDuplicate, ignore, router, imported, skipped, courses.length]);
 
   // Une horloge, deux usages : le temps passé sur l'import en cours, et le
   // temps écoulé depuis un refus pour plafond de débit. Sans le second, le
@@ -273,11 +280,23 @@ export function TcnScrapeForm() {
     [save],
   );
 
+  // Sur mobile le formulaire s'ouvre sous l'écran : le focus et le défilement
+  // suivent le clic (le focus seul ne défile pas un titre déjà à moitié visible).
+  const titreSaisieRef = useRef<HTMLDivElement>(null);
+  const [demandesSaisie, setDemandesSaisie] = useState(0);
+  const ouvrirSaisie = useCallback(() => {
+    setManual(true);
+    setDemandesSaisie((n) => n + 1);
+  }, []);
+  useEffect(() => {
+    if (!demandesSaisie) return;
+    titreSaisieRef.current?.focus({ preventScroll: true });
+    titreSaisieRef.current?.scrollIntoView?.({ block: "start" });
+  }, [demandesSaisie]);
+
   const inputStatus = showUrlError
     ? "error"
-    : isDuplicate
-      ? "error"
-      : phase === "error"
+    : phase === "error"
         ? "warning"
         : running
           ? "active"
@@ -302,7 +321,7 @@ export function TcnScrapeForm() {
               // de réception de la saisie précédente s'efface, sans quoi il
               // masquerait le préavis « fournisseur non reconnu » de la
               // nouvelle et refermerait la porte de la saisie manuelle.
-              onChange={(e) => { setUrl(e.target.value); setProviderSlug(null); setSaved(null); }}
+              onChange={(e) => { porteeRepriseRef.current = null; setUrl(e.target.value); setProviderSlug(null); setSaved(null); }}
               onKeyDown={(e) => e.key === "Enter" && submit()}
               placeholder="https://www.klikego.com/…"
               type="url"
@@ -348,8 +367,16 @@ export function TcnScrapeForm() {
                 // contredirait l'accusé de réception ; ou un import tourne, et
                 // ouvrir le formulaire par-dessus sa barre de progression
                 // proposerait deux gestes concurrents sur la même épreuve.
-                onSaisieManuelle={saved || running ? undefined : () => setManual(true)}
+                onSaisieManuelle={saved || running ? undefined : ouvrirSaisie}
               />
+              {!url && !manual && !saved && !running && (
+                <div style={{ fontSize: 13, color: "var(--tcn-text-body)", marginTop: 4 }}>
+                  Pas de page de résultats ?{" "}
+                  <button type="button" className="tcn-lien-action" onClick={ouvrirSaisie}>
+                    Saisir à la main
+                  </button>
+                </div>
+              )}
             </div>
             {/* `<fieldset>`/`<legend>` plutôt qu'un `role="radiogroup"` porté par
                 une div et nommé par `aria-label` : ce dernier est **invisible**
@@ -417,7 +444,7 @@ export function TcnScrapeForm() {
           </div>
         )}
 
-        {phase === "done" && !isDuplicate && (
+        {phase === "done" && !isDuplicate && !ignore && (
           <div style={{ marginTop: 14 }}>
             <Alert
               status={partiel ? "warning" : "success"}
@@ -459,15 +486,24 @@ export function TcnScrapeForm() {
                   )}
                 </>
               )}
+              <AvisSources avis={avis} />
               <CourseNavigator courses={courses} />
+            </Alert>
+          </div>
+        )}
+        {ignore && (
+          <div style={{ marginTop: 14 }}>
+            <Alert status="warning" title="Aucun résultat enregistré">
+              <AvisSources avis={avis} />
+              <CourseNavigator courses={courses} importees={false} />
             </Alert>
           </div>
         )}
         {isDuplicate && (
           <div style={{ marginTop: 14 }}>
-            <Alert status="error" title="Résultats déjà enregistrés">
+            <Alert status="success" title="Résultats déjà enregistrés">
               Ces résultats ont déjà été ajoutés. Les statistiques sont à jour ({skipped} participants en base).
-              <CourseNavigator courses={courses} />
+              <CourseNavigator courses={courses} importees={false} />
             </Alert>
           </div>
         )}
@@ -503,7 +539,7 @@ export function TcnScrapeForm() {
             <Alert
               status="warning"
               title="Impossible d'importer automatiquement"
-              action={<Button variant="secondary" size="sm" onClick={() => setManual(true)}>Saisir à la main</Button>}
+              action={<Button variant="secondary" size="sm" onClick={ouvrirSaisie}>Saisir à la main</Button>}
             >
               {error ?? "Le lien fourni n'a pas pu être lu."}{" "}
               Vous pouvez saisir votre participation manuellement.
@@ -514,7 +550,8 @@ export function TcnScrapeForm() {
 
       {manual && (
         <Card padding={30} style={{ border: "1.5px solid var(--tcn-warning-border)", marginBottom: 22 }}>
-          <div style={{ fontFamily: "var(--tcn-font-display)", fontSize: 22, color: "var(--tcn-ink)", marginBottom: 6 }}>Saisie manuelle de votre participation</div>
+          {/* 72px : la barre mobile est collée en haut. */}
+          <div ref={titreSaisieRef} tabIndex={-1} style={{ scrollMarginTop: 72, fontFamily: "var(--tcn-font-display)", fontSize: 22, color: "var(--tcn-ink)", marginBottom: 6 }}>Saisie manuelle de votre participation</div>
           <div style={{ fontSize: 14, color: "var(--tcn-text-muted)", marginBottom: 22 }}>Complétez les champs ci-dessous. Votre participation sera vérifiée par un bénévole du club avant d&apos;apparaître dans les résultats.</div>
           {saveError && (
             <div style={{ marginBottom: 18 }}>
@@ -550,7 +587,8 @@ export function TcnScrapeForm() {
             <div style={{ marginTop: 12, display: "flex", gap: 10, flexWrap: "wrap" }}>
               <Button
                 variant="secondary"
-                onClick={() => { setSaved(null); setManual(true); }}
+                style={{ whiteSpace: "normal", height: "auto" }}
+                onClick={() => { setSaved(null); ouvrirSaisie(); }}
               >
                 Saisir une autre participation
               </Button>
@@ -588,6 +626,22 @@ function ActionChamp({
 /** Au-delà, l'alerte devient un mur de puces : sur un fan-out à 12 séries
  *  toutes perdues, la liste occupait tout le bandeau. */
 const MAX_ECHECS_LISTES = 5;
+
+function AvisSources({ avis }: { avis: string[] }) {
+  const reste = avis.length - MAX_ECHECS_LISTES;
+  return (
+    <>
+      {avis.slice(0, MAX_ECHECS_LISTES).map((message) => (
+        <div key={message} style={{ marginTop: 4 }}>{message}</div>
+      ))}
+      {reste > 0 && (
+        <div style={{ marginTop: 4 }}>
+          … et {reste} {plural(reste, "autre")} {plural(reste, "explication")}.
+        </div>
+      )}
+    </>
+  );
+}
 
 /** Ce qu'une série perdue dit à qui la lit.
  *
@@ -679,7 +733,7 @@ function PrimaryLink({ href, children }: { href: string; children: React.ReactNo
  *    pour choisir la course + un bouton `Voir les résultats` — plus lisible
  *    qu'une grille de N boutons quand N dépasse 3-4.
  */
-function CourseNavigator({ courses }: { courses: ImportedCourse[] }) {
+function CourseNavigator({ courses, importees = true }: { courses: ImportedCourse[]; importees?: boolean }) {
   // Sélection brute : ce que l'utilisateur a cliqué (vide au premier rendu).
   // La valeur d'affichage est **dérivée** ci-dessous — pas d'`useEffect`
   // pour la synchroniser à `courses`, car un setState dans effect cascade
@@ -710,7 +764,7 @@ function CourseNavigator({ courses }: { courses: ImportedCourse[] }) {
   return (
     <div style={{ marginTop: 12 }}>
       <Eyebrow style={{ fontSize: 12, marginBottom: 8 }}>
-        {motCompte(courses.length, "épreuve")} {plural(courses.length, "importée")}
+        {motCompte(courses.length, "épreuve")}{importees && ` ${plural(courses.length, "importée")}`}
       </Eyebrow>
       <div
         style={{
