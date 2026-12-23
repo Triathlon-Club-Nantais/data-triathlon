@@ -29,6 +29,7 @@ from app.services import (
     import_persistence,
     manual_work,
     not_found,
+    published_identity,
     sse_relay,
 )
 from app.services.course_locks import lock_courses_or_409
@@ -196,6 +197,7 @@ def _stream_switch_course_source(
                 ),
                 emit,
             )
+            published_identity.translate(db, source_url, results)
             _adopt_manual_event_type(db, course_id, results)
             _require_same_event(results, expected)
             for attempt in deadlock_retries(db, label=f"bascule de source de l'épreuve {course_id}"):
@@ -219,6 +221,8 @@ def _stream_switch_course_source(
 
                     emit({"phase": "saving", "total": len(results)})
                     outcome = import_persistence.persist_results(db, source_url, results)
+                    if deleted_count and not participation_repository.count_for_course(db, course_id):
+                        raise DomainError(_nothing_reached(outcome["passive_sources"]))
                     tcn_count_repository.recompute_counts_for_tcn(db, athlete_ids=previous_athlete_ids)
                     purges = athlete_repository.delete_orphans_among(db, candidates)
 
@@ -267,6 +271,11 @@ def _stream_switch_course_source(
         return final
 
     return sse_relay.relay(worker)
+
+
+def _nothing_reached(notices: list) -> str:
+    reason = "".join(f" {notice.message}" for notice in notices[-1:])
+    return f"Aucun résultat de cette source n'a rejoint cette épreuve : rien n'a été modifié.{reason}"
 
 
 def _require_course_unchanged(db: Session, course_id: int, expected: dict) -> None:
@@ -420,6 +429,7 @@ def _stream_rescrape(
                 ),
                 emit,
             )
+            published_identity.translate(db, source_url, results)
             _adopt_manual_event_type(db, course_id, results)
             _require_same_event(results, expected)
             for attempt in deadlock_retries(db, label=f"re-scrape de l'épreuve {course_id}"):
@@ -443,6 +453,9 @@ def _stream_rescrape(
                                 "imported": persisted.imported, "updated": persisted.updated,
                                 "skipped": persisted.skipped, "progress": done,
                             })
+                    # Une ancienne course « Challenge » est convertie, pas atteinte.
+                    if not persisted.reached(course_id) and not persisted.challenges:
+                        raise DomainError(_nothing_reached(persisted.passive_sources))
                     purges = athlete_repository.delete_orphans_among(db, candidates)
 
                     admin_action_log_repository.create(

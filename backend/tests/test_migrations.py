@@ -8,6 +8,7 @@ déploiement) sans qu'aucun test ne s'en aperçoive.
 """
 import json
 import logging
+from datetime import datetime
 from pathlib import Path
 
 import pytest
@@ -1855,3 +1856,65 @@ def test_fallback_backfill_flags_only_uncorroborated_fallbacks(sqlite_url):
     assert origins()["Course A"] == "classified"
     assert origins()["Course D"] == "manual"
     assert "fallback" not in origins().values()
+
+
+def test_published_identities_are_recovered_from_the_admin_log(sqlite_url):
+    """#1898 : reprise des corrections `course.update`, sans bloquer sur un journal
+    illisible, une épreuve supprimée ou deux revendications de la même identité."""
+    cfg = _alembic_config()
+    command.upgrade(cfg, "e1905a7d3f4b")
+
+    def identity(name, day="2026-05-10"):
+        return {"name": name, "event_date": day, "event_type": "triathlon-s", "is_relay": False}
+
+    engine = sa.create_engine(sqlite_url)
+    metadata = sa.MetaData()
+    metadata.reflect(engine, only=["courses", "course_sources", "users", "admin_action_log"])
+    courses, sources, users, log = (
+        metadata.tables[t] for t in ("courses", "course_sources", "users", "admin_action_log")
+    )
+    try:
+        with engine.begin() as connection:
+            connection.execute(sa.insert(users).values(
+                id=900, email="a@exemple.fr", display_name="A", is_active=True,
+                created_at=datetime(2026, 1, 1), last_seen_at=datetime(2026, 1, 1),
+            ))
+            for course_id, name, url in (
+                (1, "Y", "u1"), (2, "Back", "u2"), (3, "C1", "u3"), (4, "C2", "u3"), (5, "Broken", "u5"),
+            ):
+                connection.execute(sa.text(
+                    "INSERT INTO courses (id, name, event_date, event_type, is_relay, participation_count,"
+                    " tcn_count, is_reliable_computed, ranked_by_laps, event_type_origin, created_at)"
+                    " VALUES (:id, :name, '2026-05-10', 'triathlon-s', 0, 0, 0, 1, 0, 'classified', '2026-01-01')"
+                ), {"id": course_id, "name": name})
+                connection.execute(sa.text(
+                    "INSERT INTO course_sources (course_id, url, provider, is_active, created_at)"
+                    " VALUES (:id, :url, 'wiclax', 1, '2026-01-01')"
+                ), {"id": course_id, "url": url})
+            changes = [
+                (1, identity("X"), identity("Z")),
+                (1, identity("Z"), identity("Y")),
+                (2, identity("Back"), identity("Other")),
+                (2, identity("Other"), identity("Back")),
+                (3, identity("Same"), identity("C1")),
+                (4, identity("Same"), identity("C2")),
+                (99, identity("Gone"), identity("Deleted")),
+            ]
+            payloads = [(cid, {"before": b, "after": a}) for cid, b, a in changes]
+            payloads += [(5, None), (5, {}), (5, {"before": {"name": "x"}, "after": {}})]
+            for course_id, payload in payloads:
+                connection.execute(sa.insert(log).values(
+                    user_id=900, action="course.update", entity_type="course",
+                    entity_id=course_id, payload=payload, created_at=datetime(2026, 6, 1),
+                ))
+    finally:
+        engine.dispose()
+
+    command.upgrade(cfg, "head")
+    assert _lignes(
+        sqlite_url,
+        "SELECT course_id, url, name, event_date, corrected_fields FROM course_published_identities",
+    ) == [(1, "u1", "X", "2026-05-10", '["name"]')]
+
+    command.downgrade(cfg, "e1905a7d3f4b")
+    assert "course_published_identities" not in _tables(sqlite_url)
