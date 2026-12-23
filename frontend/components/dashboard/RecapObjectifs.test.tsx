@@ -71,6 +71,21 @@ describe("RecapObjectifs (#1669)", () => {
     expect(course).not.toHaveTextContent("Non atteint");
   });
 
+  it.each([
+    ["relay", "Temps non comparé : épreuve courue en relais"],
+    ["unreliable", "Temps non comparé : résultats de l'épreuve jugés non fiables"],
+  ] as const)("says why a target time is not judged (%s)", async (not_judged, raison) => {
+    getSeasonGoals.mockResolvedValue([{
+      ...TEMPS, id: 5, kind: "race", best_time: null, not_judged,
+      race_name: "Triathlon de Nantes", race_date: "2024-06-01", outcome: "awaiting_results",
+    }]);
+    afficher();
+    const course = (await screen.findByText(/Triathlon de Nantes/)).closest("li") as HTMLElement;
+    expect(course).toHaveTextContent(raison);
+    expect(course).toHaveTextContent("Non jugé");
+    expect(course).not.toHaveTextContent("Sans résultat");
+  });
+
   it("shows no pill for an upcoming target race", async () => {
     getSeasonGoals.mockResolvedValue([{
       ...TEMPS, id: 4, kind: "race", target: null, event_type: null, best_time: null,
