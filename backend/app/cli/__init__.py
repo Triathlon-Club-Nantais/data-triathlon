@@ -11,9 +11,11 @@ le reste (progression, logs) sort sur stderr. Ne jamais appeler `setup_logging()
 sans flux ici : son défaut est stdout, et le premier `logger.warning` d'un batch
 (épreuve en échec) casserait le pipe. C'est `configure_cli_logging()` qui fait foi.
 """
+import logging
 import sys
 
 import typer
+from sqlalchemy.exc import SQLAlchemyError
 
 from app.cli.commands.allow_email import allow_email
 from app.cli.commands.backfill_genders import backfill_genders
@@ -37,6 +39,8 @@ from app.cli.commands.sync_club_members import sync_club_members
 from app.cli.commands.weather_courses import weather_courses
 from app.cli.commands.weekend_digest import weekend_digest
 from app.core.logging import setup_logging
+
+logger = logging.getLogger(__name__)
 
 app = typer.Typer(help="Outillage d'import de masse et de rescrape.")
 app.command("allow-email")(allow_email)
@@ -80,6 +84,17 @@ def load_counter_scope() -> None:
         counter_scope.load_from_db(db)
 
 
+def run() -> None:
+    """Exécute la commande. Une erreur SQL passe par le logger masqué : laissée à Typer,
+    elle imprimerait le `DETAIL` nominatif dans les journaux publics des batches."""
+    try:
+        load_counter_scope()
+        app()
+    except SQLAlchemyError:
+        logger.exception("Database error, command aborted")
+        sys.exit(1)
+
+
 def configure_cli_logging() -> None:
     """Logs de la CLI sur **stderr**, horodatés (utile en cron), jamais sur stdout.
 
@@ -90,4 +105,4 @@ def configure_cli_logging() -> None:
     setup_logging(stream=sys.stderr)
 
 
-__all__ = ["app", "configure_cli_logging", "load_counter_scope"]
+__all__ = ["app", "configure_cli_logging", "load_counter_scope", "run"]
