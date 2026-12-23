@@ -9,7 +9,7 @@ from sqlalchemy import event
 from app.core.config import get_settings
 from app.repositories import athlete_repository, participation_repository, tcn_count_repository
 from app.scrapers.base import ScrapedResult
-from app.services import import_service
+from app.services import import_service, participation_stats_service
 
 pytestmark = pytest.mark.own_database
 
@@ -122,3 +122,26 @@ def test_club_totals_do_not_build_the_credits_union(db_session, patch_scraper):
     # Trois résultats individuels, un relais à trois équipiers, un en attente.
     assert totals == (4, 6, 2)
     assert "UNION" not in seen[0]
+
+
+@pytest.mark.parametrize("rows", [3, 1200])
+def test_result_stats_read_the_ranking_once_and_parse_each_time_once(
+    client, db_session, patch_scraper, monkeypatch, rows
+):
+    patch_scraper(_scraped(rows, swim_time="00:20:00", bike_time="01:00:00", run_time="00:37:00"))
+    import_service.import_event(db_session, URL, get_settings())
+    db_session.expunge_all()
+    parsed: list[str] = []
+    real = participation_stats_service.to_seconds
+    monkeypatch.setattr(
+        participation_stats_service, "to_seconds",
+        lambda value, **kw: parsed.append(value) or real(value, **kw),
+    )
+    participation_stats_service._seconds.cache_clear()
+
+    with _statements(db_session) as seen:
+        assert client.get("/api/v1/participations/1").json()["stats"]
+
+    assert len([s for s in seen if "participation_teammates" in s]) == 1
+    assert len(seen) == 4
+    assert len(parsed) == len(set(parsed))
