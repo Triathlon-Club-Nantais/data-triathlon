@@ -29,6 +29,7 @@ export function PermissionSections({
     );
 
   const visible = sections.filter((s) => session.data?.permissions.includes(s.permission));
-  if (visible.length === 0) return <EmptyState {...messageDeRefus(new ApiError(403, "Interdit"), refus)} />;
+  if (visible.length === 0)
+    return <EmptyState {...messageDeRefus(new ApiError(session.data ? 403 : 401, "Refus"), refus)} />;
   return visible.map((s) => <Fragment key={s.permission}>{s.content}</Fragment>);
 }
