@@ -59,6 +59,19 @@ class MissingMemberColumnsError(DomainError):
     message = "Colonnes « Nom » et « Prénom » introuvables dans ce fichier."
 
 
+_LICENCE_MAX = ClubMember.licence_id.type.length
+
+
+class LicenceTooLongError(DomainError):
+    status_code = 422
+
+    def __init__(self, line: int):
+        super().__init__(
+            f"Numéro de licence trop long à la ligne {line} du fichier ({_LICENCE_MAX} caractères au plus)."
+            " Aucun licencié n'a été importé."
+        )
+
+
 @dataclass(frozen=True)
 class MembersSyncReport:
     season: int
@@ -221,6 +234,11 @@ def import_file(
 
     def cell(line: list[str], at: int | None) -> str:
         return line[at].strip() if at is not None and at < len(line) else ""
+
+    # La ligne 1 du fichier porte les en-têtes.
+    for number, line in enumerate(lines, 2):
+        if cell(line, last_name_at) and len(cell(line, licence_at)) > _LICENCE_MAX:
+            raise LicenceTooLongError(number)
 
     members = [
         RosterMember(
