@@ -212,6 +212,15 @@ describe("links and target entity (#1043)", () => {
     ]);
   });
 
+  it("names no target for a single-instance setting", () => {
+    for (const entity_type of ["site_access_config", "benevole_access_config"]) {
+      expect(detailLines({ entity_type, entity_id: 1, payload: null })).toEqual([]);
+      expect(detailLines({ entity_type, entity_id: 1, payload: { sessions: 4 } })).toEqual([
+        { label: "Sessions fermées", value: "4" },
+      ]);
+    }
+  });
+
   it("opens on the target entity when the payload does not link to it", () => {
     expect(
       detailLines({ entity_type: "course", entity_id: 12, payload: { before: null, after: true } }),

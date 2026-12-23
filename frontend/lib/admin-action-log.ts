@@ -200,7 +200,7 @@ const LIEN_PAR_CLE: Record<string, string> = {
 };
 
 /** L'entité visée, en tête du détail quand le payload n'y mène pas déjà. */
-const ENTITES: Record<string, { label: string; href?: string }> = {
+const ENTITES: Record<string, { label: string; href?: string; unique?: boolean }> = {
   athlete: { label: "Athlète", href: "/athletes" },
   course: { label: "Épreuve", href: "/courses" },
   participation: { label: "Résultat" },
@@ -212,8 +212,8 @@ const ENTITES: Record<string, { label: string; href?: string }> = {
   member_email: { label: "Adresse d'adhérent" },
   member_emails_season: { label: "Adresses d'adhérents de la saison" },
   counter_scope_entry: { label: "Libellé de la portée des compteurs" },
-  site_access_config: { label: "Code d'accès du site" },
-  benevole_access_config: { label: "Mot de passe bénévoles" },
+  site_access_config: { label: "Code d'accès du site", unique: true },
+  benevole_access_config: { label: "Mot de passe bénévoles", unique: true },
   feedback: { label: "Retour utilisateur" },
   role: { label: "Rôle" },
   user: { label: "Utilisateur" },
@@ -312,7 +312,7 @@ export function formatPayload(payload: Record<string, unknown> | null): LigneDet
 /**
  * Le détail d'une entrée du journal : l'entité qu'elle vise, puis son payload
  * traduit. Aucune ligne ne reste muette (#1043) ni ne tait sur quoi porte le
- * geste.
+ * geste, sauf pour une entité unique : le geste la nomme déjà.
  */
 export function detailLines(entree: {
   action?: string;
@@ -321,6 +321,7 @@ export function detailLines(entree: {
   payload: Record<string, unknown> | null;
 }): LigneDetail[] {
   const lignes = formatPayload(entree.payload);
+  if (ENTITES[entree.entity_type]?.unique) return lignes;
   const cible = ligneCible(entree);
   const dejaDite =
     // 0 : sentinelle « base entière » du backend, aucune entité à désigner.
