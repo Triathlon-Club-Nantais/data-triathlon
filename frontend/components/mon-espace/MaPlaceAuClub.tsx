@@ -22,6 +22,7 @@ export function MaPlaceAuClub({ athleteId, seasons, federalOnly }: { athleteId: 
       <p style={{ margin: "12px 0 0", fontFamily: "var(--tcn-font-display)", fontSize: 26, color: "var(--tcn-ink)" }}>
         {`${ordinalFr(rang.data.rank)} sur ${rang.data.total}`}
       </p>
+      <p style={{ margin: "4px 0 0", fontSize: 13, color: "var(--tcn-text-muted)" }}>Classement au nombre d&apos;épreuves, puis de podiums</p>
       {avant.data && <p style={{ margin: "4px 0 0", fontSize: 13, color: "var(--tcn-text-muted)" }}>{evolution(avant.data.rank, rang.data.rank)}</p>}
     </Card>
   );

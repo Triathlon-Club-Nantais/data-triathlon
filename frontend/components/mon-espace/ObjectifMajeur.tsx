@@ -5,7 +5,7 @@ import { hms, joursAvant, libelle, progression } from "@/lib/utils/season-goal";
 import { Card, Eyebrow, MetaPill } from "@/components/tcn";
 import { useSeasonGoals } from "@/lib/queries/auth";
 import type { SeasonGoal } from "@/lib/types";
-import { currentSeason } from "@/lib/utils/season";
+import { currentSeason, seasonLabel } from "@/lib/utils/season";
 
 /** Objectif majeur de la saison en cours, rien pendant le chargement, en erreur ou sans majeur. */
 function useObjectifMajeur(): SeasonGoal | null {
@@ -37,7 +37,7 @@ export function ObjectifMajeur() {
   const aVenir = course && goal.outcome === "upcoming";
   return (
     <Card>
-      <Eyebrow>Objectif majeur</Eyebrow>
+      <Eyebrow>Objectif majeur, {seasonLabel(goal.season)}</Eyebrow>
       <h2 style={{ fontFamily: "var(--tcn-font-display)", fontSize: 22, fontWeight: 400, color: "var(--tcn-ink)", margin: "8px 0 0" }}>
         {libelle(goal)}
       </h2>
@@ -59,7 +59,7 @@ export function RappelObjectifMajeur() {
   if (goal === null) return null;
   return (
     <Card padding={20}>
-      <Eyebrow>Objectif majeur</Eyebrow>
+      <Eyebrow>Objectif majeur, {seasonLabel(goal.season)}</Eyebrow>
       <p style={{ margin: "12px 0 0", fontSize: 15, display: "flex", flexWrap: "wrap", alignItems: "center", gap: 8 }}>
         <span>{libelle(goal)}</span>
         <Verdict goal={goal} />
