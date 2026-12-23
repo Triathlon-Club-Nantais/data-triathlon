@@ -139,6 +139,34 @@ describe("SeasonGoals (#1373)", () => {
     await waitFor(() => expect(deleteSeasonGoal).toHaveBeenCalledWith(2));
   });
 
+  it("announces a deletion and leaves the focus on the card title, not back on the dialog's trigger", async () => {
+    deleteSeasonGoal.mockResolvedValue(null);
+    getSeasonGoals.mockResolvedValueOnce([TEMPS, NOMBRE]).mockResolvedValue([TEMPS]);
+    afficher();
+    const titre = await screen.findByRole("heading", { name: /^Objectifs/ });
+    const annonce = screen.getByRole("status");
+
+    await userEvent.click(await screen.findByRole("button", { name: "Supprimer l'objectif « 6 épreuves »" }));
+    await userEvent.click(await screen.findByRole("button", { name: "Supprimer l'objectif" }));
+
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    await waitFor(() => expect(titre).toHaveFocus());
+    expect(annonce).toHaveTextContent("Objectif supprimé.");
+    // Le dialogue ne reprend pas le focus après coup.
+    await new Promise((r) => setTimeout(r, 100));
+    expect(titre).toHaveFocus();
+  });
+
+  it("gives the focus back to the trigger when a deletion is abandoned", async () => {
+    afficher();
+
+    const bouton = await screen.findByRole("button", { name: "Supprimer l'objectif « 6 épreuves »" });
+    await userEvent.click(bouton);
+    await userEvent.click(await screen.findByRole("button", { name: "Renoncer" }));
+
+    await waitFor(() => expect(bouton).toHaveFocus());
+  });
+
   it("names the season in the card title and no longer repeats the recap link", async () => {
     afficher();
 
