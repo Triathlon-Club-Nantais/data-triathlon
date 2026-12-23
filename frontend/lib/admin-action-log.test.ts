@@ -212,9 +212,56 @@ describe("links and target entity (#1043)", () => {
     ]);
   });
 
-  it("keeps the payload lines when there are some", () => {
-    expect(detailLines({ entity_type: "athlete", entity_id: 9, payload: { season: 2026 } })).toEqual([
-      { label: "Saison", value: "2026" },
+  it("opens on the target entity when the payload does not link to it", () => {
+    expect(
+      detailLines({ entity_type: "course", entity_id: 12, payload: { before: null, after: true } }),
+    ).toEqual([
+      { label: "Épreuve", value: "12", href: "/courses/12" },
+      { label: "Modification", value: "— → oui" },
+    ]);
+    expect(detailLines({ entity_type: "feedback", entity_id: 8, payload: { status: "en_cours" } })[0]).toEqual({
+      label: "Retour utilisateur",
+      value: "n° 8",
+    });
+  });
+
+  it("does not repeat a target the payload already links to", () => {
+    const lignes = detailLines({
+      entity_type: "athlete", entity_id: 9, payload: { athlete_id_a: 9, athlete_id_b: 14 },
+    });
+    expect(lignes).toEqual([
+      { label: "Première fiche", value: "9", href: "/athletes/9" },
+      { label: "Seconde fiche", value: "14", href: "/athletes/14" },
+    ]);
+    // The entity id of a duplicate pair is only its first race.
+    expect(
+      detailLines({ entity_type: "course_duplicate", entity_id: 3, payload: { course_id_a: 3, course_id_b: 4 } }),
+    ).toHaveLength(2);
+  });
+
+  it("does not link to a deleted race", () => {
+    expect(
+      detailLines({ action: "course.delete", entity_type: "course", entity_id: 5, payload: { name: "Tri" } })[0],
+    ).toEqual({ label: "Épreuve", value: "n° 5" });
+  });
+
+  it("names no target for a gesture on the whole base, logged with id 0", () => {
+    expect(detailLines({ entity_type: "sessions", entity_id: 0, payload: { sessions: 4 } })).toEqual([
+      { label: "Sessions fermées", value: "4" },
+    ]);
+  });
+
+  it("shows a season as a year, not as a number", () => {
+    expect(detailLines({ entity_type: "member_emails_season", entity_id: 2026, payload: { added: 2 } })[0]).toEqual({
+      label: "Adresses d'adhérents de la saison",
+      value: "2026",
+    });
+  });
+
+  it("translates the request keys", () => {
+    expect(formatPayload({ claim_id: 1, request_id: 2 }).map((l) => l.label)).toEqual([
+      "Demande de rattachement",
+      "Demande d'adhésion",
     ]);
   });
 });
