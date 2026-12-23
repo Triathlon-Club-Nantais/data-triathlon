@@ -19,9 +19,12 @@ import { motCompte, plural } from "@/lib/utils/format";
 export function AppelFin({
   participants,
   profils,
+  nonConfirmes = [],
 }: {
   participants: TrainingParticipant[];
   profils: Profile[];
+  /** Noms des jeunes dont le pointage n'est pas confirmé par le serveur. */
+  nonConfirmes?: string[];
 }) {
   const profilsParId = new Map(profils.map((profil) => [profil.id, profil]));
   const presents = participants.filter((participant) => participant.present === true);
@@ -39,7 +42,12 @@ export function AppelFin({
     });
   }
 
+  const alerte =
+    nonConfirmes.length > 0 &&
+    `${plural(nonConfirmes.length, "Pointage")} non ${plural(nonConfirmes.length, "confirmé")} : ${nonConfirmes.join(", ")}.`;
+
   if (presents.length === 0) {
+    if (alerte) return <p aria-live="polite" className="text-lg font-medium">{alerte}</p>;
     return (
       <EmptyState
         title="Rien à vérifier"
@@ -55,9 +63,10 @@ export function AppelFin({
   return (
     <div className="space-y-4">
       <p aria-live="polite" className="text-lg font-medium">
-        {manquants === 0
-          ? "Tous les jeunes présents à l'appel de début ont été retrouvés."
-          : `${motCompte(manquants, "jeune")} ${plural(manquants, "restant")} à vérifier.`}
+        {manquants > 0
+          ? `${motCompte(manquants, "jeune")} ${plural(manquants, "restant")} à vérifier.`
+          : !alerte && "Tous les jeunes présents à l'appel de début ont été retrouvés."}
+        {alerte && <span className="block">{alerte}</span>}
       </p>
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
         {presents.map((participant) => {

@@ -23,6 +23,8 @@ export function AjouterNoteJeuneDialog({
   jeuneNom,
   texte,
   onTexteChange,
+  envoi,
+  onEnvoi,
   open,
   onOpenChange,
 }: {
@@ -31,6 +33,9 @@ export function AjouterNoteJeuneDialog({
   /** Brouillon tenu par l'appelant, pour survivre à la fermeture. */
   texte: string;
   onTexteChange: (texte: string) => void;
+  /** Envoi en cours, tenu par l'appelant : fermer puis rouvrir n'envoie pas deux fois. */
+  envoi: boolean;
+  onEnvoi: (envoi: boolean) => void;
   open: boolean;
   onOpenChange: (ouvert: boolean) => void;
 }) {
@@ -38,7 +43,8 @@ export function AjouterNoteJeuneDialog({
 
   async function enregistrer(evenement: React.SyntheticEvent) {
     evenement.preventDefault();
-    if (!texte.trim()) return;
+    if (envoi || !texte.trim()) return;
+    onEnvoi(true);
     try {
       await ajouter.mutateAsync({ id: profileId, text: texte.trim() });
       toast.success("Note ajoutée au journal de bord.");
@@ -46,6 +52,8 @@ export function AjouterNoteJeuneDialog({
       onOpenChange(false);
     } catch (e) {
       toast.error((e as Error).message);
+    } finally {
+      onEnvoi(false);
     }
   }
 
@@ -63,10 +71,11 @@ export function AjouterNoteJeuneDialog({
           <Textarea
             id="appel-note-jeune"
             value={texte}
+            readOnly={envoi}
             onChange={(e) => onTexteChange(e.target.value)}
             placeholder="Ce qui vaut la peine d'être noté après cette séance."
           />
-          <Button type="submit" size="sm" disabled={ajouter.isPending || !texte.trim()}>
+          <Button type="submit" size="sm" disabled={envoi || !texte.trim()}>
             Enregistrer
           </Button>
         </form>

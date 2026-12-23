@@ -97,8 +97,7 @@ const AVEC_ECRITURE: SessionUser = {
 
 const LECTURE_SEULE: SessionUser = { ...AVEC_ECRITURE, permissions: ["jeunes:read"] };
 
-function afficher() {
-  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+function afficher(client = new QueryClient({ defaultOptions: { queries: { retry: false } } })) {
   return render(
     <QueryClientProvider client={client}>
       <AppelPresence sessionId={1} />
@@ -457,13 +456,13 @@ describe("AppelPresence", () => {
       expect(screen.getByText("2 présents sur 2, 0 absent")).toBeInTheDocument();
 
       await act(async () => zoe.resolve());
-      await act(async () => alix.reject(new Error("Erreur réseau")));
+      await act(async () => alix.reject(new ApiError(0, "Erreur réseau")));
 
       await waitFor(() => expect(button("Alix Martin", "Présent")).toHaveAttribute("aria-pressed", "false"));
       expect(button("Zoé Roux", "Présent")).toHaveAttribute("aria-pressed", "true");
-      expect(screen.getByText("1 présent sur 2, 0 absent, 1 à pointer")).toBeInTheDocument();
+      await waitFor(() => expect(screen.getByText("1 présent sur 2, 0 absent, 1 à pointer")).toBeInTheDocument());
       expect(screen.queryByText(/Enregistrement…/)).not.toBeInTheDocument();
-      expect(toast.error).toHaveBeenCalledWith("Pointage de Alix Martin non enregistré. Erreur réseau");
+      expect(toast.error).toHaveBeenCalledWith("Pointage de Alix Martin (présent) non confirmé. Erreur réseau");
     });
 
     it("sends a correction after the check-in it corrects, never alongside", async () => {
@@ -500,7 +499,7 @@ describe("AppelPresence", () => {
 
     it("rolls back at once when offline, with the app-wide mutation setting", async () => {
       getTrainingSession.mockResolvedValue(twoYouths(null, false));
-      setTrainingParticipantPresence.mockRejectedValue(new Error("Erreur réseau"));
+      setTrainingParticipantPresence.mockRejectedValue(new ApiError(0, "Erreur réseau"));
       const client = new QueryClient({
         defaultOptions: { queries: { retry: false }, mutations: { networkMode: "always" } },
       });
@@ -513,13 +512,196 @@ describe("AppelPresence", () => {
       onlineManager.setOnline(false);
       try {
         await userEvent.click(button("Zoé Roux", "Présent"));
-        await waitFor(() => expect(toast.error).toHaveBeenCalledWith("Pointage de Zoé Roux non enregistré. Erreur réseau"));
-        expect(button("Zoé Roux", "Présent")).toHaveAttribute("aria-pressed", "false");
-        expect(button("Zoé Roux", "Absent")).toHaveAttribute("aria-pressed", "true");
+        await waitFor(() => expect(toast.error).toHaveBeenCalledWith("Pointage de Zoé Roux (présent) non confirmé. Erreur réseau"));
+        // Hors ligne, rien à relire : aucun état n'est affirmé.
+        await waitFor(() => expect(screen.getByText(/· Non confirmé/)).toBeInTheDocument());
+        expect(button("Zoé Roux", "Absent")).toHaveAttribute("aria-pressed", "false");
       } finally {
-        onlineManager.setOnline(true);
+        act(() => onlineManager.setOnline(true));
       }
+      await waitFor(() => expect(button("Zoé Roux", "Absent")).toHaveAttribute("aria-pressed", "true"));
     });
+
+    const paint = async () => {
+      await screen.findByText("Alix Martin");
+    };
+    const openTab = (name: RegExp) => userEvent.click(screen.getByRole("tab", { name }));
+
+    it("rereads the session after a failure and shows what the server has", async () => {
+      getTrainingSession.mockResolvedValueOnce(twoYouths(null, null)).mockResolvedValue(twoYouths(true, null));
+      setTrainingParticipantPresence.mockRejectedValue(new ApiError(0, "Erreur réseau"));
+      afficher();
+      await paint();
+
+      await userEvent.click(button("Alix Martin", "Présent"));
+
+      await waitFor(() => expect(getTrainingSession).toHaveBeenCalledTimes(2));
+      await waitFor(() => expect(screen.getByText("1 présent sur 2, 0 absent, 1 à pointer")).toBeInTheDocument());
+      expect(button("Alix Martin", "Présent")).toHaveAttribute("aria-pressed", "true");
+    });
+
+    it("says \"non enregistré\" only when the server refused", async () => {
+      getTrainingSession.mockResolvedValue(twoYouths(null, null));
+      setTrainingParticipantPresence.mockRejectedValue(new ApiError(404, "Jeune non inscrit."));
+      afficher();
+      await paint();
+
+      await userEvent.click(button("Alix Martin", "Absent"));
+
+      await waitFor(() =>
+        expect(toast.error).toHaveBeenCalledWith("Pointage de Alix Martin (absent) non enregistré. Jeune non inscrit."),
+      );
+      await waitFor(() => expect(getTrainingSession).toHaveBeenCalledTimes(2));
+      expect(screen.queryByText(/non confirmé/i)).not.toBeInTheDocument();
+    });
+
+    it("asserts no state while the reread fails too, nor that every youth is found", async () => {
+      getTrainingSession
+        .mockResolvedValueOnce(twoYouths(true, true))
+        .mockRejectedValue(new ApiError(0, "Erreur réseau"));
+      setTrainingParticipantPresence.mockRejectedValue(new ApiError(0, "Erreur réseau"));
+      afficher();
+      await paint();
+
+      await userEvent.click(button("Alix Martin", "Absent"));
+
+      await waitFor(() => expect(toast.error).toHaveBeenCalled());
+      expect(await screen.findByText("La liste n'a pas pu être actualisée.")).toBeInTheDocument();
+      expect(button("Alix Martin", "Présent")).toHaveAttribute("aria-pressed", "false");
+      expect(button("Alix Martin", "Absent")).toHaveAttribute("aria-pressed", "false");
+      expect(screen.getByText(/· Non confirmé/)).toBeInTheDocument();
+      expect(screen.getByText("1 présent sur 2, 0 absent, 1 non confirmé")).toBeInTheDocument();
+      await openTab(/appel de fin/i);
+      await userEvent.click(screen.getByRole("checkbox", { name: "Zoé Roux" }));
+      expect(screen.queryByText(/ont été retrouvés/)).not.toBeInTheDocument();
+      expect(screen.getByText("Pointage non confirmé : Alix Martin.")).toBeInTheDocument();
+
+      getTrainingSession.mockResolvedValue(twoYouths(false, true));
+      await userEvent.click(screen.getByRole("button", { name: "Réessayer" }));
+      expect(await screen.findByText(/ont été retrouvés/)).toBeInTheDocument();
+      expect(screen.queryByText("La liste n'a pas pu être actualisée.")).not.toBeInTheDocument();
+    });
+
+    it("does not say every youth is found while a check-in is in flight", async () => {
+      const alix = deferred();
+      getTrainingSession.mockResolvedValue(twoYouths(null, true));
+      setTrainingParticipantPresence.mockReturnValue(alix.promise);
+      afficher();
+      await paint();
+
+      await userEvent.click(button("Alix Martin", "Présent"));
+      await openTab(/appel de fin/i);
+      for (const box of screen.getAllByRole("checkbox")) await userEvent.click(box);
+
+      expect(screen.queryByText(/ont été retrouvés/)).not.toBeInTheDocument();
+      expect(screen.getByText("Pointage non confirmé : Alix Martin.")).toBeInTheDocument();
+      await act(async () => alix.resolve());
+    });
+
+    it("sends the latest choice when the check-in it corrects fails", async () => {
+      const first = deferred();
+      getTrainingSession.mockResolvedValue(twoYouths(null, null));
+      setTrainingParticipantPresence.mockReturnValueOnce(first.promise).mockResolvedValue(DETAIL_UN_PARTICIPANT);
+      afficher();
+      await paint();
+
+      await userEvent.click(button("Alix Martin", "Présent"));
+      await userEvent.click(button("Alix Martin", "Absent"));
+      await act(async () => first.reject(new ApiError(0, "Erreur réseau")));
+
+      await waitFor(() => expect(setTrainingParticipantPresence).toHaveBeenLastCalledWith(1, 42, false));
+      expect(setTrainingParticipantPresence).toHaveBeenCalledTimes(2);
+      expect(toast.error).not.toHaveBeenCalled();
+    });
+
+    it("gives up after the latest choice fails as well, and names it", async () => {
+      const first = deferred();
+      getTrainingSession.mockResolvedValue(twoYouths(null, null));
+      setTrainingParticipantPresence
+        .mockReturnValueOnce(first.promise)
+        .mockRejectedValue(new ApiError(0, "Erreur réseau"));
+      afficher();
+      await paint();
+
+      await userEvent.click(button("Alix Martin", "Présent"));
+      await userEvent.click(button("Alix Martin", "Absent"));
+      await act(async () => first.reject(new ApiError(0, "Erreur réseau")));
+
+      await waitFor(() =>
+        expect(toast.error).toHaveBeenCalledWith("Pointage de Alix Martin (absent) non confirmé. Erreur réseau"),
+      );
+      expect(toast.error).toHaveBeenCalledTimes(1);
+      expect(setTrainingParticipantPresence).toHaveBeenCalledTimes(2);
+    });
+  });
+
+  it("keeps the final roll call ticks while an unreadable session is read again (#954)", async () => {
+    getSession.mockRejectedValueOnce(new ApiError(503, "Indisponible")).mockReturnValue(new Promise(() => {}));
+    getTrainingSession.mockResolvedValue({
+      ...DETAIL_UN_PARTICIPANT,
+      participants: [{ ...DETAIL_UN_PARTICIPANT.participants[0], present: true }],
+    });
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    afficher(client);
+    await userEvent.click(await screen.findByRole("tab", { name: /appel de fin/i }));
+    await userEvent.click(screen.getByRole("checkbox", { name: "Alix Martin" }));
+
+    act(() => void client.refetchQueries({ queryKey: ["session"] }));
+    await waitFor(() => expect(getSession).toHaveBeenCalledTimes(2));
+
+    expect(screen.getByRole("checkbox", { name: "Alix Martin" })).toBeChecked();
+  });
+
+  it("keeps the note drafts and the pending choice when the screen is left and reopened", async () => {
+    let resolve!: () => void;
+    getTrainingSession.mockResolvedValue(DETAIL_UN_PARTICIPANT);
+    setTrainingParticipantPresence.mockReturnValueOnce(
+      new Promise<void>((ok) => (resolve = ok)),
+    ).mockResolvedValue(DETAIL_UN_PARTICIPANT);
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const first = afficher(client);
+    await userEvent.click(await screen.findByRole("button", { name: "Ajouter une note" }));
+    await userEvent.type(screen.getByLabelText("Note"), "Bon crawl");
+    await userEvent.keyboard("{Escape}");
+    await userEvent.click(await screen.findByRole("button", { name: "Présent" }));
+    first.unmount();
+
+    afficher(client);
+    expect(await screen.findByRole("button", { name: "Reprendre la note" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Présent" })).toHaveAttribute("aria-pressed", "true");
+    await userEvent.click(screen.getByRole("button", { name: "Absent" }));
+    expect(setTrainingParticipantPresence).toHaveBeenCalledTimes(1);
+
+    await act(async () => resolve());
+    await waitFor(() => expect(setTrainingParticipantPresence).toHaveBeenLastCalledWith(1, 42, false));
+  });
+
+  it("cannot save a note twice while the first send is still in flight", async () => {
+    let resolve!: () => void;
+    getTrainingSession.mockResolvedValue(DETAIL_UN_PARTICIPANT);
+    addProfileLogEntry.mockReturnValue(new Promise<void>((ok) => (resolve = ok)));
+    afficher();
+    await userEvent.click(await screen.findByRole("button", { name: "Ajouter une note" }));
+    await userEvent.type(screen.getByLabelText("Note"), "Bon crawl");
+    await userEvent.click(screen.getByRole("button", { name: "Enregistrer" }));
+    await userEvent.keyboard("{Escape}");
+
+    await userEvent.click(await screen.findByRole("button", { name: "Reprendre la note" }));
+    expect(screen.getByRole("button", { name: "Enregistrer" })).toBeDisabled();
+    expect(screen.getByLabelText("Note")).toHaveAttribute("readonly");
+
+    await act(async () => resolve());
+    expect(addProfileLogEntry).toHaveBeenCalledTimes(1);
+  });
+
+  it("links to the saved session note from under the counter", async () => {
+    getTrainingSession.mockResolvedValue({ ...DETAIL_UN_PARTICIPANT, note: "Eau froide" });
+    afficher();
+
+    const link = await screen.findByRole("link", { name: "Voir la note de séance" });
+    expect(document.querySelector(link.getAttribute("href")!)).toContainElement(screen.getByLabelText("Note de séance"));
+    await userEvent.click(screen.getByRole("tab", { name: /appel de fin/i }));
+    expect(screen.queryByRole("link", { name: "Voir la note de séance" })).not.toBeInTheDocument();
   });
 
   it("keeps the skeleton until the session is known, rather than a list without its buttons", async () => {

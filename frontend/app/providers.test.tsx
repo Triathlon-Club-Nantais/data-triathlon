@@ -71,6 +71,29 @@ describe("Providers: session query policy (#954)", () => {
   });
 });
 
+describe("Providers: roll call memory", () => {
+  it("is emptied once the session is gone, whatever ended it", () => {
+    useSession.mockReturnValue({ data: SESSION });
+    let client: QueryClient | undefined;
+    function Sonde() {
+      client = useQueryClient();
+      return null;
+    }
+    const tree = () => (
+      <Providers>
+        <Sonde />
+      </Providers>
+    );
+    const { rerender } = render(tree());
+    client!.setQueryData(["appel-local", "notes"], { 42: { texte: "Bon crawl" } });
+
+    useSession.mockReturnValue({ data: null });
+    rerender(tree());
+
+    expect(client!.getQueryData(["appel-local", "notes"])).toBeUndefined();
+  });
+});
+
 describe("Providers: rail badges (#1385)", () => {
   it("marks the badge counts stale after any successful mutation", async () => {
     useSession.mockReturnValue({ data: null });

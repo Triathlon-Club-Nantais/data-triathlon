@@ -23,6 +23,8 @@ function WithDraft({ onOpenChange }: { onOpenChange: (open: boolean) => void }) 
       jeuneNom="Alix Martin"
       texte={texte}
       onTexteChange={setTexte}
+      envoi={false}
+      onEnvoi={() => {}}
       open
       onOpenChange={onOpenChange}
     />

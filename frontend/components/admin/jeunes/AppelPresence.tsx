@@ -1,7 +1,7 @@
 "use client";
-import { useRef, useState, type ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import Link from "next/link";
-import { useQueryClient } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { AnnonceStatut } from "@/components/tcn";
 import { Badge } from "@/components/ui/badge";
@@ -25,17 +25,40 @@ import {
   useSetPresence,
 } from "@/lib/queries/admin";
 import { useSession } from "@/lib/queries/auth";
+import { ApiError } from "@/lib/api/client";
 import { messageDeRefus } from "@/lib/api/refus";
 import { queryKeys } from "@/lib/queries/keys";
 import type { TrainingSessionDetail } from "@/lib/types";
 import { formatDate } from "@/lib/utils/date";
-import { motCompte } from "@/lib/utils/format";
+import { motCompte, plural } from "@/lib/utils/format";
 import { foldAccents } from "@/lib/utils/text";
 
 // `sujet` au masculin pluriel : « consulter les … », « Les … n'ont pas pu être chargés ».
 const REFUS = { sujet: "relevés de présence", action: "consulter l'appel" };
 
 const parNom = (a: string, b: string) => a.localeCompare(b, "fr", { sensitivity: "base" });
+
+type Note = { texte?: string; envoi?: boolean };
+
+/**
+ * État qui survit à la sortie de l'écran, dans le cache React Query : en mémoire
+ * seule (appareils partagés, données de mineurs), vidé avec la session.
+ */
+function useMemoire<T>(queryKey: readonly unknown[], initiale: T) {
+  const client = useQueryClient();
+  const { data } = useQuery({ queryKey, queryFn: () => initiale, initialData: initiale, enabled: false, gcTime: Infinity });
+  // Rien n'est recréé une fois la mémoire vidée : un envoi en vol n'y réécrit pas.
+  const ecrire = (modifier: (actuelle: T) => T) =>
+    client.setQueryData<T>(queryKey, (actuelle) => (actuelle === undefined ? undefined : modifier(actuelle)));
+  return [data ?? initiale, ecrire] as const;
+}
+
+const avec = <V,>(map: ReadonlyMap<number, V>, cle: number, valeur?: V) => {
+  const copie = new Map(map);
+  if (valeur === undefined) copie.delete(cle);
+  else copie.set(cle, valeur);
+  return copie;
+};
 
 /**
  * L'appel de début (#869) — un jeune par carte, deux gestes : présent ou
@@ -53,81 +76,124 @@ const parNom = (a: string, b: string) => a.localeCompare(b, "fr", { sensitivity:
  * (FR-007, aucun état conservé côté serveur).
  */
 export function AppelPresence({ sessionId }: { sessionId: number }) {
-  const { data, isPending, error } = useTrainingSession(sessionId);
+  const { data, isPending, isFetching, error, refetch, dataUpdatedAt } = useTrainingSession(sessionId);
   const profils = useProfiles();
   const session = useSession();
   const setPresence = useSetPresence();
   const ajouter = useAddTrainingParticipant();
   const [jeuneNote, setJeuneNote] = useState<{ id: number; nom: string } | null>(null);
-  // Par jeune, et ici plutôt que dans la fenêtre : la fermer ne perd pas la saisie.
-  const [brouillons, setBrouillons] = useState<Record<number, string>>({});
+  const [onglet, setOnglet] = useState("debut");
   const [recherche, setRecherche] = useState("");
   const client = useQueryClient();
-  // Dernier choix par jeune, affiché avant la réponse du serveur (#1923). La ref
-  // porte la valeur lue par la boucle d'envoi, l'état sa copie pour le rendu.
-  const choix = useRef(new Map<number, boolean>());
-  const [enCours, setEnCours] = useState<ReadonlyMap<number, boolean>>(new Map());
+  const [notes, ecrireNotes] = useMemoire<Record<number, Note>>(queryKeys.appelLocal("notes"), {});
+  const noter = (id: number, champs: Note) =>
+    ecrireNotes((actuelles) => ({ ...actuelles, [id]: { ...actuelles[id], ...champs } }));
+  // Dernier choix par jeune, affiché avant la réponse du serveur (#1923).
+  const cleChoix = queryKeys.appelLocal("choix", sessionId);
+  const [enCours, ecrireChoix] = useMemoire<ReadonlyMap<number, boolean>>(cleChoix, new Map());
+  // Envois restés sans réponse sûre. L'échec remet `dataUpdatedAt` à 0 : seule
+  // une vraie relecture le change, et lève le doute.
+  const [doutes, ecrireDoutes] = useMemoire<ReadonlySet<number>>(
+    queryKeys.appelLocal("doutes", sessionId),
+    new Set(),
+  );
+  const douteux = (id: number) => dataUpdatedAt === 0 && doutes.has(id) && !enCours.has(id);
 
   // Confort d'affichage seul : chaque écriture porte sa propre garde côté API.
   const peutEcrire = session.data?.permissions.includes("jeunes:write") ?? false;
 
   const participants = (data?.participants ?? []).map((participant) => ({
     ...participant,
-    present: enCours.get(participant.profile_id) ?? participant.present,
+    present: douteux(participant.profile_id)
+      ? null
+      : (enCours.get(participant.profile_id) ?? participant.present),
   }));
   const profilsParId = new Map((profils.data ?? []).map((profil) => [profil.id, profil]));
   const idsInscrits = new Set(participants.map((participant) => participant.profile_id));
   const ajoutables = (profils.data ?? []).filter((profil) => !idsInscrits.has(profil.id));
   const presents = participants.filter((participant) => participant.present === true).length;
   const absents = participants.filter((participant) => participant.present === false).length;
-  const aPointer = participants.length - presents - absents;
+  const incertains = participants.filter((participant) => douteux(participant.profile_id)).length;
+  const aPointer = participants.length - presents - absents - incertains;
+
+  const nomDe = (id: number) => {
+    const profil = profilsParId.get(id);
+    return profil ? `${profil.first_name} ${profil.last_name}` : `Jeune n° ${id}`;
+  };
+  const nonConfirmes = participants
+    .map((participant) => participant.profile_id)
+    .filter((id) => enCours.has(id) || douteux(id))
+    .map(nomDe);
+  // Un ajout pointe présent au même geste.
+  if (ajouter.isPending) nonConfirmes.push(nomDe(ajouter.variables.profileId));
 
   // Tri et filtre côté client : l'API rend l'ordre d'inscription (#1610).
   const terme = foldAccents(recherche.trim());
   const lignes = participants
     .map((participant) => {
       const profil = profilsParId.get(participant.profile_id);
-      const nom = profil ? `${profil.first_name} ${profil.last_name}` : `Jeune n° ${participant.profile_id}`;
+      const nom = nomDe(participant.profile_id);
       return { participant, nom, cle: [profil?.last_name ?? nom, profil?.first_name ?? ""] };
     })
     .sort((a, b) => parNom(a.cle[0], b.cle[0]) || parNom(a.cle[1], b.cle[1]))
     .filter(({ nom }) => foldAccents(nom).includes(terme));
 
   async function pointer(profileId: number, nom: string, present: boolean) {
-    const envoiEnCours = choix.current.has(profileId);
-    choix.current.set(profileId, present);
-    setEnCours(new Map(choix.current));
+    // Lu dans le cache, pas dans le rendu : l'envoi a pu partir d'un écran quitté depuis.
+    const lire = () => client.getQueryData<ReadonlyMap<number, boolean>>(cleChoix)?.get(profileId);
+    const envoiEnCours = lire() !== undefined;
+    ecrireChoix((choix) => avec(choix, profileId, present));
+    ecrireDoutes((actuels) => new Set([...actuels].filter((id) => id !== profileId)));
     // Un seul envoi à la fois par jeune, sinon deux réponses croisées
     // laisseraient au serveur le premier choix : la boucle enverra celui-ci.
     if (envoiEnCours) return;
-    try {
-      let envoye: boolean;
-      do {
-        envoye = choix.current.get(profileId)!;
+    const cleSeance = queryKeys.trainingSession(sessionId);
+    // `undefined` : la session a pris fin, la mémoire est vide, on s'arrête.
+    for (let envoye = lire(); envoye !== undefined; envoye = lire()) {
+      try {
         await setPresence.mutateAsync({ sessionId, profileId, present: envoye });
         const enregistre = envoye;
-        client.setQueryData<TrainingSessionDetail>(queryKeys.trainingSession(sessionId), (seance) =>
-          seance && {
-            ...seance,
-            participants: seance.participants.map((participant) =>
-              participant.profile_id === profileId ? { ...participant, present: enregistre } : participant,
-            ),
-          },
+        client.setQueryData<TrainingSessionDetail>(
+          cleSeance,
+          (seance) =>
+            seance && {
+              ...seance,
+              participants: seance.participants.map((participant) =>
+                participant.profile_id === profileId ? { ...participant, present: enregistre } : participant,
+              ),
+            },
+          // Ce n'est pas une relecture : elle ne lève aucun doute.
+          { updatedAt: client.getQueryState(cleSeance)?.dataUpdatedAt },
         );
-      } while (choix.current.get(profileId) !== envoye);
-    } catch (e) {
-      toast.error(`Pointage de ${nom} non enregistré. ${(e as Error).message}`);
-    } finally {
-      choix.current.delete(profileId);
-      setEnCours(new Map(choix.current));
+        if (lire() === envoye) break;
+      } catch (e) {
+        // Un choix différent attend : il part à son tour.
+        if (lire() !== envoye) continue;
+        // Seul un 4xx prouve que rien n'a été écrit : réseau coupé ou 5xx, on ne sait pas.
+        const refuse = e instanceof ApiError && e.status >= 400 && e.status < 500;
+        toast.error(
+          `Pointage de ${nom} (${envoye ? "présent" : "absent"}) non ${refuse ? "enregistré" : "confirmé"}. ${(e as Error).message}`,
+        );
+        if (!refuse) {
+          // Les doutes d'avant la dernière relecture sont levés, on ne les ranime pas.
+          const relue = client.getQueryState(cleSeance)?.dataUpdatedAt !== 0;
+          ecrireDoutes((actuels) => new Set(relue ? [profileId] : [...actuels, profileId]));
+          client.setQueryData<TrainingSessionDetail>(cleSeance, (seance) => seance, { updatedAt: 0 });
+        }
+        void client.invalidateQueries({ queryKey: cleSeance });
+        break;
+      }
     }
+    ecrireChoix((choix) => avec(choix, profileId));
   }
 
   const heureEtLieu = [data?.start_time?.slice(0, 5), data?.location].filter(Boolean).join(", ");
 
   let corps: ReactNode;
   // Sans la session, l'appel s'afficherait sans ses boutons, puis les cartes s'allongeraient.
-  if (isPending || session.isPending) {
+  // `isFetched` et non `isPending`, qui revient à vrai quand une session illisible est relue
+  // et démonterait les onglets avec leurs coches.
+  if (isPending || !session.isFetched) {
     corps = <Skeleton className="h-40 w-full" />;
   } else if (error && !data) {
     corps = <EmptyState {...messageDeRefus(error, REFUS)} />;
@@ -141,14 +207,29 @@ export function AppelPresence({ sessionId }: { sessionId: number }) {
   } else {
     corps = (
       <>
+        {error && (
+          <div role="alert" className="mb-4 flex flex-wrap items-center gap-2">
+            <p className="text-sm">La liste n&apos;a pas pu être actualisée.</p>
+            <Button size="sm" variant="outline" className="tcn-cible-tactile" disabled={isFetching} onClick={() => void refetch()}>
+              Réessayer
+            </Button>
+          </div>
+        )}
         {/* Hors des onglets : le compteur reste sous les yeux pendant les deux appels. */}
         <p aria-live="polite" className="mb-4 text-lg font-medium empty:hidden">
           {participants.length > 0 &&
             `${motCompte(presents, "présent")} sur ${participants.length}, ` +
             `${motCompte(absents, "absent")}` +
+            (incertains > 0 ? `, ${incertains} non ${plural(incertains, "confirmé")}` : "") +
             (aPointer > 0 ? `, ${aPointer} à pointer` : "")}
         </p>
-        <Tabs defaultValue="debut">
+        {/* Sur l'appel de début seul : y basculer depuis l'appel de fin perdrait ses coches. */}
+        {onglet === "debut" && data.note && (
+          <a href="#note-de-seance" className="tcn-cible-tactile mb-4 inline-flex items-center text-sm underline underline-offset-2">
+            Voir la note de séance
+          </a>
+        )}
+        <Tabs value={onglet} onValueChange={setOnglet}>
           <TabsList className="w-full max-md:group-data-horizontal/tabs:h-[52px]">
             <TabsTrigger value="debut">Appel de début</TabsTrigger>
             <TabsTrigger value="fin">Appel de fin</TabsTrigger>
@@ -197,6 +278,7 @@ export function AppelPresence({ sessionId }: { sessionId: number }) {
                                 {participant.category ?? "Catégorie inconnue"}
                                 {/* Sur cette ligne : ailleurs, le contact se replierait et les boutons bougeraient sous le doigt. */}
                                 {enCours.has(participant.profile_id) && <span> · Enregistrement…</span>}
+                                {douteux(participant.profile_id) && <span> · Non confirmé</span>}
                               </span>
                               {participant.emergency_contact && (
                                 <span className="block break-words text-sm">
@@ -254,7 +336,7 @@ export function AppelPresence({ sessionId }: { sessionId: number }) {
                                 className="tcn-cible-tactile"
                                 onClick={() => setJeuneNote({ id: participant.profile_id, nom })}
                               >
-                                {brouillons[participant.profile_id]?.trim() ? "Reprendre la note" : "Ajouter une note"}
+                                {notes[participant.profile_id]?.texte?.trim() ? "Reprendre la note" : "Ajouter une note"}
                               </Button>
                             )}
                           </div>
@@ -287,15 +369,13 @@ export function AppelPresence({ sessionId }: { sessionId: number }) {
               </div>
             )}
 
-            <NoteSeanceForm
-              sessionId={sessionId}
-              note={data?.note ?? ""}
-              peutEcrire={peutEcrire}
-            />
+            <div id="note-de-seance" className="scroll-mt-20">
+              <NoteSeanceForm sessionId={sessionId} note={data.note} peutEcrire={peutEcrire} />
+            </div>
           </TabsContent>
 
           <TabsContent value="fin" className="pt-4">
-            <AppelFin participants={participants} profils={profils.data ?? []} />
+            <AppelFin participants={participants} profils={profils.data ?? []} nonConfirmes={nonConfirmes} />
           </TabsContent>
         </Tabs>
 
@@ -303,10 +383,15 @@ export function AppelPresence({ sessionId }: { sessionId: number }) {
           <AjouterNoteJeuneDialog
             profileId={jeuneNote.id}
             jeuneNom={jeuneNote.nom}
-            texte={brouillons[jeuneNote.id] ?? ""}
-            onTexteChange={(texte) => setBrouillons((actuels) => ({ ...actuels, [jeuneNote.id]: texte }))}
+            texte={notes[jeuneNote.id]?.texte ?? ""}
+            onTexteChange={(texte) => noter(jeuneNote.id, { texte })}
+            envoi={notes[jeuneNote.id]?.envoi ?? false}
+            onEnvoi={(envoi) => noter(jeuneNote.id, { envoi })}
             open
-            onOpenChange={(ouvert) => !ouvert && setJeuneNote(null)}
+            // Par jeune : un envoi qui aboutit tard ne ferme pas la note d'un autre.
+            onOpenChange={(ouvert) =>
+              !ouvert && setJeuneNote((actuel) => (actuel?.id === jeuneNote.id ? null : actuel))
+            }
           />
         )}
       </>
