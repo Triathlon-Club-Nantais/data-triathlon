@@ -191,7 +191,7 @@ export function FeedbackButton() {
                   placeholder="Décrivez le problème ou votre retour"
                   value={body}
                   onChange={(e) => setBody(e.target.value)}
-                  rows={5}
+                  rows={3}
                   maxLength={10000}
                   aria-invalid={invalides.description || undefined}
                   aria-describedby={[invalides.description && "feedback-erreur", type === "retrait" && "feedback-aide-retrait"].filter(Boolean).join(" ") || undefined}
