@@ -111,6 +111,8 @@ describe("ParticipantsList", () => {
     afficher(true);
     await screen.findByRole("option", { name: "Alix Martin" });
     await userEvent.selectOptions(screen.getByLabelText(/inscrire un jeune/i), "Alix Martin");
+    expect(addTrainingParticipant).not.toHaveBeenCalled();
+    await userEvent.click(screen.getByRole("button", { name: "Inscrire" }));
 
     expect(addTrainingParticipant).toHaveBeenCalledWith(1, 42, undefined);
   });

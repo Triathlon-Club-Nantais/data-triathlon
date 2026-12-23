@@ -257,6 +257,8 @@ describe("AppelPresence", () => {
     afficher();
     await screen.findByLabelText(/ajouter un jeune/i);
     await userEvent.selectOptions(screen.getByLabelText(/ajouter un jeune/i), "42");
+    expect(addTrainingParticipant).not.toHaveBeenCalled();
+    await userEvent.click(screen.getByRole("button", { name: "Ajouter" }));
 
     expect(addTrainingParticipant).toHaveBeenCalledWith(1, 42, true);
   });

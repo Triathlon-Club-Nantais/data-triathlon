@@ -20,6 +20,7 @@ import {
   useRemoveGroupMember,
   useUpdateGroup,
 } from "@/lib/queries/admin";
+import { AddFromList } from "@/components/admin/AddFromList";
 import { useSession } from "@/lib/queries/auth";
 import { formatDate } from "@/lib/utils/date";
 import type { Group, GroupMember } from "@/lib/types";
@@ -68,15 +69,6 @@ export function GroupDetailDialog({
     try {
       await modifier.mutateAsync({ id: group.id, champs: { name: nom, description } });
       toast.success("Groupe modifié.");
-    } catch (e) {
-      toast.error((e as Error).message);
-    }
-  }
-
-  async function ajouterMembre(userId: number) {
-    try {
-      await ajouter.mutateAsync({ groupId: group.id, userId });
-      toast.success("Membre ajouté.");
     } catch (e) {
       toast.error((e as Error).message);
     }
@@ -136,29 +128,19 @@ export function GroupDetailDialog({
 
         {peutAssigner && (
           <div className="space-y-1.5">
-            <Label htmlFor="groupe-ajout-membre">Ajouter un membre</Label>
-            {/* `<select>` natif, comme l'attribution d'un rôle : clavier et
-                lecteur d'écran compris, sans état local — la valeur retombe sur
-                le libellé dès que la composition se rafraîchit. */}
-            <select
-              id="groupe-ajout-membre"
-              className="border-input h-9 w-full rounded-md border bg-transparent px-2 text-sm"
-              value=""
-              disabled={ajoutables.length === 0}
-              onChange={(e) => ajouterMembre(Number(e.target.value))}
-            >
-              <option value="" disabled>
-                Choisir un utilisateur…
-              </option>
-              {ajoutables.map((utilisateur) => (
-                <option key={utilisateur.id} value={utilisateur.id}>
-                  {/* `display_name` vaut `""` par défaut en base et chez deux
-                      fournisseurs d'identité : sans repli, l'option est vide et
-                      ne peut pas être choisie sciemment. */}
-                  {utilisateur.display_name || utilisateur.email}
-                </option>
-              ))}
-            </select>
+            <AddFromList
+              label="Ajouter un membre"
+              placeholder="Choisir un utilisateur…"
+              // `display_name` vaut `""` par défaut en base et chez deux
+              // fournisseurs d'identité : sans repli, l'option est vide et ne
+              // peut pas être choisie sciemment.
+              options={ajoutables.map((utilisateur) => ({
+                value: utilisateur.id,
+                label: utilisateur.display_name || utilisateur.email,
+              }))}
+              success="Membre ajouté."
+              onAdd={(userId) => ajouter.mutateAsync({ groupId: group.id, userId })}
+            />
             {utilisateurs.error && (
               <p className="text-[var(--tcn-text-faint)] text-xs">
                 La liste des utilisateurs n&apos;a pas pu être chargée : ajouter un
