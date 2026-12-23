@@ -347,20 +347,19 @@ def _fetch_html_results(
 def _fetch_race_meta(race_id: str, client: httpx.Client) -> tuple[str, date | None]:
     """(nom d'événement, date) d'une course legacy, via la page de détail du 1er participant.
 
-    Best-effort : une course vide ou une page inattendue renvoie ("", None), et
-    l'appelant retombe alors sur le seul titre de course.
+    Une course sans page de détail (404) ou une page inattendue renvoie ("", None),
+    et l'appelant retombe alors sur le seul titre de course. Une page illisible
+    lève : importer sans elle renommerait ou redaterait l'épreuve (#1910).
     """
-    try:
-        resp = client.get(
-            f"https://sportinnovation.fr/Evenements/Resultats/Detail/{race_id}/1",
-            timeout=15,
-        )
-        resp.raise_for_status()
-        _, event_name, event_date = _parse_race_meta(resp.text)
-        return event_name, event_date
-    except Exception:
-        logger.warning("Métadonnées introuvables pour la course %s", race_id, exc_info=True)
+    resp = client.get(
+        f"https://sportinnovation.fr/Evenements/Resultats/Detail/{race_id}/1",
+        timeout=15,
+    )
+    if resp.status_code == 404:
         return "", None
+    resp.raise_for_status()
+    _, event_name, event_date = _parse_race_meta(resp.text)
+    return event_name, event_date
 
 
 def _fetch_all_pages(event_id: str, client: httpx.Client) -> tuple[str, list[list[str]], dict[str, int]]:
@@ -794,7 +793,7 @@ def _scrape_event_api(
     missed: set[tuple[str, str]] = set()
     for race in races:
         race_slug = race.get("slug")
-        title = race.get("title") or "?"
+        title = race.get("title", "?") or ""
         try:
             if not race_slug:
                 raise ScraperError("Course sans adresse chez le chronométreur.")
@@ -804,7 +803,7 @@ def _scrape_event_api(
         except Exception as exc:  # noqa: BLE001 — isolation par course
             # Une course cassée côté fournisseur ne doit pas emporter tout l'événement.
             logger.warning("Course « %s » en échec : %s", title, exc)
-            trace.failures.append({"heat_slug": race_slug or title, "reason": str(exc)})
+            trace.failures.append({"heat_slug": race_slug or title or "?", "reason": str(exc)})
             missed.add((_compose_course_name(event_name, title), url))
     return _flag_missed(results, missed, trace)
 
@@ -879,23 +878,32 @@ def scrape_event_fanout(url: str, **_unused) -> tuple[list[ScrapedResult], Fanou
 
         trace = FanoutTrace(heats_enumerated=len(race_ids))
         missed: set[tuple[str, str]] = set()
-        metas, races = [], []
+        metas: dict[str, tuple[str, date | None]] = {}
+        races = []
+
+        def fail(rid: str, reason: str) -> None:
+            logger.warning("Course %s en échec : %s", rid, reason)
+            trace.failures.append({"heat_slug": rid, "reason": reason})
+            missed.add(("", f"https://sportinnovation.fr/Evenements/Resultats/{rid}"))
+
         for rid in race_ids:
-            # Date lue même si le classement échoue : elle corrige celle des sœurs.
-            metas.append(_fetch_race_meta(rid, client))
             try:
-                races.append((len(metas) - 1, rid, *_fetch_all_pages(rid, client)))
+                # Gardée même si le classement échoue : sa date corrige celle des sœurs.
+                metas[rid] = _fetch_race_meta(rid, client)
+                races.append((rid, *_fetch_all_pages(rid, client)))
             except Exception as exc:  # noqa: BLE001 — isolation par course
-                logger.warning("Course %s en échec : %s", rid, exc)
-                trace.failures.append({"heat_slug": rid, "reason": str(exc)})
-                missed.add(("", f"https://sportinnovation.fr/Evenements/Resultats/{rid}"))
-        dates = _reconcile_race_dates(metas)
+                fail(rid, str(exc))
+        dates = dict(zip(metas, _reconcile_race_dates(list(metas.values())), strict=True))
 
         all_results: list[ScrapedResult] = []
         seen_bibs: set[tuple[str, str]] = set()
 
-        for index, rid, race_name, rows, col in races:
-            event_name, event_date = metas[index][0], dates[index]
+        for rid, race_name, rows, col in races:
+            event_name, event_date = metas[rid][0], dates[rid]
+            # Une sœur illisible peut fausser la correction : ne rien redater sur ce pari.
+            if len(metas) < len(race_ids) and event_date != metas[rid][1]:
+                fail(rid, "Date à corriger d'après une course sœur illisible.")
+                continue
             course_name = _compose_course_name(event_name, race_name)
             race_url = f"https://sportinnovation.fr/Evenements/Resultats/{rid}"
             for tds in rows:

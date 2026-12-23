@@ -353,12 +353,15 @@ def touch_scraped_at(db: Session, course: Course) -> None:
     course.scraped_at = utcnow()
 
 
+#: Cache périmé : une date ancienne et non `NULL`, que `iter_all(older_than_days=...)`
+#: retrouve encore.
+EXPIRED = datetime(1970, 1, 1)
+
+
 def expire_by_source_urls(db: Session, source_urls: list[str]) -> None:
-    """Périme le cache TTL des épreuves de ces URL. Une date ancienne et non `NULL`,
-    que `iter_all(older_than_days=...)` ne retrouverait pas.
-    """
+    """Périme le cache TTL des épreuves de ces URL."""
     for course in list_by_source_urls(db, source_urls):
-        course.scraped_at = datetime(1970, 1, 1)
+        course.scraped_at = EXPIRED
     db.flush()
 
 
