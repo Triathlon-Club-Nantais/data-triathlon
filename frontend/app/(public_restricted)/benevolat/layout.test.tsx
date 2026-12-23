@@ -61,6 +61,7 @@ describe("BenevolatLayout", () => {
 
     expect(screen.queryByText("formulaire")).not.toBeInTheDocument();
     expect(screen.getByText(/La déclaration de bénévolat est réservée/)).toBeInTheDocument();
+    expect(screen.queryByText(/Recherchez un athlète et décrivez/)).not.toBeInTheDocument();
     expect(screen.getByRole("button", { name: /Trouvez votre fiche/ })).toBeInTheDocument();
     expect(screen.queryByRole("link", { name: "Se connecter" })).not.toBeInTheDocument();
   });

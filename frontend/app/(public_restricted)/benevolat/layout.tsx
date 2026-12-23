@@ -37,7 +37,7 @@ export default async function BenevolatLayout({ children }: { children: ReactNod
     return (
       <PageShell>
         <div className="space-y-6">
-          <PageHeader {...EN_TETE_BENEVOLAT} />
+          <PageHeader {...EN_TETE_BENEVOLAT} description={undefined} />
           <InvitationMonEspace
             session={session}
             intro="La déclaration de bénévolat est réservée aux membres du club dont le compte est rattaché à leur fiche d'athlète."
