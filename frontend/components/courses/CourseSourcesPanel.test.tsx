@@ -442,6 +442,22 @@ describe("CourseSourcesPanel — rafraîchit la page après un succès (#948)", 
     expect(onUpdated).not.toHaveBeenCalled();
   });
 
+  it("affiche la source gagnée par une fusion sans rechargement (#1903)", async () => {
+    getSession.mockResolvedValue(ADMIN);
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const panneau = (sources: CourseSource[]) => (
+      <QueryClientProvider client={client}>
+        <CourseSourcesPanel courseId={42} initialSources={sources} />
+      </QueryClientProvider>
+    );
+    const { rerender } = render(panneau(UNE_SOURCE));
+    expect(screen.queryByRole("button", { name: /activer/i })).not.toBeInTheDocument();
+
+    rerender(panneau(DEUX_SOURCES));
+
+    expect(await screen.findByRole("button", { name: /activer breizh/i })).toBeInTheDocument();
+  });
+
   it("annonce les corrections que la bascule détruira (#1897)", async () => {
     getSession.mockResolvedValue(ADMIN);
     getSwitchSourceImpact.mockResolvedValue({ ...RIEN_A_LA_MAIN, locked_results: 2, composed_relays: 1 });

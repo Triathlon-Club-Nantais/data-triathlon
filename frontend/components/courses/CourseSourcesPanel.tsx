@@ -61,6 +61,13 @@ export function CourseSourcesPanel({
 }) {
   const router = useRouter();
   const [sources, setSources] = useState(initialSources);
+  // `router.refresh()` ne remonte pas le composant : une source gagnée par une
+  // fusion n'arrive que par de nouvelles props (#1903).
+  const [propsRecues, setPropsRecues] = useState(initialSources);
+  if (initialSources !== propsRecues) {
+    setPropsRecues(initialSources);
+    setSources(initialSources);
+  }
   const [cible, setCible] = useState<CourseSource | null>(null);
   const [pourSuppression, setPourSuppression] = useState<CourseSource | null>(null);
   const [suppressionEnCours, setSuppressionEnCours] = useState(false);
