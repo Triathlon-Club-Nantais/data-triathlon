@@ -200,8 +200,8 @@ export function TcnScrapeForm() {
   // suivant — sinon un re-render sur `phase === "done"` rappellerait refresh.
   useEffect(() => {
     if (phase !== "done" || isDuplicate || ignore) return;
-    if (refreshedRef.current === url) return;
-    refreshedRef.current = url;
+    if (refreshedRef.current === soumiseRef.current) return;
+    refreshedRef.current = soumiseRef.current;
     router.refresh();
     // Même garde `refreshedRef` que router.refresh() ci-dessus : un seul tir
     // par import, malgré les 3 dépendances ajoutées pour satisfaire
@@ -211,7 +211,7 @@ export function TcnScrapeForm() {
       skipped_count: skipped,
       course_count: courses.length,
     });
-  }, [phase, isDuplicate, ignore, url, router, imported, skipped, courses.length]);
+  }, [phase, isDuplicate, ignore, router, imported, skipped, courses.length]);
 
   // Une horloge, deux usages : le temps passé sur l'import en cours, et le
   // temps écoulé depuis un refus pour plafond de débit. Sans le second, le

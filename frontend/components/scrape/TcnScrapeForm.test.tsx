@@ -1022,3 +1022,17 @@ describe("TcnScrapeForm — télémétrie sans URL ni message (#1528)", () => {
     expect(appels()).not.toContain(echec.error);
   });
 });
+
+describe("TcnScrapeForm — après un import", () => {
+  it("un seul rafraîchissement et un seul événement, quelle que soit la saisie ensuite (#1901)", async () => {
+    const { rerenderForm } = renderForm();
+    await userEvent.type(champUrl(), "https://www.klikego.com/a");
+    await userEvent.click(screen.getByRole("button", { name: /Enregistrer les résultats/ }));
+    importMock.set({ phase: "done", imported: 3, courses: [] });
+    rerenderForm();
+    await userEvent.type(champUrl(), "bcd");
+
+    expect(refreshMock).toHaveBeenCalledTimes(1);
+    expect(captureEvent.mock.calls.filter(([nom]) => nom === "results_import_completed")).toHaveLength(1);
+  });
+});
