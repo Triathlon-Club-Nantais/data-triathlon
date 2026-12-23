@@ -7,7 +7,7 @@ import { DangerConfirm } from "@/components/admin/DangerConfirm";
 import { ManualWorkLoss } from "@/components/admin/ManualWorkLoss";
 import { Button, MetaPill, Modal } from "@/components/tcn";
 import { Progress } from "@/components/ui/progress";
-import { useRescrapeStream, type RescrapeState } from "@/hooks/useRescrapeStream";
+import { messageRescrapePartiel, useRescrapeStream, type RescrapeState } from "@/hooks/useRescrapeStream";
 import { useSwitchSourceStream } from "@/hooks/useSwitchSourceStream";
 import { apiClient } from "@/lib/api/client";
 import { useSwitchSourceImpact } from "@/lib/queries/admin";
@@ -108,7 +108,11 @@ export function CourseSourcesPanel({
   // verrait jamais l'échec.
   useEffect(() => {
     if (rescrape.state.phase === "done") {
-      toast.success(messageFinRescrape(rescrape.state));
+      if (rescrape.state.failures.length > 0) {
+        toast.warning(messageRescrapePartiel(rescrape.state.failures));
+      } else {
+        toast.success(messageFinRescrape(rescrape.state));
+      }
       resultatsModifies();
     } else if (rescrape.state.phase === "error" && rescrape.state.error) {
       toast.error(rescrape.state.error);

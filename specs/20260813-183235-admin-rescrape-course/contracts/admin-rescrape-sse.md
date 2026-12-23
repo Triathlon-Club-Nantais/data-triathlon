@@ -57,9 +57,14 @@ sur le dernier.
   "skipped": 0,
   "reconciled": 1,
   "total": 214,
-  "orphans_removed": 0
+  "orphans_removed": 0,
+  "failures": [{"heat_slug": "xs-relais", "reason": "503"}]
 }
 ```
+
+`failures` (#1895) nomme les manches en échec, `[]` sinon. Quand l'épreuve
+re-scrapée n'est pas atteinte et que des manches ont échoué, la phase est `error`
+et son message les cite.
 
 `orphans_removed` est **propre à cet endpoint** — absent de la phase `done` de
 l'import public, ajouté ici parce que FR-006 l'exige explicitement sur ce

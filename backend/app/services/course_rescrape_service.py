@@ -13,6 +13,7 @@ from sqlalchemy.orm import Session
 
 from app.core.config import Settings
 from app.core.exceptions import DomainError, NotFoundError, ScraperError
+from app.core.logging import redact
 from app.models.course import EVENT_TYPE_ORIGIN_MANUAL
 from app.repositories import (
     admin_action_log_repository,
@@ -32,6 +33,7 @@ from app.services import (
     published_identity,
     sse_relay,
 )
+from app.services.batch import failed_heats_message
 from app.services.course_locks import lock_courses_or_409
 from app.services.deadlock import deadlock_retries
 
@@ -191,7 +193,7 @@ def _stream_switch_course_source(
             candidates = athlete_repository.only_on_course(db, course_id)
             emit({"phase": "scraping", "message": "Récupération des participants…"})
 
-            results, _trace = _drain_scrape(
+            results, trace = _drain_scrape(
                 import_dispatch.scrape_all_streaming(
                     source_url, db, settings, use_cache_probe=False
                 ),
@@ -199,7 +201,7 @@ def _stream_switch_course_source(
             )
             published_identity.translate(db, source_url, results)
             _adopt_manual_event_type(db, course_id, results)
-            _require_same_event(results, expected)
+            _require_same_event(results, expected, import_dispatch.fanout_counters(trace)["failures"])
             for attempt in deadlock_retries(db, label=f"bascule de source de l'épreuve {course_id}"):
                 with attempt:
                     if attempt.number > 1:
@@ -310,7 +312,7 @@ def _adopt_manual_event_type(db: Session, course_id: int, results: list) -> None
             scraped.event_type = course.event_type
 
 
-def _require_same_event(results: list, expected: dict) -> None:
+def _require_same_event(results: list, expected: dict, failures: list[dict] = ()) -> None:
     """Refuse un scrape qui n'alimenterait pas **cette** épreuve.
 
     Lit l'identité sur les résultats en mémoire, avec `admin_actions.COURSE_FIELDS` — la même
@@ -319,11 +321,6 @@ def _require_same_event(results: list, expected: dict) -> None:
     bonne identité suffit : une URL fan-out publie légitimement plusieurs
     épreuves, les autres suivent leur chemin habituel.
     """
-    if not results:
-        raise ScraperError(
-            "Le chronométreur n'a publié aucun résultat à cette adresse. "
-            "Les résultats affichés n'ont pas été touchés."
-        )
     for scraped in results:
         identity = {
             "name": scraped.event_name,
@@ -335,10 +332,23 @@ def _require_same_event(results: list, expected: dict) -> None:
         }
         if identity == expected:
             return
-    published = results[0]
+    if results:
+        published = results[0]
+        other = f"Cette adresse publie une autre épreuve (« {published.event_name} »), pas « {expected['name']} »."
+    else:
+        other = "Le chronométreur n'a publié aucun résultat à cette adresse."
+    # Une manche en échec peut suffire à expliquer l'absence de l'épreuve : on ne
+    # conseille pas de rapprochement avant une relance.
+    if failures:
+        found = f" {other}" if results else ""
+        raise ScraperError(
+            f"{failed_heats_message(failures)}.{found} Relancez l'opération. "
+            "Les résultats affichés n'ont pas été touchés."
+        )
+    if not results:
+        raise ScraperError(f"{other} Les résultats affichés n'ont pas été touchés.")
     raise ScraperError(
-        f"Cette adresse publie une autre épreuve (« {published.event_name} »), "
-        f"pas « {expected['name']} ». Rapprochez d'abord les deux épreuves : "
+        f"{other} Rapprochez d'abord les deux épreuves : "
         "une bascule laisserait celle-ci sans aucun résultat."
     )
 
@@ -423,7 +433,7 @@ def _stream_rescrape(
             # `scrape_all_streaming` yield déjà ses propres events `scraping`
             # par heat (fan-out Klikego, #156) — relayés tels quels par
             # `_drain_scrape`, aucun callback à brancher ici.
-            results, _trace = _drain_scrape(
+            results, trace = _drain_scrape(
                 import_dispatch.scrape_all_streaming(
                     source_url, db, settings, use_cache_probe=False
                 ),
@@ -431,7 +441,8 @@ def _stream_rescrape(
             )
             published_identity.translate(db, source_url, results)
             _adopt_manual_event_type(db, course_id, results)
-            _require_same_event(results, expected)
+            failures = import_dispatch.fanout_counters(trace)["failures"]
+            _require_same_event(results, expected, failures)
             for attempt in deadlock_retries(db, label=f"re-scrape de l'épreuve {course_id}"):
                 with attempt:
                     if attempt.number > 1:
@@ -482,6 +493,7 @@ def _stream_rescrape(
                 "reconciled": persisted.reconciled,
                 "total": total,
                 "orphans_removed": len(purges),
+                "failures": [{**f, "reason": redact(f["reason"])} for f in failures],
             }
             logger.info(
                 "Admin %s rescraped course %s (%s imported, %s updated, %s purged)",

@@ -918,9 +918,8 @@ export interface CourseSource {
 
 // Événements du flux SSE de `POST /admin/courses/{id}/rescrape` (#118).
 // Même famille que `ImportProgressEvent`, mais `done` porte `orphans_removed`
-// (propre à ce geste — cf. contracts/admin-rescrape-sse.md) et aucune clé
-// fan-out (le re-scrape cible la source active, pas un provider mono-course
-// forcément Klikego).
+// (propre à ce geste — cf. contracts/admin-rescrape-sse.md) et, du fan-out, les
+// seules manches en échec (#1895).
 export type RescrapeProgressEvent =
   | { phase: "scraping"; message?: string; heat_index?: number; heats_total?: number; heat_slug?: string; heat_label?: string }
   | { phase: "saving"; total: number; imported: number; updated: number; skipped: number; progress: number }
@@ -932,6 +931,7 @@ export type RescrapeProgressEvent =
       reconciled: number;
       total: number;
       orphans_removed: number;
+      failures?: HeatFailure[];
     }
   | { phase: "error"; message: string };
 
