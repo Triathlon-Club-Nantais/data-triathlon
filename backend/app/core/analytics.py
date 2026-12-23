@@ -60,6 +60,38 @@ class AnalyticsConsentMiddleware:
             _consent_granted.reset(token)
 
 
+def _capture_exception(exc: Exception) -> None:
+    """Type et pile seulement (#1932) : un message recopie ses valeurs (SQLAlchemy
+    y met les paramètres de la requête), et les causes chaînées aussi."""
+    if posthog_client is None:
+        return
+    try:
+        kind = type(exc)
+        bare = type(kind.__name__, (Exception,), {"__module__": kind.__module__})()
+        posthog_client.capture_exception(
+            bare.with_traceback(exc.__traceback__),
+            distinct_id=ANONYMOUS_DISTINCT_ID,
+            properties={"$process_person_profile": False},
+        )
+    except Exception:
+        logger.exception("PostHog exception capture failed")
+
+
+class ErrorTrackingMiddleware:
+    """Signale l'exception qu'aucun handler n'a traitée, puis la relance : la
+    réponse 500 reste celle de Starlette. L'autocapture du SDK ne la voit pas."""
+
+    def __init__(self, app: ASGIApp) -> None:
+        self.app = app
+
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        try:
+            await self.app(scope, receive, send)
+        except Exception as exc:
+            _capture_exception(exc)
+            raise
+
+
 def init_posthog(token: str, host: str, debug: bool = False) -> None:
     """Initialise le client PostHog. Appelé dans le lifespan FastAPI.
 
@@ -77,14 +109,10 @@ def init_posthog(token: str, host: str, debug: bool = False) -> None:
             )
         return
 
-    # Décision explicite : l'autocapture des exceptions est activée — c'est le
-    # produit « Error Tracking » de PostHog, la raison d'être de cette variable.
-    # Elle expose la trace complète (message, args) de toute exception non
-    # gérée par `register_exception_handlers` (seul `DomainError` l'est) au
-    # cloud EU. Les `DomainError` connus embarquant des données identifiantes
-    # (ex. nom d'athlète dans `admin_data.py`) sont eux capturés proprement et
-    # n'atteignent jamais l'autocapture ; le risque résiduel est un bug non
-    # prévu qui logue accidentellement une donnée similaire dans son message.
+    # Décision explicite : l'autocapture des exceptions est activée pour ce qui
+    # échappe hors requête (hooks `sys` et `threading`). Elle envoie trace et
+    # message au cloud EU : risque résiduel d'un message portant une donnée.
+    # Les requêtes passent par `ErrorTrackingMiddleware`, sans message (#1932).
     # `project_api_key` et non `api_key` : le SDK nomme ainsi le **paramètre**
     # du constructeur, alors qu'il expose la valeur sous l'attribut `api_key` —
     # asymétrie qui a coûté un démarrage en production (`TypeError` dans le
@@ -93,6 +121,7 @@ def init_posthog(token: str, host: str, debug: bool = False) -> None:
         project_api_key=token,
         host=host,
         enable_exception_autocapture=True,
+        capture_exception_code_variables=False,
         debug=debug,
     )
     atexit.register(posthog_client.shutdown)
