@@ -7,7 +7,7 @@ import pytest
 from sqlalchemy import event
 
 from app.core.config import get_settings
-from app.repositories import participation_repository
+from app.repositories import participation_repository, tcn_count_repository
 from app.scrapers.base import ScrapedResult
 from app.services import import_service
 
@@ -89,3 +89,18 @@ def test_split_medians_read_useful_columns_once(client, db_session, patch_scrape
     with _statements(db_session) as seen:
         assert client.get(url).json() == first
     assert not [s for s in seen if "FROM participations" in s]
+
+
+def test_a_second_identical_recompute_writes_no_row(db_session, patch_scraper):
+    patch_scraper(_scraped(30, club="TCN"))
+    import_service.import_event(db_session, URL, get_settings())
+    written: list[int] = []
+
+    def record(conn, cursor, statement, *rest):
+        if statement.startswith("UPDATE"):
+            written.append(cursor.rowcount)
+
+    event.listen(db_session.get_bind(), "after_cursor_execute", record)
+    tcn_count_repository.recompute_counts_for_tcn(db_session)
+
+    assert written == [0, 0]
