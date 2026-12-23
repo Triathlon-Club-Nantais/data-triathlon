@@ -1,4 +1,5 @@
 "use client";
+import { useRef } from "react";
 import Link from "next/link";
 import { toast } from "sonner";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
@@ -9,6 +10,7 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { ClaimKind } from "@/components/admin/ClaimKind";
 import { nomComplet } from "@/components/layout/AthletePicker";
 import { useAthleteClaims, useDecideAthleteClaim } from "@/lib/queries/admin";
+import { QUEUE_CARDS, QUEUE_FOCUS } from "@/components/admin/queue-cards";
 import { messageDeRefus } from "@/lib/api/refus";
 import { formatDate } from "@/lib/utils/date";
 import { motCompte, plural } from "@/lib/utils/format";
@@ -22,6 +24,15 @@ const REFUS = { sujet: "demandes de rattachement", action: "valider les rattache
  * à côté du licencié de la saison et des comptes déjà rattachés.
  */
 export function AthleteClaimsTable() {
+  const file = useRef<HTMLDivElement>(null);
+  return (
+    <div ref={file} tabIndex={-1} role="group" aria-label="Demandes de rattachement" className={QUEUE_FOCUS}>
+      <AthleteClaims onDecided={() => file.current?.focus()} />
+    </div>
+  );
+}
+
+function AthleteClaims({ onDecided }: { onDecided: () => void }) {
   const { data, isPending, error } = useAthleteClaims();
   const decider = useDecideAthleteClaim();
 
@@ -37,40 +48,46 @@ export function AthleteClaimsTable() {
   }
 
   async function decide(demande: AthleteClaimReview, decision: "approve" | "reject") {
+    const qui = demande.user.display_name || demande.user.email;
     try {
       await decider.mutateAsync({ id: demande.id, createdAt: demande.created_at, decision });
-      toast.success(decision === "approve" ? "Fiche rattachée." : "Demande refusée.");
+      toast.success(decision === "approve" ? `Fiche de ${nomComplet(demande.athlete)} rattachée à ${qui}.` : `Demande de ${qui} refusée.`);
     } catch (e) {
       toast.error((e as Error).message);
+    } finally {
+      // Le bouton, désactivé pendant la requête, a déjà perdu le focus.
+      onDecided();
     }
   }
 
   return (
     <Card className="p-0">
-      <Table>
-        <TableHeader>
-          <TableRow>
-            <TableHead>Sorte</TableHead>
-            <TableHead>Compte</TableHead>
-            <TableHead>Fiche demandée</TableHead>
-            <TableHead>Indices</TableHead>
-            <TableHead>Demandée le</TableHead>
-            <TableHead></TableHead>
+      <Table role="table" className={QUEUE_CARDS}>
+        <TableHeader role="rowgroup">
+          <TableRow role="row">
+            <TableHead role="columnheader">Sorte</TableHead>
+            <TableHead role="columnheader">Compte</TableHead>
+            <TableHead role="columnheader">Fiche demandée</TableHead>
+            <TableHead role="columnheader">Indices</TableHead>
+            <TableHead role="columnheader">Demandée le</TableHead>
+            <TableHead role="columnheader">
+              <span className="sr-only">Actions</span>
+            </TableHead>
           </TableRow>
         </TableHeader>
-        <TableBody>
+        <TableBody role="rowgroup">
           {data.map((demande) => {
             const qui = demande.user.display_name || demande.user.email;
             return (
-              <TableRow key={demande.id}>
-                <TableCell>
+              <TableRow role="row" key={demande.id}>
+                <TableCell role="cell">
                   <ClaimKind kind="record" />
                 </TableCell>
-                <TableCell>
+                <TableCell role="cell">
                   {demande.user.display_name && <div className="font-semibold">{demande.user.display_name}</div>}
                   <div className="text-sm text-muted-foreground">{demande.user.email}</div>
                 </TableCell>
-                <TableCell>
+                <TableCell role="cell">
                   <Link href={`/athletes/${demande.athlete.id}`} className="underline underline-offset-2">
                     {nomComplet(demande.athlete)}
                   </Link>
@@ -78,7 +95,7 @@ export function AthleteClaimsTable() {
                     <div className="text-sm text-muted-foreground">{demande.athlete.club}</div>
                   )}
                 </TableCell>
-                <TableCell>
+                <TableCell role="cell">
                   <ul className="space-y-1 text-sm">
                     <li>
                       {demande.licensee
@@ -98,8 +115,11 @@ export function AthleteClaimsTable() {
                     )}
                   </ul>
                 </TableCell>
-                <TableCell>{formatDate(demande.created_at)}</TableCell>
-                <TableCell>
+                <TableCell role="cell">
+                  <span className="sm:hidden">Demandée le </span>
+                  {formatDate(demande.created_at)}
+                </TableCell>
+                <TableCell role="cell">
                   <div className="flex gap-2">
                     <Button
                       size="sm"
