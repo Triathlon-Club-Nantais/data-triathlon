@@ -72,7 +72,8 @@ une `Error` nue.
 - **`passive_sources` du `done` se dit, avec les mots du serveur** (#2018).
   Rien d'ajouté ni de mis à jour (`estIgnore`) : « Aucun résultat
   enregistré », jamais « déjà enregistrés », sans rafraîchissement. Sinon le
-  message s'ajoute au bilan.
+  message s'ajoute au bilan. Un doublon, lui, est une bonne nouvelle : alerte
+  sans style d'erreur (#1927).
 - **Un formulaire remonté reprend la portée avec l'adresse** (#1902), tant que
   l'adresse n'est pas retouchée.
 

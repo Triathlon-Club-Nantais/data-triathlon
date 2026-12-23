@@ -282,9 +282,7 @@ export function TcnScrapeForm() {
 
   const inputStatus = showUrlError
     ? "error"
-    : isDuplicate
-      ? "error"
-      : phase === "error"
+    : phase === "error"
         ? "warning"
         : running
           ? "active"
@@ -481,7 +479,7 @@ export function TcnScrapeForm() {
         )}
         {isDuplicate && (
           <div style={{ marginTop: 14 }}>
-            <Alert status="error" title="Résultats déjà enregistrés">
+            <Alert status="success" title="Résultats déjà enregistrés">
               Ces résultats ont déjà été ajoutés. Les statistiques sont à jour ({skipped} participants en base).
               <CourseNavigator courses={courses} />
             </Alert>

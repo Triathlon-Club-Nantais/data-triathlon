@@ -1035,4 +1035,13 @@ describe("TcnScrapeForm — après un import", () => {
     expect(refreshMock).toHaveBeenCalledTimes(1);
     expect(captureEvent.mock.calls.filter(([nom]) => nom === "results_import_completed")).toHaveLength(1);
   });
+
+  it("un doublon n'a pas le statut d'une erreur et garde le lien (#1927)", () => {
+    importMock.set({ phase: "done", skipped: 5, courses: [{ id: 42, name: "Triathlon", event_type: "triathlon-m" }] });
+    renderForm();
+
+    const bandeau = screen.getByText("Résultats déjà enregistrés").parentElement!.parentElement!.parentElement!;
+    expect(bandeau.style.background).toBe("var(--tcn-success-bg)");
+    expect(screen.getByRole("link", { name: /Voir les résultats/ })).toHaveAttribute("href", "/courses/42");
+  });
 });
