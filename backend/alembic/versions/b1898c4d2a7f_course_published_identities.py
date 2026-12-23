@@ -1,7 +1,7 @@
 """published identity of courses corrected by an admin (#1898)
 
 Revision ID: b1898c4d2a7f
-Revises: d1981b7c4e2a
+Revises: e1905a7d3f4b
 Create Date: 2026-12-23
 """
 import logging
@@ -13,7 +13,7 @@ from alembic import op
 import sqlalchemy as sa
 
 revision: str = "b1898c4d2a7f"
-down_revision: Union[str, None] = "d1981b7c4e2a"
+down_revision: Union[str, None] = "e1905a7d3f4b"
 branch_labels: Union[str, Sequence[str], None] = None
 depends_on: Union[str, Sequence[str], None] = None
 

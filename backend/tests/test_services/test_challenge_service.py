@@ -187,3 +187,20 @@ def test_an_opposed_person_is_never_saved_even_when_matched(db_session):
     )
     assert f"b-{names[0]}" not in {r.bib_number for r in challenge.results}
     assert len(challenge.results) == 9
+
+
+def test_an_opposed_person_stays_out_under_a_spaced_spelling(db_session):
+    _, names = _field(db_session, size=10)
+    opposition_repository.create(
+        db_session, identity_hash=identity_hash(names[0], "Jean"), requested_on=DAY, applied_by_user_id=None
+    )
+    rows = [_row(n, bib=f"b-{n}") for n in names]
+    rows[0] = _row(f"{names[0][:2]} {names[0][2:]}", bib=f"b-{names[0]}")
+    found = challenge_service.match(db_session, rows, event_date=DAY)
+
+    challenge = challenge_service.save(
+        db_session, name="C", event_date=DAY, source_url="u", rows=rows, found=found
+    )
+
+    assert len(found.athlete_ids) == 10
+    assert f"b-{names[0]}" not in {r.bib_number for r in challenge.results}

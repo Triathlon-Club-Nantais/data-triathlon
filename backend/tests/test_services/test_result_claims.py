@@ -4,13 +4,19 @@ from datetime import date
 import pytest
 
 from app.core.exceptions import DomainError, DuplicateError, NotFoundError
+from app.core.identity import identity_hash, identity_hashes
 from app.models.admin_action_log import AdminActionLog
 from app.models.athlete import Athlete
 from app.models.course import Course
-from app.models.participation import Participation
+from app.models.participation import Participation, ParticipationTeammate
 from app.models.result_claim import STATUS_PENDING, STATUS_REJECTED, ResultClaim
 from app.models.user import SYSTEM_USER_EMAIL
-from app.repositories import lock_repository, participation_repository, user_repository
+from app.repositories import (
+    lock_repository,
+    opposition_repository,
+    participation_repository,
+    user_repository,
+)
 from app.services import athlete_claims, opposition_service, result_claims
 from app.services.auth import accounts
 from app.services.course_locks import CourseRescrapeAlreadyRunningError
@@ -290,7 +296,7 @@ def test_the_approve_log_forgets_a_carrier_who_opposes(db_session, lea, reviewer
     result_claims.approve(db_session, claim.id, actor_id=reviewer.id)
     assert str(_approve_log(db_session)).lower().count("durand") == 2
 
-    opposition_service._redact_log(db_session, "Durand", "Paul")
+    opposition_service._redact_log(db_session, identity_hashes("Durand", "Paul"))
 
     assert "durand" not in str(_approve_log(db_session)).lower()
 
@@ -394,3 +400,16 @@ def test_approve_closes_the_claim_once_the_member_is_in_the_team(db_session, lea
     ]
     assert [log.action for log in db_session.query(AdminActionLog)] == ["result_claim.approve"]
     assert _approve_log(db_session)["mode"] == "team_completed"
+
+
+def test_the_team_search_hides_an_opposed_person_under_a_spaced_spelling(db_session, lea):
+    opposition_repository.create(
+        db_session, identity_hash=identity_hash("LETESTEC", "Alix"), requested_on=date(2026, 9, 1),
+        applied_by_user_id=None,
+    )
+    carrier = _athlete(db_session, nom="LE TESTEC", prenom="Alix")
+    row = _result(db_session, carrier, is_relay=True, team_name="Les Dauphins")
+    db_session.add(ParticipationTeammate(participation_id=row.id, athlete_id=carrier.id, position=1))
+    db_session.commit()
+
+    assert result_claims.search_team_results(db_session, lea, "Dauphins") == []

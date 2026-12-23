@@ -7,6 +7,7 @@ from app.models.athlete_alias import AthleteAlias
 from app.models.athlete_claim import AthleteClaim
 from app.models.athlete_known_club import AthleteKnownClub
 from app.models.athlete_opposition import AthleteOpposition
+from app.models.athlete_opposition_variant import AthleteOppositionVariant
 from app.models.challenge import Challenge, ChallengeCourse, ChallengeResult
 from app.models.club_alias import ClubAlias
 from app.models.club_member import ClubMember
@@ -52,6 +53,7 @@ __all__ = [
     "AdminActionLog",
     "AllowedEmail",
     "AthleteOpposition",
+    "AthleteOppositionVariant",
     "Athlete",
     "AthleteAlias",
     "AthleteClaim",

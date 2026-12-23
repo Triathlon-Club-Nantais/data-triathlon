@@ -130,7 +130,12 @@ page de la ligne concernée **avant** de toucher à ce qu'elle nomme.
 - **AthleteOpposition** (#334) : l'empreinte (`core/identity.identity_hash`)
   du nom et du prénom normalisés d'une personne qui s'est opposée à la
   publication de ses résultats, ses dates et son auteur. **Aucun nom ni lien
-  vers `athletes`** : la fiche disparaît à l'application. `_Persister` charge
+  vers `athletes`** : la fiche disparaît à l'application. Les graphies connues de la
+  personne (ses fiches et leurs `athlete_aliases`, #1905) gardent aussi leur
+  empreinte dans `athlete_opposition_variants` (cascade sur l'opposition), lue
+  avec la première par `opposition_repository`. Une variante ne garde que des clés
+  accolées : tout filtre d'opposition compare `core/identity.identity_hashes`,
+  jamais `identity_hash` seul. `_Persister` charge
   les empreintes une fois par import et rend anonyme (« Anonyme
   {épreuve}-{dossard} ») toute ligne qui correspond. La clé ignore la date de
   naissance, que les imports n'ont jamais, donc les homonymes sont couverts.

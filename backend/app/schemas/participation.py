@@ -209,7 +209,7 @@ class ParticipationCreate(BaseModel):
     t2_time: Duration = ""
     run_time: Duration = ""
     # Chemin générique optionnel : liste ordonnée de (label, temps). Si renseigné,
-    # prime sur les champs ci-dessus (déplafonné, étiquettes libres).
+    # prime sur les champs ci-dessus (étiquettes libres, 50 au plus).
     segments: list[Annotated[tuple[SegmentLabel, str], AfterValidator(_check_segment_duration)]] | None = Field(
         None, max_length=50
     )

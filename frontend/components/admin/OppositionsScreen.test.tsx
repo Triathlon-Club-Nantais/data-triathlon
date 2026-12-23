@@ -67,7 +67,7 @@ describe("OppositionsScreen (#334)", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     listOppositions.mockResolvedValue([DANS_LE_DELAI]);
-    previewOpposition.mockResolvedValue({ athletes: 0, results: 0, already_opposed: false });
+    previewOpposition.mockResolvedValue({ athletes: 0, results: 0, already_opposed: false, variant_athletes: [] });
     applyOpposition.mockResolvedValue({ ...DANS_LE_DELAI, id: 2 });
   });
 
@@ -95,8 +95,26 @@ describe("OppositionsScreen (#334)", () => {
     expect(await screen.findByText(/aucune opposition/i)).toBeInTheDocument();
   });
 
+  it("nomme dans la confirmation les fiches visées par une variante", async () => {
+    previewOpposition.mockResolvedValue({
+      athletes: 3, results: 3, already_opposed: false, variant_athletes: ["MARTIN Paul", "MARTIN Pol"],
+    });
+    const user = userEvent.setup();
+    afficher();
+
+    await user.type(await screen.findByLabelText("Nom"), "Martin");
+    await user.type(screen.getByLabelText("Prénom"), "Paule");
+    await user.click(screen.getByRole("button", { name: /enregistrer/i }));
+
+    const dialogue = await screen.findByRole("dialog");
+    expect(dialogue).toHaveTextContent(
+      "vise aussi les fiches MARTIN Paul, MARTIN Pol, qui portent cette graphie en variante",
+    );
+    expect(dialogue).not.toHaveTextContent(/portent ce nom/);
+  });
+
   it("enregistre une opposition par nom après confirmation chiffrée", async () => {
-    previewOpposition.mockResolvedValue({ athletes: 1, results: 3, already_opposed: false });
+    previewOpposition.mockResolvedValue({ athletes: 1, results: 3, already_opposed: false, variant_athletes: [] });
     const user = userEvent.setup();
     afficher();
 

@@ -1862,7 +1862,7 @@ def test_published_identities_are_recovered_from_the_admin_log(sqlite_url):
     """#1898 : reprise des corrections `course.update`, sans bloquer sur un journal
     illisible, une épreuve supprimée ou deux revendications de la même identité."""
     cfg = _alembic_config()
-    command.upgrade(cfg, "d1981b7c4e2a")
+    command.upgrade(cfg, "e1905a7d3f4b")
 
     def identity(name, day="2026-05-10"):
         return {"name": name, "event_date": day, "event_type": "triathlon-s", "is_relay": False}
@@ -1916,5 +1916,5 @@ def test_published_identities_are_recovered_from_the_admin_log(sqlite_url):
         "SELECT course_id, url, name, event_date, corrected_fields FROM course_published_identities",
     ) == [(1, "u1", "X", "2026-05-10", '["name"]')]
 
-    command.downgrade(cfg, "d1981b7c4e2a")
+    command.downgrade(cfg, "e1905a7d3f4b")
     assert "course_published_identities" not in _tables(sqlite_url)

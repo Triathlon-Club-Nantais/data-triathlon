@@ -9,8 +9,8 @@ def test_an_opposition_is_found_by_its_hash(db_session):
         db_session, identity_hash="a" * 64, requested_on=date(2026, 9, 20), applied_by_user_id=None
     )
 
-    assert opposition_repository.get_by_hash(db_session, "a" * 64).id == creee.id
-    assert opposition_repository.get_by_hash(db_session, "b" * 64) is None
+    assert opposition_repository.find_by_hashes(db_session, {"a" * 64}).id == creee.id
+    assert opposition_repository.find_by_hashes(db_session, {"b" * 64}) is None
 
 
 def test_all_hashes_are_loaded_at_once(db_session):
