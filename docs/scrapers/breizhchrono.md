@@ -141,8 +141,9 @@ détail par participant gardent leur repli ; la page événement Klikego lève
 depuis #1522 (voir plus bas).
 
 La même page en 200 mais **sans** `<script id="data">`, ou au bloc illisible,
-lève aussi (#1918) : à la dernière page le bloc est présent et vide, comme sur
-une recherche sans résultat (sondé le 23/12/2026 sur les deux fournisseurs).
+lève aussi (#1918) : à la dernière page le bloc est présent et vide, sondé
+le 23/12/2026 sur les deux fournisseurs, et sur une recherche Klikego sans
+résultat.
 
 ## Un échec simultané des trois tests du moteur n'est pas une dérive (#1517)
 

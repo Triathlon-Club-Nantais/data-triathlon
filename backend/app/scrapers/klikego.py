@@ -268,11 +268,18 @@ def _parse_detail(html: str, result: ScrapedResult, raw: dict):
     # (checkpoints like KM42 are skipped for this check). Increasing alone also
     # fits plain durations, e.g. a short swim then a longer run (#1917). One
     # second of slack per stage: published durations are rounded one by one.
-    mapped_secs = [to_seconds(t) for _, t, f in splits_raw if f and t]
+    # A transition in the increasing run settles it too: it would otherwise last
+    # longer than the leg before it. That covers a missed T2 checkpoint, whose
+    # remaining passes can add up to less than the total.
+    mapped = [(f, to_seconds(t)) for _, t, f in splits_raw if f and t]
+    mapped_secs = [secs for _, secs in mapped]
     is_cumulative = (
         len(mapped_secs) >= 2
         and all(mapped_secs[i] < mapped_secs[i + 1] for i in range(len(mapped_secs) - 1))
-        and sum(mapped_secs) > to_seconds(result.total_time) + len(mapped_secs)
+        and (
+            sum(mapped_secs) > to_seconds(result.total_time) + len(mapped_secs)
+            or any(f in ("t1", "t2") for f, _ in mapped[1:])
+        )
     )
     raw["cumulative"] = is_cumulative
 
