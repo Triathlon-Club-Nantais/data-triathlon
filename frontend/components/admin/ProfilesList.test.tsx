@@ -197,6 +197,7 @@ describe("ProfilesList", () => {
     expect(screen.getByText(/aucun jeune ne correspond à « zoe rx »/i)).toBeInTheDocument();
     await utilisateur.click(screen.getByRole("button", { name: "Effacer la recherche" }));
     expect(screen.getByText("Alix Martin")).toBeInTheDocument();
+    expect(champ).toHaveFocus();
   });
 
   describe("catégorie FFTri (#1291)", () => {

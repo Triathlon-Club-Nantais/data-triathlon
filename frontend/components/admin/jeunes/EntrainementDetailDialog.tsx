@@ -46,9 +46,12 @@ export function EntrainementDetailDialog({
   const [modifiee, setModifiee] = useState(false);
   const lienAppel = `/encadrement/jeunes/appel/${entrainement.id}`;
 
+  // Un enregistrement en cours peut encore échouer : la saisie reste à protéger.
+  const saisieEnJeu = modifiee || modifier.isPending;
+
   async function peutQuitter() {
     return (
-      !modifiee ||
+      !saisieEnJeu ||
       confirmer({
         titre: "Quitter sans enregistrer ?",
         description: "Les modifications de cette séance seront perdues.",
@@ -115,7 +118,8 @@ export function EntrainementDetailDialog({
           href={lienAppel}
           className={buttonVariants({ className: "tcn-cible-tactile w-fit" })}
           onClick={async (e) => {
-            if (!modifiee) return;
+            // Un nouvel onglet laisse cette fenêtre, donc la saisie, en place.
+            if (!saisieEnJeu || e.ctrlKey || e.metaKey || e.shiftKey) return;
             e.preventDefault();
             if (await peutQuitter()) router.push(lienAppel);
           }}

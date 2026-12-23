@@ -209,7 +209,7 @@ function FormulaireTest({ profileId }: { profileId: number }) {
           En secondes (42,3), min:s (7:42) ou h:min:s (1:02:05)
         </p>
         {/* « 742 » vaut 742 secondes, pas 7:42 : le dire avant l'enregistrement. */}
-        <p aria-live="polite" className="text-sm font-medium empty:hidden">
+        <p aria-live="polite" className="text-sm font-medium">
           {dureeComprise !== null && `Compris : ${formatDuration(dureeComprise)}`}
         </p>
         {illisible && (
