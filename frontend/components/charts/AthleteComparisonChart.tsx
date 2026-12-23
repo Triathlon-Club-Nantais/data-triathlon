@@ -213,7 +213,7 @@ export function AthleteComparisonChart({ mine, preselect }: { mine: Participatio
   const [query, setQuery] = useState("");
   const debouncedQuery = useDebounce(query, 300);
   const [results, setResults] = useState<AthleteSearchResult[]>([]);
-  const [issue, setIssue] = useState<{ search: string; text: string } | null>(null);
+  const [issue, setIssue] = useState("");
   const [selected, setSelected] = useState<AthleteSearchResult | null>(null);
   const [theirs, setTheirs] = useState<Participation[]>([]);
   const [etat, setEtat] = useState<Etat>("idle");
@@ -262,15 +262,16 @@ export function AthleteComparisonChart({ mine, preselect }: { mine: Participatio
       .then((data) => {
         if (annule) return;
         setResults(data);
-        setIssue(data.length === 0 ? { search, text: "Aucun athlète trouvé." } : null);
+        setIssue(data.length === 0 ? "Aucun athlète trouvé." : "");
       })
       .catch(() => {
         if (annule) return;
         setResults([]);
-        setIssue({ search, text: "Recherche indisponible, réessayez." });
+        setIssue("Recherche indisponible, réessayez.");
       });
     return () => {
       annule = true;
+      setIssue("");
     };
   }, [search]);
 
@@ -346,7 +347,7 @@ export function AthleteComparisonChart({ mine, preselect }: { mine: Participatio
           />
           {/* Montée même vide : une région insérée déjà remplie n'est pas toujours annoncée. */}
           <p role="status" className="text-sm text-[var(--tcn-text-faint)] not-empty:mt-2">
-            {issue?.search === search ? issue.text : ""}
+            {issue}
           </p>
           {results.length > 0 && (
             <ul style={{ marginTop: 8, display: "flex", flexDirection: "column", gap: 4 }}>

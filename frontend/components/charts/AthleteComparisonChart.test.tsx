@@ -290,8 +290,16 @@ describe("AthleteComparisonChart, search outcome (#1978)", () => {
     await announced("Recherche indisponible, réessayez.");
     expect(screen.queryByText("Aucun athlète trouvé.")).not.toBeInTheDocument();
 
-    searchAthletes.mockResolvedValueOnce([{ id: 7, nom: "Martin", prenom: "Lea", club: "TCN" }]);
-    await type("a");
+    // Le même texte relancé : l'ancien message ne revient pas avant la réponse.
+    let answer: (rows: unknown[]) => void = () => {};
+    searchAthletes.mockReturnValueOnce(new Promise((resolve) => (answer = resolve)));
+    await userEvent.clear(screen.getByLabelText(/chercher un athlète à comparer/i));
+    await waitFor(() => expect(screen.queryByText(/Recherche indisponible/)).not.toBeInTheDocument());
+    await type("zzz");
+    await waitFor(() => expect(searchAthletes).toHaveBeenCalledTimes(3));
+    expect(screen.queryByText(/Recherche indisponible/)).not.toBeInTheDocument();
+
+    answer([{ id: 7, nom: "Martin", prenom: "Lea", club: "TCN" }]);
     expect(await screen.findByRole("button", { name: /Lea Martin/ })).toBeInTheDocument();
     expect(screen.queryByText("Recherche indisponible, réessayez.")).not.toBeInTheDocument();
   });
