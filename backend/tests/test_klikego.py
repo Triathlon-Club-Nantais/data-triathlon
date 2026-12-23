@@ -1727,7 +1727,7 @@ def test_scrape_event_all_tcn_detail_overrides_inter_splits(monkeypatch):
     page0 = (FIXTURES / "klikego_datablock_page0.html").read_text()
 
     # Data block inter=Natation___T1 : bib 422 a 00:10:00 en idx 9 (valeur inter combinée nat+T1)
-    natation_inter_block = _block(["422|true|1|1|CASE Kay|V6|F|1||00:10:00||||"])
+    natation_inter_block = _block(["422|true|1|1|INVENTE Kim|V6|F|1||00:10:00||||"])
 
     heat_page_html = """
     <html><body>
@@ -1741,7 +1741,7 @@ def test_scrape_event_all_tcn_detail_overrides_inter_splits(monkeypatch):
     nantais_search_html = """
     <html><body><table><tbody>
       <tr class="result-row" data-dossard="422">
-        <td class="truncate">CASE Kay</td>
+        <td class="truncate">INVENTE Kim</td>
         <td class="font-mono">01:14:31</td>
       </tr>
     </tbody></table></body></html>
@@ -1813,7 +1813,7 @@ def test_scrape_event_all_tcn_detail_overrides_inter_splits(monkeypatch):
 def test_scrape_event_all_fetches_detail_for_non_tcn(monkeypatch):
     """#841 : la page détail (splits fins) est récupérée pour TOUS les participants.
 
-    Le bib 182 (BELATTAR Claudine) est licencié à ST NAZAIRE, un club non-TCN
+    Le bib 182 (FICTIFAB Camille) est licencié à ST NAZAIRE, un club non-TCN
     (fixture `klikego_datablock_page0.html`). #699 avait restreint la phase C
     aux seuls membres du TCN pour limiter le volume de requêtes sur un gros
     événement multi-heats — mais la phase C était déjà parallélisée deux jours
