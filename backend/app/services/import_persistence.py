@@ -286,9 +286,11 @@ class _Persister:
     résultat verrouillé par un admin (`athlete_locked`).
     """
 
-    def __init__(self, db: Session, event_url: str):
+    def __init__(self, db: Session, event_url: str, published: set):
         self.db = db
         self.event_url = event_url
+        #: Couples (URL, identité publiée) du lot, dont dépend le sort d'une ligne absorbée.
+        self._published = published
         # Empreintes des personnes opposées (#334), lues une fois : chaque ligne se teste en mémoire.
         self._opposed: set[str] = opposition_repository.all_hashes(db)
         self._by_bib: dict[int, dict[str, Participation]] = {}
@@ -324,7 +326,8 @@ class _Persister:
         # `(provider, url)` seul collapserait des courses distinctes.
         self._course_resolutions: dict[tuple, mapping.CourseResolution] = {}
         # Identités d'épreuves absorbées par fusion, lues une fois par lot (#983).
-        self._absorbed: dict[tuple, bool] = {}
+        self._absorbed: dict[tuple, Course | None] = {}
+        self._ignored: dict[str, PassiveSource] = {}
         # Résolution par lot (#706) : lignes en attente et participations
         # connues d'une course, par `course_id` — `_participations` remplace
         # le second `list_for_course` de `finalize()` (cf. `_index_course`).
@@ -362,8 +365,17 @@ class _Persister:
 
     @property
     def passive_sources(self) -> list[PassiveSource]:
-        """Les sources passives rencontrées, dans l'ordre de première rencontre."""
-        return list(self._passive.values())
+        """Les sources passives rencontrées, dans l'ordre de première rencontre.
+
+        S'y ajoutent les URL ignorées après fusion quand aucune ligne n'a rejoint
+        une épreuve : sans cela, un import qui n'écrit rien se tairait (#1898).
+        """
+        silent = [] if self._courses else list(self._ignored.values())
+        return [*self._passive.values(), *silent]
+
+    def reached(self, course_id: int) -> bool:
+        """Vrai si au moins une ligne a rejoint cette épreuve."""
+        return course_id in self._courses
 
     def courses_summary(self) -> list[dict]:
         """Résumé des courses touchées, dans l'ordre où elles ont été rencontrées
@@ -493,19 +505,28 @@ class _Persister:
             scraped.is_relay,
         )
         absorbed_key = (*cache_key, scraped.published_identity)
-        absorbed = self._absorbed.get(absorbed_key)
-        if absorbed is None:
-            absorbed = self._absorbed[absorbed_key] = mapping.is_absorbed(
-                self.db, scraped, self.event_url
+        if absorbed_key not in self._absorbed:
+            absorbed = self._absorbed[absorbed_key] = mapping.absorbing_course(
+                self.db, scraped, self.event_url, self._published
             )
             if absorbed:
                 logger.info(
                     "Rows of a merged course ignored: %s (%s)",
                     scraped.event_name, scraped.source_url or self.event_url,
                 )
+        absorbed = self._absorbed[absorbed_key]
         if absorbed:
             # Ni recréée, ni versée dans la cible (#983) : ni course résolue, ni
-            # source rattachée, donc aucun message de source passive.
+            # source rattachée. Le message ne sert que si le lot entier est ignoré.
+            url = scraped.source_url or self.event_url
+            self._ignored.setdefault(url, PassiveSource(
+                url=url,
+                course_name=absorbed.name,
+                message=(
+                    f"Les résultats publiés par cette URL appartiennent à une épreuve absorbée "
+                    f"dans « {absorbed.name} » par une fusion : rien n'a été enregistré."
+                ),
+            ))
             self.skipped += 1
             return
         resolution = self._course_resolutions.get(cache_key)
@@ -1763,10 +1784,11 @@ def persist_steps(
     ligne, pour qu'un flux SSE rapporte sa progression. Le persister est finalisé
     une fois le générateur épuisé.
     """
+    published = {(r.source_url or url, published_identity.published_of(r)) for r in results}
     held = [r for r in results if heat_is_challenge(r.event_name)]
     results = [r for r in results if not heat_is_challenge(r.event_name)]
     _prepare_batch(db, url, results)
-    persisted = _Persister(db, url)
+    persisted = _Persister(db, url, published)
     yield 0, persisted
     for done, scraped in enumerate(results, start=1):
         persisted.add(scraped)

@@ -55,13 +55,13 @@ def translate(db: Session, event_url: str, results: list[ScrapedResult]) -> None
     if not results:
         return
     keys = [(scraped.source_url or event_url, published_of(scraped)) for scraped in results]
-    matches = published_identity_repository.list_matching(
-        db, urls={url for url, _ in keys}, names={identity[0] for _, identity in keys}
-    )
+    # Une URL inconnue n'est rapprochée d'aucune correction : un doublon se voit et se
+    # fusionne, deux classements mélangés non.
+    matches = published_identity_repository.list_matching(db, urls={url for url, _ in keys})
     if not matches:
         return
     exact = {(row.url, identity_of(row)): (row, course) for row, course in matches}
-    found = {key: exact.get(key) or _from_another_url(db, matches, *key) for key in dict.fromkeys(keys)}
+    found = {key: exact.get(key) for key in dict.fromkeys(keys)}
     found.update(_reclassified(db, matches, results, keys, found))
 
     reached: dict[Identity, set[tuple[str, Identity]]] = {}
@@ -85,49 +85,59 @@ def translate(db: Session, event_url: str, results: list[ScrapedResult]) -> None
         if len(published) > 1:
             published = {
                 identity for url, identity in reached[translated]
-                if not is_ignored(db, url=url, published=identity, current=translated)
+                if not absorbing_course(
+                    db, url=url, published=identity, current=translated, batch=set(keys)
+                )
             }
         if len(published) > 1:
-            names = " et ".join(sorted(f"« {identity[0]} »" for identity in published))
             raise PublishedIdentityConflictError(
-                f"La source publie {names}, qui désignent toutes deux « {translated[0]} » depuis "
-                "une correction. Rien n'a été enregistré."
+                f"La source publie {_labels(published)}, qui désignent toutes deux "
+                f"« {translated[0]} » depuis une correction. Rien n'a été enregistré. Modifiez "
+                "ou annulez la correction de cette épreuve, puis relancez."
             )
 
 
-def is_ignored(db: Session, *, url: str, published: Identity, current: Identity) -> bool:
-    """Vrai si une fusion a absorbé cette identité publiée (#983) et que la ligne,
-    qui viserait `current`, n'est pas celle de la cible.
+def _labels(identities: set[Identity]) -> str:
+    """Les identités en conflit, avec type et date si le nom seul ne les distingue pas."""
+    same_name = len({identity[0] for identity in identities}) < len(identities)
+    labels = []
+    for name, event_date, event_type, is_relay in identities:
+        detail = ""
+        if same_name:
+            day = event_date.strftime("%d/%m/%Y") if event_date else "sans date"
+            detail = f" ({event_type}, {day}{', relais' if is_relay else ''})"
+        labels.append(f"« {name} »{detail}")
+    return " et ".join(sorted(labels))
 
-    Elle l'est si la cible porte aujourd'hui cette identité (#1898), sauf quand la
-    source publie déjà la cible sous un autre nom : les deux classements se
-    verseraient dans une seule épreuve.
+
+def absorbing_course(
+    db: Session,
+    *,
+    url: str,
+    published: Identity,
+    current: Identity,
+    batch: set[tuple[str, Identity]],
+) -> Course | None:
+    """La cible d'une fusion qui fait ignorer cette ligne (#983), sinon `None`.
+
+    Une ligne qui viserait la cible elle-même n'est ignorée que si le lot (`batch`,
+    les couples URL et identité publiés) publie aussi la cible sous son identité à
+    elle : sans cela, l'ignorer figerait l'épreuve (#1898).
     """
     name, event_date, event_type, is_relay = published
     targets = absorbed_course_repository.targets(
         db, url=url, name=name, event_date=event_date, event_type=event_type, is_relay=is_relay
     )
-    return bool(targets) and not any(
-        identity_of(target) == current
-        and all(
-            identity_of(row) == published
+    for target in targets:
+        if identity_of(target) != current:
+            return target
+        own = {
+            (row.url, identity_of(row))
             for row in published_identity_repository.list_for_course(db, target.id)
-            if row.url == url
-        )
-        for target in targets
-    )
-
-
-def _from_another_url(db: Session, matches: list, url: str, published: Identity):
-    """Une URL ajoutée après la correction : la même identité publiée ailleurs, si
-    une seule épreuve la revendique et qu'aucune ne la porte déjà sous cette URL."""
-    candidates = {course.id: (row, course) for row, course in matches if identity_of(row) == published}
-    if len(candidates) != 1:
-        return None
-    holder = course_repository.get_by_identity(db, *published)
-    if holder is not None and any(source.url == url for source in holder.sources):
-        return None
-    return next(iter(candidates.values()))
+        }
+        if batch & (own - {(url, published)}):
+            return target
+    return None
 
 
 def _reclassified(db: Session, matches: list, results: list, keys: list, found: dict) -> dict:
@@ -180,21 +190,25 @@ def _reclassified(db: Session, matches: list, results: list, keys: list, found: 
 def remember(db: Session, course: Course, previous: Identity) -> None:
     """Après une correction : `previous` est l'identité d'avant le geste.
 
-    La première correction la retient comme publiée, pour chaque source. Un champ
-    revenu à sa valeur publiée n'est plus figé.
+    Elle est retenue comme publiée pour chaque source qui n'a pas encore de ligne.
+    Un champ revenu à sa valeur publiée n'est plus figé.
     """
     rows = published_identity_repository.list_for_course(db, course.id)
-    if not rows:
-        name, event_date, event_type, is_relay = previous
-        fields = {"name": name, "event_date": event_date, "event_type": event_type, "is_relay": is_relay}
-        rows = [
-            published_identity_repository.create(
-                db, course_id=course.id, url=url, corrected_fields=[], **fields
-            )
-            for url in {source.url for source in course.sources}
-            # Déjà revendiquée par une autre épreuve : la première la garde.
-            if not published_identity_repository.exists(db, url=url, **fields)
-        ]
+    name, event_date, event_type, is_relay = previous
+    fields = {"name": name, "event_date": event_date, "event_type": event_type, "is_relay": is_relay}
+    # Une source passive venue d'une fusion n'a publié que ce que la fusion a absorbé.
+    foreign = {absorbed.url for absorbed in course.absorbed} - {
+        absorbed.url for absorbed in course.absorbed if identity_of(absorbed) == previous
+    } - {course.source_url}
+    known = {row.url for row in rows}
+    rows += [
+        published_identity_repository.create(
+            db, course_id=course.id, url=url, corrected_fields=[], **fields
+        )
+        for url in {source.url for source in course.sources} - known - foreign
+        # Déjà revendiquée par une autre épreuve : la première la garde.
+        if not published_identity_repository.exists(db, url=url, **fields)
+    ]
     changed = {
         field for field, before, after in zip(_ATTRIBUTES, previous, identity_of(course), strict=True)
         if before != after
@@ -220,7 +234,7 @@ def absorb(db: Session, *, absorbed: Course, target: Course) -> None:
     published = {(row.url, identity_of(row)) for row in rows}
     url = absorbed.source_url
     if url and url not in {row.url for row in rows}:
-        published |= {(url, identity_of(row)) for row in rows} or {(url, identity_of(absorbed))}
+        published.add((url, identity_of(absorbed)))
     for url, identity in published:
         absorbed_course_repository.record(db, target=target, url=url, identity=identity)
     published_identity_repository.delete_for_course(db, absorbed.id)

@@ -250,10 +250,10 @@ Sept choses à ne pas défaire :
   Breizh Chrono, variantes individuel/relais wiclax ou timepulse), le cron la
   re-scrape pour elles et republie la ligne de l'absorbée. La fusion retient donc
   son identité (URL, nom, date, type, relais) dans `absorbed_courses`, et toute
-  ligne scrapée qui la porte est **ignorée** (`mapping.is_absorbed`) : l'épreuve
+  ligne scrapée qui la porte est **ignorée** (`mapping.absorbing_course`) : l'épreuve
   n'est pas recréée, et rien n'est écrit dans la cible, qui garde ses propres
   résultats, même règle qu'à la fusion. Ces lignes comptent en `skipped` dans le
-  bilan d'import, et ne produisent aucun message de source passive. Les
+  bilan d'import. Si tout le lot est ignoré, `passive_sources` le dit (#1898). Les
   rediriger vers la cible, première version, passait par l'upsert ordinaire :
   temps et rangs de la cible écrasés, athlètes en double sous deux dossards, et
   `duplicate_bib` à chaque rescrape d'une fusion à URL commune (revue de #1145).
@@ -261,7 +261,7 @@ Sept choses à ne pas défaire :
   survivante ; supprimer la cible les oublie.
 - **L'identité retenue est celle que publie la source** (#1898), pas la
   correction d'un admin, et la ligne reste acceptée si la cible porte aujourd'hui
-  cette identité : voir CoursePublishedIdentity dans
+  cette identité sans être publiée sous la sienne : voir CoursePublishedIdentity dans
   `docs/models/courses-et-participations.md`.
 - **Le repointage passe par la relation, et précède le `delete`.** `move_to` écrit
   `source.course = target`, seule écriture qui retire aussi la ligne de

@@ -1,21 +1,19 @@
 """Identités publiées des épreuves corrigées par un admin (#1898)."""
 from datetime import date
 
-from sqlalchemy import delete, or_, select
+from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
 
 from app.models.course import Course
 from app.models.course_published_identity import CoursePublishedIdentity
 
 
-def list_matching(
-    db: Session, *, urls: set[str], names: set[str]
-) -> list[tuple[CoursePublishedIdentity, Course]]:
-    """Les lignes de ces URL ou de ces noms publiés, avec leur épreuve, en une requête."""
+def list_matching(db: Session, *, urls: set[str]) -> list[tuple[CoursePublishedIdentity, Course]]:
+    """Les lignes de ces URL, avec leur épreuve, en une requête."""
     query = (
         select(CoursePublishedIdentity, Course)
         .join(Course, Course.id == CoursePublishedIdentity.course_id)
-        .where(or_(CoursePublishedIdentity.url.in_(urls), CoursePublishedIdentity.name.in_(names)))
+        .where(CoursePublishedIdentity.url.in_(urls))
     )
     return [(row, course) for row, course in db.execute(query)]
 

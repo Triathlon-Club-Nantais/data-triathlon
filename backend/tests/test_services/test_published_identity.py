@@ -332,17 +332,133 @@ def test_reverting_a_correction_forgets_it(db_session, patch_scraper):
     assert not db.query(CoursePublishedIdentity).count()
 
 
-def test_a_url_added_after_the_correction_joins_the_course(db_session, patch_scraper):
+def _stranger(bib, *, day):
+    row = _row(bib, "X", url=OTHER_URL, day=day)
+    row.athlete_name, row.total_time = f"AUTRE-{bib}", "02:22:22"
+    return row
+
+
+@pytest.mark.parametrize("day, correction, stranger_bibs", [
+    (JOUR, {"name": "Y"}, ("50", "51", "52")),       # generic name, unrelated timer
+    (None, {"event_date": date(2026, 5, 11)}, ("1", "2", "77")),  # next edition, undated
+    (None, {"event_date": date(2026, 5, 11)}, ("1", "2")),        # same bibs, other people
+])
+def test_an_unknown_url_never_joins_a_corrected_course(
+    db_session, patch_scraper, day, correction, stranger_bibs
+):
+    db = db_session
+    _import(db, patch_scraper, _rows("1", "2", day=day))
+    course = _course(db, "X")
+    _correct(db, _admin(db), course, **correction)
+    before = {(p.bib_number, p.athlete.nom, p.total_time) for p in course.participations}
+    _import(db, patch_scraper, [_stranger(b, day=day) for b in stranger_bibs], url=OTHER_URL)
+    db.expire_all()
+    course = db.get(Course, course.id)
+    assert {(p.bib_number, p.athlete.nom, p.total_time) for p in course.participations} == before
+    assert db.query(Course).count() == 2
+
+
+def test_an_unknown_url_follows_the_course_that_holds_the_published_identity(
+    db_session, patch_scraper
+):
+    db = db_session
+    third = "https://www.chronosmetron.com/333-tiers"
+    _import(db, patch_scraper, _rows("1", "2"))
+    _correct(db, _admin(db), _course(db, "X"), name="Y")
+    _import(db, patch_scraper, _rows("50", "51", url=OTHER_URL), url=OTHER_URL)
+    _import(db, patch_scraper, _rows("50", "51", "52", url=third), url=third)
+    assert _state(db) == {"Y": {"1", "2"}, "X": {"50", "51", "52"}}
+
+
+def test_a_source_attached_between_two_corrections_is_followed(db_session, patch_scraper):
     db = db_session
     _import(db, patch_scraper, _rows("1", "2"))
     admin, course = _admin(db), _course(db, "X")
     _correct(db, admin, course, name="Y")
-    _import(db, patch_scraper, _rows("1", "2", url=OTHER_URL), url=OTHER_URL)
-    assert _state(db) == {"Y": {"1", "2"}}
+    _import(db, patch_scraper, _rows("1", "2", name="Y", url=OTHER_URL), url=OTHER_URL)
     course = db.get(Course, course.id)
-    last = _switch(db, patch_scraper, _rows("1", "2", "3", url=OTHER_URL), course, admin)
+    grown = _rows("1", "2", "3", name="Y", url=OTHER_URL)
+    assert _switch(db, patch_scraper, grown[:2], course, admin)["phase"] == "done"
+    _correct(db, admin, course, name="Z")
+    assert _rescrape(db, patch_scraper, grown, course, admin)["phase"] == "done"
+    _import(db, patch_scraper, grown, url=OTHER_URL)
+    assert _state(db) == {"Z": {"1", "2", "3"}}
+
+
+def test_a_merged_source_can_become_active_once_the_target_takes_its_name(db_session, patch_scraper):
+    db = db_session
+    _import(db, patch_scraper, _rows("1", "2", name="T", url=OTHER_URL), url=OTHER_URL)
+    _import(db, patch_scraper, _rows("1", "2", "3"))
+    admin, t, x = _admin(db), _course(db, "T"), _course(db, "X")
+    course_merge.merge_courses(db, course_id=t.id, absorbed_id=x.id, user_id=admin)
+    db.commit()
+    refused = _switch(db, patch_scraper, _rows("1", "2", "3"), db.get(Course, t.id), admin)
+    assert refused["phase"] == "error", refused
+    _correct(db, admin, db.get(Course, t.id), name="X")
+    last = _switch(db, patch_scraper, _rows("1", "2", "3"), db.get(Course, t.id), admin)
     assert last["phase"] == "done", last
-    assert _state(db) == {"Y": {"1", "2", "3"}}
+    assert _state(db) == {"X": {"1", "2", "3"}}
+
+
+def test_a_target_whose_name_is_no_longer_published_is_not_frozen(db_session, patch_scraper):
+    db = db_session
+    published = _rows("8", "9", "10")
+    _import(db, patch_scraper, _rows("1", "2", name="T"))
+    _import(db, patch_scraper, published)
+    admin, t, x = _admin(db), _course(db, "T"), _course(db, "X")
+    course_merge.merge_courses(db, course_id=t.id, absorbed_id=x.id, user_id=admin)
+    db.commit()
+    done = _import(db, patch_scraper, published)
+    assert [(n.url, n.course_name) for n in done["passive_sources"]] == [(WICLAX, "T")]
+    _correct(db, admin, db.get(Course, t.id), name="X")
+    done = _import(db, patch_scraper, published)
+    assert (done["skipped"], done["passive_sources"]) == (0, [])
+    assert {"8", "9", "10"} <= _bibs(db, t.id)
+    assert _rescrape(db, patch_scraper, published, db.get(Course, t.id), admin)["phase"] == "done"
+
+
+def test_two_corrections_of_the_same_identity_then_a_merge(db_session, patch_scraper):
+    db = db_session
+    _import(db, patch_scraper, _rows("1", "2"))
+    admin, a = _admin(db), _course(db, "X")
+    _correct(db, admin, a, name="Y")
+    d = course_repository.get_or_create(
+        db, name="X", event_date=JOUR, event_type="triathlon-s", source_url=WICLAX, provider="wiclax"
+    )
+    db.commit()
+    _correct(db, admin, d, name="Z")
+    course_merge.merge_courses(db, course_id=d.id, absorbed_id=a.id, user_id=admin)
+    db.commit()
+    done = _import(db, patch_scraper, _rows("1", "2", "3"))
+    assert [n.course_name for n in done["passive_sources"]] == ["Z"]
+    _correct(db, admin, db.get(Course, d.id), name="X")
+    done = _import(db, patch_scraper, _rows("1", "2", "3"))
+    assert done["skipped"] == 0
+    assert _state(db) == {"X": {"1", "2", "3"}}
+
+
+def test_an_admin_rescrape_that_reaches_nothing_says_so(db_session, patch_scraper):
+    db = db_session
+    _import(db, patch_scraper, _rows("1", "2"))
+    admin, course = _admin(db), _course(db, "X")
+    db.add(AbsorbedCourse(
+        target=course_repository.get_or_create(db, name="T", event_date=JOUR, event_type="triathlon-s"),
+        url=WICLAX, name="X", event_date=JOUR, event_type="triathlon-s", is_relay=False,
+    ))
+    db.commit()
+    last = _rescrape(db, patch_scraper, _rows("1", "2", "3"), course, admin)
+    assert last["phase"] == "error" and "« T »" in last["message"], last
+    assert _bibs(db, course.id) == {"1", "2"}
+
+
+def test_a_conflict_on_type_alone_names_it_and_says_what_to_do(db_session, patch_scraper):
+    db = db_session
+    _import(db, patch_scraper, _rows("1", "2", kind="triathlon"))
+    _correct(db, _admin(db), _course(db, "X"), event_type="triathlon-s")
+    patch_scraper(_rows("1", "2", kind="triathlon") + _rows("20"))
+    last = list(import_service.iter_import_event(db, WICLAX, _settings(), force=True))[-1]
+    for expected in ("(triathlon, 03/05/2025)", "(triathlon-s, 03/05/2025)", "annulez la correction"):
+        assert expected in last["message"], last
 
 
 def test_translation_costs_the_same_for_one_heat_or_twenty(db_session, patch_scraper):

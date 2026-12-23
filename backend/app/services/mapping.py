@@ -265,8 +265,10 @@ def get_or_create_course(db: Session, scraped: ScrapedResult, event_url: str) ->
     )
 
 
-def is_absorbed(db: Session, scraped: ScrapedResult, event_url: str) -> bool:
-    """Vrai si la ligne publie l'identité d'une épreuve absorbée par une fusion (#983).
+def absorbing_course(
+    db: Session, scraped: ScrapedResult, event_url: str, batch: set
+) -> Course | None:
+    """La cible qui fait ignorer la ligne, absorbée par une fusion (#983), sinon `None`.
 
     Une telle ligne est **ignorée** à l'import, jamais redirigée vers la cible :
     l'upsert ordinaire y écraserait temps et rangs et ajouterait des doublons
@@ -274,7 +276,9 @@ def is_absorbed(db: Session, scraped: ScrapedResult, event_url: str) -> bool:
     règle qu'à la fusion.
     """
     url = scraped.source_url or event_url
-    return bool(url) and published_identity.is_ignored(
+    if not url:
+        return None
+    return published_identity.absorbing_course(
         db,
         url=url,
         published=published_identity.published_of(scraped),
@@ -282,6 +286,7 @@ def is_absorbed(db: Session, scraped: ScrapedResult, event_url: str) -> bool:
             course_repository.clean_name(scraped.event_name), scraped.event_date,
             scraped.event_type, bool(scraped.is_relay),
         ),
+        batch=batch,
     )
 
 

@@ -42,18 +42,23 @@ Renvoyé depuis `backend/app/models/AGENTS.md`.
     rejeu après deadlock) rend le même résultat, même sur des noms échangés.
   - Seuls les champs corrigés sont figés : un renommage ne fige pas la date.
     Revenir à la valeur publiée oublie la correction.
-  - Une URL ajoutée après la correction reprend la même identité publiée, si une
-    seule épreuve la revendique. Deux épreuves corrigées depuis la même identité
-    sous la même URL : la première la garde.
+  - Une URL inconnue n'est rapprochée d'aucune correction : un doublon se voit et
+    se fusionne, deux classements mélangés non. Une source rattachée après une
+    correction reçoit sa ligne à la correction suivante. Deux épreuves corrigées
+    depuis la même identité sous la même URL : la première la garde.
   - Un type reclassé par `classify` n'est reconnu que sur des dossards en majorité
     communs, et un seul type dans le lot.
   - Si la source publie à la fois l'ancienne identité et la corrigée, comme deux
     épreuves, l'import est refusé avec un message : il verserait deux classements
     dans une épreuve.
   - Fusion : la cible n'hérite pas de la correction, `absorbed_courses` retient
-    l'identité **publiée**. Une ligne absorbée n'est plus ignorée si la cible porte
-    aujourd'hui son identité. Une bascule de source qui viderait l'épreuve est
-    annulée.
+    l'identité **publiée**. Une ligne absorbée dont la cible porte aujourd'hui
+    l'identité n'est ignorée que si le lot publie aussi la cible sous son identité à
+    elle. Une source passive venue d'une fusion ne reçoit pas l'identité d'une
+    correction qu'elle n'a jamais publiée.
+  - Rien ne se tait : un import dont toutes les lignes sont ignorées le dit dans
+    `passive_sources`, un re-scrape ou une bascule qui n'atteint pas l'épreuve est
+    annulé avec un message.
   - Reprise des corrections antérieures depuis le journal `course.update`, par la
     migration `b1898c4d2a7f` (journal purgé à 12 mois). Les doublons déjà créés
     restent à fusionner : le rescrape met à jour l'épreuve corrigée.
