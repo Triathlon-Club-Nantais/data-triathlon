@@ -1,6 +1,7 @@
 # Configuration de l'authentification
 
-Renvoyé depuis `backend/app/services/auth/AGENTS.md`.
+Renvoyé depuis `backend/app/services/auth/AGENTS.md`. Pour ouvrir la connexion sur
+un poste de développement : [démarrage local](demarrage-local.md).
 
 **Onze réglages `AUTH_*`** (`backend/README.md` pour le tableau,
 `docs/ci-cd.md` pour les valeurs par environnement) : `AUTH_SESSION_SECRET_KEY`
