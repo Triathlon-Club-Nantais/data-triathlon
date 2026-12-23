@@ -4,11 +4,13 @@ import { useRouter } from "next/navigation";
 import { Loader2, RotateCw } from "lucide-react";
 import { toast } from "sonner";
 import { DangerConfirm } from "@/components/admin/DangerConfirm";
+import { ManualWorkLoss } from "@/components/admin/ManualWorkLoss";
 import { Button, MetaPill, Modal } from "@/components/tcn";
 import { Progress } from "@/components/ui/progress";
 import { useRescrapeStream, type RescrapeState } from "@/hooks/useRescrapeStream";
 import { useSwitchSourceStream } from "@/hooks/useSwitchSourceStream";
 import { apiClient } from "@/lib/api/client";
+import { useSwitchSourceImpact } from "@/lib/queries/admin";
 import { useHydratedSession } from "@/lib/queries/auth";
 import { providerLabel } from "@/lib/labels";
 import type { CourseSource } from "@/lib/types";
@@ -59,6 +61,13 @@ export function CourseSourcesPanel({
 }) {
   const router = useRouter();
   const [sources, setSources] = useState(initialSources);
+  // `router.refresh()` ne remonte pas le composant : une source gagnée par une
+  // fusion n'arrive que par de nouvelles props (#1903).
+  const [receivedSources, setReceivedSources] = useState(initialSources);
+  if (initialSources !== receivedSources) {
+    setReceivedSources(initialSources);
+    setSources(initialSources);
+  }
   const [cible, setCible] = useState<CourseSource | null>(null);
   const [pourSuppression, setPourSuppression] = useState<CourseSource | null>(null);
   const [suppressionEnCours, setSuppressionEnCours] = useState(false);
@@ -66,6 +75,9 @@ export function CourseSourcesPanel({
   const peutBasculer = session.data?.permissions.includes("courses:sources") ?? false;
   const bascule = useSwitchSourceStream();
   const rescrape = useRescrapeStream();
+  const impact = useSwitchSourceImpact(courseId, cible !== null);
+  // Un recomptage en échec garde les anciens nombres : ils ne valent pas accord.
+  const lossCounted = impact.isSuccess && !impact.isFetching;
 
   async function confirmerSuppression() {
     if (!pourSuppression) return;
@@ -294,7 +306,7 @@ export function CourseSourcesPanel({
               >
                 Annuler
               </Button>
-              <Button variant="destructive" onClick={confirmer} disabled={bascule.state.running}>
+              <Button variant="destructive" onClick={confirmer} disabled={bascule.state.running || !lossCounted}>
                 {bascule.state.running ? "Bascule en cours…" : "Basculer"}
               </Button>
             </div>
@@ -304,6 +316,18 @@ export function CourseSourcesPanel({
             {providerLabel(cible.provider)} va relancer un scrape complet de cette épreuve et
             remplacer l&apos;intégralité des résultats actuellement affichés.
           </p>
+          <div aria-live="polite" style={{ marginTop: 12 }}>
+            {lossCounted ? (
+              <ManualWorkLoss impact={impact.data} emptyMessage="Aucune correction faite à la main ne sera perdue." />
+            ) : impact.isError && !impact.isFetching ? (
+              <p className="text-sm text-destructive">
+                Les corrections faites à la main n&apos;ont pas pu être comptées. Par prudence, la
+                bascule n&apos;est pas activée, réessayez plus tard.
+              </p>
+            ) : (
+              <p className="text-sm">Recherche des corrections faites à la main…</p>
+            )}
+          </div>
           {progressionBascule}
         </Modal>
       )}

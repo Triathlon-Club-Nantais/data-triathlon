@@ -23,11 +23,24 @@ from app.core.database import SessionLocal, get_db
 from app.core.exceptions import DomainError
 from app.core.permissions import P
 from app.models.user import User
+from app.schemas.admin import ManualWorkImpact
 from app.schemas.course import CourseSourceSwitch
 from app.schemas.ids import DbId
-from app.services import course_rescrape_service
+from app.services import course_rescrape_service, manual_work
+from app.services.not_found import course_or_404
 
 router = APIRouter(tags=["admin"])
+
+
+@router.get("/admin/courses/{course_id}/sources/switch-impact", response_model=ManualWorkImpact)
+def switch_impact(
+    course_id: DbId,
+    db: Session = Depends(get_db),
+    user: User = Depends(require_permission(P.COURSES_SOURCES)),
+):
+    """Le travail humain qu'une bascule détruirait (#1897). Lecture pure, même pouvoir que la bascule."""
+    course_or_404(db, course_id, hide_pending_only=False)
+    return manual_work.count(db, course_id=course_id)
 
 
 @router.patch("/admin/courses/{course_id}/sources/{source_id}")

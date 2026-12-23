@@ -87,6 +87,7 @@ import type {
   Participation,
   ParticipationFilters,
   ParticipationSubmitted,
+  ManualWorkImpact,
   ParticipationsWipeImpact,
   ParticipationsWipeResult,
   PendingProvider,
@@ -462,6 +463,8 @@ export const apiClient = {
       method: "PATCH",
       body: JSON.stringify(body),
     }),
+  getSwitchSourceImpact: (courseId: number) =>
+    request<ManualWorkImpact>(`/admin/courses/${courseId}/sources/switch-impact`),
   // Bascule de la source active (#285) : flux SSE depuis #624
   // (`switchSourceEventStream`, `lib/api/sse.ts`) — plus un appel `request()`
   // classique, le remplacement peut durer plusieurs dizaines de secondes sur

@@ -260,7 +260,10 @@ def test_l_impact_de_purge_chiffre_participations_et_athletes(client, base_avec_
     reponse = client.get("/api/v1/admin/participations/wipe-impact")
 
     assert reponse.status_code == 200
-    assert reponse.json() == {"participations": 2, "athletes": 2}
+    assert reponse.json() == {
+        "participations": 2, "athletes": 2,
+        "manual_entries": 0, "locked_results": 0, "composed_relays": 0, "pending_claims": 0,
+    }
 
 
 def test_l_impact_de_purge_ne_modifie_rien(client, base_avec_resultats, db_session):
@@ -379,7 +382,10 @@ def test_l_impact_de_purge_des_epreuves_chiffre_courses_participations_et_athlet
     reponse = client.get("/api/v1/admin/courses/wipe-impact")
 
     assert reponse.status_code == 200
-    assert reponse.json() == {"courses": 2, "participations": 2, "athletes": 2}
+    assert reponse.json() == {
+        "courses": 2, "participations": 2, "athletes": 2,
+        "manual_entries": 0, "locked_results": 0, "composed_relays": 0, "pending_claims": 0,
+    }
 
 
 def test_l_impact_de_purge_des_epreuves_ne_modifie_rien(client, base_avec_resultats, db_session):

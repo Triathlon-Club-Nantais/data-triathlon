@@ -231,7 +231,22 @@ describe("Politique de confidentialité (#333)", () => {
     expect(rendre()).toContain("la fiche indique alors aux visiteurs qu'elle est rattachée à son athlète, sans montrer le compte ni son adresse");
   });
 
+  it("nomme Slack et ce que le récapitulatif du week-end lui transmet (#1908)", () => {
+    rendre();
+    const ligne = screen.getByRole("row", { name: /^Slack/ });
+    expect(ligne).toHaveTextContent(/le prénom, le nom et la place des athlètes du club sur un podium/);
+    expect(ligne).toHaveTextContent("société américaine");
+  });
+
+  it("dit que supprimer son compte n'efface pas la mesure déjà transmise (#1908)", () => {
+    expect(rendre()).toMatch(/Ni ce retrait ni la suppression de votre compte n.effacent ce qui a déjà été transmis/);
+  });
+
+  it("cite les groupes d'entraînement et les tests chronométrés de l'école (#1968)", () => {
+    expect(rendre()).toMatch(/groupes d.entraînement, présence aux séances et tests chronométrés/);
+  });
+
   it("date la politique du jour de sa dernière modification", () => {
-    expect(PRIVACY_POLICY.updatedAt).toBe("2026-10-21");
+    expect(PRIVACY_POLICY.updatedAt).toBe("2026-12-23");
   });
 });

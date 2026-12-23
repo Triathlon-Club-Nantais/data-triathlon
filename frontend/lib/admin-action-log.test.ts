@@ -67,6 +67,25 @@ describe("formatPayload", () => {
     ]);
   });
 
+  it("rend une ligne par résultat perdu, équipiers séparés et statut traduit (#1897)", () => {
+    expect(
+      formatPayload({
+        manual_entries: [
+          { bib_number: "45", nom: "A", status: "DNF" },
+          { bib_number: null, nom: "B", status: "finisher" },
+        ],
+        composed_relays: [{ bib_number: "9", teammates: [{ nom: "C", prenom: "D" }, { nom: "E", prenom: "F" }] }],
+      }),
+    ).toEqual([
+      { label: "Saisies manuelles perdues", value: "Dossard : 45, Nom : A, Statut : Abandon" },
+      { label: "Saisies manuelles perdues", value: "Dossard : —, Nom : B, Statut : Arrivé" },
+      {
+        label: "Relais composés à la main perdus",
+        value: "Dossard : 9, Équipiers : 2 (Nom : C, Prénom : D ; Nom : E, Prénom : F)",
+      },
+    ]);
+  });
+
   it("rend oui/non pour un booléen, un tiret pour null", () => {
     const lignes = formatPayload({ is_relay: false, source_added: null });
 

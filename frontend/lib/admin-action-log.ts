@@ -6,7 +6,7 @@
  * (`AdminActionLog.action`) ; `formatPayload` traduit les **clés** du JSON
  * libre qu'un geste a consigné, quel que soit le geste.
  */
-import { FEEDBACK_STATUS_LABELS } from "@/lib/labels";
+import { FEEDBACK_STATUS_LABELS, PARTICIPATION_STATUSES, participationStatusLabel } from "@/lib/labels";
 
 const ACTION_LABELS: Record<string, string> = {
   "course.delete": "Suppression d'une épreuve",
@@ -152,6 +152,13 @@ const PAYLOAD_KEY_LABELS: Record<string, string> = {
   first_name_key: "Prénom de la variante",
   ambiguous: "Marqué ambigu",
   participation_ids: "Résultats déplacés",
+  participation_id: "Résultat",
+  manual_entries: "Saisies manuelles perdues",
+  locked_results: "Résultats rattachés à la main perdus",
+  composed_relays: "Relais composés à la main perdus",
+  pending_claims: "Réclamations perdues",
+  claimed_by: "Réclamé par",
+  teammates: "Équipiers",
   action_id: "Déclaration de bénévolat",
   url: "URL",
   provider: "Fournisseur",
@@ -215,7 +222,10 @@ export type LigneDetail = { label: string; value: string; href?: string };
 const PAYLOAD_VALUE_LABELS: Record<string, Record<string, string>> = {
   scope: { all: "tous les comptes" },
   origin: { request: "à la demande de son titulaire", inactivity: "5 ans sans activité", operator: "par l'exploitant, données du club passées au compte système" },
-  status: FEEDBACK_STATUS_LABELS,
+  status: {
+    ...FEEDBACK_STATUS_LABELS,
+    ...Object.fromEntries(PARTICIPATION_STATUSES.map((code) => [code, participationStatusLabel(code)])),
+  },
 };
 
 function valueFor(key: string, v: unknown): string {
@@ -234,11 +244,11 @@ function formatValue(v: unknown): string {
   if (v === null || v === undefined) return "—";
   if (typeof v === "boolean") return v ? "oui" : "non";
   if (Array.isArray(v)) {
-    return v.length === 0 ? "aucun" : `${v.length} (${v.map((item) => formatValue(item)).join(", ")})`;
+    return v.length === 0 ? "aucun" : `${v.length} (${v.map((item) => formatValue(item)).join(v.some(isRecord) ? " ; " : ", ")})`;
   }
   if (isRecord(v)) {
     return Object.entries(v)
-      .map(([k, vv]) => `${labelFor(k)} : ${formatValue(vv)}`)
+      .map(([k, vv]) => `${labelFor(k)} : ${valueFor(k, vv)}`)
       .join(", ");
   }
   return String(v);
@@ -275,6 +285,11 @@ export function formatPayload(payload: Record<string, unknown> | null): LigneDet
   }
 
   for (const [k, v] of Object.entries(reste)) {
+    // Une ligne par résultat perdu (#1897) : à la suite, on ne voit plus où chacun finit.
+    if (Array.isArray(v) && v.length > 0 && v.every(isRecord)) {
+      lignes.push(...v.map((item) => ({ label: labelFor(k), value: formatValue(item) })));
+      continue;
+    }
     const base = LIEN_PAR_CLE[k];
     lignes.push(
       base && typeof v === "number"

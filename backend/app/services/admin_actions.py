@@ -46,6 +46,7 @@ from app.repositories import (
 from app.scrapers.base import STATUS_FINISHER
 from app.scrapers.utils import MAX_RELAY_TEAMMATES, MIN_RELAY_TEAMMATES
 from app.services import (
+    manual_work,
     opposition_service,
     published_identity,
     scrape_service,
@@ -146,6 +147,7 @@ def wipe_impact(db: Session) -> dict:
     return {
         "participations": participation_repository.count_all(db),
         "athletes": athlete_repository.count_unreferenced(db),
+        **manual_work.count(db),
     }
 
 
@@ -220,6 +222,7 @@ def courses_wipe_impact(db: Session) -> dict:
         "courses": course_repository.count_all(db, hide_pending_only=False),
         "participations": participation_repository.count_all(db),
         "athletes": athlete_repository.count_unreferenced(db),
+        **manual_work.count(db),
     }
 
 

@@ -48,14 +48,18 @@ qu'il compte une seule fois et hors de portée des bloqueurs (#1033).
   chargement suivant. **Prérequis** : le mode sans cookie doit être activé dans
   les réglages du projet PostHog, sinon les événements sans cookie sont
   ignorés.
-- **Écrans jeunes** (#1307) : sous `/encadrement/jeunes`, le `before_send` de
-  `lib/posthog.ts` jette tout événement dont les propriétés portent
-  un élément (`$elements`, `$elements_chain` ou `$el_text` : clics, clics
-  morts, glissés morts, et ceux qu'une version future de posthog-js ajoutera),
-  ainsi que `$copy_autocapture` (texte copié) et `$exception` (un message
-  d'erreur peut citer un nom). Le tri suit la forme de l'événement, pas une
-  liste de noms. Pages vues, événements métier et cartes de chaleur (des
-  coordonnées, sans texte) restent mesurés.
+- **Écrans réservés** (#1904) : sous `/admin`, `/benevoles` et `/encadrement`,
+  le `before_send` de `lib/posthog.ts` jette tout événement dont les propriétés
+  portent un élément (`$elements`, `$elements_chain` ou `$el_text` : clics,
+  clics morts, glissés morts, et ceux qu'une version future de posthog-js
+  ajoutera), parce que l'élément emporte son texte et ses `aria-label`, qui
+  citent des noms et des adresses, ainsi que `$copy_autocapture` (texte copié).
+  Le tri suit la forme de l'événement, pas une liste de noms. Un clic mort part
+  jusqu'à 3 s après le geste : son horodatage est comparé à la sortie de l'écran
+  réservé, sans quoi il échapperait au tri après un changement de page. Pages vues,
+  événements métier, erreurs et cartes de chaleur (des coordonnées, sans texte)
+  restent mesurés. Sous `/encadrement/jeunes` (#1307), `$exception` est jeté
+  aussi : un message d'erreur peut citer un nom de mineur.
 - **URL sans query string ni fragment** (#1530) : le même `before_send` coupe
   `?…` et `#…` de toute propriété dont la clé finit par `url` ou `referrer`, à
   toute profondeur : `$current_url`, `$referrer`, leurs copies `$initial_*`
