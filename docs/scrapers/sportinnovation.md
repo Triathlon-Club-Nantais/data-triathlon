@@ -57,7 +57,8 @@ laissait les splits vides. Ils sont pourtant dans la liste elle-même :
   sa `…/race/{slug}` s'y ajoute en source secondaire, et la course n'est pas
   sautée par le cache tant qu'un administrateur ne la rend pas principale.
 - Le format HTML (`/Evenements/Resultats/{id}`) relit toujours toutes ses courses,
-  leurs dates se corrigeant entre elles (#1193).
+  leurs dates se corrigeant entre elles (#1193). Une course qui atteint le plafond
+  de 20 pages (5000 lignes) est en échec, les autres s'importent (#1911).
 
 ## Pare-feu après une rafale
 

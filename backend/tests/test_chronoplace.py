@@ -777,13 +777,17 @@ def test_scrape_event_all_importe_toutes_les_epreuves_de_levenement(monkeypatch)
     assert client.calls == [
         "https://www.chronoplace.fr/classement/spaycific-races-2025/epreuve/494?perPage=100&page=1",
         "https://www.chronoplace.fr/recherche?module=classement&annee=2025&categorie=12",
+        "https://www.chronoplace.fr/classement/spaycific-races-2025/epreuve/494?perPage=100&page=2",
         "https://www.chronoplace.fr/classement/spaycific-races-2025/epreuve/566?perPage=100&page=1",
+        "https://www.chronoplace.fr/classement/spaycific-races-2025/epreuve/566?perPage=100&page=2",
     ]
 
 
 def _page_n(n: int) -> str:
-    """La fixture 494 telle que le site la sert pour `page=n` (snapshot `paginators`)."""
-    return EPREUVE_494.replace("&quot;page&quot;:1", f"&quot;page&quot;:{n}")
+    """La fixture 494 telle que le site la sert pour `page=n` (snapshot `paginators`), un
+    coureur renommé : deux pages identiques seraient la même page relue."""
+    name = chronoplace._parse_table(EPREUVE_494)[0]["nom"].split()[0]
+    return EPREUVE_494.replace("&quot;page&quot;:1", f"&quot;page&quot;:{n}").replace(name, f"{name}{n}")
 
 
 def _pages_paginees(page_2, page_3="<html></html>"):
@@ -797,9 +801,8 @@ def _pages_paginees(page_2, page_3="<html></html>"):
     }
 
 
-def test_scrape_event_all_pagine_tant_que_la_page_est_pleine(monkeypatch):
-    """Une page pleine appelle la suivante ; une page courte (ou vide) arrête."""
-    monkeypatch.setattr(chronoplace, "_PAGE_SIZE", 3)  # les fixtures portent 3 lignes
+def test_scrape_event_all_pagine_jusqu_a_une_page_vide(monkeypatch):
+    monkeypatch.setattr(chronoplace, "_PAGE_SIZE", 3)
     client = _client_factice(monkeypatch, _pages_paginees(_page_n(2)))
 
     resultats, trace = chronoplace.scrape_event_fanout(URL_494)
@@ -824,16 +827,41 @@ def test_pagination_s_arrete_quand_le_site_sert_une_autre_page(monkeypatch, capl
     assert "page 1 au lieu de la page 2" in caplog.text
 
 
-def test_pagination_journalise_le_plafond_de_pages(monkeypatch, caplog):
+def test_pagination_au_plafond_met_l_epreuve_en_echec(monkeypatch):
     monkeypatch.setattr(chronoplace, "_PAGE_SIZE", 3)
     monkeypatch.setattr(chronoplace, "_MAX_PAGES", 2)
     _client_factice(monkeypatch, _pages_paginees(_page_n(2)))
 
-    with caplog.at_level(logging.WARNING, logger=chronoplace.logger.name):
-        resultats, _ = chronoplace.scrape_event_fanout(URL_494)
+    resultats, trace = chronoplace.scrape_event_fanout(URL_494)
 
-    assert len(resultats) == 9
-    assert "plafond de 2 pages" in caplog.text
+    assert len(resultats) == 3  # 566 seule
+    assert [f["heat_slug"] for f in trace.failures] == ["494"]
+    assert "plafond de 2 pages" in trace.failures[0]["reason"].lower()
+
+
+def _bare_page(first: int, count: int, misaligned: int | None = None) -> str:
+    """Tableau nu : une ligne par dossard, `misaligned` avec une cellule de trop."""
+    rows = "".join(
+        f"<tr><td>{n}</td><td>Coureur {n}</td>{'<td>?</td>' if n == misaligned else ''}</tr>"
+        for n in range(first, first + count)
+    )
+    return (
+        "<table><thead><tr><th wire:click=\"sortBy('dossard')\">D</th>"
+        f"<th wire:click=\"sortBy('nom')\">N</th></tr></thead><tbody>{rows}</tbody></table>"
+    )
+
+
+@pytest.mark.parametrize("page_1, last_page", [
+    (_bare_page(1, 100, misaligned=50), "<table><tbody></tbody></table>"),
+    (_bare_page(1, 60), "<table><tbody><tr><td colspan='2'>Aucun résultat</td></tr></tbody></table>"),
+    (_bare_page(1, 100), _bare_page(101, 5)),
+], ids=["misaligned-row", "lowered-cap", "repeated-page"])
+def test_more_pages_stops_on_an_empty_or_already_seen_page(page_1, last_page):
+    page_2 = _bare_page(101, 5)
+    client = FakeClient({"&page=2": page_2, "&page=3": last_page})
+
+    assert chronoplace._more_pages(client, "ev", "1", page_1) == [page_2]
+    assert len(client.calls) == 2
 
 
 def test_scrape_event_all_date_cherchee_une_seule_fois(monkeypatch):
