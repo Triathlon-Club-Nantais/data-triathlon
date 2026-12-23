@@ -75,7 +75,8 @@ celle documentée ici, à partir d'un catalogue fermé d'entrées.
 
 **Manches en échec** (#1895) : une épreuve dont des manches échouent compte dans
 « en erreur » et `failures[]`, ses manches réussies restant dans les compteurs.
-`failures[].partial` dit qu'une partie a abouti : elle n'entre pas dans l'échec total.
+`failures[].partial` dit qu'une partie a abouti, même sans rien de neuf : elle n'entre
+pas dans l'échec total.
 
 **Vocabulaire** : la CLI compte des **épreuves** (une source **active** unique),
 jamais des courses. Une épreuve porte N `Course` en base (heats Breizh Chrono,

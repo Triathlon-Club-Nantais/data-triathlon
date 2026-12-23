@@ -193,7 +193,7 @@ def _stream_switch_course_source(
             candidates = athlete_repository.only_on_course(db, course_id)
             emit({"phase": "scraping", "message": "Récupération des participants…"})
 
-            results, _trace = _drain_scrape(
+            results, trace = _drain_scrape(
                 import_dispatch.scrape_all_streaming(
                     source_url, db, settings, use_cache_probe=False
                 ),
@@ -201,7 +201,7 @@ def _stream_switch_course_source(
             )
             published_identity.translate(db, source_url, results)
             _adopt_manual_event_type(db, course_id, results)
-            _require_same_event(results, expected)
+            _require_same_event(results, expected, import_dispatch.fanout_counters(trace)["failures"])
             for attempt in deadlock_retries(db, label=f"bascule de source de l'épreuve {course_id}"):
                 with attempt:
                     if attempt.number > 1:
@@ -332,20 +332,23 @@ def _require_same_event(results: list, expected: dict, failures: list[dict] = ()
         }
         if identity == expected:
             return
-    # Une manche en échec explique l'absence de l'épreuve mieux que tout le reste.
+    if results:
+        published = results[0]
+        other = f"Cette adresse publie une autre épreuve (« {published.event_name} »), pas « {expected['name']} »."
+    else:
+        other = "Le chronométreur n'a publié aucun résultat à cette adresse."
+    # Une manche en échec peut suffire à expliquer l'absence de l'épreuve : on ne
+    # conseille pas de rapprochement avant une relance.
     if failures:
+        found = f" {other}" if results else ""
         raise ScraperError(
-            f"{failed_heats_message(failures)}. Les résultats affichés n'ont pas été touchés."
-        )
-    if not results:
-        raise ScraperError(
-            "Le chronométreur n'a publié aucun résultat à cette adresse. "
+            f"{failed_heats_message(failures)}.{found} Relancez l'opération. "
             "Les résultats affichés n'ont pas été touchés."
         )
-    published = results[0]
+    if not results:
+        raise ScraperError(f"{other} Les résultats affichés n'ont pas été touchés.")
     raise ScraperError(
-        f"Cette adresse publie une autre épreuve (« {published.event_name} »), "
-        f"pas « {expected['name']} ». Rapprochez d'abord les deux épreuves : "
+        f"{other} Rapprochez d'abord les deux épreuves : "
         "une bascule laisserait celle-ci sans aucun résultat."
     )
 

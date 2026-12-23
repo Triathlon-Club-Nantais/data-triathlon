@@ -46,8 +46,9 @@ class BatchFailure:
     url: str
     label: str
     message: str
-    #: Une partie des manches a abouti : l'épreuve est à rejouer, sans compter
-    #: dans l'échec total.
+    #: Une partie des manches a abouti (des résultats lus, ou une manche reprise
+    #: du cache), même si rien de neuf n'est importé : l'épreuve est à rejouer,
+    #: sans compter dans l'échec total.
     partial: bool = False
 
 
@@ -135,8 +136,11 @@ def is_total_failure(*, events: int, errors: int, failures: list[BatchFailure] =
     la comparaison `errors` vs nombre d'épreuves plutôt qu'un test sur `imported`.
 
     Cas dégénérés couverts par `events > 0` : batch de zéro épreuve (Sheet
-    vide, `--limit 0`, filtre sans résultat) → pas un échec. Un dry-run ne
-    scrape rien : ses `errors` restent à 0, il ne peut donc jamais être un échec.
+    vide, `--limit 0`, filtre sans résultat) → pas un échec. Les épreuves
+    `partial` de `failures` sont retirées d'`errors` avant comparaison.
+
+    Un `rescrape-db --dry-run` scrape et peut compter des erreurs : c'est
+    `RescrapeOutcome.is_total_failure` qui le neutralise, pas cette fonction.
     """
     return events > 0 and errors - sum(f.partial for f in failures) >= events
 

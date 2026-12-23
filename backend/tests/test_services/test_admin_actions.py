@@ -2908,3 +2908,23 @@ def test_rescrape_names_the_failed_heats_when_the_event_is_not_reached(
 
     assert events[-1]["phase"] == "error"
     assert "xs-relais (503)" in events[-1]["message"]
+    assert ("« Autre manche »" in events[-1]["message"]) is other_heat
+
+
+@pytest.mark.parametrize("other_heat", [False, True])
+def test_switch_names_the_failed_heats_when_the_event_is_not_reached(
+    db_session, auteur, monkeypatch, other_heat
+):
+    course, passive = _epreuve_deux_sources(db_session)
+    db_session.commit()
+    results = [_resultat_bascule(course, passive, "1", "A", event_name="Autre manche")] if other_heat else []
+    _scrape_with_failed_heat(monkeypatch, results)
+
+    events = list(course_rescrape_service.iter_switch_course_source(
+        db_session, course_id=course.id, source_id=passive.id,
+        user_id=auteur.id, settings=_settings(),
+    ))
+
+    assert events[-1]["phase"] == "error"
+    assert "xs-relais (503)" in events[-1]["message"]
+    assert "Rapprochez" not in events[-1]["message"]
