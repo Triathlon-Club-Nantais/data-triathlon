@@ -347,7 +347,12 @@ def course_summary(db: Session, course_id: int) -> dict:
         # d'une catégorie inconnue, pas une catégorie (#1113).
         if category and any(c.isalnum() for c in category):
             categories[category.strip()] += 1
-        if club and club.strip():
+        if counts_for_tcn:
+            # Avec ou sans libellé publié (#1885) : la carte des clubs annonce
+            # le même nombre que `tcn_count`.
+            tcn_count += 1
+            clubs[TCN_CANONICAL_NAME] += 1
+        elif club and club.strip():
             # Les variantes de libellé d'un même club (« TRI CLUB NANTAIS »,
             # « TCN »… pour le TCN ; des alias déclarés pour tout autre club,
             # #635) sont fusionnées sous un libellé canonique dans « Top
@@ -360,15 +365,13 @@ def course_summary(db: Session, course_id: int) -> dict:
             # cohérent avec ce que `_club_filter_targets` matche déjà sans
             # alias déclaré. La base garde le verbatim — seul l'agrégat
             # d'affichage bascule.
-            if counts_for_tcn:
-                clubs[TCN_CANONICAL_NAME] += 1
-            elif canonical := alias_map.get(normalize_club(club)):
+            # Un alias déclaré vers le TCN ne suffit pas à compter pour lui.
+            canonical = alias_map.get(normalize_club(club))
+            if canonical and canonical != TCN_CANONICAL_NAME:
                 clubs[canonical] += 1
             elif key := broad_club_key(club):
                 # Clé vide : « - » ou « -- », remplissage d'un club inconnu.
                 variants_by_key.setdefault(key, Counter())[club.strip()] += 1
-        if counts_for_tcn:
-            tcn_count += 1
 
         for key, value in (splits or {}).items():
             # Un `dict` plutôt qu'un `set` : l'ordre d'apparition départage les

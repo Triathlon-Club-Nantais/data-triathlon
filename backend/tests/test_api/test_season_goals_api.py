@@ -36,7 +36,7 @@ def test_create_list_update_delete(client, lea):
         "id": goal["id"], "season": current_season(), "kind": "time", "event_type": "triathlon-m",
         "target": 9000, "best_time": None, "count": None, "reached": False,
         "course_id": None, "race_name": None, "race_date": None, "major": False, "public": False,
-        "outcome": "upcoming",
+        "outcome": "upcoming", "not_judged": None,
     }
 
     assert [g["id"] for g in client.get(URL).json()] == [goal["id"]]

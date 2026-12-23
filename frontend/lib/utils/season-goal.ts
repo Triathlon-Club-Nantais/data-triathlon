@@ -23,7 +23,10 @@ function progressionEpreuve(goal: SeasonGoal): string {
       const jours = joursAvant(goal);
       return jours <= 0 ? "Aujourd'hui" : `Dans ${jours} ${jours > 1 ? "jours" : "jour"}`;
     }
-    case "awaiting_results": return "En attente des résultats";
+    case "awaiting_results":
+      if (goal.not_judged === "relay") return "Temps non comparé : épreuve courue en relais";
+      if (goal.not_judged === "unreliable") return "Temps non comparé : résultats de l'épreuve jugés non fiables";
+      return "En attente des résultats";
     case "reached": return goal.best_time ? `Temps : ${goal.best_time}` : "Résultat validé";
     case "missed": return goal.best_time ? `Temps : ${goal.best_time}` : "Aucun résultat validé";
   }

@@ -1188,6 +1188,8 @@ export interface SeasonGoal {
   /** L'objectif s'affiche sur la fiche publique (#1692). */
   public: boolean;
   outcome: "upcoming" | "awaiting_results" | "reached" | "missed";
+  /** Pourquoi le résultat ne se compare pas au temps visé (#1893). */
+  not_judged?: "relay" | "unreliable" | null;
 }
 
 // `public` obligatoire : le PUT remplace tout, l'omettre remettrait l'objectif en privé (#1692).

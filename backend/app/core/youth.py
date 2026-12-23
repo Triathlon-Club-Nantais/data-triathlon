@@ -37,8 +37,14 @@ def _has_youth_word(text: str, event_year: int | None = None) -> bool:
         return True
     if any(int(top) <= _YOUTH_MAX_AGE for top in _AGE_RANGE_RE.findall(text)):
         return True
-    youngest = (event_year or date.today().year) - _YOUTH_MAX_AGE
-    return any(int(year) >= youngest for year in _BIRTH_YEAR_RE.findall(text))
+    return any(
+        is_youth_birth_year(int(year), event_year or date.today().year) for year in _BIRTH_YEAR_RE.findall(text)
+    )
+
+
+def is_youth_birth_year(birth_year: int, event_year: int) -> bool:
+    """Vrai si une personne née cette année là est au plus Minime l'année de l'épreuve."""
+    return birth_year >= event_year - _YOUTH_MAX_AGE
 
 
 def is_youth(event_name: str | None, category: str | None, *, event_year: int | None = None) -> bool:

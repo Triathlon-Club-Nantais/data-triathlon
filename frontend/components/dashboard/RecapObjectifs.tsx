@@ -22,7 +22,7 @@ export function RecapObjectifs({ season }: { season: number }) {
             {goal.reached ? (
               <MetaPill accent dot>Atteint</MetaPill>
             ) : goal.outcome === "awaiting_results" ? (
-              <MetaPill>Sans résultat</MetaPill>
+              <MetaPill>{goal.not_judged ? "Non jugé" : "Sans résultat"}</MetaPill>
             ) : goal.outcome === "missed" ? (
               <MetaPill>Non atteint</MetaPill>
             ) : null}

@@ -74,7 +74,10 @@ explicitement. `major` : un seul par compte et par saison. Seul point de
 passage : `season_goal_repository`, toujours par compte. **Possédé** (cascade
 ORM `User.season_goals`, `_OWNED_TABLES`). La progression se calcule à la
 lecture (`participation_repository.athlete_season_times`, `athlete_season_count`
-et, pour `race`, `athlete_race_times`), jamais stockée.
+et, pour `race`, `athlete_race_results`), jamais stockée. Une épreuve cible sans
+temps visé se clôt sur toute arrivée validée, relais compris (#1893) ; avec un
+temps visé, un relais ou une épreuve non fiable n'est pas jugé et `not_judged` dit
+pourquoi.
 
 ## Réglages de fiche publique (#1692)
 
