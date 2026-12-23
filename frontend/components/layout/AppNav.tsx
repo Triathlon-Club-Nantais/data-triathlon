@@ -11,7 +11,7 @@ import { useSession } from "@/lib/queries/auth";
 import { libelleCompteur, totalATraiter, useNavBadges } from "@/lib/queries/nav-badges";
 import { SpaceSwitcher, type SwitcherSpace } from "./SpaceSwitcher";
 import { AthletePicker, OPEN_PICKER_EVENT, writeAthlete, type PickerMode } from "./AthletePicker";
-import { NAV, ROLE, SPACES, byGroup, estVisible, spaceOf, type NavItem, type NavSection, type SpaceId } from "./nav.config";
+import { NAV, SPACES, byGroup, estVisible, rankOf, spaceOf, type NavItem, type NavSection, type SpaceId } from "./nav.config";
 import { CLUB_NAME, CLUB_NAME_SHORT } from "@/lib/club";
 import { NAV_WIDTH_COOKIE } from "@/lib/nav-cookies";
 
@@ -116,10 +116,7 @@ export function AppNav({ initialExpanded = false }: { initialExpanded?: boolean 
     document.cookie = `${NAV_WIDTH_COOKIE}=${next ? "1" : "0"}; path=/; max-age=31536000; SameSite=Lax`;
   }
 
-  // La nav ne distingue qu'anonyme et connecté : c'est le seul échelon que la
-  // production attribue aujourd'hui (cf. ROLE dans nav.config.ts). La finesse
-  // au-delà vient des **pouvoirs**, seuls réellement renseignés (#115).
-  const rank: number = session ? ROLE.CONNECTED : ROLE.ANON;
+  const rank = rankOf(session);
   const pouvoirs = new Set(session?.permissions ?? []);
   // Encadrement compris : sa file de crédits bénévoles porte une pastille.
   const { counts: badges } = useNavBadges(Boolean(session?.can_administer || session?.can_supervise));
