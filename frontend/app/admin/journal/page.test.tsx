@@ -5,6 +5,10 @@ import type { AdminActionLogPage as AdminActionLogPageData } from "@/lib/types";
 
 const { getActionLog } = vi.hoisted(() => ({ getActionLog: vi.fn() }));
 
+vi.mock("next/navigation", () => ({
+  usePathname: () => "/admin/journal",
+  useSearchParams: () => new URLSearchParams(),
+}));
 vi.mock("@/lib/api/client", async (importOriginal) => {
   const original = await importOriginal<typeof import("@/lib/api/client")>();
   return { ...original, apiClient: { getActionLog } };

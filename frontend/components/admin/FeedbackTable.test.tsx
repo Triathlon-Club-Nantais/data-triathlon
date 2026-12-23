@@ -24,6 +24,29 @@ vi.mock("@/lib/api/client", async (importOriginal) => {
   };
 });
 
+// Next reflects `pushState` in `useSearchParams`; the mock does the same.
+vi.mock("next/navigation", async () => {
+  const { useSyncExternalStore } = await import("react");
+  return {
+    usePathname: () => "/admin/retours-utilisateurs",
+    useSearchParams: () =>
+      new URLSearchParams(
+        useSyncExternalStore(
+          (notify) => {
+            window.addEventListener("popstate", notify);
+            return () => window.removeEventListener("popstate", notify);
+          },
+          () => window.location.search,
+        ),
+      ),
+  };
+});
+const nativePushState = window.history.pushState.bind(window.history);
+vi.spyOn(window.history, "pushState").mockImplementation((...args) => {
+  nativePushState(...args);
+  window.dispatchEvent(new PopStateEvent("popstate"));
+});
+
 import { FeedbackTable } from "./FeedbackTable";
 import { rendreAvecRelanceSuspendue } from "@/test/requete-suspendue";
 
@@ -66,7 +89,8 @@ const INSTRUCTEUR: SessionUser = {
 
 const LECTEUR: SessionUser = { ...INSTRUCTEUR, permissions: ["feedback:read"] };
 
-function afficher() {
+function afficher(search = "") {
+  window.history.replaceState(null, "", `/admin/retours-utilisateurs${search}`);
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false } },
   });
@@ -207,6 +231,25 @@ describe("FeedbackTable", () => {
       await waitFor(() =>
         expect(listFeedback).toHaveBeenCalledWith("created_at", "desc", undefined),
       );
+    });
+
+    it("writes the filter in the URL, so that Back finds it again", async () => {
+      afficher();
+      await screen.findByText(SIGNALEMENT.title);
+
+      fireEvent.click(filtre(/^tous/i));
+      expect(window.location.search).toBe("?status=tous");
+      fireEvent.click(filtre(/^nouveau/i));
+      expect(window.location.search).toBe("");
+    });
+
+    it("opens on the filter of the URL, and on « Nouveau » when it is unknown", async () => {
+      const { unmount } = afficher("?status=traite");
+      await waitFor(() => expect(filtre(/^traité/i)).toHaveAttribute("aria-pressed", "true"));
+      unmount();
+
+      afficher("?status=toString");
+      expect(filtre(/^nouveau/i)).toHaveAttribute("aria-pressed", "true");
     });
 
     it("dit lequel est actif", async () => {
