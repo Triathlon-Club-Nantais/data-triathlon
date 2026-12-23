@@ -175,6 +175,8 @@ def get_or_create(
         course.sources.append(
             CourseSource(url=source_url, provider=provider, is_active=True)
         )
+    # Hors du `try` : une autre violation en attente ne doit pas passer pour ce doublon.
+    db.flush()
     try:
         with db.begin_nested():
             db.add(course)
