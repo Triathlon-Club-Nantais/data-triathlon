@@ -36,6 +36,13 @@ describe("AdminAccesPage (#1975)", () => {
     expect(screen.getByText("Accès refusé")).toBeInTheDocument();
   });
 
+  it("invites an expired session to sign in again, not to ask for a permission", () => {
+    useSession.mockReturnValue({ data: null, isPending: false, error: null });
+    render(<AdminAccesPage />);
+    expect(screen.getByText("Session expirée")).toBeInTheDocument();
+    expect(screen.queryByText("Accès refusé")).not.toBeInTheDocument();
+  });
+
   it("does not turn an unreadable session into a refusal", () => {
     useSession.mockReturnValue({ data: undefined, isPending: false, error: new Error("panne") });
     render(<AdminAccesPage />);

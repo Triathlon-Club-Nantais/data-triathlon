@@ -359,7 +359,7 @@ export const NAV: NavSection[] = [
         id: "a-adresses-adherents",
         label: "Adresses d'adhérents",
         description:
-          "Les adresses e-mail des adhérents, saison par saison, importées de l'export AssoConnect ou ajoutées à la main. Elles reconnaissent un adhérent à la connexion.",
+          "Les adresses e-mail des adhérents, saison par saison, importées de l'export AssoConnect ou ajoutées à la main. Elles reconnaissent un adhérent à la connexion. Les demandes d'adhésion s'y traitent aussi.",
         href: "/admin/adresses-adherents",
         helpAnchor: "adresses-adherents",
         permission: ["member_emails:manage", "member_requests:review"],
