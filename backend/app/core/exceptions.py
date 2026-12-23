@@ -17,6 +17,8 @@ class DomainError(Exception):
     #: Discriminant lisible par machine, sérialisé en `code` quand il est posé :
     #: deux refus au même statut que le front doit traiter différemment (#877).
     code: str | None = None
+    #: Cause d'un import raté, publiée en `error_kind` à l'analytics (#1367).
+    error_kind: str = "unexpected"
 
     def __init__(
         self, message: str | None = None, *, headers: dict[str, str] | None = None, extra: dict | None = None
@@ -36,16 +38,26 @@ class DomainError(Exception):
 class InvalidUrlError(DomainError):
     status_code = 400
     message = "URL invalide"
+    error_kind = "invalid_url"
 
 
 class ProviderNotSupportedError(DomainError):
     status_code = 422
     message = "Fournisseur de chronométrage non supporté"
+    error_kind = "unsupported_provider"
 
 
 class ScraperError(DomainError):
     status_code = 422
     message = "Erreur lors du scraping"
+    error_kind = "scraper"
+
+
+class PersistenceError(ScraperError):
+    """Les résultats ont été lus mais pas enregistrés."""
+
+    message = "Erreur lors de l'enregistrement des résultats."
+    error_kind = "persistence"
 
 
 class BlockedTargetError(DomainError):

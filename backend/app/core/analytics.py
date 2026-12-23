@@ -41,6 +41,10 @@ ANALYTICS_CONSENT_COOKIE = "tcn_analytics_consent"
 _consent_granted: ContextVar[bool] = ContextVar("analytics_consent_granted", default=False)
 
 
+def has_consent(request: Request) -> bool:
+    return request.cookies.get(ANALYTICS_CONSENT_COOKIE) == "granted"
+
+
 class AnalyticsConsentMiddleware:
     """Lit le choix du navigateur une fois par requête, pour que `capture_event`
     et `set_person_properties` le respectent sans que chaque route s'en charge."""
@@ -52,8 +56,7 @@ class AnalyticsConsentMiddleware:
         if scope["type"] != "http":
             await self.app(scope, receive, send)
             return
-        granted = Request(scope).cookies.get(ANALYTICS_CONSENT_COOKIE) == "granted"
-        token = _consent_granted.set(granted)
+        token = _consent_granted.set(has_consent(Request(scope)))
         try:
             await self.app(scope, receive, send)
         finally:
@@ -139,16 +142,18 @@ def capture_event(
     *,
     distinct_id: str,
     properties: dict | None = None,
+    consent: bool | None = None,
 ) -> None:
     """Capture un événement si le client est initialisé.
 
     Sans accord du navigateur, l'événement part sous `ANONYMOUS_DISTINCT_ID`,
-    quel que soit le `distinct_id` demandé (#1359).
+    quel que soit le `distinct_id` demandé (#1359). `consent` ne se passe que
+    depuis un thread hors requête, avec l'accord lu dans celle-ci.
     Ne lève jamais : un échec PostHog ne doit pas casser la réponse HTTP.
     """
     if posthog_client is None:
         return
-    if not _consent_granted.get():
+    if not (_consent_granted.get() if consent is None else consent):
         distinct_id = ANONYMOUS_DISTINCT_ID
     if distinct_id == ANONYMOUS_DISTINCT_ID:
         # Sans quoi PostHog cumule tous les anonymes en une seule personne (#1865).
