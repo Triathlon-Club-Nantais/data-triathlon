@@ -85,7 +85,7 @@ def parse_fr_date(text: str) -> "date_t | None":
     )
     # `\.?` tolère le point final des mois abrégés ('avr.', 'sept.').
     m = re.search(
-        r"(\d{1,2})(?:[\s\-/]+\d{1,2})?\s+(" + _FR_MONTHS_PATTERN + r")\.?\s+(\d{4})",
+        r"(\d{1,2})(?:\s*er)?(?:[\s\-/]+\d{1,2})?\s+(" + _FR_MONTHS_PATTERN + r")\.?\s+(\d{4})",
         normalized,
     )
     if m:

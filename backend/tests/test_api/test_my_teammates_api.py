@@ -90,3 +90,11 @@ def test_dnf_teammate_relay_course_and_non_federal_events_do_not_count(client, d
     federal = client.get(URL, params={"federal_only": "true"}).json()
     assert [(t["nom"], t["courses_communes"]) for t in federal] == [("Durand", 3), ("Bernard", 2), ("Petit", 1)]
     assert all(t["athlete_id"] != me.id for t in federal)
+
+
+def test_an_opposed_teammate_stays_out_under_a_spaced_spelling(client, db_session, lea):
+    lea[1].nom = "DU RAND"
+    db_session.add(AthleteOpposition(identity_hash=identity_hash("DURAND", "Ami"), requested_on=date(2026, 1, 1)))
+    db_session.commit()
+
+    assert [t["nom"] for t in client.get(URL).json()] == ["Bernard", "Petit"]

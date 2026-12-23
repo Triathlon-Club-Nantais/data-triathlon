@@ -73,6 +73,12 @@ def test_derive_status_from_label_unknown_returns_empty(label):
     ("24 déc. 2025", date(2025, 12, 24)),
     ("9 nov. 2025", date(2025, 11, 9)),
     ("2 oct. 2025", date(2025, 10, 2)),
+    # Premier du mois (#1912)
+    ("dimanche 1er juin 2025", date(2025, 6, 1)),
+    ("1er septembre 2024", date(2024, 9, 1)),
+    ("1ER MAI 2026", date(2026, 5, 1)),
+    ("1er-2 juin 2025", date(2025, 6, 1)),
+    ("1 er juin 2025", date(2025, 6, 1)),  # `1<sup>er</sup>` lu par get_text(" ")
     # Abrégés sans point (tolérance)
     ("12 avr 2026", date(2026, 4, 12)),
 ])

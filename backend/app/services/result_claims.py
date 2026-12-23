@@ -22,7 +22,7 @@ from datetime import date
 from sqlalchemy.orm import Session
 
 from app.core.exceptions import DomainError, NotFoundError
-from app.core.identity import identity_hash
+from app.core.identity import identity_hashes
 from app.core.season import season_of
 from app.core.time import utcnow
 from app.models.athlete import Athlete
@@ -115,7 +115,7 @@ def search_team_results(db: Session, user: User, term: str) -> list[TeamResultHi
     hits = []
     for row in rows:
         people = [row.athlete, *row.teammates]
-        if any(identity_hash(person.nom, person.prenom) in opposed for person in people):
+        if any(not opposed.isdisjoint(identity_hashes(person.nom, person.prenom)) for person in people):
             continue
         hits.append(TeamResultHit(
             participation=row,

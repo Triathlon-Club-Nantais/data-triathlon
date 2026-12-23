@@ -6,8 +6,8 @@ import { Alert, Button, Input, Modal } from "@/components/tcn";
 import { ApiError, apiClient } from "@/lib/api/client";
 import { useApplyOpposition } from "@/lib/queries/admin";
 import { useHydratedSession } from "@/lib/queries/auth";
-import type { OppositionPreview } from "@/lib/types";
-import { messageApplique } from "@/lib/opposition";
+import type { AdminOppositionPreview } from "@/lib/types";
+import { avertissementFiches, messageApplique } from "@/lib/opposition";
 import { localToday } from "@/lib/utils/date";
 import type { CoureurACorriger } from "./AthleteAdminPanel";
 
@@ -26,7 +26,7 @@ export function AthleteOppositionAction({ athlete }: { athlete: CoureurACorriger
   const router = useRouter();
   const appliquer = useApplyOpposition();
   const [ouverte, setOuverte] = useState(false);
-  const [apercu, setApercu] = useState<OppositionPreview | null>(null);
+  const [apercu, setApercu] = useState<AdminOppositionPreview | null>(null);
   const [demande, setDemande] = useState("");
   const [refus, setRefus] = useState<Refus | null>(null);
 
@@ -106,8 +106,7 @@ export function AthleteOppositionAction({ athlete }: { athlete: CoureurACorriger
                   : `${apercu.results} résultat deviendra anonyme`}
                 , et la fiche sera supprimée. Ce geste est définitif, et tout résultat importé ensuite à ce
                 nom arrivera anonyme.
-                {apercu.athletes > 1 &&
-                  ` Attention : ${apercu.athletes} fiches portent le même nom et le même prénom, elles seront toutes anonymisées.`}
+                {avertissementFiches(apercu)}
               </p>
             ) : (
               !refus && <p>Calcul des résultats concernés…</p>

@@ -7,9 +7,9 @@ from app.core.database import get_db
 from app.core.permissions import P
 from app.models.user import User
 from app.schemas.opposition import (
+    AdminOppositionPreviewRead,
     OppositionCreate,
     OppositionIdentity,
-    OppositionPreviewRead,
     OppositionRead,
 )
 from app.services import opposition_service
@@ -25,7 +25,7 @@ def list_oppositions(
     return opposition_service.list_oppositions(db)
 
 
-@router.post("/admin/oppositions/preview", response_model=OppositionPreviewRead)
+@router.post("/admin/oppositions/preview", response_model=AdminOppositionPreviewRead)
 def preview_opposition(
     body: OppositionIdentity,
     db: Session = Depends(get_db),
