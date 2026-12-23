@@ -42,13 +42,19 @@ export function ParticipationPanel({
   const [confirmationRejet, setConfirmationRejet] = useState(false);
   const [erreurRejet, setErreurRejet] = useState<string | null>(null);
   const [enCoursRejet, setEnCoursRejet] = useState(false);
-  const titre = useRef<HTMLHeadingElement>(null);
+  const boutonValider = useRef<HTMLButtonElement>(null);
+  const [enregistrements, setEnregistrements] = useState(0);
   const zoneSignalement = useRef<HTMLDivElement>(null);
 
   // La confirmation est plus haute que le bouton : sa fin passerait sous la barre collante.
   useEffect(() => {
     if (confirmationRejet) zoneSignalement.current?.scrollIntoView?.({ block: "center" });
   }, [confirmationRejet]);
+
+  // Après le rendu : le bouton est encore désactivé tant que l'enregistrement court.
+  useEffect(() => {
+    if (enregistrements) boutonValider.current?.focus({ preventScroll: true });
+  }, [enregistrements]);
 
   useEffect(() => {
     onBrouillonSale?.(sale);
@@ -71,7 +77,7 @@ export function ParticipationPanel({
   async function enregistrerEnEffacantErreurRejet() {
     setErreurRejet(null);
     // Le bouton pressé disparaît avec les modifications : le focus tomberait sur la page.
-    if (await enregistrer()) titre.current?.focus({ preventScroll: true });
+    if (await enregistrer()) setEnregistrements((n) => n + 1);
   }
 
   function validerEnEffacantErreurRejet() {
@@ -116,7 +122,6 @@ export function ParticipationPanel({
               `.tcn-btn` : sans classe dédiée il retomberait sur l'anneau
               universel `outline-ring/50`, à 1,86:1 (#342). */}
           <h2
-            ref={titre}
             id="benevole-panel-titre"
             tabIndex={-1}
             className="tcn-panel-titre"
@@ -257,6 +262,8 @@ export function ParticipationPanel({
             position: "sticky",
             bottom: 0,
             background: "var(--tcn-surface)",
+            // La feuille mobile garde 16 px sous la barre collée : sans ce fond, le texte y défile à vu.
+            boxShadow: "0 16px 0 var(--tcn-surface)",
             borderTop: "1px solid var(--tcn-border)",
             paddingTop: 16,
             marginTop: 4,
@@ -277,7 +284,7 @@ export function ParticipationPanel({
           )}
           {!rejetee && (
             <>
-              <Button onClick={validerEnEffacantErreurRejet} disabled={occupe} style={{ width: "100%" }}>
+              <Button ref={boutonValider} onClick={validerEnEffacantErreurRejet} disabled={occupe} style={{ width: "100%" }}>
                 {validationEnCours ? "Validation…" : "Valider ce résultat"}
               </Button>
               {sale && (

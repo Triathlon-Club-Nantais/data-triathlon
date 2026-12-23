@@ -169,7 +169,7 @@ describe("ParticipationPanel — enregistrement unique", () => {
     expect(updateParticipationFieldsBenevole).toHaveBeenCalledWith(10, { bib_number: "4123" });
   });
 
-  it("rend le focus au titre quand « Enregistrer » disparaît après un succès", async () => {
+  it("rend le focus à « Valider ce résultat » quand « Enregistrer » disparaît après un succès", async () => {
     updateParticipationFieldsBenevole.mockResolvedValue(participation({ bib_number: "4123" }));
     render(<ParticipationPanel participation={participation()} onChanged={vi.fn()} />);
 
@@ -179,7 +179,7 @@ describe("ParticipationPanel — enregistrement unique", () => {
     await waitFor(() =>
       expect(screen.queryByRole("button", { name: "Enregistrer" })).not.toBeInTheDocument(),
     );
-    expect(screen.getByRole("heading", { level: 2 })).toHaveFocus();
+    expect(screen.getByRole("button", { name: "Valider ce résultat" })).toHaveFocus();
   });
 
   it("valide en enregistrant d'abord le dossard saisi", async () => {
