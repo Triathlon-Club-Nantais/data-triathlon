@@ -3,7 +3,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import Link from "next/link";
 import { useId, useState } from "react";
-import { AnnonceStatut, Button, Card } from "@/components/tcn";
+import { AnnonceStatut, Button, Card, Input } from "@/components/tcn";
 import { Skeleton } from "@/components/ui/skeleton";
 import { apiClient } from "@/lib/api/client";
 import { queryKeys } from "@/lib/queries/keys";
@@ -17,6 +17,16 @@ const MASQUES = [
   ["hide_comparison", "Masquer la comparaison"],
 ] as const;
 const NB_LIENS = 3;
+/** Cadre de `tcn/Input` pour un `<select>` natif, que `.tcn-input` seule laisse nu. */
+const CADRE_SELECT = {
+  width: "100%",
+  padding: "13px 16px",
+  background: "var(--tcn-fill)",
+  border: "1.5px solid var(--tcn-text-faint)",
+  borderRadius: "var(--tcn-radius-xl)",
+  color: "var(--tcn-text)",
+  fontFamily: "var(--tcn-font-body)",
+} as const;
 
 /** « Ma fiche publique » (#1692) : ce que mon compte rattaché montre sur sa fiche d'athlète. */
 export function MaFichePublique({ athleteId }: { athleteId: number }) {
@@ -101,6 +111,7 @@ function Formulaire({ athleteId, initial }: { athleteId: number; initial: Public
         </p>
       )}
       <form
+        onChange={() => setAnnonce("")}
         onSubmit={(e) => { e.preventDefault(); if (!enregistrer.isPending) enregistrer.mutate(); }}
         // Colonne à plancher nul : sinon le `<select>` prend la largeur de son plus long intitulé et élargit tous les champs hors de la carte.
         style={{ marginTop: 16, display: "grid", gridTemplateColumns: "minmax(0, 1fr)", gap: 12, maxWidth: 420 }}
@@ -117,11 +128,10 @@ function Formulaire({ athleteId, initial }: { athleteId: number; initial: Public
         {liens.map((lien, i) => (
           <div key={i} style={{ display: "grid", gap: 4 }}>
             <label htmlFor={`${ids}-lien-${i}`} style={{ fontWeight: 600 }}>Lien {i + 1}</label>
-            <input
+            <Input
               id={`${ids}-lien-${i}`}
               aria-describedby={`${ids}-sites`}
               type="url"
-              className="tcn-input"
               maxLength={200}
               placeholder="https://www.strava.com/athletes/…"
               value={lien}
@@ -133,6 +143,7 @@ function Formulaire({ athleteId, initial }: { athleteId: number; initial: Public
         <select
           id={`${ids}-epingle`}
           className="tcn-input"
+          style={CADRE_SELECT}
           // Sans la liste, l'épingle enregistrée n'aurait pas d'option et le choix afficherait « Aucun ».
           disabled={!carriere.data}
           value={epingle === null ? "" : String(epingle)}
@@ -154,8 +165,9 @@ function Formulaire({ athleteId, initial }: { athleteId: number; initial: Public
           <p role="alert" style={{ margin: 0, color: "var(--tcn-danger)", fontSize: 13 }}>{enregistrer.error.message}</p>
         )}
         <AnnonceStatut texte={annonce} />
-        <div>
+        <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 12 }}>
           <Button type="submit" aria-disabled={enregistrer.isPending || undefined}>Enregistrer</Button>
+          <span aria-hidden="true" style={{ fontSize: 14, fontWeight: 600 }}>{annonce}</span>
         </div>
       </form>
     </Card>

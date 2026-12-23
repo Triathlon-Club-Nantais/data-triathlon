@@ -69,6 +69,12 @@ describe("MaFichePublique (#1692)", () => {
       }),
     );
     await waitFor(() => expect(annonce).toHaveTextContent("Réglages enregistrés."));
+    const visible = screen.getAllByText("Réglages enregistrés.").find((e) => e !== annonce);
+    expect(visible).toHaveAttribute("aria-hidden", "true");
+    expect(visible).not.toHaveClass("sr-only");
+
+    await userEvent.click(screen.getByLabelText("Masquer mes records"));
+    expect(screen.queryByText("Réglages enregistrés.")).toBeNull();
   });
 
   it("shows the server message on a refused link", async () => {
@@ -113,6 +119,7 @@ describe("MaFichePublique (#1692)", () => {
     afficher();
 
     const champ = await screen.findByLabelText("Lien 1");
+    expect(champ.parentElement?.getAttribute("style")).toContain("solid var(--tcn-text-faint)");
     expect(champ).toHaveAccessibleDescription("Profils Strava, Garmin Connect, Polar Flow ou Suunto, en https.");
   });
 
