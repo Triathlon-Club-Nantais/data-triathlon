@@ -33,6 +33,7 @@ from sqlalchemy.orm import Session
 
 from app.core.athlete_identity import athlete_identity_keys, is_team_label
 from app.core.exceptions import DomainError
+from app.core.logging import redact
 from app.models.athlete import Athlete
 from app.repositories import (
     athlete_repository,
@@ -304,7 +305,7 @@ def apply(db: Session, planned: dict, *, user_id: int, report: dict | None = Non
             report["done"] += 1
         except (DomainError, SQLAlchemyError) as exc:
             db.rollback()
-            report["errors"].append({"operation": operation, "error": str(exc)})
+            report["errors"].append({"operation": operation, "error": redact(str(exc))})
         if progress and (index % 100 == 0 or index == total):
             progress(f"{index}/{total} opérations ({len(report['errors'])} en erreur)")
     return report

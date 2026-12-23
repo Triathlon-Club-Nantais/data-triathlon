@@ -16,14 +16,16 @@ from zoneinfo import ZoneInfo
 
 from sqlalchemy.orm import Session
 
+from app.core.athlete_identity import athlete_identity_keys
 from app.core.exceptions import DomainError, DuplicateError, NotFoundError
-from app.core.identity import identity_hash, opposition_key
+from app.core.identity import identity_hash, identity_hashes, opposition_key
 from app.core.time import utcnow
 from app.models.athlete import Athlete
 from app.models.athlete_opposition import AthleteOpposition
 from app.models.user import User
 from app.repositories import (
     admin_action_log_repository,
+    athlete_alias_repository,
     athlete_claim_repository,
     athlete_repository,
     challenge_repository,
@@ -62,6 +64,8 @@ class OppositionPreview:
     athletes: int
     results: int
     already_opposed: bool
+    #: Noms des fiches atteintes par une variante : réservé à la route d'administration.
+    variant_athletes: list[str]
 
 
 def anonymous_name(course_id: int, bib_number: str | None, participation_id: int) -> str:
@@ -69,7 +73,7 @@ def anonymous_name(course_id: int, bib_number: str | None, participation_id: int
 
 
 def is_opposed(db: Session, nom: str, prenom: str) -> bool:
-    return opposition_repository.get_by_hash(db, identity_hash(nom, prenom)) is not None
+    return opposition_repository.any_hash(db, identity_hashes(nom, prenom))
 
 
 def named_hashes(*labels: str | None) -> set[str]:
@@ -83,20 +87,22 @@ def named_hashes(*labels: str | None) -> set[str]:
     """
     hashes = set()
     for label in filter(None, labels):
-        hashes.add(identity_hash(label, ""))
+        hashes |= identity_hashes(label, "")
         for relay in (label, _TEAMMATE_SEPARATOR.sub("/", label)):
-            hashes.update(identity_hash(*pair) for pair in split_relay_teammates(relay) or ())
+            for pair in split_relay_teammates(relay) or ():
+                hashes |= identity_hashes(*pair)
         for segment in _TEAMMATE_SEPARATOR.split(label):
-            hashes.add(identity_hash(segment, ""))
+            hashes |= identity_hashes(segment, "")
             parts = segment.split(",")
             if all(len(part.split()) >= 2 for part in parts):
-                hashes.update(identity_hash(part, "") for part in parts)
+                for part in parts:
+                    hashes |= identity_hashes(part, "")
     return hashes
 
 
 def names_opposed(db: Session, nom: str, prenom: str, *labels: str | None) -> bool:
     """`labels` : autres libellés publiés avec l'identité, comme le nom d'une équipe de relais."""
-    return opposition_repository.any_hash(db, named_hashes(f"{nom} {prenom}", *labels))
+    return opposition_repository.any_hash(db, identity_hashes(nom, prenom) | named_hashes(f"{nom} {prenom}", *labels))
 
 
 def ensure_not_opposed(db: Session, nom: str, prenom: str, *labels: str | None) -> None:
@@ -118,39 +124,113 @@ def _identity(db: Session, athlete_id: int | None, nom: str | None, prenom: str 
     return nom or "", prenom or ""
 
 
-def _names_person(key: str, label: str) -> bool:
-    """`label` désigne la personne : son identité même, ou un libellé de relais non découpé qui la nomme."""
-    # `key` est déjà normalisée : `identity_hash(key, "")` est l'empreinte de la personne.
-    return identity_hash(key, "") in named_hashes(label)
+@dataclass(frozen=True)
+class _Match:
+    #: Les fiches à anonymiser.
+    athletes: list[Athlete]
+    #: Empreintes de la saisie, des fiches et de leurs variantes : elles seules suppriment.
+    core: set[str]
+    #: `core` et les autres graphies vues sur ces fiches : elles ne servent qu'à reconnaître
+    #: la personne à l'import et dans le journal, jamais à supprimer la fiche d'un tiers.
+    known: set[str]
+    #: Fiches atteintes par une variante seule, dont le nom n'est pas celui saisi.
+    variant_athletes: list[Athlete]
 
 
-def _matching_athletes(db: Session, nom: str, prenom: str) -> list[Athlete]:
-    key = opposition_key(nom, prenom)
-    return [
-        athlete_repository.get(db, athlete_id)
-        for athlete_id, other_last_name, other_first_name in athlete_repository.list_identities(db)
-        if _names_person(key, f"{other_last_name} {other_first_name}")
+def _matching_athletes(db: Session, nom: str, prenom: str) -> _Match:
+    """Les fiches qui désignent la personne, et les empreintes de ses graphies connues (#1905)."""
+    typed = identity_hashes(nom, prenom)
+    records = athlete_repository.list_identities(db)
+    identities = [
+        (athlete_id, f"{last} {first}", identity_hashes(last, first))
+        for athlete_id, last, first in records
     ]
+    record_keys = {
+        athlete_id: [key for key in athlete_identity_keys(last, first) if key]
+        for athlete_id, last, first in records
+    }
+    variants = [
+        # Une variante sans prénom est soit un nom complet publié dans un seul champ (elle
+        # contient strictement le nom ou le prénom de sa fiche), soit un mot isolé (« DUPONT »),
+        # qui nommerait des tiers et des équipes : lui ne vaut que si c'est lui qu'on a saisi.
+        (athlete_id, hashes if first or typed & hashes or _contains_more(last, record_keys[athlete_id]) else set())
+        for athlete_id, last, first in athlete_alias_repository.list_identities(db)
+        for hashes in (identity_hashes(last, first),)
+    ]
+    persons = {athlete_id for athlete_id, _, hashes in identities if typed & hashes}
+    persons |= {athlete_id for athlete_id, hashes in variants if typed & hashes}
+    core = set(typed)
+    for athlete_id, _, hashes in [*identities, *((i, "", h) for i, h in variants)]:
+        if athlete_id in persons:
+            core |= hashes
+    matched, variant_athletes = [], []
+    for athlete_id, label, hashes in identities:
+        # Seul un libellé d'équipe nomme autre chose que sa propre identité : les autres
+        # fiches ne sont pas redécoupées, l'aperçu en serait plusieurs fois plus lent.
+        team = "," in label or _TEAMMATE_SEPARATOR.search(label.strip())
+        named = named_hashes(label) if team else hashes
+        if athlete_id not in persons and not core & named:
+            continue
+        athlete = athlete_repository.get(db, athlete_id)
+        matched.append(athlete)
+        if not typed & (hashes | named):
+            variant_athletes.append(athlete)
+    return _Match(matched, core, core | _other_spellings(db, persons), variant_athletes)
 
 
-def _redacted(value, key: str):
+def _contains_more(key: str, parts: list[str]) -> bool:
+    return any(part in key and part != key for part in parts)
+
+
+def _other_spellings(db: Session, athlete_ids: set[int]) -> set[str]:
+    """Graphies que ces fiches ont portées hors fusion : nom avant une correction, clé source
+    de leurs résultats, nom sous lequel elles sont licenciées."""
+    pairs = [
+        (member_last_name, member_first_name)
+        for _, member_last_name, member_first_name, member_athlete_id in club_member_repository.list_identities(db)
+        if member_athlete_id in athlete_ids
+    ]
+    for entry in admin_action_log_repository.list_with_payload(db):
+        if entry.action == "athlete.update" and entry.entity_id in athlete_ids:
+            before = entry.payload.get("before") or {}
+            pairs.append((before.get("nom"), before.get("prenom")))
+    for athlete_id in athlete_ids:
+        for participation in participation_repository.list_carried_by(db, athlete_id):
+            # Fiche choisie par un admin : la clé peut nommer un tiers. Relais : elle nomme l'équipe.
+            if participation.athlete_locked or participation.teammate_links or participation.counts_as_relay:
+                continue
+            if participation.source_identity_key:
+                pairs.append(tuple(participation.source_identity_key.split("|", 1)))
+    # Un mot isolé nommerait des tiers, comme pour les variantes ; une clé source sans prénom en est un.
+    return {
+        digest
+        for nom, prenom in pairs
+        if len(opposition_key(nom or "", prenom or "").split()) > 1
+        for digest in identity_hashes(nom, prenom)
+    }
+
+
+def _redacted(value, known: set[str]):
     """Copie de `value` où toute chaîne, ou tout couple nom/prénom, qui désigne la personne est masqué."""
     if isinstance(value, dict):
-        if isinstance(value.get("nom"), str) and opposition_key(value["nom"], value.get("prenom") or "") == key:
+        if isinstance(value.get("nom"), str) and known & identity_hashes(value["nom"], value.get("prenom")):
             value = {**value, "nom": REDACTED, "prenom": REDACTED}
-        return {name: _redacted(item, key) for name, item in value.items()}
+        # Le retrait d'une variante consigne ses clés.
+        last = value.get("last_name_key")
+        if isinstance(last, str) and known & identity_hashes(last, value.get("first_name_key")):
+            value = {**value, "last_name_key": REDACTED, "first_name_key": REDACTED}
+        return {name: _redacted(item, known) for name, item in value.items()}
     if isinstance(value, list):
-        return [_redacted(item, key) for item in value]
-    if isinstance(value, str) and _names_person(key, value):
+        return [_redacted(item, known) for item in value]
+    if isinstance(value, str) and known & named_hashes(value):
         return REDACTED
     return value
 
 
-def _redact_log(db: Session, nom: str, prenom: str) -> None:
-    """Les gestes passés (suppression, correction de fiche) ont pu consigner le nom : il en sort."""
-    key = opposition_key(nom, prenom)
+def _redact_log(db: Session, known: set[str]) -> None:
+    """Les gestes passés (suppression, correction, fusion de fiche) ont pu consigner le nom : il en sort."""
     for entry in admin_action_log_repository.list_with_payload(db):
-        redacted = _redacted(entry.payload, key)
+        redacted = _redacted(entry.payload, known)
         if redacted != entry.payload:
             entry.payload = redacted
 
@@ -174,12 +254,15 @@ def preview(
     db: Session, *, athlete_id: int | None = None, nom: str | None = None, prenom: str | None = None
 ) -> OppositionPreview:
     nom, prenom = _identity(db, athlete_id, nom, prenom)
-    athletes = _matching_athletes(db, nom, prenom)
+    match = _matching_athletes(db, nom, prenom)
     results = 0
-    for athlete in athletes:
+    for athlete in match.athletes:
         carried, links, challenge_rows = _appearances(db, athlete)
         results += len(carried) + len(links) + len(challenge_rows)
-    return OppositionPreview(len(athletes), results, is_opposed(db, nom, prenom))
+    return OppositionPreview(
+        len(match.athletes), results, is_opposed(db, nom, prenom),
+        [f"{athlete.nom} {athlete.prenom}".strip() for athlete in match.variant_athletes],
+    )
 
 
 def _anonymise(db: Session, athlete: Athlete) -> int:
@@ -241,13 +324,12 @@ def _anonymise(db: Session, athlete: Athlete) -> int:
     return len(carried) + len(links) + len(challenge_rows)
 
 
-def _remove_club_members(db: Session, nom: str, prenom: str, athlete_ids: set[int]) -> None:
+def _remove_club_members(db: Session, known: set[str], athlete_ids: set[int]) -> None:
     """La liste des licenciés ne garde ni le nom ni la licence de la personne opposée."""
-    key = opposition_key(nom, prenom)
     removed = [
         (member_id, member_athlete_id)
         for member_id, member_last_name, member_first_name, member_athlete_id in club_member_repository.list_identities(db)
-        if member_athlete_id in athlete_ids or opposition_key(member_last_name, member_first_name) == key
+        if member_athlete_id in athlete_ids or known & identity_hashes(member_last_name, member_first_name)
     ]
     club_member_repository.delete_ids(db, [member_id for member_id, _ in removed])
     # Une ligne rattachée par une variante d'écriture désigne une autre fiche, dont le compte se relit.
@@ -274,18 +356,19 @@ def apply(
     if requested_on > (today or club_today()):
         raise DomainError("La date de la demande ne peut pas être dans le futur.")
     nom, prenom = _identity(db, athlete_id, nom, prenom)
-    athletes = _matching_athletes(db, nom, prenom)
-    _remove_club_members(db, nom, prenom, {athlete.id for athlete in athletes})
-    anonymised = sum(_anonymise(db, athlete) for athlete in athletes)
-    _redact_log(db, nom, prenom)
+    match = _matching_athletes(db, nom, prenom)
+    _remove_club_members(db, match.core, {athlete.id for athlete in match.athletes})
+    anonymised = sum(_anonymise(db, athlete) for athlete in match.athletes)
+    _redact_log(db, match.known)
 
     digest = identity_hash(nom, prenom)
-    opposition = opposition_repository.get_by_hash(db, digest)
+    opposition = opposition_repository.find_by_hashes(db, identity_hashes(nom, prenom))
     created = opposition is None
     if created:
         opposition = opposition_repository.create(
             db, identity_hash=digest, requested_on=requested_on, applied_by_user_id=actor.id
         )
+    opposition_repository.add_variants(db, opposition.id, match.known)
     opposition.anonymised_count += anonymised
     audit.record(
         db, actor.id, action="opposition.apply", entity_type="opposition", entity_id=opposition.id,
@@ -298,14 +381,14 @@ def apply(
 def apply_for_member(db: Session, user: User) -> AthleteOpposition:
     """Un adhérent rattaché s'oppose pour lui-même (#1673) ; ses homonymes passent par le club."""
     nom, prenom = _identity(db, user.athlete_id, None, None)
-    key = opposition_key(nom, prenom)
+    match = _matching_athletes(db, nom, prenom)
     # Limite acceptée : un homonyme licencié sans fiche n'est pas détecté ; la vérification et l'écriture
     # ne sont pas atomiques, un homonyme créé entre les deux par un import concurrent serait inclus.
     licensed_elsewhere = any(
-        member_athlete_id not in (None, user.athlete_id) and opposition_key(last_name, first_name) == key
+        member_athlete_id not in (None, user.athlete_id) and match.core & identity_hashes(last_name, first_name)
         for _, last_name, first_name, member_athlete_id in club_member_repository.list_identities(db)
     )
-    if licensed_elsewhere or preview(db, athlete_id=user.athlete_id).athletes != 1:
+    if licensed_elsewhere or len(match.athletes) != 1:
         raise DuplicateError(
             "Votre nom est partagé avec une autre personne connue du club. "
             "Écrivez au club pour exercer votre droit d'opposition."

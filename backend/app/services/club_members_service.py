@@ -15,7 +15,7 @@ from sqlalchemy.orm import Session
 from app.core.athlete_identity import athlete_identity_keys
 from app.core.exceptions import DomainError, NotFoundError
 from app.core.gender import normalize_gender
-from app.core.identity import identity_hash
+from app.core.identity import identity_hashes
 from app.core.season import SEASON_MAX, SEASON_MIN, SeasonOutOfRangeError, current_season
 from app.models.club_member import (
     LINK_AMBIGUOUS,
@@ -120,7 +120,7 @@ def _replace(db: Session, season: int, incoming: list[RosterMember], source: str
     Une personne inscrite au registre des oppositions (#334) n'y entre pas.
     """
     opposed = opposition_repository.all_hashes(db)
-    incoming = [m for m in incoming if identity_hash(m.nom, m.prenom) not in opposed]
+    incoming = [m for m in incoming if opposed.isdisjoint(identity_hashes(m.nom, m.prenom))]
     previous = club_member_repository.list_season(db, season)
     # Les rattachements faits à la main suivent la personne d'une saison à la
     # suivante : sans quoi la première synchro de septembre rendait « ambigu » un

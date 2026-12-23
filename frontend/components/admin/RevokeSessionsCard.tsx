@@ -21,8 +21,8 @@ import { motCompte, plural } from "@/lib/utils/format";
  * `/login` au succès — laisser un écran d'apparence connectée alors que la
  * requête suivante rendra 401 serait un mensonge d'interface.
  *
- * L'écran s'ouvre avec `allowed_emails:manage` seul, quand la route exige
- * `sessions:revoke` : sans ce pouvoir la carte ne s'affiche pas du tout, comme
+ * L'écran s'ouvre aussi à d'autres pouvoirs (#1975), quand la route exige
+ * `sessions:revoke` : sans lui la carte ne s'affiche pas du tout, comme
  * son bouton frère par adresse dans `AllowedEmailsTable`. Rien à dire ici sur la
  * consultation — l'écran reste pleinement agissant sur les adresses, seule cette
  * carte-là s'efface, et une carte bordée de rouge sans son bouton n'expliquerait

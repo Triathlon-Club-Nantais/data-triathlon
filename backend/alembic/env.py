@@ -63,6 +63,8 @@ def run_migrations_online() -> None:
         config.get_section(config.config_ini_section, {}),
         prefix="sqlalchemy.",
         poolclass=pool.NullPool,
+        # Les valeurs liées portent des noms d'athlètes : jamais dans un journal.
+        hide_parameters=True,
         connect_args={"connect_timeout": POSTGRES_CONNECT_TIMEOUT_SECONDS}
         if _IS_POSTGRESQL
         else {},

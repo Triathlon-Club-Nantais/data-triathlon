@@ -15,6 +15,7 @@ from sqlalchemy.orm import Session
 from app.core.athlete_identity import athlete_identity_keys
 from app.core.club import canonical_club_key, is_significant_club
 from app.core.gender import normalize_gender
+from app.core.identity import identity_hashes
 from app.core.text import deaccent
 from app.models.athlete import Athlete
 from app.models.course import (
@@ -610,7 +611,10 @@ class _Persister:
             _published_name(scraped), scraped.team_name,
             *(" ".join(pair) for pair in scraped.teammates or ()),
         ]
-        return not self._opposed.isdisjoint(opposition_service.named_hashes(*labels))
+        hashes = opposition_service.named_hashes(*labels)
+        for pair in ((scraped.athlete_name, scraped.athlete_firstname), *(scraped.teammates or ())):
+            hashes |= identity_hashes(*pair)
+        return not self._opposed.isdisjoint(hashes)
 
     def _enqueue(
         self, course_id: int, scraped: ScrapedResult, *, bib: str | None,
