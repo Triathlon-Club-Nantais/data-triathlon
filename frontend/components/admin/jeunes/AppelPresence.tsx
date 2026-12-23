@@ -1,6 +1,7 @@
 "use client";
-import { useState, type ReactNode } from "react";
+import { useRef, useState, type ReactNode } from "react";
 import Link from "next/link";
+import { useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { AnnonceStatut } from "@/components/tcn";
 import { Badge } from "@/components/ui/badge";
@@ -25,6 +26,8 @@ import {
 } from "@/lib/queries/admin";
 import { useSession } from "@/lib/queries/auth";
 import { messageDeRefus } from "@/lib/api/refus";
+import { queryKeys } from "@/lib/queries/keys";
+import type { TrainingSessionDetail } from "@/lib/types";
 import { formatDate } from "@/lib/utils/date";
 import { motCompte } from "@/lib/utils/format";
 import { foldAccents } from "@/lib/utils/text";
@@ -56,12 +59,22 @@ export function AppelPresence({ sessionId }: { sessionId: number }) {
   const setPresence = useSetPresence();
   const ajouter = useAddTrainingParticipant();
   const [jeuneNote, setJeuneNote] = useState<{ id: number; nom: string } | null>(null);
+  // Par jeune, et ici plutôt que dans la fenêtre : la fermer ne perd pas la saisie.
+  const [brouillons, setBrouillons] = useState<Record<number, string>>({});
   const [recherche, setRecherche] = useState("");
+  const client = useQueryClient();
+  // Dernier choix par jeune, affiché avant la réponse du serveur (#1923). La ref
+  // porte la valeur lue par la boucle d'envoi, l'état sa copie pour le rendu.
+  const choix = useRef(new Map<number, boolean>());
+  const [enCours, setEnCours] = useState<ReadonlyMap<number, boolean>>(new Map());
 
   // Confort d'affichage seul : chaque écriture porte sa propre garde côté API.
   const peutEcrire = session.data?.permissions.includes("jeunes:write") ?? false;
 
-  const participants = data?.participants ?? [];
+  const participants = (data?.participants ?? []).map((participant) => ({
+    ...participant,
+    present: enCours.get(participant.profile_id) ?? participant.present,
+  }));
   const profilsParId = new Map((profils.data ?? []).map((profil) => [profil.id, profil]));
   const idsInscrits = new Set(participants.map((participant) => participant.profile_id));
   const ajoutables = (profils.data ?? []).filter((profil) => !idsInscrits.has(profil.id));
@@ -80,20 +93,43 @@ export function AppelPresence({ sessionId }: { sessionId: number }) {
     .sort((a, b) => parNom(a.cle[0], b.cle[0]) || parNom(a.cle[1], b.cle[1]))
     .filter(({ nom }) => foldAccents(nom).includes(terme));
 
-  async function pointer(profileId: number, present: boolean) {
+  async function pointer(profileId: number, nom: string, present: boolean) {
+    const envoiEnCours = choix.current.has(profileId);
+    choix.current.set(profileId, present);
+    setEnCours(new Map(choix.current));
+    // Un seul envoi à la fois par jeune, sinon deux réponses croisées
+    // laisseraient au serveur le premier choix : la boucle enverra celui-ci.
+    if (envoiEnCours) return;
     try {
-      await setPresence.mutateAsync({ sessionId, profileId, present });
+      let envoye: boolean;
+      do {
+        envoye = choix.current.get(profileId)!;
+        await setPresence.mutateAsync({ sessionId, profileId, present: envoye });
+        const enregistre = envoye;
+        client.setQueryData<TrainingSessionDetail>(queryKeys.trainingSession(sessionId), (seance) =>
+          seance && {
+            ...seance,
+            participants: seance.participants.map((participant) =>
+              participant.profile_id === profileId ? { ...participant, present: enregistre } : participant,
+            ),
+          },
+        );
+      } while (choix.current.get(profileId) !== envoye);
     } catch (e) {
-      toast.error((e as Error).message);
+      toast.error(`Pointage de ${nom} non enregistré. ${(e as Error).message}`);
+    } finally {
+      choix.current.delete(profileId);
+      setEnCours(new Map(choix.current));
     }
   }
 
   const heureEtLieu = [data?.start_time?.slice(0, 5), data?.location].filter(Boolean).join(", ");
 
   let corps: ReactNode;
-  if (isPending) {
+  // Sans la session, l'appel s'afficherait sans ses boutons, puis les cartes s'allongeraient.
+  if (isPending || session.isPending) {
     corps = <Skeleton className="h-40 w-full" />;
-  } else if (error) {
+  } else if (error && !data) {
     corps = <EmptyState {...messageDeRefus(error, REFUS)} />;
   } else if (!data) {
     corps = (
@@ -113,40 +149,13 @@ export function AppelPresence({ sessionId }: { sessionId: number }) {
             (aPointer > 0 ? `, ${aPointer} à pointer` : "")}
         </p>
         <Tabs defaultValue="debut">
-          <TabsList className="w-full">
+          <TabsList className="w-full max-md:group-data-horizontal/tabs:h-[52px]">
             <TabsTrigger value="debut">Appel de début</TabsTrigger>
             <TabsTrigger value="fin">Appel de fin</TabsTrigger>
           </TabsList>
 
           {/* `keepMounted` : la note en cours de saisie survit au changement d'onglet (#1900). */}
           <TabsContent value="debut" keepMounted className="space-y-4 pt-4">
-            <NoteSeanceForm
-              sessionId={sessionId}
-              note={data?.note ?? ""}
-              peutEcrire={peutEcrire}
-            />
-
-            {peutEcrire && (
-              <div className="space-y-1.5">
-                <AddFromList
-                  label="Ajouter un jeune"
-                  placeholder="Choisir un jeune…"
-                  options={ajoutables.map((profil) => ({
-                    value: profil.id,
-                    label: `${profil.first_name} ${profil.last_name}`,
-                  }))}
-                  success="Jeune ajouté et pointé présent."
-                  onAdd={(profileId) => ajouter.mutateAsync({ sessionId, profileId, present: true })}
-                />
-                {profils.error && (
-                  <p className="text-[var(--tcn-text-faint)] text-xs">
-                    La liste des jeunes n&apos;a pas pu être chargée : ajouter un
-                    jeune n&apos;est pas possible pour l&apos;instant.
-                  </p>
-                )}
-              </div>
-            )}
-
             {participants.length === 0 ? (
               <EmptyState
                 title="Aucun jeune inscrit"
@@ -180,12 +189,14 @@ export function AppelPresence({ sessionId }: { sessionId: number }) {
                   <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                     {lignes.map(({ participant, nom }) => {
                       return (
-                        <Card key={participant.profile_id} className="space-y-3 p-4">
+                        <Card key={participant.profile_id} className="gap-2 p-3">
                           <div className="flex items-center justify-between gap-2">
                             <span className="min-w-0">
                               <span className="font-medium">{nom}</span>
                               <span className="block text-[var(--tcn-text-faint)] text-xs">
                                 {participant.category ?? "Catégorie inconnue"}
+                                {/* Sur cette ligne : ailleurs, le contact se replierait et les boutons bougeraient sous le doigt. */}
+                                {enCours.has(participant.profile_id) && <span> · Enregistrement…</span>}
                               </span>
                               {participant.emergency_contact && (
                                 <span className="block break-words text-sm">
@@ -196,8 +207,9 @@ export function AppelPresence({ sessionId }: { sessionId: number }) {
                                 </span>
                               )}
                             </span>
-                            {participant.present === true && <Badge>Présent</Badge>}
-                            {participant.present === false && (
+                            {/* Avec le droit d'écrire, le bouton choisi dit déjà l'état. */}
+                            {!peutEcrire && participant.present === true && <Badge>Présent</Badge>}
+                            {!peutEcrire && participant.present === false && (
                               <Badge variant="secondary">Absent</Badge>
                             )}
                           </div>
@@ -207,20 +219,18 @@ export function AppelPresence({ sessionId }: { sessionId: number }) {
                               <Button
                                 size="sm"
                                 variant={participant.present === true ? "default" : "outline"}
-                                className="tcn-cible-tactile"
+                                className="tcn-cible-tactile flex-1"
                                 aria-pressed={participant.present === true}
-                                disabled={setPresence.isPending}
-                                onClick={() => pointer(participant.profile_id, true)}
+                                onClick={() => pointer(participant.profile_id, nom, true)}
                               >
                                 Présent
                               </Button>
                               <Button
                                 size="sm"
                                 variant={participant.present === false ? "default" : "outline"}
-                                className="tcn-cible-tactile"
+                                className="tcn-cible-tactile flex-1"
                                 aria-pressed={participant.present === false}
-                                disabled={setPresence.isPending}
-                                onClick={() => pointer(participant.profile_id, false)}
+                                onClick={() => pointer(participant.profile_id, nom, false)}
                               >
                                 Absent
                               </Button>
@@ -232,7 +242,7 @@ export function AppelPresence({ sessionId }: { sessionId: number }) {
                                 écriture — un porteur de `jeunes:read` seul y a
                                 droit comme au reste de l'appel. */}
                             <Link
-                              href={`/encadrement/jeunes/${participant.profile_id}`}
+                              href={`/encadrement/jeunes/${participant.profile_id}?appel=${sessionId}`}
                               className={buttonVariants({ variant: "ghost", size: "sm", className: "tcn-cible-tactile" })}
                             >
                               Voir le profil
@@ -244,7 +254,7 @@ export function AppelPresence({ sessionId }: { sessionId: number }) {
                                 className="tcn-cible-tactile"
                                 onClick={() => setJeuneNote({ id: participant.profile_id, nom })}
                               >
-                                Ajouter une note
+                                {brouillons[participant.profile_id]?.trim() ? "Reprendre la note" : "Ajouter une note"}
                               </Button>
                             )}
                           </div>
@@ -255,6 +265,33 @@ export function AppelPresence({ sessionId }: { sessionId: number }) {
                 )}
               </>
             )}
+
+            {peutEcrire && (
+              <div className="space-y-1.5">
+                <AddFromList
+                  label="Ajouter un jeune"
+                  placeholder="Choisir un jeune…"
+                  options={ajoutables.map((profil) => ({
+                    value: profil.id,
+                    label: `${profil.first_name} ${profil.last_name}`,
+                  }))}
+                  success="Jeune ajouté et pointé présent."
+                  onAdd={(profileId) => ajouter.mutateAsync({ sessionId, profileId, present: true })}
+                />
+                {profils.error && (
+                  <p className="text-[var(--tcn-text-faint)] text-xs">
+                    La liste des jeunes n&apos;a pas pu être chargée : ajouter un
+                    jeune n&apos;est pas possible pour l&apos;instant.
+                  </p>
+                )}
+              </div>
+            )}
+
+            <NoteSeanceForm
+              sessionId={sessionId}
+              note={data?.note ?? ""}
+              peutEcrire={peutEcrire}
+            />
           </TabsContent>
 
           <TabsContent value="fin" className="pt-4">
@@ -266,6 +303,8 @@ export function AppelPresence({ sessionId }: { sessionId: number }) {
           <AjouterNoteJeuneDialog
             profileId={jeuneNote.id}
             jeuneNom={jeuneNote.nom}
+            texte={brouillons[jeuneNote.id] ?? ""}
+            onTexteChange={(texte) => setBrouillons((actuels) => ({ ...actuels, [jeuneNote.id]: texte }))}
             open
             onOpenChange={(ouvert) => !ouvert && setJeuneNote(null)}
           />

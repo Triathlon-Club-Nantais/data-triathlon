@@ -1,5 +1,5 @@
-import { QueryClient, QueryClientProvider, focusManager } from "@tanstack/react-query";
-import { render, screen, waitFor, within } from "@testing-library/react";
+import { QueryClient, QueryClientProvider, focusManager, onlineManager } from "@tanstack/react-query";
+import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import type { TrainingSessionDetail, Profile, SessionUser } from "@/lib/types";
@@ -11,12 +11,14 @@ const {
   listProfiles,
   addTrainingParticipant,
   setTrainingParticipantPresence,
+  addProfileLogEntry,
   getSession,
 } = vi.hoisted(() => ({
   getTrainingSession: vi.fn(),
   listProfiles: vi.fn(),
   addTrainingParticipant: vi.fn(),
   setTrainingParticipantPresence: vi.fn(),
+  addProfileLogEntry: vi.fn(),
   getSession: vi.fn(),
 }));
 
@@ -29,11 +31,13 @@ vi.mock("@/lib/api/client", async (importOriginal) => {
       listProfiles,
       addTrainingParticipant,
       setTrainingParticipantPresence,
+      addProfileLogEntry,
       getSession,
     },
   };
 });
 
+import { toast } from "sonner";
 import { ApiError } from "@/lib/api/client";
 import { AppelPresence } from "./AppelPresence";
 
@@ -291,7 +295,7 @@ describe("AppelPresence", () => {
 
     expect(screen.getByRole("link", { name: /voir le profil/i })).toHaveAttribute(
       "href",
-      "/encadrement/jeunes/42",
+      "/encadrement/jeunes/42?appel=1",
     );
   });
 
@@ -410,6 +414,156 @@ describe("AppelPresence", () => {
 
     await openTab(/appel de fin/i);
     expect(await screen.findByText(/1 jeune restant/i)).toBeInTheDocument();
+  });
+
+  describe("check-ins while others are saving (#1923)", () => {
+    const entry = (profile_id: number, present: boolean | null = null) => ({
+      ...DETAIL_UN_PARTICIPANT.participants[0],
+      profile_id,
+      present,
+    });
+    const twoYouths = (alix: boolean | null, zoe: boolean | null) => ({
+      ...DETAIL_UN_PARTICIPANT,
+      participant_count: 2,
+      participants: [entry(42, alix), entry(43, zoe)],
+    });
+    const button = (youth: string, name: string) =>
+      within(screen.getByRole("group", { name: `Présence de ${youth}` })).getByRole("button", { name });
+    const deferred = () => {
+      let resolve!: () => void;
+      let reject!: (e: Error) => void;
+      const promise = new Promise<TrainingSessionDetail>((ok, ko) => {
+        resolve = () => ok(DETAIL_UN_PARTICIPANT);
+        reject = ko;
+      });
+      return { promise, resolve, reject };
+    };
+
+    it("shows two quick check-ins at once and keeps the good one when the other fails", async () => {
+      const alix = deferred();
+      const zoe = deferred();
+      getTrainingSession.mockResolvedValueOnce(twoYouths(null, null)).mockResolvedValue(twoYouths(null, true));
+      setTrainingParticipantPresence.mockImplementation((_s: number, id: number) => (id === 42 ? alix : zoe).promise);
+      afficher();
+      await screen.findByText("Alix Martin");
+
+      await userEvent.click(button("Alix Martin", "Présent"));
+      await userEvent.click(button("Zoé Roux", "Présent"));
+
+      expect(setTrainingParticipantPresence).toHaveBeenCalledTimes(2);
+      expect(button("Alix Martin", "Présent")).toHaveAttribute("aria-pressed", "true");
+      expect(button("Zoé Roux", "Présent")).toHaveAttribute("aria-pressed", "true");
+      expect(screen.getAllByText(/Enregistrement…/)).toHaveLength(2);
+      expect(screen.getByText("2 présents sur 2, 0 absent")).toBeInTheDocument();
+
+      await act(async () => zoe.resolve());
+      await act(async () => alix.reject(new Error("Erreur réseau")));
+
+      await waitFor(() => expect(button("Alix Martin", "Présent")).toHaveAttribute("aria-pressed", "false"));
+      expect(button("Zoé Roux", "Présent")).toHaveAttribute("aria-pressed", "true");
+      expect(screen.getByText("1 présent sur 2, 0 absent, 1 à pointer")).toBeInTheDocument();
+      expect(screen.queryByText(/Enregistrement…/)).not.toBeInTheDocument();
+      expect(toast.error).toHaveBeenCalledWith("Pointage de Alix Martin non enregistré. Erreur réseau");
+    });
+
+    it("sends a correction after the check-in it corrects, never alongside", async () => {
+      const first = deferred();
+      const second = deferred();
+      getTrainingSession.mockResolvedValue(twoYouths(null, null));
+      setTrainingParticipantPresence.mockReturnValueOnce(first.promise).mockReturnValueOnce(second.promise);
+      afficher();
+      await screen.findByText("Alix Martin");
+
+      await userEvent.click(button("Alix Martin", "Présent"));
+      await userEvent.click(button("Alix Martin", "Absent"));
+      expect(button("Alix Martin", "Absent")).toHaveAttribute("aria-pressed", "true");
+      expect(setTrainingParticipantPresence).toHaveBeenCalledTimes(1);
+
+      await act(async () => first.resolve());
+      await waitFor(() => expect(setTrainingParticipantPresence).toHaveBeenLastCalledWith(1, 42, false));
+      expect(button("Alix Martin", "Absent")).toHaveAttribute("aria-pressed", "true");
+      await act(async () => second.resolve());
+    });
+
+    it("keeps a saved check-in on screen when the reread fails", async () => {
+      getTrainingSession.mockResolvedValueOnce(twoYouths(null, null)).mockRejectedValue(new ApiError(503, "Indisponible"));
+      setTrainingParticipantPresence.mockResolvedValue(DETAIL_UN_PARTICIPANT);
+      afficher();
+      await screen.findByText("Alix Martin");
+
+      await userEvent.click(button("Alix Martin", "Présent"));
+
+      await waitFor(() => expect(getTrainingSession).toHaveBeenCalledTimes(2));
+      await waitFor(() => expect(screen.queryByText(/Enregistrement…/)).not.toBeInTheDocument());
+      expect(button("Alix Martin", "Présent")).toHaveAttribute("aria-pressed", "true");
+    });
+
+    it("rolls back at once when offline, with the app-wide mutation setting", async () => {
+      getTrainingSession.mockResolvedValue(twoYouths(null, false));
+      setTrainingParticipantPresence.mockRejectedValue(new Error("Erreur réseau"));
+      const client = new QueryClient({
+        defaultOptions: { queries: { retry: false }, mutations: { networkMode: "always" } },
+      });
+      render(
+        <QueryClientProvider client={client}>
+          <AppelPresence sessionId={1} />
+        </QueryClientProvider>,
+      );
+      await screen.findByText("Alix Martin");
+      onlineManager.setOnline(false);
+      try {
+        await userEvent.click(button("Zoé Roux", "Présent"));
+        await waitFor(() => expect(toast.error).toHaveBeenCalledWith("Pointage de Zoé Roux non enregistré. Erreur réseau"));
+        expect(button("Zoé Roux", "Présent")).toHaveAttribute("aria-pressed", "false");
+        expect(button("Zoé Roux", "Absent")).toHaveAttribute("aria-pressed", "true");
+      } finally {
+        onlineManager.setOnline(true);
+      }
+    });
+  });
+
+  it("keeps the skeleton until the session is known, rather than a list without its buttons", async () => {
+    let resolveSession: (s: SessionUser) => void = () => {};
+    getSession.mockReturnValue(new Promise<SessionUser>((resolve) => (resolveSession = resolve)));
+    getTrainingSession.mockResolvedValue(DETAIL_UN_PARTICIPANT);
+    afficher();
+    await screen.findByRole("heading", { level: 1, name: "Appel du 20/09/2026" });
+    expect(screen.queryByText("Alix Martin")).not.toBeInTheDocument();
+
+    await act(async () => resolveSession(AVEC_ECRITURE));
+    expect(await screen.findByRole("button", { name: "Présent" })).toBeInTheDocument();
+  });
+
+  it("puts the youths before the session note and the late addition", async () => {
+    getTrainingSession.mockResolvedValue(DETAIL_UN_PARTICIPANT);
+    afficher();
+    const present = await screen.findByRole("button", { name: "Présent" });
+    for (const label of ["Ajouter un jeune", "Note de séance"]) {
+      expect(present.compareDocumentPosition(screen.getByLabelText(label))).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+    }
+  });
+
+  it("keeps the unsaved note of each youth when its dialog closes", async () => {
+    getTrainingSession.mockResolvedValue({
+      ...DETAIL_UN_PARTICIPANT,
+      participants: [DETAIL_UN_PARTICIPANT.participants[0], { ...DETAIL_UN_PARTICIPANT.participants[0], profile_id: 43 }],
+    });
+    addProfileLogEntry.mockResolvedValue({});
+    afficher();
+    await userEvent.click((await screen.findAllByRole("button", { name: "Ajouter une note" }))[0]);
+    await userEvent.type(screen.getByLabelText("Note"), "Bon crawl");
+    await userEvent.keyboard("{Escape}");
+
+    await userEvent.click(await screen.findByRole("button", { name: "Ajouter une note" }));
+    expect(screen.getByRole("dialog")).toHaveTextContent("Zoé Roux");
+    expect(screen.getByLabelText("Note")).toHaveValue("");
+    await userEvent.keyboard("{Escape}");
+
+    await userEvent.click(await screen.findByRole("button", { name: "Reprendre la note" }));
+    expect(screen.getByLabelText("Note")).toHaveValue("Bon crawl");
+    await userEvent.click(screen.getByRole("button", { name: "Enregistrer" }));
+    expect(addProfileLogEntry).toHaveBeenCalledWith(42, "Bon crawl", expect.any(String));
+    expect(await screen.findAllByRole("button", { name: "Ajouter une note" })).toHaveLength(2);
   });
 
   it("bascule vers l'appel de fin sans écrire aucune donnée", async () => {

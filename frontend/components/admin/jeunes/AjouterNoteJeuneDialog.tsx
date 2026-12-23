@@ -1,5 +1,4 @@
 "use client";
-import { useState } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import {
@@ -22,15 +21,19 @@ import { useAddProfileLogEntry } from "@/lib/queries/admin";
 export function AjouterNoteJeuneDialog({
   profileId,
   jeuneNom,
+  texte,
+  onTexteChange,
   open,
   onOpenChange,
 }: {
   profileId: number;
   jeuneNom: string;
+  /** Brouillon tenu par l'appelant, pour survivre à la fermeture. */
+  texte: string;
+  onTexteChange: (texte: string) => void;
   open: boolean;
   onOpenChange: (ouvert: boolean) => void;
 }) {
-  const [texte, setTexte] = useState("");
   const ajouter = useAddProfileLogEntry();
 
   async function enregistrer(evenement: React.SyntheticEvent) {
@@ -39,7 +42,7 @@ export function AjouterNoteJeuneDialog({
     try {
       await ajouter.mutateAsync({ id: profileId, text: texte.trim() });
       toast.success("Note ajoutée au journal de bord.");
-      setTexte("");
+      onTexteChange("");
       onOpenChange(false);
     } catch (e) {
       toast.error((e as Error).message);
@@ -60,7 +63,7 @@ export function AjouterNoteJeuneDialog({
           <Textarea
             id="appel-note-jeune"
             value={texte}
-            onChange={(e) => setTexte(e.target.value)}
+            onChange={(e) => onTexteChange(e.target.value)}
             placeholder="Ce qui vaut la peine d'être noté après cette séance."
           />
           <Button type="submit" size="sm" disabled={ajouter.isPending || !texte.trim()}>
