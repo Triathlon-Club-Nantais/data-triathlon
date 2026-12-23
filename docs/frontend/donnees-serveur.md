@@ -24,6 +24,16 @@ le défaut de `SeasonSelector` est la saison en cours, celui de
 « Toutes les épreuves », ces défauts escamotent neuf saisons sur dix et tout
 le hors-triathlon sans que personne l'ait demandé. Ici le défaut est « tout »,
 et une valeur d'URL qui ne correspond à aucune épreuve y retombe en silence.
+`?ouverts=` (compétitions dépliées de `/resultats`) n'est lu par aucun rendu
+serveur non plus, mais passe par `replaceState` : déplier une ligne ne doit pas
+ajouter une entrée d'historique, seulement se retrouver au retour d'une épreuve.
+
+Sur `/courses/[id]`, toute URL qui change le classement (filtres, pagination,
+barres de la synthèse) finit par `#titre-classement`, sans quoi la page repart
+d'en haut. En venant d'un autre écran, Next renonce à l'ancre parce que le
+squelette s'affiche avant elle : `RaceFinishers` défile alors au montage. Il
+retire aussi l'ancre de l'adresse au premier défilement : gardée, un retour
+arrière ramènerait au titre au lieu de la ligne quittée.
 
 ## `/club` et sa charge RSC (#487, #581)
 

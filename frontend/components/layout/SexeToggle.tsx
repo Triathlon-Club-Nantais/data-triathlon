@@ -10,8 +10,11 @@ const OPTIONS = [
   { value: "F", label: "Femmes" },
 ];
 
-/** Filtre par sexe d'une page : pilote `?sexe=H|F` et remet la pagination à zéro. */
-export function SexeToggle() {
+/**
+ * Filtre par sexe d'une page : pilote `?sexe=H|F` et remet la pagination à zéro.
+ * `anchor` : `id` à garder à l'écran, sans quoi la page repart d'en haut.
+ */
+export function SexeToggle({ anchor }: { anchor?: string }) {
   const router = useRouter();
   const pathname = usePathname();
   const sp = useSearchParams();
@@ -25,7 +28,7 @@ export function SexeToggle() {
     else params.delete(SEXE_PARAM);
     params.delete("page");
     const qs = params.toString();
-    startTransition(() => router.push(`${pathname}${qs ? `?${qs}` : ""}`));
+    startTransition(() => router.push(`${pathname}${qs ? `?${qs}` : ""}${anchor ? `#${anchor}` : ""}`));
   }
 
   return (

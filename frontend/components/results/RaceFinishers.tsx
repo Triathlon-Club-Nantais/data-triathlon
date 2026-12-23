@@ -1,7 +1,7 @@
 "use client";
 import Link, { useLinkStatus } from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { useState, useTransition, type CSSProperties } from "react";
+import { useEffect, useState, useTransition, type CSSProperties } from "react";
 import { Card, SegmentedControl, PlaceBadge, AnnonceStatut, VousChip, LigneCarte, PendingBadge } from "@/components/tcn";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { StatusBadge } from "@/components/results/StatusBadge";
@@ -299,6 +299,20 @@ export function RaceFinishers({
   const pathname = usePathname();
   const searchParams = useSearchParams();
   const [pending, startTransition] = useTransition();
+  useEffect(() => {
+    const anchored = () => window.location.hash === "#titre-classement";
+    // Venu d'un autre écran, le squelette s'affiche avant que l'ancre existe et Next
+    // renonce à défiler.
+    if (anchored()) document.getElementById("titre-classement")?.scrollIntoView();
+    // L'ancre ne sert qu'une fois : gardée dans l'adresse, un retour arrière
+    // ramènerait au titre au lieu de la ligne quittée.
+    const dropAnchor = () => {
+      // L'état existant, pas `null` : Next le reconnaît comme sien et n'annule pas une navigation en cours.
+      if (anchored()) window.history.replaceState(window.history.state, "", window.location.pathname + window.location.search);
+    };
+    window.addEventListener("scroll", dropAnchor, { passive: true });
+    return () => window.removeEventListener("scroll", dropAnchor);
+  }, []);
   const rechercheUrl = searchParams.get("q") ?? "";
   const [recherche, setRecherche] = useState(rechercheUrl);
   const [derniereUrl, setDerniereUrl] = useState(rechercheUrl);
@@ -370,7 +384,7 @@ export function RaceFinishers({
   // Bornée comme la page l'a servie (#1355).
   const tailleCourante = boundPageSize(parsePageSize(searchParams.get(PAGE_SIZE_PARAM)), summary.total);
 
-  /** Construit une URL en repartant des paramètres courants. */
+  /** Construit une URL en repartant des paramètres courants ; l'ancre évite le renvoi en haut de page. */
   function lienVers(modifications: Record<string, string | null>): string {
     const params = new URLSearchParams(searchParams.toString());
     for (const [cle, valeur] of Object.entries(modifications)) {
@@ -378,7 +392,7 @@ export function RaceFinishers({
       else params.set(cle, valeur);
     }
     const query = params.toString();
-    return `${pathname}${query ? `?${query}` : ""}`;
+    return `${pathname}${query ? `?${query}` : ""}#titre-classement`;
   }
 
   /**
@@ -480,8 +494,10 @@ export function RaceFinishers({
       <div style={{ padding: "20px 26px", borderBottom: "1px solid var(--tcn-border)", display: "flex", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: 12 }}>
         {/* `id` : il nomme le tableau plus bas. `/courses/[id]` en porte deux,
             et sans nom un lecteur d'écran les annonce tous deux « tableau »
-            sans dire lequel — « Top clubs » l'était déjà (#481). */}
-        <h2 id="titre-classement" style={{ fontFamily: "var(--tcn-font-display)", fontSize: 22, fontWeight: 400, color: "var(--tcn-ink)", margin: 0 }}>Classement</h2>
+            sans dire lequel — « Top clubs » l'était déjà (#481).
+            Il est aussi l'ancre des filtres et de la pagination : `scroll-mt-20`
+            le dégage de l'en-tête mobile collant. */}
+        <h2 id="titre-classement" className="scroll-mt-20" style={{ fontFamily: "var(--tcn-font-display)", fontSize: 22, fontWeight: 400, color: "var(--tcn-ink)", margin: 0 }}>Classement</h2>
         <div style={{ display: "flex", alignItems: "center", gap: 12, flexWrap: "wrap" }}>
           <form
             role="search"
@@ -531,7 +547,7 @@ export function RaceFinishers({
               Aller à ma ligne
             </button>
           )}
-          <SexeToggle />
+          <SexeToggle anchor="titre-classement" />
           <SegmentedControl
             tone="ink"
             value={filtreClub ? "tcn" : "all"}
@@ -800,7 +816,7 @@ export function RaceFinishers({
               depliant={
                 segments.length > 0
                   ? {
-                      libelle: "Inters",
+                      libelle: "Temps intermédiaires",
                       // `CelluleInter` telle quelle : le ⚠ des temps illisibles
                       // (#472), son `title` et son `aria-label` voyagent avec.
                       contenu: (
