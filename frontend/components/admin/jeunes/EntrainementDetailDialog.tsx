@@ -1,5 +1,7 @@
 "use client";
+import { useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { Button, buttonVariants } from "@/components/ui/button";
 import {
@@ -40,6 +42,24 @@ export function EntrainementDetailDialog({
   const supprimer = useDeleteTrainingSession();
   const confirmer = useDangerConfirm();
   const groupes = useTrainingGroups();
+  const router = useRouter();
+  const [modifiee, setModifiee] = useState(false);
+  const lienAppel = `/encadrement/jeunes/appel/${entrainement.id}`;
+
+  // Un enregistrement en cours peut encore échouer : la saisie reste à protéger.
+  const saisieEnJeu = modifiee || modifier.isPending;
+
+  async function peutQuitter() {
+    return (
+      !saisieEnJeu ||
+      confirmer({
+        titre: "Quitter sans enregistrer ?",
+        description: "Les modifications de cette séance seront perdues.",
+        libelleAction: "Quitter sans enregistrer",
+        libelleAnnulation: "Continuer la modification",
+      })
+    );
+  }
 
   async function enregistrer(champs: {
     date: string;
@@ -48,10 +68,13 @@ export function EntrainementDetailDialog({
     session_type: string | null;
     group_ids?: number[];
   }) {
+    // Avant l'appel : une frappe pendant l'enregistrement redevient une modification.
+    setModifiee(false);
     try {
       await modifier.mutateAsync({ id: entrainement.id, champs });
       toast.success("Séance modifiée.");
     } catch (e) {
+      setModifiee(true);
       toast.error((e as Error).message);
     }
   }
@@ -74,7 +97,12 @@ export function EntrainementDetailDialog({
   }
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
+    <Dialog
+      open={open}
+      onOpenChange={async (ouvert) => {
+        if (ouvert || (await peutQuitter())) onOpenChange(ouvert);
+      }}
+    >
       <DialogContent className="max-h-[85dvh] overflow-y-auto sm:max-w-lg">
         <DialogHeader>
           <DialogTitle>Séance du {formatDate(entrainement.date)}</DialogTitle>
@@ -84,24 +112,33 @@ export function EntrainementDetailDialog({
           </DialogDescription>
         </DialogHeader>
 
-        {peutEcrire && (
-          <EntrainementForm
-            entrainement={entrainement}
-            soumettre={enregistrer}
-            enCours={modifier.isPending}
-            libelleSoumission="Enregistrer"
-            groupes={groupes.data}
-          />
-        )}
-
         {/* Appel de présence (#869) — route dédiée, mobile-first : ce détail
-            reste le point d'entrée le plus court depuis le calendrier. */}
+            reste le point d'entrée le plus court depuis le calendrier, donc
+            avant le formulaire. */}
         <Link
-          href={`/encadrement/jeunes/appel/${entrainement.id}`}
-          className={buttonVariants({ variant: "outline", size: "sm", className: "w-fit" })}
+          href={lienAppel}
+          className={buttonVariants({ className: "tcn-cible-tactile w-fit" })}
+          onClick={async (e) => {
+            // Un nouvel onglet laisse cette fenêtre, donc la saisie, en place.
+            if (!saisieEnJeu || e.ctrlKey || e.metaKey || e.shiftKey) return;
+            e.preventDefault();
+            if (await peutQuitter()) router.push(lienAppel);
+          }}
         >
           Ouvrir l&apos;appel
         </Link>
+
+        {peutEcrire && (
+          <div onChange={() => setModifiee(true)}>
+            <EntrainementForm
+              entrainement={entrainement}
+              soumettre={enregistrer}
+              enCours={modifier.isPending}
+              libelleSoumission="Enregistrer"
+              groupes={groupes.data}
+            />
+          </div>
+        )}
 
         <ParticipantsList sessionId={entrainement.id} peutEcrire={peutEcrire} />
 

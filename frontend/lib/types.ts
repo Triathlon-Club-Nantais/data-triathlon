@@ -447,6 +447,13 @@ export interface HeatFailure {
   reason: string;
 }
 
+/** URL que le serveur n'a pas enregistrée comme demandé, avec sa raison rédigée (#2018). */
+export interface PassiveSource {
+  url: string;
+  course_name: string;
+  message: string;
+}
+
 // Événements du flux SSE d'import.
 // Fan-out Klikego (#156) : la phase `scraping` peut porter une progression par
 // heat (`heat_index`/`heats_total`/`heat_slug`/`heat_label`). Ces clés sont
@@ -482,6 +489,7 @@ export type ImportProgressEvent =
       heats_cached?: number;
       heats_failed?: number;
       failures?: HeatFailure[];
+      passive_sources?: PassiveSource[];
     }
   | { phase: "error"; message: string };
 
@@ -1188,6 +1196,8 @@ export interface SeasonGoal {
   /** L'objectif s'affiche sur la fiche publique (#1692). */
   public: boolean;
   outcome: "upcoming" | "awaiting_results" | "reached" | "missed";
+  /** Pourquoi le résultat ne se compare pas au temps visé (#1893). */
+  not_judged?: "relay" | "unreliable" | null;
 }
 
 // `public` obligatoire : le PUT remplace tout, l'omettre remettrait l'objectif en privé (#1692).

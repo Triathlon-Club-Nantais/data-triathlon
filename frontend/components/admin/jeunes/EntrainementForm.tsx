@@ -16,6 +16,9 @@ import type { TrainingGroup, TrainingSession } from "@/lib/types";
  * `groupes` (#1291) : fourni, le formulaire propose les groupes visés et soumet
  * `group_ids` ; absent (liste non chargée), il ne les soumet pas, pour qu'une
  * correction n'efface jamais des groupes qu'elle n'a pas pu montrer.
+ *
+ * `soumettre` rend `true` pour vider la date, donc désactiver le bouton : après
+ * une création, un second appui créait un doublon. Le reste sert à la suivante.
  */
 export function EntrainementForm({
   entrainement,
@@ -31,7 +34,7 @@ export function EntrainementForm({
     location: string | null;
     session_type: string | null;
     group_ids?: number[];
-  }) => Promise<void> | void;
+  }) => Promise<boolean | void> | boolean | void;
   enCours: boolean;
   libelleSoumission: string;
   groupes?: TrainingGroup[];
@@ -48,13 +51,15 @@ export function EntrainementForm({
   async function onSubmit(evenement: React.SyntheticEvent) {
     evenement.preventDefault();
     if (!date) return;
-    await soumettre({
+    const creee = await soumettre({
       date,
       start_time: heure ? `${heure}:00` : null,
       location: lieu.trim() ? lieu.trim() : null,
       session_type: typeSeance.trim() ? typeSeance.trim() : null,
       ...(groupes ? { group_ids: groupIds } : {}),
     });
+    // Une date tapée pendant l'envoi est celle de la séance suivante : la garder.
+    if (creee) setDate((courante) => (courante === date ? "" : courante));
   }
 
   return (

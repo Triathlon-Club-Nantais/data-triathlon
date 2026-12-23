@@ -141,6 +141,8 @@ class GoalProgress:
     count: int | None
     reached: bool
     outcome: Literal["upcoming", "awaiting_results", "reached", "missed"]
+    #: Pourquoi le résultat d'une épreuve cible ne se compare pas au temps visé (#1893).
+    not_judged: Literal["relay", "unreliable"] | None = None
 
 
 def list_with_progress(db: Session, user: User, season: int) -> list[GoalProgress]:
@@ -161,14 +163,20 @@ def _closed(goal: SeasonGoal, reached: bool) -> str:
 
 
 def _race_progress(db: Session, athlete_id: int, goal: SeasonGoal) -> GoalProgress:
-    times = participation_repository.athlete_race_times(
+    results = participation_repository.athlete_race_results(
         db, athlete_id, course_id=goal.course_id, event_date=goal.race_date, event_type=goal.event_type
     )
-    if not times:
+    if not results:
         outcome = "upcoming" if goal.race_date >= season_clock.utcnow().date() else "awaiting_results"
         return GoalProgress(goal=goal, best_time=None, count=None, reached=False, outcome=outcome)
     if goal.target is None:
         return GoalProgress(goal=goal, best_time=None, count=None, reached=True, outcome="reached")
+    times = [row.total_time for row in results if not row.is_relay and row.is_reliable]
+    if not times:
+        return GoalProgress(
+            goal=goal, best_time=None, count=None, reached=False, outcome="awaiting_results",
+            not_judged="relay" if all(row.is_relay for row in results) else "unreliable",
+        )
     best = min(((seconds, text) for text in times if text and (seconds := parse_duration(text))), default=None)
     if best is None:
         return GoalProgress(goal=goal, best_time=None, count=None, reached=False, outcome="awaiting_results")

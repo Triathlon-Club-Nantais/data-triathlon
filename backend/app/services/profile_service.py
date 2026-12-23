@@ -22,6 +22,7 @@ from app.repositories import (
     training_group_repository,
     training_session_repository,
 )
+from app.services import training_session_service
 from app.services.fftri_category import fftri_category, fftri_season_to_date
 
 #: Sentinelle de `update_profile` : le champ n'a pas été fourni, distinct d'un `None` qui efface.
@@ -204,7 +205,12 @@ def update_profile(
     }
     if membership_ended_on is not UNCHANGED:
         fields["membership_ended_on"] = membership_ended_on
+    previous_end = profile.membership_ended_on
     profile_repository.update(db, profile, **fields)
+    if profile.membership_ended_on != previous_end:
+        training_session_service.sync_membership_end(
+            db, profile.id, previous=previous_end, current=profile.membership_ended_on
+        )
     logger.info("PersonalProfile updated: actor=%s profile=%s", actor.id, profile.id)
     return profile
 

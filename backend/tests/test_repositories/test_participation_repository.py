@@ -1927,3 +1927,22 @@ def test_manual_work_is_counted_per_course_and_overall(db_session):
     assert result_claim_repository.count_pending(db_session, course_id=course.id) == 0
     listed = participation_repository.list_manual_work(db_session, course.id)
     assert {kind: len(rows) for kind, rows in listed.items()} == expected
+
+
+def test_athlete_race_results_flags_relays_carried_by_a_teammate(db_session):
+    course = course_repository.get_or_create(
+        db_session, name="Tri relais", event_date=date(2026, 6, 7), event_type="triathlon-m"
+    )
+    carrier = athlete_repository.get_or_create(db_session, nom="Durand", prenom="Paul")
+    teammate = athlete_repository.get_or_create(db_session, nom="Martin", prenom="Anne")
+    row = participation_repository.create(
+        db_session, athlete_id=carrier.id, course_id=course.id, bib_number="1",
+        status="finisher", total_time="02:00:00", is_relay=True,
+    )
+    participation_repository.replace_teammates(db_session, row, [carrier.id, teammate.id])
+
+    for athlete in (carrier, teammate):
+        (result,) = participation_repository.athlete_race_results(
+            db_session, athlete.id, course_id=None, event_date=course.event_date, event_type="triathlon-m"
+        )
+        assert (result.total_time, result.is_relay, result.is_reliable) == ("02:00:00", True, True)

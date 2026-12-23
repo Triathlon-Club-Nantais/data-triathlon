@@ -47,7 +47,14 @@ import httpx
 
 from app.core import http
 
-from .base import STATUS_DNF, STATUS_FINISHER, FanoutTrace, ScrapedResult
+from .base import (
+    STATUS_DNF,
+    STATUS_FINISHER,
+    FanoutTrace,
+    MissingResultsError,
+    ScrapedResult,
+    UnhandledUrlError,
+)
 from .classify import classify_event_type
 from .utils import (
     DEFAULT_HEADERS,
@@ -122,10 +129,10 @@ def _parse_url(url: str) -> str:
     try:
         path = urlparse(url).path or ""
     except ValueError:
-        raise ValueError(_UNREADABLE_URL_MESSAGE) from None
+        raise UnhandledUrlError(_UNREADABLE_URL_MESSAGE) from None
     matched = _PATH_RE.match(path)
     if not matched:
-        raise ValueError(_UNREADABLE_URL_MESSAGE)
+        raise UnhandledUrlError(_UNREADABLE_URL_MESSAGE)
     return matched.group("event_id")
 
 
@@ -144,7 +151,7 @@ def _fetch_json(
     """
     response = client.get(f"{_API_BASE}{path}", params=params)
     if not_found and response.status_code == 404:
-        raise ValueError(not_found)
+        raise MissingResultsError(not_found)
     response.raise_for_status()
     return response.json()
 
@@ -210,7 +217,7 @@ def _iter_participants(client: httpx.Client, race_id: str) -> Iterator[dict]:
         yield from rows
         if payload.get("last"):
             return
-    raise ValueError(
+    raise MissingResultsError(
         f"Épreuve Sporthive {race_id} : la pagination n'a pas terminé en "
         f"{_MAX_PAGES} pages ({_MAX_PAGES * _PAGE_SIZE} participants). "
         "Import refusé plutôt que tronqué — il est rejouable."
@@ -639,7 +646,7 @@ def scrape_event_all(url: str) -> list[ScrapedResult]:
                     incomplete.race_name, incomplete.active_race_id, incomplete.read_count, incomplete.announced_count,
                 )
     if not results:
-        raise ValueError(
+        raise MissingResultsError(
             f"Événement Sporthive {event_id} : aucune course importable. "
             f"{race_count} course(s) publiée(s), aucune n'a rendu de classement "
             "exploitable — classement absent ou tronqué à la source. L'import "
@@ -749,7 +756,7 @@ def scrape_event_fanout(
                 trace.failures.append({"heat_slug": race_slug, "reason": str(exc)})
 
     if not results and not trace.heats_cached and trace.failures:
-        raise ValueError(
+        raise MissingResultsError(
             f"Événement Sporthive {event_id} : aucune course importable. "
             f"{len(trace.failures)} course(s) en échec, aucune n'a rendu de "
             "classement exploitable (classement tronqué à la source ou erreur). "

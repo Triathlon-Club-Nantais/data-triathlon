@@ -151,6 +151,38 @@ describe("ProfileMeasurements", () => {
     );
   });
 
+  it("montre la durée comprise pendant la saisie, et rien tant qu'elle est illisible", async () => {
+    const user = userEvent.setup();
+    afficher([]);
+    const champ = screen.getByLabelText("Durée");
+    // Le clavier décimal d'un iPhone n'a pas les deux-points de « 7:42 ».
+    expect(champ).not.toHaveAttribute("inputmode");
+
+    await user.type(champ, "742");
+    expect(screen.getByText("Compris : 12:22")).toBeInTheDocument();
+
+    await user.clear(champ);
+    await user.type(champ, "7:");
+    expect(screen.queryByText(/Compris/)).not.toBeInTheDocument();
+    await user.type(champ, "42");
+    expect(screen.getByText("Compris : 7:42")).toBeInTheDocument();
+  });
+
+  it("garde l'épreuve et la séance après un enregistrement, et vide la durée", async () => {
+    listTrainingSessions.mockResolvedValue([SEANCE]);
+    const user = userEvent.setup();
+    afficher([]);
+
+    await user.selectOptions(await screen.findByLabelText("Séance"), "9");
+    await user.type(screen.getByLabelText("Épreuve"), "Cooper");
+    await user.type(screen.getByLabelText("Durée"), "7:42");
+    await user.click(screen.getByRole("button", { name: "Enregistrer le test" }));
+
+    await waitFor(() => expect(screen.getByLabelText("Durée")).toHaveValue(""));
+    expect(screen.getByLabelText("Épreuve")).toHaveValue("Cooper");
+    expect(screen.getByLabelText("Séance")).toHaveValue("9");
+  });
+
   it("refuse une durée illisible sans appeler l'API", async () => {
     const user = userEvent.setup();
     afficher([]);

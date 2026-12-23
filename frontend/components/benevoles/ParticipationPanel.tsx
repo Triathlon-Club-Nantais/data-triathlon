@@ -1,9 +1,11 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Button, Card } from "@/components/tcn";
 import { apiClient, ApiError } from "@/lib/api/client";
+import { eventTypeLabel } from "@/lib/constants";
 import type { Participation } from "@/lib/types";
+import { formatDate } from "@/lib/utils/date";
 import { formatEventName } from "@/lib/utils/event";
 import { splitSegments } from "@/lib/utils/splits";
 import { isHttpUrl } from "@/lib/utils/url";
@@ -40,6 +42,19 @@ export function ParticipationPanel({
   const [confirmationRejet, setConfirmationRejet] = useState(false);
   const [erreurRejet, setErreurRejet] = useState<string | null>(null);
   const [enCoursRejet, setEnCoursRejet] = useState(false);
+  const boutonValider = useRef<HTMLButtonElement>(null);
+  const [enregistrements, setEnregistrements] = useState(0);
+  const zoneSignalement = useRef<HTMLDivElement>(null);
+
+  // La confirmation est plus haute que le bouton : sa fin passerait sous la barre collante.
+  useEffect(() => {
+    if (confirmationRejet) zoneSignalement.current?.scrollIntoView?.({ block: "center" });
+  }, [confirmationRejet]);
+
+  // Après le rendu : le bouton est encore désactivé tant que l'enregistrement court.
+  useEffect(() => {
+    if (enregistrements) boutonValider.current?.focus({ preventScroll: true });
+  }, [enregistrements]);
 
   useEffect(() => {
     onBrouillonSale?.(sale);
@@ -59,9 +74,10 @@ export function ParticipationPanel({
     modifier(patch);
   }
 
-  function enregistrerEnEffacantErreurRejet() {
+  async function enregistrerEnEffacantErreurRejet() {
     setErreurRejet(null);
-    return enregistrer();
+    // Le bouton pressé disparaît avec les modifications : le focus tomberait sur la page.
+    if (await enregistrer()) setEnregistrements((n) => n + 1);
   }
 
   function validerEnEffacantErreurRejet() {
@@ -115,6 +131,16 @@ export function ParticipationPanel({
           </h2>
           <div style={{ fontSize: 14, color: "var(--tcn-text-faint)" }}>
             {formatEventName(participation.course.name, participation.course.is_relay)}
+          </div>
+          {/* Sans la date ni le format, deux éditions d'une épreuve se confondent. */}
+          <div style={{ fontSize: 14, color: "var(--tcn-text-faint)" }}>
+            {[
+              formatDate(participation.course.event_date) || "Date inconnue",
+              eventTypeLabel(participation.course.event_type),
+              participation.course.format_label,
+            ]
+              .filter(Boolean)
+              .join(" · ")}
           </div>
         </div>
 
@@ -170,6 +196,64 @@ export function ParticipationPanel({
           </div>
         )}
 
+        {/* Hors de la barre collante : ce geste rare y prenait une ligne fixe au
+            téléphone, au détriment du formulaire. */}
+        {!rejetee && (
+          <div ref={zoneSignalement} style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+            {!confirmationRejet ? (
+              <Button
+                variant="secondary"
+                onClick={() => setConfirmationRejet(true)}
+                disabled={occupe}
+                // Bordure en `--tcn-danger-text` (5,28:1 sur `--tcn-surface`), pas
+                // `--tcn-danger-border` (1,60:1, sous le seuil WCAG 1.4.11 de 3:1
+                // pour un contour de composant) : à côté d'« Enregistrer » cerné
+                // de noir plein, le geste destructif se voyait à peine (#490,
+                // revue UI/UX, item 3).
+                style={{ width: "100%", color: "var(--tcn-danger-text)", borderColor: "var(--tcn-danger-text)" }}
+              >
+                Signaler non conforme
+              </Button>
+            ) : (
+              <>
+                {/* Rejeter n'enregistre rien : sans cet avertissement, un
+                    brouillon sale était abandonné en silence, exactement la
+                    perte de saisie que #490 (PROF-10) ferme côté validation
+                    (#490, revue de branche finale). */}
+                {sale && (
+                  <div style={{ fontSize: 13, color: "var(--tcn-danger-text)" }}>
+                    Les modifications non enregistrées seront perdues.
+                  </div>
+                )}
+                {/* Colonne, pas ligne : à 360 px de large, deux pistes `flex: 1`
+                    n'ont que 69 px de glyphes pour « Confirmer le signalement »
+                    et « Signalement… », et `.tcn-btn` interdit le retour à la
+                    ligne (`white-space: nowrap`) — le débordement horizontal de
+                    la feuille se déclenchait exactement en confirmant un
+                    signalement (#490, revue UI/UX, item 6). */}
+                <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+                  <Button
+                    variant="secondary"
+                    onClick={() => agirSurLeRejet("rejeter")}
+                    disabled={occupe}
+                    style={{ width: "100%", color: "var(--tcn-danger-text)", borderColor: "var(--tcn-danger-text)" }}
+                  >
+                    {/* Vocabulaire unifié sur « non conforme »/« signalement » —
+                        « Confirmer ? » ne nommait pas son geste, et voisinait
+                        « Annuler le rejet »/« Annulez d'abord le rejet », la
+                        famille de mots que l'écran avait par ailleurs
+                        abandonnée (#490, revue UI/UX, item 7). */}
+                    {enCoursRejet ? "Signalement…" : "Confirmer le signalement"}
+                  </Button>
+                  <Button variant="ghost" onClick={() => setConfirmationRejet(false)} disabled={occupe} style={{ width: "100%" }}>
+                    Revenir
+                  </Button>
+                </div>
+              </>
+            )}
+          </div>
+        )}
+
         {/* Barre d'action collante : l'action primaire est unique, visible et
             sur le chemin de lecture — elle était la dernière du DOM, donc hors
             écran au chargement sur mobile (#490, PROF-10). */}
@@ -178,6 +262,8 @@ export function ParticipationPanel({
             position: "sticky",
             bottom: 0,
             background: "var(--tcn-surface)",
+            // La feuille mobile garde 16 px sous la barre collée : sans ce fond, le texte y défile à vu.
+            boxShadow: "0 16px 0 var(--tcn-surface)",
             borderTop: "1px solid var(--tcn-border)",
             paddingTop: 16,
             marginTop: 4,
@@ -198,79 +284,31 @@ export function ParticipationPanel({
           )}
           {!rejetee && (
             <>
-              <Button onClick={validerEnEffacantErreurRejet} disabled={occupe} style={{ width: "100%" }}>
+              <Button ref={boutonValider} onClick={validerEnEffacantErreurRejet} disabled={occupe} style={{ width: "100%" }}>
                 {validationEnCours ? "Validation…" : "Valider ce résultat"}
               </Button>
-              <Button
-                variant="secondary"
-                onClick={enregistrerEnEffacantErreurRejet}
-                disabled={occupe || !sale}
-                style={{ width: "100%" }}
-              >
-                {/* Chaque bouton porte son propre indicatif d'attente : `enCours`
-                    reste vrai pendant tout `validerLeResultat` (l'éventuel
-                    `enregistrer()` compris), donc sans `!validationEnCours` un
-                    clic sur « Valider » affichait « Enregistrement… » sur le
-                    bouton « Enregistrer », que personne n'avait pressé (#490,
-                    revue UI/UX, item 5). */}
-                {enCours && !validationEnCours ? "Enregistrement…" : "Enregistrer"}
-              </Button>
+              {sale && (
+                <Button
+                  variant="secondary"
+                  onClick={enregistrerEnEffacantErreurRejet}
+                  disabled={occupe}
+                  style={{ width: "100%" }}
+                >
+                  {/* Chaque bouton porte son propre indicatif d'attente : `enCours`
+                      reste vrai pendant tout `validerLeResultat` (l'éventuel
+                      `enregistrer()` compris), donc sans `!validationEnCours` un
+                      clic sur « Valider » affichait « Enregistrement… » sur le
+                      bouton « Enregistrer », que personne n'avait pressé (#490,
+                      revue UI/UX, item 5). */}
+                  {enCours && !validationEnCours ? "Enregistrement…" : "Enregistrer"}
+                </Button>
+              )}
             </>
           )}
-          {rejetee ? (
+          {rejetee && (
             <Button variant="secondary" onClick={() => agirSurLeRejet("annuler")} disabled={occupe} style={{ width: "100%" }}>
               {enCoursRejet ? "Levée du signalement…" : "Lever le signalement"}
             </Button>
-          ) : !confirmationRejet ? (
-            <Button
-              variant="secondary"
-              onClick={() => setConfirmationRejet(true)}
-              disabled={occupe}
-              // Bordure en `--tcn-danger-text` (5,28:1 sur `--tcn-surface`), pas
-              // `--tcn-danger-border` (1,60:1, sous le seuil WCAG 1.4.11 de 3:1
-              // pour un contour de composant) : à côté d'« Enregistrer » cerné
-              // de noir plein, le geste destructif se voyait à peine (#490,
-              // revue UI/UX, item 3).
-              style={{ width: "100%", color: "var(--tcn-danger-text)", borderColor: "var(--tcn-danger-text)" }}
-            >
-              Signaler non conforme
-            </Button>
-          ) : (
-            <>
-              {/* Rejeter n'enregistre rien : sans cet avertissement, un
-                  brouillon sale était abandonné en silence, exactement la
-                  perte de saisie que #490 (PROF-10) ferme côté validation
-                  (#490, revue de branche finale). */}
-              {sale && (
-                <div style={{ fontSize: 13, color: "var(--tcn-danger-text)" }}>
-                  Les modifications non enregistrées seront perdues.
-                </div>
-              )}
-              {/* Colonne, pas ligne : à 360 px de large, deux pistes `flex: 1`
-                  n'ont que 69 px de glyphes pour « Confirmer le signalement »
-                  et « Signalement… », et `.tcn-btn` interdit le retour à la
-                  ligne (`white-space: nowrap`) — le débordement horizontal de
-                  la feuille se déclenchait exactement en confirmant un
-                  signalement (#490, revue UI/UX, item 6). */}
-              <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
-                <Button
-                  variant="secondary"
-                  onClick={() => agirSurLeRejet("rejeter")}
-                  disabled={occupe}
-                  style={{ width: "100%", color: "var(--tcn-danger-text)", borderColor: "var(--tcn-danger-text)" }}
-                >
-                  {/* Vocabulaire unifié sur « non conforme »/« signalement » —
-                      « Confirmer ? » ne nommait pas son geste, et voisinait
-                      « Annuler le rejet »/« Annulez d'abord le rejet », la
-                      famille de mots que l'écran avait par ailleurs
-                      abandonnée (#490, revue UI/UX, item 7). */}
-                  {enCoursRejet ? "Signalement…" : "Confirmer le signalement"}
-                </Button>
-                <Button variant="ghost" onClick={() => setConfirmationRejet(false)} disabled={occupe} style={{ width: "100%" }}>
-                  Revenir
-                </Button>
-              </div>
-            </>
           )}
         </div>
       </div>

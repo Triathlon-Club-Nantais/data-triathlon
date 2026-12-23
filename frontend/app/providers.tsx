@@ -159,7 +159,12 @@ function marquer(valeur?: boolean): boolean {
 export function Providers({ children }: { children: ReactNode }) {
   const [client] = useState(() => {
     const queryClient: QueryClient = new QueryClient({
-      defaultOptions: { queries: { staleTime: 30_000, refetchOnWindowFocus: false } },
+      defaultOptions: {
+        queries: { staleTime: 30_000, refetchOnWindowFocus: false },
+        // Par défaut, React Query suspend une écriture hors ligne sans erreur : l'écran
+        // se fige, et la saisie se perd si l'onglet se ferme avant le retour du réseau.
+        mutations: { networkMode: "always" },
+      },
       // Les pastilles du rail tiennent 5 min (#1385) : toute écriture réussie
       // peut changer une file, comme côté serveur où tout commit vide le cache.
       mutationCache: new MutationCache({

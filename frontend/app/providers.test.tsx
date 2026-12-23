@@ -1,9 +1,10 @@
-import { describe, it, expect, vi, beforeEach } from "vitest";
-import { act, render, waitFor } from "@testing-library/react";
+import { describe, it, expect, vi, beforeEach, onTestFinished } from "vitest";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { toast } from "sonner";
 import { RETOUR_CONNEXION_KEY } from "@/lib/constants";
 import { saveConsent } from "@/lib/analytics-consent";
-import { QueryClient, useQuery, useQueryClient } from "@tanstack/react-query";
+import { QueryClient, onlineManager, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useSetPresence } from "@/lib/queries/admin";
 import { SESSION_QUERY_DEFAULTS } from "@/lib/queries/auth";
 import type { SessionUser } from "@/lib/types";
 
@@ -131,6 +132,57 @@ describe("Providers: rail badges (#1385)", () => {
     const mutation = client!.getMutationCache().build(client!, { mutationFn: async () => "ok" });
 
     await expect(mutation.execute(undefined)).resolves.toBe("ok");
+  });
+});
+
+describe("Providers: mutations offline", () => {
+  it("fails at once with the network message, and never replays the write on reconnection", async () => {
+    useSession.mockReturnValue({ data: null });
+    const fetchMock = vi.fn().mockRejectedValue(new TypeError("Failed to fetch"));
+    vi.stubGlobal("fetch", fetchMock);
+    onlineManager.setOnline(false);
+    onTestFinished(() => {
+      onlineManager.setOnline(true);
+      vi.unstubAllGlobals();
+    });
+    function Sonde() {
+      const presence = useSetPresence();
+      return (
+        <>
+          <button
+            disabled={presence.isPending}
+            onClick={() => presence.mutate({ sessionId: 1, profileId: 2, present: true })}
+          >
+            Présent
+          </button>
+          <p role="alert">{presence.error?.message}</p>
+        </>
+      );
+    }
+    render(
+      <Providers>
+        <Sonde />
+      </Providers>,
+    );
+    const bouton = screen.getByRole("button", { name: "Présent" });
+
+    fireEvent.click(bouton);
+
+    await waitFor(() => expect(screen.getByRole("alert")).toHaveTextContent(/erreur réseau/i));
+    expect(bouton).toBeEnabled();
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+
+    // Le réseau revient : seul un nouvel appui renvoie l'écriture, une fois.
+    fetchMock.mockImplementation(async () => new Response("{}", { status: 200 }));
+    await act(async () => {
+      onlineManager.setOnline(true);
+      await new Promise((resolve) => setTimeout(resolve, 20));
+    });
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+
+    fireEvent.click(bouton);
+    await waitFor(() => expect(screen.getByRole("alert")).toBeEmptyDOMElement());
+    expect(fetchMock.mock.calls.filter(([, init]) => init?.method && init.method !== "GET")).toHaveLength(2);
   });
 });
 

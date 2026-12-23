@@ -7,12 +7,15 @@ import { ApiError } from "@/lib/api/client";
 import { RETOUR_CONNEXION_KEY } from "@/lib/constants";
 import type { SessionUser } from "@/lib/types";
 
-const { push, getSession, logout, captureEvent } = vi.hoisted(() => ({
+const { push, getSession, logout, captureEvent, toastError } = vi.hoisted(() => ({
+  toastError: vi.fn(),
   push: vi.fn(),
   getSession: vi.fn(),
   logout: vi.fn(),
   captureEvent: vi.fn(),
 }));
+
+vi.mock("sonner", () => ({ toast: { error: toastError } }));
 
 vi.mock("@/lib/posthog", () => ({ captureEvent }));
 
@@ -318,6 +321,20 @@ describe("UserMenu — onNavigate ferme le tiroir au bon moment (#482, NAV-4)", 
     await userEvent.click(screen.getByRole("menuitem", { name: "Se déconnecter" }));
 
     await waitFor(() => expect(push).toHaveBeenCalledWith("/"));
+  });
+
+  it("says why signing out failed, and stays where it is", async () => {
+    afficher(SESSION, { pleineLargeur: true });
+    logout.mockRejectedValue(new Error("Erreur réseau : vérifiez votre connexion puis réessayez."));
+
+    await userEvent.click(await screen.findByRole("button", { name: "Se déconnecter" }));
+
+    await waitFor(() =>
+      expect(toastError).toHaveBeenCalledWith(
+        "Déconnexion impossible. Erreur réseau : vérifiez votre connexion puis réessayez.",
+      ),
+    );
+    expect(push).not.toHaveBeenCalled();
   });
 });
 

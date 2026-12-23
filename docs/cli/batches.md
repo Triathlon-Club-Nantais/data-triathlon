@@ -84,7 +84,9 @@ samedi ou un dimanche vise le week-end d'avant. Une ligne par épreuve ayant au
 moins un TCN validé : nom (lié à `AUTH_REDIRECT_BASE_URL/courses/<id>`, sans lien
 si vide), nombre de TCN classés, podiums (rang 1 à 3 au général, par sexe M/F ou
 dans leur catégorie). Les noms cités excluent les fiches anonymisées par une
-opposition (#1172) et les jeunes ; les décomptes les incluent. Logique :
+opposition (#1172) et les jeunes (épreuve, catégorie ou date de naissance connue) ;
+les décomptes les incluent. Un relais dont un nom est retiré et sans catégorie ne
+cite personne, l'âge des autres n'étant plus jugeable. Logique :
 `services/weekend_digest.py`.
 
 Sans `SLACK_DIGEST_WEBHOOK_URL` et sans `--dry-run`, un avertissement est journalisé

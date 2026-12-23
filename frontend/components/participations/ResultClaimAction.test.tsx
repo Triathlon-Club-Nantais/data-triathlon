@@ -68,6 +68,17 @@ describe("ResultClaimAction (#1637)", () => {
     await waitFor(() => expect(cancelResultClaim).toHaveBeenCalledWith(3));
   });
 
+  it("says why a cancellation failed", async () => {
+    getMyResultClaims.mockResolvedValue([{ id: 3, participation_id: 5, status: "pending", created_at: "2026-10-19T10:00:00Z" }]);
+    cancelResultClaim.mockRejectedValue(new Error("Erreur réseau : vérifiez votre connexion puis réessayez."));
+    afficher();
+
+    await userEvent.click(await screen.findByRole("button", { name: "Annuler la réclamation" }));
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(/Réclamation non annulée.*Erreur réseau/);
+    expect(screen.getByRole("button", { name: "Annuler la réclamation" })).toBeInTheDocument();
+  });
+
   it("says a claim was rejected and offers to ask again", async () => {
     getMyResultClaims.mockResolvedValue([{ id: 3, participation_id: 5, status: "rejected", created_at: "2026-10-19T10:00:00Z" }]);
     afficher();

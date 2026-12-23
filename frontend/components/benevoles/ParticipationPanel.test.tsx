@@ -107,6 +107,22 @@ describe("ParticipationPanel — lecture", () => {
     expect(screen.queryByText(/^run/)).not.toBeInTheDocument();
   });
 
+  it("situe l'épreuve par sa date et son format, pour distinguer deux éditions", () => {
+    const course = { ...participation().course, event_type: "triathlon-m" };
+    const { rerender } = render(
+      <ParticipationPanel participation={participation({ course })} onChanged={vi.fn()} />,
+    );
+    expect(screen.getByText("14/06/2026 · Triathlon M")).toBeInTheDocument();
+
+    rerender(
+      <ParticipationPanel
+        participation={participation({ course: { ...course, event_date: null } })}
+        onChanged={vi.fn()}
+      />,
+    );
+    expect(screen.getByText("Date inconnue · Triathlon M")).toBeInTheDocument();
+  });
+
   it("n'affiche aucun lien si evidence_url est absent", () => {
     render(<ParticipationPanel participation={participation({ evidence_url: null })} onChanged={vi.fn()} />);
     expect(screen.queryByRole("link", { name: /Lien vers les résultats/ })).not.toBeInTheDocument();
@@ -121,8 +137,11 @@ describe("ParticipationPanel — lecture", () => {
 });
 
 describe("ParticipationPanel — enregistrement unique", () => {
-  it("n'offre plus qu'un seul bouton d'enregistrement", () => {
+  it("n'offre qu'un seul bouton d'enregistrement, et seulement sur un brouillon modifié", async () => {
     render(<ParticipationPanel participation={participation()} onChanged={vi.fn()} />);
+    expect(screen.queryByRole("button", { name: "Enregistrer" })).not.toBeInTheDocument();
+
+    await userEvent.type(screen.getByLabelText(/Dossard/), "3");
     expect(screen.queryByRole("button", { name: /Enregistrer le nom/ })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /Enregistrer les modifications/ })).not.toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Enregistrer" })).toBeInTheDocument();
@@ -148,6 +167,19 @@ describe("ParticipationPanel — enregistrement unique", () => {
 
     await waitFor(() => expect(renameCourseBenevole).toHaveBeenCalledWith(99, "Triathlon de Nantes 2026"));
     expect(updateParticipationFieldsBenevole).toHaveBeenCalledWith(10, { bib_number: "4123" });
+  });
+
+  it("rend le focus à « Valider ce résultat » quand « Enregistrer » disparaît après un succès", async () => {
+    updateParticipationFieldsBenevole.mockResolvedValue(participation({ bib_number: "4123" }));
+    render(<ParticipationPanel participation={participation()} onChanged={vi.fn()} />);
+
+    await userEvent.type(screen.getByLabelText(/Dossard/), "3");
+    await userEvent.click(screen.getByRole("button", { name: "Enregistrer" }));
+
+    await waitFor(() =>
+      expect(screen.queryByRole("button", { name: "Enregistrer" })).not.toBeInTheDocument(),
+    );
+    expect(screen.getByRole("button", { name: "Valider ce résultat" })).toHaveFocus();
   });
 
   it("valide en enregistrant d'abord le dossard saisi", async () => {
@@ -341,6 +373,29 @@ describe("ParticipationPanel — rejet", () => {
 
     await waitFor(() => expect(rejectParticipationBenevole).toHaveBeenCalledWith(10));
     expect(onChanged).toHaveBeenCalledWith(rejetee);
+  });
+
+  it("amène la confirmation du signalement au centre, hors de la barre collante", async () => {
+    const scrollIntoView = vi.fn();
+    const original = Element.prototype.scrollIntoView;
+    Element.prototype.scrollIntoView = scrollIntoView;
+    try {
+      render(<ParticipationPanel participation={participation()} onChanged={vi.fn()} />);
+      await userEvent.click(screen.getByRole("button", { name: "Signaler non conforme" }));
+
+      expect(scrollIntoView).toHaveBeenCalledWith({ block: "center" });
+      expect(scrollIntoView.mock.contexts[0]).toContainElement(screen.getByRole("button", { name: "Revenir" }));
+    } finally {
+      Element.prototype.scrollIntoView = original;
+    }
+  });
+
+  it("sort « Signaler non conforme » de la barre collante", () => {
+    render(<ParticipationPanel participation={participation()} onChanged={vi.fn()} />);
+
+    const barre = screen.getByRole("button", { name: "Valider ce résultat" }).parentElement!;
+    expect(barre).toHaveStyle({ position: "sticky" });
+    expect(barre).not.toContainElement(screen.getByRole("button", { name: "Signaler non conforme" }));
   });
 
   it("n'appelle rien si le signalement n'est pas confirmé", async () => {

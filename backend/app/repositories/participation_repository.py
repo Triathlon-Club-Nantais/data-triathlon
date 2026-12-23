@@ -94,24 +94,32 @@ def teammate_athlete_ids(db: Session, participation_id: int) -> list[int]:
     ]
 
 
-def teammate_names(db: Session, participation_ids: Iterable[int]) -> dict[int, list[str]]:
-    """Noms « Prénom NOM » des équipiers de ces résultats, dans l'ordre (#894).
+def teammate_identities(db: Session, participation_ids: Iterable[int]) -> dict[int, list[tuple]]:
+    """`(prénom, nom, date de naissance)` des équipiers de ces résultats, dans l'ordre (#894).
 
     Une requête pour toute une liste ; un résultat sans équipiers est absent.
     """
     ids = list(participation_ids)
     if not ids:
         return {}
-    names: dict[int, list[str]] = {}
+    teams: dict[int, list[tuple]] = {}
     rows = (
-        db.query(ParticipationTeammate.participation_id, Athlete.prenom, Athlete.nom)
+        db.query(ParticipationTeammate.participation_id, Athlete.prenom, Athlete.nom, Athlete.birth_date)
         .join(Athlete, Athlete.id == ParticipationTeammate.athlete_id)
         .filter(ParticipationTeammate.participation_id.in_(ids))
         .order_by(ParticipationTeammate.participation_id, ParticipationTeammate.position)
     )
-    for participation_id, first_name, last_name in rows:
-        names.setdefault(participation_id, []).append(f"{first_name} {last_name}".strip())
-    return names
+    for participation_id, *identity in rows:
+        teams.setdefault(participation_id, []).append(tuple(identity))
+    return teams
+
+
+def teammate_names(db: Session, participation_ids: Iterable[int]) -> dict[int, list[str]]:
+    """Noms « Prénom NOM » des équipiers, mêmes clés que `teammate_identities`."""
+    return {
+        participation_id: [f"{first_name} {last_name}".strip() for first_name, last_name, _ in team]
+        for participation_id, team in teammate_identities(db, participation_ids).items()
+    }
 
 
 def replace_teammates(
@@ -1456,6 +1464,7 @@ def weekend_digest_rows(db: Session, course_ids: list[int]):
         return []
     return (
         db.query(
+            Participation.id,
             Participation.course_id,
             Participation.status,
             Participation.rank_overall,
@@ -1465,6 +1474,7 @@ def weekend_digest_rows(db: Session, course_ids: list[int]):
             Athlete.prenom,
             Athlete.nom,
             Athlete.gender,
+            Athlete.birth_date,
         )
         .join(Athlete, Participation.athlete_id == Athlete.id)
         .filter(Participation.course_id.in_(course_ids))
@@ -2164,21 +2174,27 @@ def athlete_season_times(db: Session, athlete_id: int, season: int, event_type: 
     ))
 
 
-def athlete_race_times(
+def athlete_race_results(
     db: Session, athlete_id: int, *, course_id: int | None, event_date: date | None, event_type: str | None
-) -> list[str | None]:
-    """Résultats exploitables d'une fiche sur une épreuve cible (#1694), `total_time`
-    compris quand il est vide : même exclusions que `athlete_season_times`. L'épreuve
-    se désigne par `course_id`, sinon par sa date (et son format s'il est fixé)."""
+) -> list:
+    """Arrivées validées d'une fiche sur une épreuve cible (#1694), portées ou en
+    équipier (#1893) : `total_time` (parfois vide), `is_relay` et `is_reliable`, qui
+    disent si le temps se compare. L'épreuve se désigne par `course_id`, sinon par sa
+    date (et son format s'il est fixé)."""
     query = (
-        select(Participation.total_time)
+        select(
+            Participation.total_time,
+            or_(
+                Participation.is_relay,
+                func.coalesce(Course.is_relay, False),
+                Participation.athlete_id != athlete_id,
+            ).label("is_relay"),
+            func.coalesce(Course.is_reliable, True).label("is_reliable"),
+        )
         .join(Course, Participation.course_id == Course.id)
         .where(
-            Participation.athlete_id == athlete_id,
+            carried_by(athlete_id),
             validated_clause(Participation.is_pending_validation),
-            Participation.is_relay.is_(False),
-            func.coalesce(Course.is_relay, False).is_(False),
-            func.coalesce(Course.is_reliable, True).is_(True),
             func.upper(func.coalesce(Participation.status, "")).notin_((STATUS_DNF, STATUS_DNS, STATUS_DSQ)),
         )
     )
@@ -2188,7 +2204,7 @@ def athlete_race_times(
         query = query.where(Course.event_date == event_date)
         if event_type is not None:
             query = query.where(Course.event_type == event_type)
-    return list(db.scalars(query))
+    return list(db.execute(query))
 
 
 def athlete_season_count(db: Session, athlete_id: int, season: int, event_type: str | None) -> int:

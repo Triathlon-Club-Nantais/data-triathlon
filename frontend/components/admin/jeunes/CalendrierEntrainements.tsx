@@ -43,8 +43,10 @@ export function CalendrierEntrainements() {
     try {
       await creer.mutateAsync(champs);
       toast.success("Entraînement créé.");
+      return true;
     } catch (e) {
       toast.error((e as Error).message);
+      return false;
     }
   }
 

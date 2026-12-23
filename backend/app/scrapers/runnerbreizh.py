@@ -26,7 +26,11 @@ from urllib.parse import parse_qs, urlencode, urlparse
 from bs4 import BeautifulSoup
 
 from app.core import http
-from app.scrapers.base import ScrapedResult
+from app.scrapers.base import (
+    MissingResultsError,
+    ScrapedResult,
+    UnhandledUrlError,
+)
 from app.scrapers.classify import classify_event_type
 from app.scrapers.utils import heat_is_relay, normalize_rank, normalize_time
 from app.scrapers.utils import split_athlete_name as _split_name
@@ -106,7 +110,7 @@ def canonical_url(url: str) -> str:
     query = parse_qs(urlparse(url).query)
     event_id = (query.get(EVENT_PARAM) or [""])[0].strip()
     if not event_id:
-        raise ValueError(
+        raise UnhandledUrlError(
             "URL runnerbreizh.fr non supportée : elle ne désigne pas une épreuve. "
             f"Forme attendue : {BASE_URL}{RESULTS_PATH}?{EVENT_PARAM}=<identifiant> "
             "(une page de résultats, pas une fiche athlète)."
@@ -440,7 +444,7 @@ def _require_event_name(meta: EventMeta, rows: list, url: str) -> None:
             "illisible alors que le classement est publié — les champs du titre ont "
             "changé de place."
         )
-    raise ValueError(
+    raise MissingResultsError(
         f"Épreuve runnerbreizh.fr introuvable : {url} — "
         "l'identifiant d'épreuve n'existe pas sur le site."
     )
@@ -473,7 +477,7 @@ def _require_complete_ranking(
     announced = max((r.raw_data.get("field_size") or 0 for r in results), default=0)
     if rows_seen >= announced:
         return
-    raise ValueError(
+    raise MissingResultsError(
         f"Classement runnerbreizh.fr incomplet sur {url} : {rows_seen} lignes lues "
         f"pour {announced} classés annoncés, et la pagination s'est arrêtée sur une "
         "page pleine. Import refusé plutôt que tronqué — réessayez."
@@ -522,7 +526,7 @@ def scrape_event_all(url: str) -> list[ScrapedResult]:
                         result.raw_data["timekeeper"] = timekeeper
                     results.append(result)
         else:
-            raise ValueError(
+            raise MissingResultsError(
                 f"Pagination runnerbreizh.fr au plafond de {_MAX_PAGES} pages sur "
                 f"{event_url} : le site répète probablement sa dernière page. Import "
                 "refusé — les lignes déjà lues sont vraisemblablement dupliquées."

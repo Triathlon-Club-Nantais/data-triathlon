@@ -5,6 +5,7 @@ ici, par `scrape_all` et `scrape_all_streaming`. Le cache TTL a deux
 consommateurs, `cached_result` (court-circuit global par URL) et
 `_make_cache_probe` (sonde par heat du fan-out, #156).
 """
+import json
 import logging
 import queue
 import re
@@ -19,12 +20,24 @@ from sqlalchemy.orm import Session
 from app.core.club import is_tcn
 from app.core.config import Settings
 from app.core.database import SessionLocal
-from app.core.exceptions import InvalidUrlError, ProviderNotSupportedError, ScraperError
+from app.core.exceptions import (
+    DomainError,
+    InvalidUrlError,
+    ProviderNotSupportedError,
+    ResultsUnavailableError,
+    ScraperError,
+    UnsupportedUrlError,
+)
 from app.core.youth import is_youth
 from app.repositories import course_repository, participation_repository
 from app.scrapers import registry
 from app.scrapers import scrape_event_all as registry_scrape_event_all
-from app.scrapers.base import FanoutTrace, ScrapedResult
+from app.scrapers.base import (
+    FanoutTrace,
+    MissingResultsError,
+    ScrapedResult,
+    UnhandledUrlError,
+)
 from app.services import cache
 
 logger = logging.getLogger(__name__)
@@ -58,6 +71,23 @@ def validate_url(url: str) -> str:
     if "%25" in parsed.path:
         url = parsed._replace(path=_DOUBLE_ENCODED.sub(r"%\1", parsed.path)).geturl()
     return url
+
+
+def _cause(exc: ValueError, provider) -> DomainError:
+    """Range un `ValueError` de scrape selon ce que l'appelant peut y faire (#1869)."""
+    if provider is None:
+        return ProviderNotSupportedError(
+            "Aucun fournisseur de chronométrage ne reconnaît cette adresse."
+        )
+    if isinstance(exc, UnhandledUrlError):
+        return UnsupportedUrlError(str(exc))
+    if isinstance(exc, MissingResultsError):
+        return ResultsUnavailableError(str(exc))
+    # Une réponse illisible : le message du décodeur ne dit rien à l'utilisateur.
+    if isinstance(exc, (json.JSONDecodeError, UnicodeDecodeError)):
+        return ResultsUnavailableError()
+    logger.warning("Scraper failure: %s", type(exc).__name__, exc_info=exc)
+    return ScraperError("Erreur lors de la lecture des résultats chez le chronométreur.")
 
 
 def merge_cached_courses(
@@ -180,8 +210,8 @@ def scrape_all(
             # Autres providers, et URL non reconnue (`get_provider` → None, le
             # dispatcher lève) : trace synthétique 1-heat du dispatcher.
             outcome = registry_scrape_event_all(url)
-    except ValueError as exc:  # provider non supporté pour l'import en masse
-        raise ProviderNotSupportedError(str(exc)) from exc
+    except ValueError as exc:
+        raise _cause(exc, provider) from exc
     except Exception as exc:
         logger.warning("Échec import %s : %s", url, exc)
         raise ScraperError(f"Erreur lors de l'import : {exc}") from exc
@@ -352,7 +382,7 @@ def scrape_all_streaming(
     if "error" in holder:
         exc = holder["error"]
         if isinstance(exc, ValueError):
-            raise ProviderNotSupportedError(str(exc)) from exc
+            raise _cause(exc, provider) from exc
         logger.warning("Échec import %s : %s", url, exc)
         raise ScraperError(f"Erreur lors de l'import : {exc}") from exc
 
