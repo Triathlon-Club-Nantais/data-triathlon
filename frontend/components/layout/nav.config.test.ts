@@ -176,7 +176,8 @@ describe("nav.config — shipped roles reach the screens of their permissions (#
       ],
       screens: [
         "/admin/retours-utilisateurs", "/admin/adresses-adherents", "/admin/rattachements", "/admin/membres",
-        "/admin/journal", "/admin/oppositions", "/admin/acces", "/admin/groupes",
+        "/admin/journal", "/admin/oppositions", "/admin/acces", "/admin/utilisateurs", "/admin/droits",
+        "/admin/groupes",
       ],
     },
     {
@@ -188,7 +189,7 @@ describe("nav.config — shipped roles reach the screens of their permissions (#
       ],
       screens: [
         "/admin/fournisseurs", "/admin/doublons", "/admin/identites", "/admin/quality",
-        "/admin/retours-utilisateurs", "/admin/rattachements", "/admin/courses", "/admin/portee-compteurs",
+        "/admin/retours-utilisateurs", "/admin/rattachements", "/admin/courses", "/admin/batches", "/admin/portee-compteurs",
         "/admin/variantes-club",
       ],
     },
@@ -352,5 +353,18 @@ describe("espaces de navigation (#1296)", () => {
     expect(items.find((i) => i.id === "monespace")).toMatchObject({ label: "Mon espace", href: "/mon-espace" });
     expect(items.some((i) => i.href === "/dashboard")).toBe(false);
     expect(SPACES.public.home).toBe("/");
+  });
+});
+
+describe("nav.config — a read permission held alone opens its screen (#2026)", () => {
+  it.each([
+    ["batch:read", "/admin/batches"],
+    ["roles:read", "/admin/droits"],
+    ["users:read", "/admin/utilisateurs"],
+  ])("%s", (code, href) => {
+    const reached = NAV.flatMap((s) => s.items)
+      .filter((i) => i.permission && estVisible(i, new Set([code]), ROLE.CONNECTED))
+      .map((i) => i.href);
+    expect(reached).toEqual([href]);
   });
 });

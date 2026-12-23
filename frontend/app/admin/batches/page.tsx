@@ -3,7 +3,9 @@ import { PageHeader } from "@/components/layout/PageHeader";
 import { ecran } from "@/components/layout/nav.config";
 import { PageShell } from "@/components/layout/PageShell";
 import { BatchLauncher } from "@/components/admin/BatchLauncher";
+import { BatchReadOnlyNotice } from "@/components/admin/BatchReadOnlyNotice";
 import { BatchRunList } from "@/components/admin/BatchRunList";
+import { PermissionSections } from "@/components/admin/PermissionSections";
 import { SheetUpload } from "@/components/admin/SheetUpload";
 
 export const metadata: Metadata = { title: ecran("/admin/batches").title };
@@ -32,18 +34,36 @@ export default function AdminBatchesPage() {
             pour lire le bilan.
           </p>
         </PageHeader>
-        <section className="space-y-4">
-          <h2 className="text-lg font-bold">Reprise de la base</h2>
-          <BatchLauncher />
-        </section>
-        <section className="space-y-4">
-          <h2 className="text-lg font-bold">Import d&apos;un fichier</h2>
-          <SheetUpload />
-        </section>
-        <section className="space-y-4">
-          <h2 className="text-lg font-bold">Lancements récents</h2>
-          <BatchRunList />
-        </section>
+        <BatchReadOnlyNotice />
+        <PermissionSections
+          refus={{ sujet: "batches", action: "lancer ou consulter les batches" }}
+          sections={[
+            {
+              permission: "batch:run",
+              content: (
+                <>
+                  <section className="space-y-4">
+                    <h2 className="text-lg font-bold">Reprise de la base</h2>
+                    <BatchLauncher />
+                  </section>
+                  <section className="space-y-4">
+                    <h2 className="text-lg font-bold">Import d&apos;un fichier</h2>
+                    <SheetUpload />
+                  </section>
+                </>
+              ),
+            },
+            {
+              permission: "batch:read",
+              content: (
+                <section className="space-y-4">
+                  <h2 className="text-lg font-bold">Lancements récents</h2>
+                  <BatchRunList />
+                </section>
+              ),
+            },
+          ]}
+        />
       </div>
     </PageShell>
   );
