@@ -8,8 +8,12 @@ charge l'intégralité de la liste (finishers + DNF/DNS/DSQ) dans une iframe
 contrairement à `/v8/evenement/resultats-search.jsp` qui n'expose que les
 classés et sous-pagine.
 
-Format d'une ligne (séparateur `|`), 12 champs :
-  dossard|diploma|classement|classementCat|nom|cat|sexe|club_ou_ville|inter|officiel|reel|endurance
+Format d'une ligne (séparateur `|`), 14 champs, dans l'ordre où le JavaScript
+de la page les déstructure (mesuré le 23/12/2026, #2024) :
+  dossard|diploma|classement|classementCat|nom|cat|sexe|classementSexe|
+  club_ou_ville|inter|officiel|reel|endurance|photo
+`inter` n'est rempli que sur une requête `inter=<checkpoint>`, qui laisse alors
+vides `classementSexe`, `officiel` et `reel`. Un autre nombre de champs lève.
 """
 import base64
 import logging
@@ -33,6 +37,7 @@ logger = logging.getLogger(__name__)
 
 _XOR_KEY = ord("K")
 _PAGE_SIZE = 50
+_FIELD_COUNT = 14
 
 #: #760 — concurrence des checkpoints inter (natation/T1/vélo/T2...) de
 #: `fetch_inter_splits`. Chacun répète la pagination complète du heat
@@ -141,7 +146,9 @@ def decode_data_block(html: str) -> list[list[str]]:
     Retourne une liste de lignes, chaque ligne = liste de ses champs (str).
     `[]` si le bloc est présent et vide, seule fin de pagination mesurée. Un
     bloc absent ou illisible lève `ScraperError` : c'est une page de panne
-    servie en 200, qui tronquerait le heat en silence (#1918).
+    servie en 200, qui tronquerait le heat en silence (#1918). Une ligne qui n'a
+    pas `_FIELD_COUNT` champs lève aussi : lue par index, elle importerait des
+    colonnes décalées (#2024).
     """
     el = BeautifulSoup(html, "lxml").find(id="data")
     if not el:
@@ -152,7 +159,14 @@ def decode_data_block(html: str) -> list[list[str]]:
         text = bytes(b ^ _XOR_KEY for b in raw).decode("utf-8")
     except (ValueError, UnicodeDecodeError) as exc:
         raise ScraperError("Bloc de données de la page de résultats illisible") from exc
-    return [line.split("|") for line in text.split("\n") if line.strip()]
+    rows = [line.split("|") for line in text.split("\n") if line.strip()]
+    for row in rows:
+        if len(row) != _FIELD_COUNT:
+            raise ScraperError(
+                f"Format de résultats non reconnu : {len(row)} champs au lieu de {_FIELD_COUNT}, "
+                "le fournisseur a changé son format"
+            )
+    return rows
 
 
 def _slugify(text: str) -> str:
@@ -247,11 +261,13 @@ def _parse_rank(value: str) -> int | None:
 
 
 def parse_data_row(fields: list[str], *, event_id: str, heat: str) -> dict:
-    """Transforme une ligne du data block (12 champs) en dict de champs ScrapedResult."""
-    f = (fields + [""] * 12)[:12]
+    """Transforme une ligne du data block (14 champs) en dict de champs ScrapedResult."""
     # `gender_raw` = champ `sexe` du data block (cf. docstring du module) ; on
     # le normalise en `gender` ("M"/"F"), le nom utilisé côté modèle.
-    bib, _diploma, rank, category_rank, name, cat, gender_raw, club, _inter, official, net, _end = f
+    (
+        bib, _diploma, rank, category_rank, name, cat, gender_raw, gender_rank,
+        club, _inter, official, net, _endurance, _photo,
+    ) = fields
 
     status = _STATUS_BY_TOKEN.get(rank.strip().upper(), "")
     surname, firstname = _athlete_identity(name.strip(), bib.strip(), event_id=event_id, heat=heat)
@@ -282,6 +298,7 @@ def parse_data_row(fields: list[str], *, event_id: str, heat: str) -> dict:
         "club": club.strip(),
         "rank_overall": None if status else _parse_rank(rank),
         "rank_category": None if status else _parse_rank(category_rank),
+        "rank_gender": None if status else _parse_rank(gender_rank),
         "total_time": "" if status == STATUS_DNS else normalize_time(raw_total_time),
         "status": status,
         # Les deux temps publiés, pour pouvoir confronter depuis la base.
@@ -411,8 +428,7 @@ def inter_label_to_slot(label: str) -> str | None:
 def _rows_to_splits(rows: list[list[str]], slot: str) -> list[tuple[str, str, str]]:
     out = []
     for row in rows:
-        f = (row + [""] * 12)[:12]
-        bib, inter_time = f[0].strip(), normalize_time(f[8].strip())
+        bib, inter_time = row[0].strip(), normalize_time(row[9].strip())
         if bib and inter_time:
             out.append((bib, slot, inter_time))
     return out
@@ -430,7 +446,7 @@ def fetch_inter_splits(
     """Collecte les temps de checkpoints pour tous les participants.
 
     Pour chaque option `inter` mappable sur un slot, pagine le data block et lit
-    le champ `inter` (idx 8). Retourne `{bib: {slot: "HH:MM:SS"}}`.
+    le champ `inter` (idx 9). Retourne `{bib: {slot: "HH:MM:SS"}}`.
     Les checkpoints dont le label ne mappe sur aucun slot sont ignorés.
 
     Chaque checkpoint mappé répète la pagination complète du heat
@@ -530,6 +546,7 @@ def build_heat_results(
         r.club = d["club"]
         r.rank_overall = d["rank_overall"]
         r.rank_category = d["rank_category"]
+        r.rank_gender = d["rank_gender"]
         r.total_time = d["total_time"]
         r.status = d["status"]
         r.raw_data["heat_slug"] = heat

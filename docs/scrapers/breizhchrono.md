@@ -1,12 +1,40 @@
 # Breizh Chrono (`resultats.` et `live.`)
 
 Breizh Chrono tourne sur le **même back-office que Klikego** : moteur de liste
-partagé (`klikego_platform.build_heat_results` — data block `base64` + XOR de 12
+partagé (`klikego_platform.build_heat_results` — data block `base64` + XOR de 14
 champs, paginé par 50, DNF/DNS/DSQ compris) et page détail identique octet pour
 octet, d'où `klikego.apply_detail` — à factoriser dans `klikego.py`, jamais à
 dupliquer. Une `Course` = **un heat**, nommée `« <Épreuve> - <Heat> »`
 (`course_name`) : sans ce suffixe, les six swimruns de Dinard 2025, tous classés
 `swimrun`, ne formaient qu'une seule course (#308).
+
+## Une ligne = 14 champs, et rien d'autre ne passe (#2024)
+
+L'ordre est celui que le JavaScript de `course-result.jsp` déstructure
+(`const [...] = ligne.split('|')`), relevé le 23/12/2026 et confronté aux données
+des deux domaines :
+
+| idx | champ | idx | champ |
+| --- | --- | --- | --- |
+| 0 | `dossard` | 7 | `classementSexe` (rang par sexe) |
+| 1 | `diploma` | 8 | `club` (club ou ville) |
+| 2 | `classement` (rang, `DNF`, `DNS`, `DSQ`) | 9 | `inter` |
+| 3 | `classementCat` | 10 | `officiel` |
+| 4 | `nom` | 11 | `reel` |
+| 5 | `cat` | 12 | `endurance` |
+| 6 | `sexe` | 13 | `photo` |
+
+`inter` n'est rempli que sur une requête `inter=<checkpoint>`, qui laisse alors
+vides `classementSexe`, `officiel` et `reel`. `endurance` et `photo` étaient
+vides sur tous les heats sondés. `classementSexe` l'est sur les épreuves
+anciennes (Trégastel `1295405190290-19`), qui sont elles aussi servies à 14
+champs : l'ancien format à 12 champs n'est plus lu.
+
+Le rang par sexe a été **inséré** au milieu de la ligne, ce qui a fait importer
+des rangs comme clubs, sans erreur. `decode_data_block` lève désormais
+`ScraperError` dès qu'une ligne n'a pas 14 champs : la manche échoue (fan-out :
+`trace.failures`, import partiel) au lieu d'écrire des colonnes décalées. Les
+épreuves importées pendant la fenêtre restent fausses jusqu'à un rescrape forcé.
 
 ## Deux façades, un même moteur
 
