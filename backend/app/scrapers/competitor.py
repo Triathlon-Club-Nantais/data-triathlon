@@ -118,8 +118,8 @@ _SPLIT_FIELDS = {
     "wtc_runtimeformatted": "run_time",
 }
 
-# Garde-fou de boucle : la source pagine par 2000. 50 pages = 100 000
-# participants, très au-delà de la plus grosse épreuve de la marque.
+# Garde-fou de boucle : la source pagine par 500 (2000 en juillet 2026).
+# 50 pages = 25 000 participants, très au-delà de la plus grosse épreuve de la marque.
 _MAX_PAGES = 50
 
 
@@ -235,7 +235,7 @@ def _rows(client: httpx.Client, edition_id: str) -> list[dict]:
     if next_url:
         # Même raison que dans `_fetch_proxy` : rendre les pages déjà lues
         # figerait un classement tronqué dans le cache 30 jours. Atteindre le
-        # garde-fou n'est pas une épreuve trop grosse (100 000 participants),
+        # garde-fou n'est pas une épreuve trop grosse (25 000 participants),
         # c'est un `nextLink` qui boucle — donc une panne, pas une limite.
         raise ValueError(
             f"Pagination Competitor interrompue après {_MAX_PAGES} pages pour "
