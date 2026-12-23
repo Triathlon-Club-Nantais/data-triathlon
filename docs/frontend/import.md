@@ -15,7 +15,8 @@ une `Error` nue.
   écrans — plafond de débit (décompte sur `retryAfter`, l'en-tête
   `Retry-After` de `deps.py`), service muet (« Réessayer »), lecture
   impossible (saisie manuelle). **`reportPendingProvider` n'est appelé que
-  dans le troisième** : signaler un lien Klikego parfaitement supporté au
+  dans le troisième, et seulement si `error_kind` vaut `unsupported_provider`
+  ou `unsupported_url`** (`aSignaler`, #1869) : signaler un lien Klikego parfaitement supporté au
   back-office parce que le plafond horaire était atteint polluait
   `pending-providers` sans qu'aucun écran ne le dise.
 - Le bilan rend les **cinq** chiffres (`imported`, `updated`, `skipped`, et
@@ -50,8 +51,9 @@ une `Error` nue.
   `useImportStream()` lit ce contexte, `useImportStreamController()` en est
   la seule instance. Quitter `/ajouter` démonte `TcnScrapeForm`, la SSE
   continue ; si elle finit sans écran attaché (`attach()`), le provider fait
-  ce que l'écran aurait fait (signalement du fournisseur **sur page
-  illisible seulement**, `router.refresh()`, télémétrie) et l'annonce par un
+  ce que l'écran aurait fait (signalement d'un fournisseur ou d'une
+  forme d'adresse inconnus, `router.refresh()`, télémétrie des échecs ; la
+  télémétrie de fin part du provider dans les deux cas, #1868) et l'annonce par un
   toast global aux mots du bilan (`lib/import-outcome.ts`, partagé avec
   l'écran) : succès nommant l'épreuve et « Voir les résultats », doublon en
   neutre, partiel et échecs persistants (`duration: Infinity`, bouton de

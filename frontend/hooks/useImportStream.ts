@@ -42,6 +42,8 @@ export interface ImportState {
   // en cause), `0` = coupure réseau, sinon le statut HTTP du refus. Trois
   // écrans distincts en dépendent, dont un seul signale le fournisseur.
   errorStatus: number | null;
+  // Cause annoncée par le flux (`error_kind`, #1869), `null` hors événement `error`.
+  errorKind: string | null;
   // Secondes à attendre avant un nouvel essai (en-tête `Retry-After` du 429).
   retryAfter: number | null;
   // Horodatages (ms) du lancement et de la fin (#1062) : l'horloge et le
@@ -75,6 +77,7 @@ const INITIAL: ImportState = {
   passiveSources: [],
   error: null,
   errorStatus: null,
+  errorKind: null,
   retryAfter: null,
   startedAt: 0,
   endedAt: 0,
@@ -161,7 +164,7 @@ export function useImportStreamController() {
             passiveSources: ev.passive_sources ?? [],
           }));
         } else if (ev.phase === "error") {
-          setState((s) => ({ ...s, running: false, phase: "error", error: ev.message, endedAt: Date.now() }));
+          setState((s) => ({ ...s, running: false, phase: "error", error: ev.message, errorKind: ev.error_kind ?? null, endedAt: Date.now() }));
         }
         if (ev.phase === "done" || ev.phase === "error") termine = true;
       }
