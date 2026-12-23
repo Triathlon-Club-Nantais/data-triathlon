@@ -14,7 +14,7 @@ Two URL formats:
 2. results.sportinnovation.fr/race/{slug}  (format 2026)
    - JSON API : GET /api/races/{slug} → meta, /api/races/{slug}/results → athlètes
    - Splits via GET /api/results/{id_or_slug}?intermediates=1 par athlète
-   - Récupérés en parallèle (ThreadPoolExecutor, max 20 workers)
+   - Récupérés en parallèle (ThreadPoolExecutor, `_SPLIT_WORKERS`)
    - Schéma FFA (sans id ni slug) : passages cumulés inline dans `intermediates`
      de /results, convertis en segments sans requête par athlète (#1575)
 
@@ -24,6 +24,7 @@ Two URL formats:
 import logging
 import re
 from collections import Counter
+from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from datetime import date
 from urllib.parse import urlparse
@@ -32,9 +33,10 @@ import httpx
 from bs4 import BeautifulSoup
 
 from app.core import http
+from app.core.exceptions import ScraperError
 from app.core.youth import is_youth
 
-from .base import STATUS_DNF, STATUS_DNS, STATUS_DSQ, ScrapedResult
+from .base import STATUS_DNF, STATUS_DNS, STATUS_DSQ, FanoutTrace, ScrapedResult
 from .classify import classify_event_type
 from .utils import (
     DEFAULT_HEADERS,
@@ -55,6 +57,11 @@ API_BASE = "https://sportinnovation.fr/api"
 # Page size of the HTML format. Same pattern as the other paginated scrapers
 # (sporthive, runnerbreizh, klikego_platform): a module constant, not a local.
 _PAGE_SIZE = 250
+
+# 20 requêtes parallèles ont déjà déclenché le pare-feu de la source (403).
+_SPLIT_WORKERS = 8
+# Au-delà de cette part de fiches illisibles (et d'une seule), la course est en échec.
+_MAX_LOST_SPLITS_SHARE = 0.05
 
 
 # ── Helpers — HTML format (www.sportinnovation.fr) ───────────────────────────
@@ -556,27 +563,37 @@ def _inline_intermediates_to_splits(intermediates: list[dict]) -> dict[str, str]
     return splits
 
 
-def _fetch_athlete_splits(athlete_ref: str | int) -> dict[str, str]:
+def _fetch_athlete_splits(athlete_ref: str | int) -> dict[str, str] | None:
     """Récupère les splits d'un athlète via /api/results/{ref}?intermediates=1.
+    `None` si la lecture échoue ; une fiche absente (404) est sans splits.
+    Une erreur réseau est retentée une fois.
     Crée son propre client httpx (thread-safe, pas de partage de connexion).
     """
     try:
         with http.client(timeout=15, headers=HEADERS) as c:
-            r = c.get(
-                f"{API_BASE}/results/{athlete_ref}",
-                params={"intermediates": "1"},
-            )
+            def read() -> httpx.Response:
+                return c.get(
+                    f"{API_BASE}/results/{athlete_ref}",
+                    params={"intermediates": "1"},
+                )
+
+            try:
+                r = read()
+            except httpx.TransportError:
+                r = read()
+            if r.status_code == 404:
+                return {}
             r.raise_for_status()
             data = r.json()
             return _intermediates_to_splits(data.get("intermediates") or [])
     except Exception:
         logger.warning("Échec récupération splits pour l'athlète %s", athlete_ref, exc_info=True)
-        return {}
+        return None
 
 
 def _fetch_splits_parallel(
     athletes: list[dict],
-    max_workers: int = 20,
+    max_workers: int = _SPLIT_WORKERS,
 ) -> dict[str, dict[str, str]]:
     """
     Récupère les splits de tous les athlètes en parallèle.
@@ -585,6 +602,9 @@ def _fetch_splits_parallel(
 
     La référence est lue athlète par athlète : le schéma FFA n'en fournit aucune,
     et l'ensemble est alors vide (pas de splits pour ces courses).
+
+    Lève `ScraperError` si une part notable des fiches est illisible : une course
+    enregistrée sans ses splits passerait pour complète, 30 jours durant (#1910).
     """
     tasks: dict[str, str | int] = {}
     for a in athletes:
@@ -596,15 +616,21 @@ def _fetch_splits_parallel(
 
     results: dict[str, dict[str, str]] = {}
 
-    def fetch(bib: str, ref: str | int) -> tuple[str, dict[str, str]]:
+    def fetch(bib: str, ref: str | int) -> tuple[str, dict[str, str] | None]:
         return bib, _fetch_athlete_splits(ref)
 
+    lost = 0
     with ThreadPoolExecutor(max_workers=max_workers) as pool:
         futures = {pool.submit(fetch, bib, ref): bib for bib, ref in tasks.items()}
         for future in as_completed(futures):
             bib, splits = future.result()
-            results[bib] = splits
+            if splits is None:
+                lost += 1
+            else:
+                results[bib] = splits
 
+    if lost > max(1, len(tasks) * _MAX_LOST_SPLITS_SHARE):
+        raise ScraperError(f"Temps intermédiaires illisibles pour {lost} participants sur {len(tasks)}.")
     return results
 
 
@@ -730,13 +756,27 @@ def _scrape_results_race(slug: str, url: str, client: httpx.Client) -> list[Scra
     return _race_results_api(slug, meta.get("title", ""), event_name, event_date, url, client)
 
 
-def _scrape_event_api(ident: str, url: str, client: httpx.Client) -> list[ScrapedResult]:
+def _race_url(race_slug: str) -> str:
+    """URL canonique d'une course de l'API : `source_url` et clé de cache TTL."""
+    return f"https://results.sportinnovation.fr/race/{race_slug}"
+
+
+def _scrape_event_api(
+    ident: str,
+    client: httpx.Client,
+    *,
+    cache_probe: Callable[[str], bool] | None = None,
+    on_heat_start: Callable[[str, str, int, int], None] | None = None,
+) -> tuple[list[ScrapedResult], FanoutTrace]:
     """Toutes les courses d'un événement de l'API (forme `results…fr/{customUrl}`).
 
     Événements et courses sont adressés par `slug` ; l'API n'expose pas d'`id`.
     Trois cas réels de données incomplètes, tous rencontrés en juillet 2026 :
-    un événement sans `slug` (injoignable), une course sans `slug` (ignorée),
+    un événement sans `slug` (injoignable), une course sans `slug` (en échec),
     et un `/races` en erreur quand deux événements partagent un slug.
+
+    Chaque course porte sa propre URL : une course en échec est relue à l'import
+    suivant, sans que ses sœurs fraîches le soient (#1910).
     """
     events = client.get(f"{API_BASE}/events", timeout=15).json()
     event = next((e for e in events if ident in (e.get("customUrl"), e.get("slug"))), None)
@@ -755,33 +795,60 @@ def _scrape_event_api(ident: str, url: str, client: httpx.Client) -> list[Scrape
     if not isinstance(races, list):
         raise ValueError(f"Liste des courses indisponible pour {ident} : {races}")
 
-    results: list[ScrapedResult] = []
+    trace = FanoutTrace(heats_enumerated=len(races))
+    to_scrape: list[tuple[str, str]] = []
     for race in races:
         race_slug = race.get("slug")
-        title = race.get("title", "?")
+        title = race.get("title") or "?"
         if not race_slug:
             logger.warning("Course « %s » ignorée : aucun slug dans l'API.", title)
-            continue
+            trace.failures.append(
+                {"heat_slug": title, "reason": "Course sans adresse chez le chronométreur."}
+            )
+        elif cache_probe is not None and cache_probe(_race_url(race_slug)):
+            trace.heats_cached += 1
+            trace.cached_urls.append(_race_url(race_slug))
+        else:
+            to_scrape.append((race_slug, title))
+
+    results: list[ScrapedResult] = []
+    for index, (race_slug, title) in enumerate(to_scrape, start=1):
+        if on_heat_start is not None:
+            on_heat_start(race_slug, title, index, len(to_scrape))
         try:
             results.extend(
-                _race_results_api(race_slug, title, event_name, event_date, url, client)
+                _race_results_api(
+                    race_slug, title, event_name, event_date, _race_url(race_slug), client
+                )
             )
-        except ValueError:
+        except Exception as exc:  # noqa: BLE001 — isolation par course
             # Une course cassée côté fournisseur ne doit pas emporter tout l'événement.
-            logger.warning("Course « %s » ignorée : résultats indisponibles.", title)
-    return results
+            logger.warning("Course « %s » en échec : %s", title, exc)
+            trace.failures.append({"heat_slug": race_slug, "reason": str(exc)})
+    return results, trace
 
 
-def scrape_event_all(url: str) -> list[ScrapedResult]:
-    """Fetch all participants for a Sportinnovation event."""
+def scrape_event_fanout(
+    url: str,
+    *,
+    cache_probe: Callable[[str], bool] | None = None,
+    on_heat_start: Callable[[str, str, int, int], None] | None = None,
+) -> tuple[list[ScrapedResult], FanoutTrace]:
+    """Fetch all participants for a Sportinnovation event, race by race.
+
+    `cache_probe` et `on_heat_start` ne servent qu'à la forme événement de l'API.
+    Le format HTML relit toujours toutes ses courses : `_reconcile_race_dates`
+    corrige la date de l'une par celle des autres.
+    """
     parsed = urlparse(url)
+    single_race = FanoutTrace(heats_enumerated=1)
 
     with http.client(timeout=30, headers=HEADERS) as client:
         if "results.sportinnovation.fr" in parsed.netloc:
             kind, ident = _classify_results_url(url)
             if kind == "race":
                 # Forme 2026 /race/{slug} : une seule course
-                return _scrape_results_race(ident, url, client)
+                return _scrape_results_race(ident, url, client), single_race
 
             if kind == "detail":
                 # Lien individuel /detail/{id} → résout le raceSlug puis importe toute la course
@@ -789,10 +856,12 @@ def scrape_event_all(url: str) -> list[ScrapedResult]:
                 race_slug = result_meta.get("raceSlug")
                 if not race_slug:
                     raise ValueError(f"Impossible de résoudre le raceSlug depuis le détail : {ident}")
-                return _scrape_results_race(race_slug, url, client)
+                return _scrape_results_race(race_slug, url, client), single_race
 
             # Forme /{customUrl} : niveau événement (toutes ses courses).
-            return _scrape_event_api(ident, url, client)
+            return _scrape_event_api(
+                ident, client, cache_probe=cache_probe, on_heat_start=on_heat_start
+            )
 
         m = re.search(r"/Resultats/(?:DetailMobile/)?(\d+)", parsed.path)
         if not m:
@@ -813,6 +882,7 @@ def scrape_event_all(url: str) -> list[ScrapedResult]:
         if not race_ids:
             race_ids = [event_id]
 
+        trace = FanoutTrace(heats_enumerated=len(race_ids))
         races = []
         for rid in race_ids:
             race_name, rows, col = _fetch_all_pages(rid, client)
@@ -839,4 +909,4 @@ def scrape_event_all(url: str) -> list[ScrapedResult]:
                     _parse_html_row(tds, col, race_url, race_name, course_name, event_date)
                 )
 
-        return all_results
+        return all_results, trace
