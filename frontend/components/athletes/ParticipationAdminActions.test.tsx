@@ -38,6 +38,7 @@ const RESULTAT = {
   date: "2025-06-15",
   coureur: "Jean-Marc Lemée",
   coureurId: 42,
+  aUneSource: true,
 };
 
 /** La fiche complète, seule à porter la date de naissance qui départage. */
@@ -66,11 +67,11 @@ function oublierLeCookieDePresence() {
   document.cookie = "tcn_logged_in=; expires=Thu, 01 Jan 1970 00:00:00 GMT; path=/";
 }
 
-function afficher() {
+function afficher(resultat = RESULTAT) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
     <QueryClientProvider client={client}>
-      <ParticipationAdminActions resultat={RESULTAT} />
+      <ParticipationAdminActions resultat={resultat} />
     </QueryClientProvider>,
   );
 }
@@ -185,6 +186,15 @@ describe("ParticipationAdminActions — supprimer un résultat (US2)", () => {
     expect(modale).toHaveTextContent(/irréversible/i);
     // Rien n'est parti tant que la confirmation n'est pas donnée.
     expect(deleteParticipation).not.toHaveBeenCalled();
+  });
+
+  it.each([true, false])("dit qu'un résultat encore publié reviendra, si l'épreuve a une source : %s (#1969)", async (aUneSource) => {
+    afficher({ ...RESULTAT, aUneSource });
+    await demanderLaSuppression();
+
+    const avertissement = screen.queryByText(/reviendra au prochain re-scrape/i);
+    if (aUneSource) expect(avertissement).toBeInTheDocument();
+    else expect(avertissement).not.toBeInTheDocument();
   });
 
   it("ne supprime rien si l'opérateur renonce (SC-006)", async () => {
