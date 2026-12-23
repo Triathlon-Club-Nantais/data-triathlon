@@ -675,6 +675,24 @@ def test_les_splits_fins_ne_sont_cherches_que_pour_le_club(monkeypatch):
     assert "dossard=1" in demandes[0]
 
 
+def test_a_detail_page_without_splits_keeps_the_checkpoint_splits():
+    """#1919 : même repli que Klikego, via la fonction partagée."""
+    from app.scrapers.base import ScrapedResult
+
+    class _Client:
+        def get(self, url):
+            return httpx.Response(200, text="<html></html>", request=httpx.Request("GET", url))
+
+    member = ScrapedResult(
+        source_url="https://live.breizhchrono.com/evt", provider="breizhchrono",
+        club="TRI CLUB NANTAIS", bib_number="1", swim_time="00:10:00", bike_time="00:35:00",
+    )
+
+    breizhchrono._fetch_tcn_fine_splits(breizhchrono.BASE, "evt", "heat", [member], _Client())
+
+    assert (member.swim_time, member.bike_time) == ("00:10:00", "00:35:00")
+
+
 def test_une_date_d_epreuve_injoignable_est_journalisee(monkeypatch, caplog):
     """Un échec sur la page de date ne doit pas être avalé en silence.
 

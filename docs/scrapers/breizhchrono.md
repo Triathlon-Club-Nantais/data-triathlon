@@ -3,7 +3,7 @@
 Breizh Chrono tourne sur le **même back-office que Klikego** : moteur de liste
 partagé (`klikego_platform.build_heat_results` — data block `base64` + XOR de 12
 champs, paginé par 50, DNF/DNS/DSQ compris) et page détail identique octet pour
-octet, d'où `klikego._parse_detail` — à factoriser dans `klikego.py`, jamais à
+octet, d'où `klikego.apply_detail` — à factoriser dans `klikego.py`, jamais à
 dupliquer. Une `Course` = **un heat**, nommée `« <Épreuve> - <Heat> »`
 (`course_name`) : sans ce suffixe, les six swimruns de Dinard 2025, tous classés
 `swimrun`, ne formaient qu'une seule course (#308).
@@ -74,9 +74,9 @@ collectés pour **tous** les participants. Les splits **fins**
 `core.club.is_tcn` — jamais une liste locale (#76) : « RACING CLUB NANTAIS »
 n'est pas le nôtre et ne déclenche aucune requête. Ils **priment** sur les inter,
 donc les cinq slots sont remis à zéro avant `_parse_detail`, sans quoi un inter
-grossier survivrait à un split fin absent du même segment. Klikego fait la même
-remise à zéro mais **restaure** les inter quand la page détail ne rend aucun
-split ; ici non — un TCN dans ce cas ressort sans splits. Le heat de chaque
+grossier survivrait à un split fin absent du même segment. Une page détail sans
+aucun split laisse les inter en place : `klikego.apply_detail` est partagée par
+les deux fournisseurs (#1919). Le heat de chaque
 requête est lu dans `raw_data["heat_slug"]`, indispensable dès que les résultats
 couvrent plusieurs heats. D'où `breizhchrono` dans
 `UNRELIABLE_SPLIT_PROVIDERS` : ses courses sont exclues des statistiques par

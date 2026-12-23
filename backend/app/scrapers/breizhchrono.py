@@ -21,7 +21,7 @@ Une Course du modèle = un heat : son nom porte donc le libellé du heat
 les heats d'une même épreuve fusionnent sur l'identité (nom, date, type, relais).
 
 The detail page HTML (p.text-sm meta line, ranking divs, result-row splits table)
-is byte-for-byte identical, so _parse_detail is shared from klikego.
+is byte-for-byte identical, so apply_detail is shared from klikego.
 """
 import logging
 import re
@@ -425,11 +425,10 @@ def _fetch_tcn_fine_splits(
 ) -> None:
     """Repeuple les splits fins des athlètes TCN via resultat-participant.jsp.
 
-    Les splits fins TCN priment sur les splits inter pré-remplis : on remet à
-    zéro les slots avant de reparser le détail. Muté en place sur `results`.
+    Muté en place sur `results`, par la même `klikego.apply_detail` que Klikego.
     """
     from app.core.club import is_tcn
-    from app.scrapers.klikego import _parse_detail
+    from app.scrapers.klikego import apply_detail
     for r in results:
         if is_tcn(r.club):
             h = r.raw_data.get("heat_slug", default_heat)
@@ -446,8 +445,7 @@ def _fetch_tcn_fine_splits(
                 )
                 continue
             if dr.status_code == 200:
-                r.swim_time = r.t1_time = r.bike_time = r.t2_time = r.run_time = ""
-                _parse_detail(dr.text, r, {})
+                apply_detail(dr.text, r)
 
 
 def _parse_live_url(url: str) -> tuple[str, str]:
