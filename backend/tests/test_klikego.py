@@ -367,6 +367,21 @@ def test_parse_detail_two_increasing_segments_are_not_cumulative(total):
     assert result.run_time == "00:18:00"
 
 
+def test_parse_detail_missed_t2_checkpoint_stays_cumulative():
+    """Somme sous le total, mais une T1 plus longue que la natation dit des cumuls."""
+    html = make_detail_html(
+        total_time="02:05:00",
+        splits=[("Natation", "00:15:00"), ("Transition 1", "00:17:30"), ("Vélo", "01:17:30")],
+    )
+    result, raw = fresh_result()
+
+    _parse_detail(html, result, raw)
+
+    assert (result.swim_time, result.t1_time, result.bike_time, result.run_time) == (
+        "00:15:00", "00:02:30", "01:00:00", "00:47:30",
+    )
+
+
 def test_parse_detail_two_cumulative_checkpoints_stay_cumulative():
     """Le dernier pointage est le total : la somme le dépasse."""
     html = make_detail_html(
@@ -772,8 +787,9 @@ def test_decode_data_block_is_empty_on_the_last_page():
     "<html><body>Maintenance en cours</body></html>",
     '<script type="text/plain" id="data">!!!pas-du-base64!!!</script>',
     '<script type="text/plain" id="data">Maintenance</script>',
+    '<script type="text/plain" id="data">...</script>',  # ignoré sans `validate=True`
     '<script type="text/plain" id="data">tLS0</script>',  # base64 valide, UTF-8 invalide
-], ids=["absent", "not-base64", "text", "not-utf8"])
+], ids=["absent", "not-base64", "text", "ignored-characters", "not-utf8"])
 def test_decode_data_block_raises_on_a_missing_or_unreadable_block(html):
     """#1918 : ni l'un ni l'autre n'est la fin de la pagination."""
     from app.core.exceptions import ScraperError
