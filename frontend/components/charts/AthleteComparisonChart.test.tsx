@@ -270,3 +270,29 @@ describe("AthleteComparisonChart preselect", () => {
     expect(getAthlete).not.toHaveBeenCalled();
   });
 });
+
+describe("AthleteComparisonChart, search outcome (#1978)", () => {
+  const type = (text: string) =>
+    userEvent.type(screen.getByLabelText(/chercher un athlète à comparer/i), text);
+  const announced = (text: string) =>
+    waitFor(() => expect(screen.getAllByRole("status").map((node) => node.textContent)).toContain(text));
+
+  beforeEach(() => searchAthletes.mockReset());
+
+  it("tells an empty search from a failed one, and clears the line on the next search", async () => {
+    searchAthletes.mockResolvedValueOnce([]).mockRejectedValueOnce(new Error("panne"));
+    render(<AthleteComparisonChart mine={[]} />);
+
+    await type("zz");
+    await announced("Aucun athlète trouvé.");
+
+    await type("z");
+    await announced("Recherche indisponible, réessayez.");
+    expect(screen.queryByText("Aucun athlète trouvé.")).not.toBeInTheDocument();
+
+    searchAthletes.mockResolvedValueOnce([{ id: 7, nom: "Martin", prenom: "Lea", club: "TCN" }]);
+    await type("a");
+    expect(await screen.findByRole("button", { name: /Lea Martin/ })).toBeInTheDocument();
+    expect(screen.queryByText("Recherche indisponible, réessayez.")).not.toBeInTheDocument();
+  });
+});
