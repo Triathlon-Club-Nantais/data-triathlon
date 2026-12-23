@@ -56,9 +56,10 @@ URL, comme sur une URL Breizh Chrono déjà ciblée.
 **Contest incomplet (#1909).** Un contest dont une liste échoue, publiée ou
 `hidden`, n'enregistre aucune ligne et figure dans `trace.failures` : ses lignes
 chronométrées le diraient terminé, et le cache le sauterait 30 jours. En
-`--single-heat`, qui ne rend pas de trace, l'import échoue. Une liste `hidden`
-en échec sur une épreuve dont des lignes portent l'URL d'événement
-(`Contest="0"` sans contest explicite) fait échouer l'épreuve entière.
+`--single-heat`, qui ne rend pas de trace, l'import échoue. Quand des lignes
+gardées portent l'URL d'événement (`Contest="0"` sans contest explicite), un
+contest en échec fait échouer l'épreuve entière : ces lignes mettraient tout
+l'événement en cache, et le contest ne serait pas relu.
 
 **Épreuve mixte (#977).** Quand une épreuve publie à la fois des listes à
 contest explicite et des listes `Contest="0"`, le repli « tout ou rien » de

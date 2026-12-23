@@ -3040,7 +3040,41 @@ def test_hidden_list_failure_without_a_cacheable_contest_raises(monkeypatch):
 
     monkeypatch.setattr(raceresult, "_fetch_list", fetch)
 
-    with pytest.raises(RuntimeError, match="503"):
+    with pytest.raises(ScraperError, match="503"):
+        raceresult.scrape_event_fanout("https://my.raceresult.com/1/results")
+
+
+@pytest.mark.parametrize("failing", ["Femmes", "Détail"], ids=["published", "hidden"])
+def test_failed_contest_beside_event_url_rows_fails_the_import(monkeypatch, failing):
+    """Les lignes du contest 2, sans liste explicite, mettraient l'événement en
+    cache, et le contest 1 en échec ne serait plus relu (#1909)."""
+    def rows(label, bib, name):
+        return _payload({label: {"#1_": [[bib, bib, name, "TCN", "01:00:00"]]}})
+
+    payloads = {
+        ("Hommes", "1"): rows("#1_x", "7", "Jean DUPONT"),
+        ("Femmes", "1"): rows("#1_x", "8", "Anne DURAND"),
+        ("Détail", "1"): rows("#1_x", "7", "Jean DUPONT"),
+        ("Tous", "0"): rows("#1_Distance M", "9", "Luc MARTIN"),
+    }
+    _monte_pipeline(
+        monkeypatch, [("Hommes", "1"), ("Femmes", "1"), ("Tous", "0")], payloads,
+        hidden=[("Détail", "1")],
+    )
+    read = raceresult._fetch_list
+    results, _trace = raceresult.scrape_event_fanout("https://my.raceresult.com/1/results")
+    assert {r.bib_number: raceresult.target_contest(r.source_url) for r in results} == {
+        "7": "1", "8": "1", "9": "",
+    }
+
+    def fetch(event_id, key, listname, contest, client):
+        if listname == failing:
+            raise RuntimeError("503")
+        return read(event_id, key, listname, contest, client)
+
+    monkeypatch.setattr(raceresult, "_fetch_list", fetch)
+
+    with pytest.raises(ScraperError, match="503"):
         raceresult.scrape_event_fanout("https://my.raceresult.com/1/results")
 
 
