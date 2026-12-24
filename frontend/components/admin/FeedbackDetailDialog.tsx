@@ -13,7 +13,11 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { useFeedback, useUpdateFeedbackGithubUrl, useUpdateFeedbackStatus } from "@/lib/queries/admin";
+import {
+  useFeedback,
+  useUpdateFeedbackGithubUrl,
+  useUpdateFeedbackStatus,
+} from "@/lib/queries/admin/feedback";
 import { useSession } from "@/lib/queries/auth";
 import { formatDate } from "@/lib/utils/date";
 import { GITHUB_REPOSITORY } from "@/lib/github";

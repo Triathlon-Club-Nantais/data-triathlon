@@ -177,6 +177,25 @@ def test_a_visitor_cannot_tell_an_opposed_entry_from_another(visitor, db_session
     assert probe("DUPONT") == probe("MARTIN") == (201, 201, [], [], [], {"total": 0})
 
 
+def test_every_public_entry_goes_through_the_same_insert(visitor, db_session, monkeypatch):
+    inserts = []
+    create = participation_repository.create
+    monkeypatch.setattr(
+        participation_repository, "create", lambda db, **fields: inserts.append(fields) or create(db, **fields)
+    )
+
+    def inserts_for(payload):
+        inserts.clear()
+        assert visitor.post("/api/v1/participations", json=payload).status_code == 201
+        return len(inserts)
+
+    _oppose_jean_dupont(db_session)
+
+    ordinary = _payload(nom="MARTIN", bib="7")
+    assert [inserts_for(p) for p in (_payload(), ordinary, ordinary)] == [1, 1, 1]
+    assert db_session.query(Participation).count() == 1
+
+
 def _volunteer_cookie(client, db_session):
     """Le mot de passe partagé des bénévoles, sans session SSO."""
     admin = db_session.query(User).first()

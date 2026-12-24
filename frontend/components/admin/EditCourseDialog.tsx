@@ -20,7 +20,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { EVENT_TYPE_OPTIONS, eventTypeLabel } from "@/lib/constants";
-import { useUpdateCourse } from "@/lib/queries/admin";
+import { useUpdateCourse } from "@/lib/queries/admin/data";
 import type { CourseBrief } from "@/lib/types";
 
 /**

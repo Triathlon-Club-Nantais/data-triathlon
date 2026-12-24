@@ -5,7 +5,7 @@ import { useHydratedSession } from "@/lib/queries/auth";
 
 // Gestes d'administration de la fiche athlète, chargés seulement une fois un
 // pouvoir établi (#1582, motif de `CourseAdminActions`) : un visiteur sans
-// pouvoir ne télécharge ni eux ni `lib/queries/admin.ts`. Le septième,
+// pouvoir ne télécharge ni eux ni `lib/queries/admin/`. Le septième,
 // `AthleteAdminPanel`, se charge dans `AthleteHeaderActions`. La garde n'est
 // qu'un premier tri, chaque composant gardant la sienne, exacte.
 function gate<P extends object>(powers: string[], Lazy: ComponentType<P>) {

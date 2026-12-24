@@ -12,7 +12,7 @@ import {
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { ApiError, apiClient } from "@/lib/api/client";
-import { useAddProfileLogEntry } from "@/lib/queries/admin";
+import { useAddProfileLogEntry } from "@/lib/queries/admin/youth";
 import { queryKeys } from "@/lib/queries/keys";
 import { localToday } from "@/lib/utils/date";
 

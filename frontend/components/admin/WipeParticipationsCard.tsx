@@ -6,7 +6,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { DangerConfirm } from "@/components/admin/DangerConfirm";
 import { ManualWorkLoss } from "@/components/admin/ManualWorkLoss";
-import { useParticipationsWipeImpact, useWipeAllParticipations } from "@/lib/queries/admin";
+import { useParticipationsWipeImpact, useWipeAllParticipations } from "@/lib/queries/admin/data";
 import { useSession } from "@/lib/queries/auth";
 import { motCompte, plural } from "@/lib/utils/format";
 

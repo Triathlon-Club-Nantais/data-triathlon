@@ -20,7 +20,7 @@ import { ReliabilityVerdictDialog, type Verdict } from "@/components/admin/Relia
 import { useDebounce } from "@/hooks/useDebounce";
 import { apiClient } from "@/lib/api/client";
 import { providerLabel } from "@/lib/labels";
-import { useAdminCourses } from "@/lib/queries/admin";
+import { useAdminCourses } from "@/lib/queries/admin/data";
 import { formatDate } from "@/lib/utils/date";
 import { plural } from "@/lib/utils/format";
 import type { CourseBrief } from "@/lib/types";

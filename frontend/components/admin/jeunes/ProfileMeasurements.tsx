@@ -13,7 +13,7 @@ import {
   useDeleteProfileMeasurement,
   useMeasurementEvents,
   useTrainingSessionsOn,
-} from "@/lib/queries/admin";
+} from "@/lib/queries/admin/youth";
 import { formatDate, localToday } from "@/lib/utils/date";
 import { formatDuration, parseDuration } from "@/lib/utils/duration";
 import type { ProfileMeasurement } from "@/lib/types";

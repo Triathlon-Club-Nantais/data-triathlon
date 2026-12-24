@@ -10,7 +10,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { useReassignParticipation } from "@/lib/queries/admin";
+import { useReassignParticipation } from "@/lib/queries/admin/data";
 import type { AdminAthlete, Participation } from "@/lib/types";
 import { AthleteSearchPicker } from "./AthleteSearchPicker";
 

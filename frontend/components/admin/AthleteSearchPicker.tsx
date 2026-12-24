@@ -3,7 +3,7 @@ import { useState } from "react";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useDebounce } from "@/hooks/useDebounce";
-import { useAdminAthleteSearch } from "@/lib/queries/admin";
+import { useAdminAthleteSearch } from "@/lib/queries/admin/data";
 import { formatDate } from "@/lib/utils/date";
 import { motCompte } from "@/lib/utils/format";
 import type { AdminAthlete } from "@/lib/types";

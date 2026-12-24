@@ -22,7 +22,7 @@ import {
   useRemoveTrainingGroupMember,
   useRenameTrainingGroup,
   useTrainingGroup,
-} from "@/lib/queries/admin";
+} from "@/lib/queries/admin/youth";
 import { localToday } from "@/lib/utils/date";
 
 /**

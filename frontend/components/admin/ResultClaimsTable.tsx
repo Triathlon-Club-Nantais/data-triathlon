@@ -9,7 +9,7 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { ClaimKind } from "@/components/admin/ClaimKind";
 import { useDangerConfirm } from "@/components/admin/DangerConfirm";
 import { nomComplet } from "@/components/layout/AthletePicker";
-import { useDecideResultClaim, useResultClaims } from "@/lib/queries/admin";
+import { useDecideResultClaim, useResultClaims } from "@/lib/queries/admin/claims";
 import { QUEUE_CARDS, QUEUE_FOCUS, useQueueFocus } from "@/components/admin/queue-cards";
 import { messageDeRefus } from "@/lib/api/refus";
 import { formatDate } from "@/lib/utils/date";

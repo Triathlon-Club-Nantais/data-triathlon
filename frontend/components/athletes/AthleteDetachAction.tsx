@@ -4,7 +4,7 @@ import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { Button, Modal } from "@/components/tcn";
 import { DangerConfirm } from "@/components/admin/DangerConfirm";
-import { useAthleteResults, useDetachParticipations } from "@/lib/queries/admin";
+import { useAthleteResults, useDetachParticipations } from "@/lib/queries/admin/data";
 import { useHydratedSession } from "@/lib/queries/auth";
 import type { Participation } from "@/lib/types";
 import { formatDate } from "@/lib/utils/date";

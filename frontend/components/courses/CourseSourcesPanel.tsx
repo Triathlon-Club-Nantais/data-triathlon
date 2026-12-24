@@ -10,7 +10,7 @@ import { Progress } from "@/components/ui/progress";
 import { messageRescrapePartiel, useRescrapeStream, type RescrapeState } from "@/hooks/useRescrapeStream";
 import { useSwitchSourceStream } from "@/hooks/useSwitchSourceStream";
 import { apiClient } from "@/lib/api/client";
-import { useSwitchSourceImpact } from "@/lib/queries/admin";
+import { useSwitchSourceImpact } from "@/lib/queries/admin/data";
 import { useHydratedSession } from "@/lib/queries/auth";
 import { providerLabel } from "@/lib/labels";
 import type { CourseSource } from "@/lib/types";

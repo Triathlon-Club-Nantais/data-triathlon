@@ -37,7 +37,7 @@ vi.mock("@/lib/queries/auth", () => ({
   useHydratedSession: () => sessionCourante,
   useRequestAthleteClaim: () => ({ mutate: vi.fn(), isPending: false, error: null }),
 }));
-vi.mock("@/lib/queries/admin", () => ({
+vi.mock("@/lib/queries/admin/data", () => ({
   useAdminAthlete: () => ({ data: undefined }),
   useUpdateAthlete: () => ({ mutateAsync: vi.fn(), isPending: false }),
   useDetachParticipations: () => ({ mutateAsync: vi.fn(), isPending: false }),
@@ -47,12 +47,15 @@ vi.mock("@/lib/queries/admin", () => ({
   useValidateSeason: () => ({ mutateAsync: vi.fn(), isPending: false }),
   useUnvalidateSeason: () => ({ mutateAsync: vi.fn(), isPending: false }),
   useValidatedVolunteerActions: () => ({ data: undefined, isPending: false }),
-  useDeleteVolunteerAction: () => ({ mutateAsync: vi.fn(), isPending: false }),
   useDeleteParticipation: () => ({ mutateAsync: vi.fn(), isPending: false }),
   useReassignParticipation: () => ({ mutateAsync: vi.fn(), isPending: false }),
   useAdminAthleteSearch: () => ({ data: undefined, isFetching: false }),
   useAthleteAliases: () => ({ data: undefined }),
   useRemoveAthleteAlias: () => ({ mutateAsync: vi.fn(), isPending: false }),
+}));
+
+vi.mock("@/lib/queries/admin/volunteer-actions", () => ({
+  useDeleteVolunteerAction: () => ({ mutateAsync: vi.fn(), isPending: false }),
 }));
 
 import AthletePage from "./page";
@@ -95,7 +98,7 @@ function part(over: Partial<Participation> & { id: number }): Participation {
 }
 
 // `useQueryClient()` de `VolunteerActionsList` (#818) exige le contexte réel
-// même quand `@/lib/queries/admin` est mocké au-dessus — les deux sont
+// même quand `@/lib/queries/admin/data` est mocké au-dessus — les deux sont
 // indépendants : mocker les hooks de requête ne fournit pas le contexte que
 // `useQueryClient()` lit directement.
 function renderPage(ui: Awaited<ReturnType<typeof AthletePage>>) {

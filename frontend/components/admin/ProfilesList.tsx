@@ -10,7 +10,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Skeleton } from "@/components/ui/skeleton";
 import { EmptyState } from "@/components/ui/empty-state";
-import { useCreateProfile, useProfiles } from "@/lib/queries/admin";
+import { useCreateProfile, useProfiles } from "@/lib/queries/admin/youth";
 import { useSession } from "@/lib/queries/auth";
 import { messageDeRefus } from "@/lib/api/refus";
 import { calculerAge } from "@/lib/utils/age";

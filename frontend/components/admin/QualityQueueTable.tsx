@@ -43,7 +43,7 @@ import {
   useAdminCoursesCount,
   TAILLE_PAGE_ADMIN,
   type FiltresCourses,
-} from "@/lib/queries/admin";
+} from "@/lib/queries/admin/data";
 import { useSession } from "@/lib/queries/auth";
 import { queryKeys } from "@/lib/queries/keys";
 import { formatDate } from "@/lib/utils/date";

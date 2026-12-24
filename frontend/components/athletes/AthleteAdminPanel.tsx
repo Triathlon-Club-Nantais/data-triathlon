@@ -4,7 +4,7 @@ import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { Alert, Button, Input, Modal } from "@/components/tcn";
 import { ApiError } from "@/lib/api/client";
-import { useAdminAthlete, useUpdateAthlete } from "@/lib/queries/admin";
+import { useAdminAthlete, useUpdateAthlete } from "@/lib/queries/admin/data";
 import { useHydratedSession } from "@/lib/queries/auth";
 import type { AdminAthleteUpdate } from "@/lib/types";
 import { MergeAthletesDialog } from "@/components/admin/MergeAthletesDialog";

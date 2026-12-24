@@ -16,7 +16,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Skeleton } from "@/components/ui/skeleton";
 import { EmptyState } from "@/components/ui/empty-state";
-import { useAdminUsers, useGrantRole, useRevokeRole } from "@/lib/queries/admin";
+import { useAdminUsers, useGrantRole, useRevokeRole } from "@/lib/queries/admin/roles";
 import { useSession } from "@/lib/queries/auth";
 import { useRolesAttribuables } from "@/lib/roles";
 import { QUEUE_CARDS, QUEUE_FOCUS, useQueueFocus } from "@/components/admin/queue-cards";

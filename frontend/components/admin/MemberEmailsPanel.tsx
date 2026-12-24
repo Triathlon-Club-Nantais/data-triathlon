@@ -9,7 +9,11 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
-import { useAddMemberEmail, useImportMemberEmails, useRemoveMemberEmail } from "@/lib/queries/admin";
+import {
+  useAddMemberEmail,
+  useImportMemberEmails,
+  useRemoveMemberEmail,
+} from "@/lib/queries/admin/member-emails";
 import type { MemberEmail, MemberEmailsImportReport, MemberEmailsSeason } from "@/lib/types";
 import { seasonLabel } from "@/lib/utils/season";
 

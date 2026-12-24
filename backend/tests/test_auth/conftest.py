@@ -105,6 +105,7 @@ class DoublureProvider:
 
     slug = "doublure"
     label = "Doublure de test"
+    audience = "member"
 
     def __init__(self) -> None:
         self.configure = True

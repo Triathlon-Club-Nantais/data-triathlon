@@ -13,7 +13,7 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { EmptyState } from "@/components/ui/empty-state";
-import { useAdminActionLog, TAILLE_PAGE_JOURNAL } from "@/lib/queries/admin";
+import { useAdminActionLog, TAILLE_PAGE_JOURNAL } from "@/lib/queries/admin/action-log";
 import { messageDeRefus } from "@/lib/api/refus";
 import { formatDateTime } from "@/lib/utils/date";
 import { motCompte } from "@/lib/utils/format";

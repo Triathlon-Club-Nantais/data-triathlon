@@ -17,8 +17,8 @@ vi.mock("@/components/admin/MemberRequestsTable", () => ({
   MemberRequestsTable: () => <div data-testid="demandes" />,
 }));
 
-vi.mock("@/lib/queries/admin", async (importOriginal) => {
-  const original = await importOriginal<typeof import("@/lib/queries/admin")>();
+vi.mock("@/lib/queries/admin/member-emails", async (importOriginal) => {
+  const original = await importOriginal<typeof import("@/lib/queries/admin/member-emails")>();
   return { ...original, useMemberEmails };
 });
 

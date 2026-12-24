@@ -6,8 +6,8 @@ import { ApiError } from "@/lib/api/client";
 
 const { useClubAliases } = vi.hoisted(() => ({ useClubAliases: vi.fn() }));
 
-vi.mock("@/lib/queries/admin", async (importOriginal) => {
-  const original = await importOriginal<typeof import("@/lib/queries/admin")>();
+vi.mock("@/lib/queries/admin/club-aliases", async (importOriginal) => {
+  const original = await importOriginal<typeof import("@/lib/queries/admin/club-aliases")>();
   return { ...original, useClubAliases };
 });
 

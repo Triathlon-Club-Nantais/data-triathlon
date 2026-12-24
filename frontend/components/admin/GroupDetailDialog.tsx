@@ -15,11 +15,11 @@ import { Label } from "@/components/ui/label";
 import { Skeleton } from "@/components/ui/skeleton";
 import {
   useAddGroupMember,
-  useAdminUsers,
   useGroup,
   useRemoveGroupMember,
   useUpdateGroup,
-} from "@/lib/queries/admin";
+} from "@/lib/queries/admin/groups";
+import { useAdminUsers } from "@/lib/queries/admin/roles";
 import { AddFromList } from "@/components/admin/AddFromList";
 import { useSession } from "@/lib/queries/auth";
 import { formatDate } from "@/lib/utils/date";

@@ -17,7 +17,7 @@ import {
   useDeleteTrainingSession,
   useTrainingGroups,
   useUpdateTrainingSession,
-} from "@/lib/queries/admin";
+} from "@/lib/queries/admin/youth";
 import { useUnsavedGuard } from "@/hooks/useUnsavedGuard";
 import { formatDate } from "@/lib/utils/date";
 import type { TrainingSession } from "@/lib/types";

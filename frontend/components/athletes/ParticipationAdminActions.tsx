@@ -10,7 +10,7 @@ import {
   useAdminAthleteSearch,
   useDeleteParticipation,
   useReassignParticipation,
-} from "@/lib/queries/admin";
+} from "@/lib/queries/admin/data";
 import { useHydratedSession } from "@/lib/queries/auth";
 import type { AdminAthlete, AthleteBrief } from "@/lib/types";
 import { formatDate } from "@/lib/utils/date";
