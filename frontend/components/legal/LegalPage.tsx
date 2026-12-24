@@ -1,3 +1,4 @@
+import { AnchorLink } from "@/components/layout/AnchorLink";
 import { PageHeader } from "@/components/layout/PageHeader";
 import { PageShell } from "@/components/layout/PageShell";
 import { Card } from "@/components/tcn/Card";
@@ -29,13 +30,13 @@ export function LegalPage({ document }: { document: LegalDocument }) {
               <ul className="grid gap-2 sm:grid-cols-2">
                 {document.sections.map((section) => (
                   <li key={section.id}>
-                    <a
+                    <AnchorLink
                       href={`#${section.id}`}
                       // `-deep` : 4,57:1 sur `--tcn-surface`, l'orange simple n'y tient que 3,68:1.
                       className="text-sm font-medium text-[var(--tcn-orange-deep)] underline-offset-4 hover:underline"
                     >
                       {section.title}
-                    </a>
+                    </AnchorLink>
                   </li>
                 ))}
               </ul>

@@ -1,3 +1,4 @@
+import { AnchorLink } from "@/components/layout/AnchorLink";
 import { Card } from "@/components/tcn/Card";
 import type { GuideSection } from "./types";
 
@@ -9,7 +10,7 @@ export function GuideSommaire({ sections }: { sections: GuideSection[] }) {
         <ul className="grid gap-2 sm:grid-cols-2">
           {sections.map((section) => (
             <li key={section.id}>
-              <a
+              <AnchorLink
                 href={`#${section.id}`}
                 // `--tcn-orange` sur `--tcn-surface` ne tient que 3,68:1 en
                 // texte courant (sous 4,5:1, WCAG 1.4.3) — `-deep` descend
@@ -18,7 +19,7 @@ export function GuideSommaire({ sections }: { sections: GuideSection[] }) {
                 className="text-sm font-medium text-[var(--tcn-orange-deep)] underline-offset-4 hover:underline"
               >
                 {section.titre}
-              </a>
+              </AnchorLink>
             </li>
           ))}
         </ul>
