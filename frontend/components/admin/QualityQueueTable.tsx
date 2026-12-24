@@ -236,38 +236,24 @@ export function QualityQueueTable({
   // `CoursesAdminTable.filtresActifs`).
   const filtresActifs = Object.values(filtres).some(Boolean);
 
-  if (isPending || pageQuittee) {
-    return (
-      <div className="space-y-4">
-        {barre}
-        <Skeleton className="h-40 w-full" />
-      </div>
-    );
-  }
-
-  if (error) {
-    return (
-      <div className="space-y-4">
-        {barre}
-        <EmptyState
-          title="File indisponible"
-          description={
-            error instanceof Error
-              ? error.message
-              : "La file de revalidation n'a pas pu être chargée. Réessayez plus tard."
-          }
-        />
-      </div>
-    );
-  }
-
   return (
     <div className="space-y-4">
       {barre}
 
-      {/* Survit à la file vide : le focus y revient après un verdict. */}
+      {/* Survit à la file vide et au chargement : le focus y revient après un verdict. */}
       <div ref={file} tabIndex={-1} role="group" aria-label="File de revalidation" className={cn("space-y-4", QUEUE_FOCUS)}>
-        {lignes.length === 0 ? (
+        {isPending || pageQuittee ? (
+          <Skeleton className="h-40 w-full" />
+        ) : error ? (
+          <EmptyState
+            title="File indisponible"
+            description={
+              error instanceof Error
+                ? error.message
+                : "La file de revalidation n'a pas pu être chargée. Réessayez plus tard."
+            }
+          />
+        ) : lignes.length === 0 ? (
           filtresActifs ? (
             <EmptyState
               title="Aucun résultat"
@@ -442,6 +428,7 @@ export function QualityQueueTable({
                                 onClick={() => setACorriger(course)}
                               >
                                 <Pencil size={14} />
+                                <span className="sm:hidden">Éditer</span>
                               </Button>
                             )}
                           </div>
@@ -449,7 +436,13 @@ export function QualityQueueTable({
                       </TableRow>
                       {ouverte && (
                         <TableRow role="row">
-                          <TableCell role="cell" colSpan={5} className="bg-muted/30">
+                          <TableCell
+                            role="cell"
+                            colSpan={5}
+                            // Les cellules du tableau imbriqué héritent sinon de la coupure
+                            // en plein mot des cartes.
+                            className="bg-muted/30 max-sm:wrap-normal! max-sm:[&_td]:wrap-normal!"
+                          >
                             <SourcesDepliees courseId={course.id} />
                           </TableCell>
                         </TableRow>

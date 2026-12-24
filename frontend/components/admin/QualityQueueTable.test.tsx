@@ -593,6 +593,29 @@ describe("QualityQueueTable", () => {
     await waitFor(() => expect(getCourseSources.mock.calls.length).toBeGreaterThan(1));
   });
 
+  it("labels the edit button on a phone and leaves nested source tables unbroken (#2046)", async () => {
+    getSession.mockResolvedValue({ ...AVEC_POUVOIR, permissions: ["courses:write"] });
+    rendre();
+
+    const edit = await screen.findByRole("button", { name: "Éditer Triathlon de Vertou" });
+    expect(within(edit).getByText("Éditer").className).toContain("sm:hidden");
+    await userEvent.click(screen.getByRole("button", { name: /Afficher les sources — Triathlon de Vertou/ }));
+    const detail = screen.getAllByRole("cell").find((cell) => cell.getAttribute("colspan") === "5")!;
+    expect(detail.className).toContain("max-sm:wrap-normal!");
+  });
+
+  it("keeps focus in the queue after a verdict empties page 2 (#2048)", async () => {
+    listCourses.mockResolvedValueOnce([VERTOU]).mockResolvedValue([]);
+    countCourses.mockResolvedValueOnce({ total: 51 }).mockResolvedValue({ total: 50 });
+    rendre({ page: 2 });
+
+    await userEvent.click(await screen.findByRole("button", { name: "Marquer fiable" }));
+    await userEvent.click(within(await screen.findByRole("dialog")).getByRole("button", { name: "Marquer fiable" }));
+
+    await waitFor(() => expect(replace).toHaveBeenCalledWith("/admin/quality"));
+    expect(screen.getByRole("group", { name: "File de revalidation" })).toHaveFocus();
+  });
+
   it("keeps focus in the queue after a verdict removes the row (#2048)", async () => {
     listCourses.mockResolvedValueOnce([VERTOU, CARNAC]).mockResolvedValue([CARNAC]);
     rendre();
