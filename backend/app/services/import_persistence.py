@@ -86,7 +86,7 @@ class PassiveSource:
 _CHUNK_SIZE = 500
 
 
-#: What a pending manual entry loses when the official result replaces it (#1906).
+#: What a pending manual entry loses when a published line replaces it (#1906, #2112).
 _TYPED_BY_HAND = {
     "rank_overall": None, "rank_category": None, "rank_gender": None, "total_time": None, "splits": None,
     "category": None, "team_name": None, "evidence_url": None, "is_pending_validation": False,
@@ -128,8 +128,15 @@ class _Persister:
     résultat verrouillé par un admin (`athlete_locked`).
     """
 
-    def __init__(self, db: Session, event_url: str, published: set):
+    def __init__(self, db: Session, event_url: str, published: set, namesakes: Counter | None = None):
         self.db = db
+        self._namesakes = namesakes or Counter()
+        # Hand-typed results no line writes on (#2112), left out of every matching index.
+        self._held: dict[int, list[Participation]] = {}
+        # Bibs whose published line is not stored because such a result takes its place.
+        self._held_bibs: defaultdict[int, set[str]] = defaultdict(set)
+        # Pending entries a composed relay has already left a line to (#2097).
+        self._awaited: set[int] = set()
         self.event_url = event_url
         #: Couples (URL, identité publiée) du lot, dont dépend le sort d'une ligne absorbée.
         self._published = published
@@ -252,9 +259,12 @@ class _Persister:
         if course_id in self._by_bib:
             return
         rows = participation_repository.list_for_course(self.db, course_id)
+        self._held[course_id] = [row for row in rows if self._holds(self._courses[course_id], row)]
+        held_ids = {row.id for row in self._held[course_id]}
+        matchable = [row for row in rows if row.id not in held_ids]
         by_bib: dict[str, Participation] = {}
         without: dict[str | None, list[Participation]] = {}
-        for row in rows:
+        for row in matchable:
             if row.bib_number:
                 by_bib[row.bib_number] = row
             else:
@@ -263,7 +273,7 @@ class _Persister:
         # Relais attribués sans dossard (#894) : appariés par nom d'équipe, la
         # fiche de l'équipe ayant disparu au profit des équipiers.
         teams: dict[str, list[Participation]] = {}
-        for row in rows:
+        for row in matchable:
             if not row.bib_number and row.teammate_links and row.team_name:
                 teams.setdefault(import_fields.team_key(row.team_name), []).append(row)
         # Plusieurs relais composés sous le même nom : on ne devine pas lequel
@@ -292,8 +302,61 @@ class _Persister:
         self._bibs_by_athlete[course_id] = bibs_by_athlete
         self._bib_keys[course_id] = {}
 
+    def _holds(self, course: Course, row: Participation) -> bool:
+        """Vrai pour une saisie manuelle validée, ou un relais qu'un admin a composé
+        sur une saisie en attente (#2097)."""
+        composed = (
+            row.teammate_links and row.is_pending_validation and not row.is_rejected
+            and participation_repository.is_human_attributed(self.db, row.id)
+        )
+        if not (composed or import_fields.is_validated_entry(row)):
+            return False
+        # Sur une manche jeunes, l'anonymat (#1906) passe avant une saisie d'un autre club.
+        return not self._youth.is_youth_row(course, row.category) or self._youth.club_entry(row)
+
+    def _held_by_entry(self, course_id: int, bib: str | None, scraped: ScrapedResult) -> bool:
+        """Vrai si la ligne publiée est celle d'une saisie protégée : même dossard,
+        sinon même nom. Sous un autre dossard, seul un nom publié une fois désigne
+        la personne ; deux homonymes ont chacun leur résultat."""
+        entries = self._held[course_id]
+        at_bib = next((row for row in entries if bib and row.bib_number == bib), None)
+        if at_bib is not None:
+            if import_fields.names_entry(at_bib, scraped):
+                self._bib_keys[course_id][bib] = import_fields.identity_key(scraped)
+            else:
+                self._held_bibs[course_id].add(bib)
+            self._served_entries.add(at_bib.id)
+            return True
+        if bib and (bib in self._by_bib[course_id] or self._namesakes[import_fields.namesake_key(scraped)] > 1):
+            return False
+        for row in entries:
+            if row.id in self._served_entries or not import_fields.names_entry(row, scraped):
+                continue
+            if row.teammate_links and self._pending_entry_awaits(course_id, import_fields.source_key(scraped)):
+                continue
+            self._served_entries.add(row.id)
+            if bib and row.bib_number:
+                # Deux dossards pour un nom : la saisie s'est trompée, ou ce sont deux personnes.
+                self._held_bibs[course_id].add(bib)
+            return True
+        return False
+
+    def _pending_entry_awaits(self, course_id: int, source_key: str | None) -> bool:
+        """A composed relay leaves one line to each pending entry of the same name (#2097)."""
+        rows = [*self._without_bib[course_id].get(source_key, []), *(
+            row for row in self._by_bib[course_id].values() if import_fields.stored_source_key(row) == source_key
+        )]
+        for row in rows:
+            if row.id not in self._awaited and row.is_pending_validation and not (row.is_rejected or row.teammate_links):
+                self._awaited.add(row.id)
+                return True
+        return False
+
     def _upsert(self, existing: Participation, scraped: ScrapedResult) -> None:
         """Fusionne prudemment une ligne appariée. Compte `updated` ou `skipped`."""
+        if existing.is_pending_validation and not existing.is_rejected:
+            # Une saisie en attente est remplacée : rien de tapé à la main ne survit.
+            participation_repository.update(self.db, existing, **_TYPED_BY_HAND)
         fields = import_fields.participation_fields(
             scraped, athlete_id=existing.athlete_id, course_id=existing.course_id
         )
@@ -401,6 +464,11 @@ class _Persister:
         self._excluded_ranks[course.id] |= scraped.excluded_ranks
         self._index_course(course.id)
         bib = scraped.bib_number or None
+        if self._held[course.id] and self._held_by_entry(course.id, bib, scraped):
+            if scraped.rank_overall:
+                self._excluded_ranks[course.id].add(scraped.rank_overall)
+            self.skipped += 1
+            return
         decision = youth_anonymity.Decision(scraped)
         youth_entry = None  # the hand-typed youth entry this bibless line belongs to
         if not opposed:
@@ -438,8 +506,6 @@ class _Persister:
                     self.skipped += 1
                     return
                 self._served_entries.add(stored.id)
-                if decision.replaces:
-                    participation_repository.update(self.db, stored, **_TYPED_BY_HAND)
             if decision.row.youth_masked:
                 if bib is None:
                     if scraped.rank_overall:
@@ -482,10 +548,6 @@ class _Persister:
                         self._excluded_ranks[course.id].add(scraped.rank_overall)
                     self.skipped += 1
                     return
-                if decision.replaces:
-                    # Nothing typed by hand may outlive the official result.
-                    participation_repository.update(self.db, existing, **_TYPED_BY_HAND)
-                    self._replaced_records.add(existing.athlete_id)
                 if scraped.youth_masked:
                     self._previous_athlete_ids.update(
                         youth_anonymity.anonymise_published(self.db, existing, decision)
@@ -1123,6 +1185,8 @@ class _Persister:
             ancien=import_fields.identity(participation.athlete), nouveau=import_fields.identity(athlete), fusion=not created
         )
         self._previous_athlete_ids.add(participation.athlete_id)
+        if participation.is_pending_validation:
+            self._replaced_records.add(participation.athlete_id)
         participation.athlete = athlete
         if participation.bib_number:
             self._bibs_by_athlete[participation.course_id].setdefault(athlete.id, set()).add(
@@ -1261,6 +1325,7 @@ class _Persister:
             report = quality.analyze(
                 rows,
                 duplicate_bibs=self._duplicate_bibs[course_id],
+                held_bibs=len(self._held_bibs[course_id]),
                 excluded_ranks=self._excluded_ranks[course_id],
             )
             course_repository.set_quality(
@@ -1299,7 +1364,7 @@ def persist_steps(
     held = [r for r in results if heat_is_challenge(r.event_name)]
     results = [r for r in results if not heat_is_challenge(r.event_name)]
     import_passes.prepare_batch(db, url, results)
-    persisted = _Persister(db, url, published)
+    persisted = _Persister(db, url, published, Counter(map(import_fields.namesake_key, results)))
     yield 0, persisted
     for done, scraped in enumerate(results, start=1):
         persisted.add(scraped)

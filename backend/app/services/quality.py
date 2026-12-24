@@ -21,6 +21,9 @@ from app.services.mapping import parse_duration
 # Lignes scrapées jetées : deux lignes de la source partagent un dossard, la
 # seconde n'atteint jamais la base (cf. `import_persistence._Persister.add`).
 ANOMALY_DUPLICATE_BIB = "duplicate_bib"
+# Résultat publié non enregistré : une saisie manuelle protégée tient son dossard,
+# ou son nom sous un autre dossard (#2112).
+ANOMALY_BIB_HELD = "bib_held_by_entry"
 # Statut hors nomenclature (« DQ », « OTL », « Abandon »…) : atterrit dans les
 # indéterminés côté front.
 ANOMALY_UNKNOWN_STATUS = "unknown_status"
@@ -112,19 +115,23 @@ def has_complete_ranking(quality_issues: dict[str, int] | None) -> bool:
 
 
 def analyze(
-    participations: Iterable, *, duplicate_bibs: int = 0, excluded_ranks: Set[int] = frozenset(),
+    participations: Iterable, *, duplicate_bibs: int = 0, held_bibs: int = 0,
+    excluded_ranks: Set[int] = frozenset(),
 ) -> QualityReport:
     """Rapport de fiabilité d'une course.
 
     `participations` = celles réellement persistées ; `duplicate_bibs` = les lignes
     scrapées jetées faute de dossard unique, et `excluded_ranks` les rangs des
-    lignes jeunes écartées, tous deux connus du seul import.
+    lignes jeunes écartées, `held_bibs` les lignes cédées à une saisie manuelle,
+    tous connus du seul import.
     """
     participations = list(participations)
     anomalies: dict[str, int] = {}
 
     if duplicate_bibs:
         anomalies[ANOMALY_DUPLICATE_BIB] = duplicate_bibs
+    if held_bibs:
+        anomalies[ANOMALY_BIB_HELD] = held_bibs
 
     if not participations:
         anomalies[ANOMALY_NO_PARTICIPATION] = 1
