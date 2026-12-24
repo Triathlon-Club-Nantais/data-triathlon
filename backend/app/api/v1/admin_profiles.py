@@ -23,6 +23,7 @@ from app.schemas.ids import DbId
 from app.schemas.profile import (
     ProfileCreate,
     ProfileDetailRead,
+    ProfileExport,
     ProfileLogEntryCreate,
     ProfileMeasurementCreate,
     ProfileRead,
@@ -71,6 +72,23 @@ def get_profile(
 ):
     profile = profile_service.get_profile_or_404(db, profile_id)
     return profile_service.profile_detail_view(db, profile, with_personal_data=True)
+
+
+@router.get("/admin/profiles/{profile_id}/export", response_model=ProfileExport)
+def export_profile(
+    profile_id: DbId,
+    response: Response,
+    db: Session = Depends(get_db),
+    actor: User = Depends(require_permission(P.YOUTH_READ)),
+):
+    """La copie d'un profil en pièce jointe (#1964), pour répondre à une demande d'accès. Ni le
+    nom de fichier ni le journal ne portent le nom du jeune."""
+    profile = profile_service.get_profile_or_404(db, profile_id)
+    export = ProfileExport.model_validate(profile_service.export_profile(db, actor, profile))
+    db.commit()
+    response.headers["Content-Disposition"] = f'attachment; filename="profil-jeune-{profile_id}.json"'
+    response.headers["Cache-Control"] = "no-store"
+    return export
 
 
 @router.post("/admin/profiles", response_model=ProfileDetailRead, status_code=201)

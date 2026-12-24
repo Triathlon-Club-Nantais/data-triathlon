@@ -27,6 +27,7 @@ import { profilePurgeDate } from "@/lib/utils/season";
 import { ProfileMeasurements } from "@/components/admin/jeunes/ProfileMeasurements";
 import { DeleteLogEntry } from "@/components/admin/jeunes/DeleteLogEntry";
 import { DeleteProfile } from "@/components/admin/jeunes/DeleteProfile";
+import { ExportProfile } from "@/components/admin/jeunes/ExportProfile";
 import { EmergencyContact } from "@/components/admin/jeunes/EmergencyContact";
 import { PresenceDuProfil } from "@/components/admin/jeunes/PresenceDuProfil";
 
@@ -310,6 +311,8 @@ export function ProfileDetail({ profileId }: { profileId: number }) {
           peutEcrire={peutEcrire}
         />
       )}
+
+      <ExportProfile profileId={profileId} />
 
       {peutEcrire && <DeleteProfile profileId={profileId} name={`${data.first_name} ${data.last_name}`} />}
     </div>

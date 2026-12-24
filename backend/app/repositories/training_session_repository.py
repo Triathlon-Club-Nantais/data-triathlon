@@ -10,7 +10,7 @@ from datetime import date as date_
 from sqlalchemy import and_, case, delete, func, select
 from sqlalchemy import update as sql_update
 from sqlalchemy.exc import IntegrityError
-from sqlalchemy.orm import Session, selectinload
+from sqlalchemy.orm import Session, contains_eager, selectinload
 
 from app.models.profile_measurement import ProfileMeasurement
 from app.models.training_group import TrainingGroup, TrainingGroupMember
@@ -332,6 +332,19 @@ def mark_detached(db: Session, training_session: TrainingSession) -> None:
 def unlink_from_recurrence(db: Session, training_session: TrainingSession) -> None:
     training_session.recurrence_id = None
     db.flush()
+
+
+def list_participations_of_profile(db: Session, profile_id: int) -> list[TrainingParticipant]:
+    """Toutes les inscriptions du profil avec leur séance, de la plus ancienne à la plus récente."""
+    return list(
+        db.scalars(
+            select(TrainingParticipant)
+            .join(TrainingParticipant.training_session)
+            .options(contains_eager(TrainingParticipant.training_session))
+            .where(TrainingParticipant.profile_id == profile_id)
+            .order_by(TrainingSession.date, TrainingSession.start_time, TrainingSession.id)
+        )
+    )
 
 
 def presence_history_of_profile(

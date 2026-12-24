@@ -81,6 +81,7 @@ const ACTION_LABELS: Record<string, string> = {
   "account.delete": "Suppression d'un compte",
   "pending_provider.handle": "Traitement d'un chronométreur signalé",
   "youth_profile.delete": "Suppression d'un profil jeune",
+  "youth_profile.export": "Export d'un profil jeune",
   "youth_profile.log_entry_delete": "Suppression d'une entrée du journal d'un jeune",
 };
 

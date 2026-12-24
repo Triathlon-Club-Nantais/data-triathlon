@@ -62,7 +62,7 @@ def test_an_unknown_profile_returns_404(client, ouvrir_session):
     assert client.get(f"{BASE}/9999").status_code == 404
 
 
-READS = [BASE, f"{BASE}/1", f"{BASE}/measurement-events"]
+READS = [BASE, f"{BASE}/1", f"{BASE}/measurement-events", f"{BASE}/1/export"]
 
 
 @pytest.mark.parametrize("path", READS)
@@ -524,3 +524,64 @@ def test_deleting_an_unknown_profile_returns_404(client, ouvrir_session):
     ouvrir_session(P.YOUTH_WRITE)
 
     assert client.delete(f"{BASE}/9999").status_code == 404
+
+
+# --- #1964, export d'un profil ------------------------------------------------
+
+
+def test_the_export_carries_every_season_and_nothing_about_anyone_else(client, db_session, profile):
+    other = client.post(BASE, json={"first_name": "Zoé", "last_name": "Roux"}).json()
+    client.patch(f"{BASE}/{profile['id']}", json={"emergency_contact": "Parent X", "notes": "Note du profil"})
+    group = client.post("/api/v1/admin/training-groups", json={"name": "Groupe test"}).json()
+    for youth in (profile, other):
+        client.post(f"/api/v1/admin/training-groups/{group['id']}/members", json={"profile_id": youth["id"]})
+    old = client.post(SESSIONS, json={"date": "2023-10-03", "location": "Piscine"}).json()
+    recent = client.post(SESSIONS, json={"date": "2026-10-03"}).json()
+    client.patch(f"{SESSIONS}/{old['id']}", json={"note": "Zoé Roux était absente"})
+    for youth in (profile, other):
+        client.post(f"{SESSIONS}/{old['id']}/participants", json={"profile_id": youth["id"], "present": True})
+    client.post(f"{SESSIONS}/{recent['id']}/participants", json={"profile_id": profile["id"]})
+    _log_entry(client, profile["id"], "Entrée du profil")
+    _log_entry(client, other["id"], "Entrée d'un autre")
+    client.post(f"{BASE}/{profile['id']}/measurements", json=MEASUREMENT)
+
+    response = client.get(f"{BASE}/{profile['id']}/export")
+
+    assert response.status_code == 200
+    assert response.headers["content-disposition"] == f'attachment; filename="profil-jeune-{profile["id"]}.json"'
+    assert response.headers["cache-control"] == "no-store"
+    assert response.json() == {
+        "first_name": "Alix",
+        "last_name": "Martin",
+        "birth_date": None,
+        "category": None,
+        "membership_ended_on": None,
+        "created_at": ANY,
+        "updated_at": ANY,
+        "emergency_contact": "Parent X",
+        "notes": "Note du profil",
+        "groups": ["Groupe test"],
+        "log_entries": [{"entry_date": ANY, "text": "Entrée du profil", "created_at": ANY}],
+        "measurements": [
+            {
+                "measured_on": "2026-10-03",
+                "event": "50 m nage",
+                "duration_tenths": 423,
+                "during_session": False,
+                "created_at": ANY,
+            }
+        ],
+        "attendances": [
+            {"date": "2023-10-03", "start_time": None, "location": "Piscine", "session_type": None, "present": True},
+            {"date": "2026-10-03", "start_time": None, "location": None, "session_type": None, "present": None},
+        ],
+    }
+    [line] = _youth_log(db_session)
+    assert (line.action, line.entity_id, line.payload) == ("youth_profile.export", profile["id"], None)
+
+
+def test_an_export_that_is_refused_or_finds_nothing_is_not_logged(client, db_session, ouvrir_session, profile):
+    assert client.get(f"{BASE}/9999/export").status_code == 404
+    ouvrir_session(P.YOUTH_WRITE)
+    assert client.get(f"{BASE}/{profile['id']}/export").status_code == 403
+    assert _youth_log(db_session) == []
