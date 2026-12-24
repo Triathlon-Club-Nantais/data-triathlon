@@ -80,6 +80,8 @@ const ACTION_LABELS: Record<string, string> = {
   "sessions.revoke": "Fermeture de sessions",
   "account.delete": "Suppression d'un compte",
   "pending_provider.handle": "Traitement d'un chronométreur signalé",
+  "youth_profile.delete": "Suppression d'un profil jeune",
+  "youth_profile.log_entry_delete": "Suppression d'une entrée du journal d'un jeune",
 };
 
 /** Le libellé français d'un geste, ou son code brut si le catalogue l'ignore. */
@@ -165,6 +167,7 @@ const PAYLOAD_KEY_LABELS: Record<string, string> = {
   claimed_by: "Réclamé par",
   teammates: "Équipiers",
   action_id: "Déclaration de bénévolat",
+  log_entry_id: "Entrée du journal",
   url: "URL",
   provider: "Fournisseur",
   github_url: "Lien GitHub",
@@ -222,6 +225,7 @@ const ENTITES: Record<string, { label: string; href?: string; unique?: boolean }
   opposition: { label: "Opposition" },
   sessions: { label: "Sessions" },
   pending_provider: { label: "Chronométreur signalé" },
+  youth_profile: { label: "Profil jeune" },
 };
 
 export type LigneDetail = { label: string; value: string; href?: string };

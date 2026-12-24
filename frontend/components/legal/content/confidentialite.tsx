@@ -296,7 +296,10 @@ export const PRIVACY_POLICY: LegalDocument = {
             </li>
             <li>
               <strong>demander l&apos;effacement</strong> de vos données, ou la <strong>limitation</strong> de leur
-              utilisation le temps d&apos;examiner une contestation.
+              utilisation le temps d&apos;examiner une contestation. Pour un jeune de l&apos;école de triathlon, les
+              encadrants suppriment alors son profil (journal, tests, groupes et présences compris) ou une entrée de
+              son journal, sans attendre la fin de la durée de conservation. Les notes de séance, qui portent sur
+              la séance entière, sont relues à part.
             </li>
           </List>
           <p>

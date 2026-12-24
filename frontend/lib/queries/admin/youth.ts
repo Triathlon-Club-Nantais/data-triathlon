@@ -333,6 +333,38 @@ export function useAddProfileLogEntry() {
   });
 }
 
+export function useDeleteProfileLogEntry() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, entryId }: { id: number; entryId: number }) =>
+      apiClient.deleteProfileLogEntry(id, entryId),
+    onSuccess: (_donnees, { id }) => {
+      qc.invalidateQueries({ queryKey: queryKeys.profile(id) });
+    },
+  });
+}
+
+/** Le détail du profil effacé n'est pas périmé ici : la fiche encore montée le
+ * redemanderait. `DeleteProfile` le retire du cache en se démontant. */
+export function useDeleteProfile() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (id: number) => apiClient.deleteProfile(id),
+    onSuccess: () => {
+      for (const queryKey of [
+        queryKeys.profiles(),
+        queryKeys.measurementEvents(),
+        queryKeys.trainingGroups(),
+        ["admin-training-group"],
+        queryKeys.trainingSessions(),
+        ["admin-training-session"],
+      ]) {
+        qc.invalidateQueries({ queryKey });
+      }
+    },
+  });
+}
+
 export function useAddProfileMeasurement() {
   const qc = useQueryClient();
   return useMutation({

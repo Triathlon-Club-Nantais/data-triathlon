@@ -838,6 +838,9 @@ export const apiClient = {
     }),
   deleteProfileMeasurement: (id: number, measurementId: number) =>
     request<null>(`/admin/profiles/${id}/measurements/${measurementId}`, { method: "DELETE" }),
+  deleteProfile: (id: number) => request<null>(`/admin/profiles/${id}`, { method: "DELETE" }),
+  deleteProfileLogEntry: (id: number, entryId: number) =>
+    request<null>(`/admin/profiles/${id}/log-entries/${entryId}`, { method: "DELETE" }),
   listMeasurementEvents: () => request<string[]>("/admin/profiles/measurement-events"),
   // ── Composition des rôles (#115, écran #240) ───────────────────────────────
   // Lecture sous `roles:read`, écriture sous `roles:write`. `listRoles` est

@@ -388,7 +388,7 @@ class P:
     YOUTH_WRITE = Permission(
         "jeunes:write",
         "Encadrer les jeunes",
-        "Créer et modifier un profil jeune, tenir le calendrier des "
+        "Créer, modifier et supprimer un profil jeune, tenir le calendrier des "
         "entraînements, faire l'appel de présence et ajouter une entrée au "
         "journal de bord.",
         FEATURE_YOUTH,

@@ -133,5 +133,5 @@ def active_member_ids(db: Session, training_group_ids: list[int], *, on: date) -
 
 
 def delete_memberships_of_profile(db: Session, profile_id: int) -> int:
-    """Retire les appartenances d'un profil purgé (#1158), avant le profil."""
+    """Retire les appartenances d'un profil effacé (#1158, #1966), avant le profil."""
     return db.execute(delete(TrainingGroupMember).where(TrainingGroupMember.profile_id == profile_id)).rowcount

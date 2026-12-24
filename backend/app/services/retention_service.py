@@ -20,10 +20,9 @@ from app.repositories import (
     member_email_repository,
     member_request_repository,
     profile_repository,
-    training_group_repository,
     training_session_repository,
 )
-from app.services import member_requests
+from app.services import member_requests, profile_service
 from app.services.auth import accounts
 
 FEEDBACK_RETENTION = timedelta(days=365)
@@ -88,9 +87,7 @@ def purge_expired(db: Session, *, now: datetime, dry_run: bool = False) -> Reten
         )
 
     for profile in profiles:
-        training_session_repository.delete_participations_of_profile(db, profile.id)
-        training_group_repository.delete_memberships_of_profile(db, profile.id)
-        profile_repository.delete(db, profile)
+        profile_service.erase_profile(db, profile)
     feedback = feedback_repository.delete_created_before(db, feedback_cutoff)
     # Le journal d'abord : ses lignes de plus de 12 mois ne bloquent plus un compte.
     admin_log = admin_action_log_repository.delete_created_before(db, admin_log_cutoff)

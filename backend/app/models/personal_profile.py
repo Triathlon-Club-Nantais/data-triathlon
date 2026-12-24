@@ -46,13 +46,13 @@ class PersonalProfile(Base):
         ForeignKey("users.id"), nullable=True
     )
 
-    #: Sans cascade DB (pas d'`ondelete`) : la seule suppression d'un profil est
-    #: la purge de rétention (#1158), et la cascade ORM `delete-orphan` y emporte
-    #: le journal.
+    #: Sans cascade DB (pas d'`ondelete`) : un profil ne s'efface que par
+    #: `profile_service.erase_profile` (purge #1158, suppression à la demande #1966),
+    #: et la cascade ORM `delete-orphan` y emporte le journal.
     log_entries: Mapped[list["ProfileLogEntry"]] = relationship(  # noqa: F821
         back_populates="profile", cascade="all, delete-orphan"
     )
-    #: Même cascade ORM que `log_entries` : la purge de rétention les emporte.
+    #: Même cascade ORM que `log_entries`.
     measurements: Mapped[list["ProfileMeasurement"]] = relationship(  # noqa: F821
         back_populates="profile", cascade="all, delete-orphan"
     )

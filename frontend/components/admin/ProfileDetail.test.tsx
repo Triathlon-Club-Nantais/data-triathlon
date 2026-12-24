@@ -453,3 +453,25 @@ describe("ProfileDetail", () => {
     });
   });
 });
+
+describe("ProfileDetail, suppression (#1966)", () => {
+  it.each([
+    [["jeunes:read", "jeunes:write"], true],
+    [["jeunes:read"], false],
+  ])("offers the two deletions according to %j", async (permissions, attendu) => {
+    vi.clearAllMocks();
+    listTrainingGroups.mockResolvedValue([]);
+    getProfile.mockResolvedValue(PROFIL);
+    getSession.mockResolvedValue({ ...AVEC_ECRITURE, permissions });
+    afficher();
+
+    await screen.findByText("Entrée récente");
+    await waitFor(() => expect(getSession).toHaveBeenCalled());
+    const boutons = () => [
+      screen.queryByRole("button", { name: "Supprimer le profil" }),
+      screen.queryByRole("button", { name: "Supprimer l'entrée du 01/06/2026" }),
+    ];
+    if (attendu) await waitFor(() => expect(boutons().every(Boolean)).toBe(true));
+    else expect(boutons()).toEqual([null, null]);
+  });
+});
