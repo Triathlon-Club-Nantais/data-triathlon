@@ -936,12 +936,12 @@ def test_a_second_bibless_namesake_still_gets_its_own_row(db_session):
     assert sorted(p.total_time for p in db_session.query(Participation)) == ["00:19:00", "00:20:00"]
 
 
-def _composed_bibless_entry(db, state):
+def _composed_bibless_entry(db, state, first=("EQUIPIER", "Sam")):
     """A bibless relay typed by hand, then given to its teammates by an admin."""
     row = _manual_entry(db, state, bib=None)
     db.query(Course).one().is_relay = True
     admin = user_repository.create(db, email="admin@example.org", display_name="Admin")
-    team = [_athlete(db, "EQUIPIER", "Sam"), _athlete(db, "EQUIPIER", "Lou")]
+    team = [row.athlete if first == ("SAISIE", "Sam") else _athlete(db, *first), _athlete(db, "EQUIPIER", "Lou")]
     admin_actions.set_teammates(db, participation_id=row.id, teammates=[a.id for a in team], user_id=admin.id)
     db.expire_all()  # a rescrape reads the row in a session of its own
 
@@ -959,11 +959,29 @@ def test_a_bibless_relay_entry_composed_by_an_admin_is_left_as_it_is(db_session,
     assert (row.athlete.nom, len(row.teammate_links)) == ("EQUIPIER", 2)
 
 
-def test_a_second_bibless_relay_under_the_name_of_a_composed_entry_gets_its_own_row(db_session):
-    _composed_bibless_entry(db_session, "validated")
+@pytest.mark.parametrize("first", [("EQUIPIER", "Sam"), ("SAISIE", "Sam")], ids=["teammate", "typed-person"])
+def test_a_second_bibless_relay_under_the_name_of_a_composed_entry_gets_its_own_row(db_session, first):
+    _composed_bibless_entry(db_session, "validated", first)
     line = _row("", "SAISIE", "Sam", club=TCN, is_relay=True)
 
     _persist(db_session, line, line)
 
     assert sorted(p.total_time for p in db_session.query(Participation)) == ["00:19:00", "00:20:00"]
 
+
+
+@pytest.mark.parametrize("state", ["pending", "validated"])
+def test_a_pending_resubmission_takes_the_official_relay_and_leaves_the_composed_entry(db_session, state):
+    _composed_bibless_entry(db_session, state)
+    composed = db_session.query(Participation).one()
+    again = participation_repository.create(
+        db_session, athlete_id=_athlete(db_session, "SAISIE", "Sam").id, course_id=composed.course_id,
+        club="TCN", category="PO", total_time="00:19:00", is_pending_validation=True,
+    )
+
+    for _ in range(2):
+        _persist(db_session, _row("", "SAISIE", "Sam", club=TCN, is_relay=True))
+
+    assert (composed.total_time, composed.club) == ("00:19:00", "TCN")
+    assert (again.total_time, again.club, again.is_pending_validation) == ("00:20:00", TCN, False)
+    assert db_session.query(Participation).count() == 2
