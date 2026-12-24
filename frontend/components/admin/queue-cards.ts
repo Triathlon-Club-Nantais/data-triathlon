@@ -22,13 +22,14 @@ export const QUEUE_FOCUS =
 /**
  * `ref` de la file et rappel à appeler après une décision. La réponse du serveur
  * peut arriver quand la personne tape déjà ailleurs : le focus n'est repris que
- * s'il est perdu ou resté dans la file. Sans `preventScroll`, la page saute et la
+ * s'il est perdu ou resté dans la file, hors d'un champ de saisie. Sans `preventScroll`, la page saute et la
  * barre mobile masque le premier nom.
  */
 export function useQueueFocus() {
   const ref = useRef<HTMLDivElement>(null);
   const refocus = useCallback(() => {
     const active = document.activeElement;
+    if (active?.matches("select, input, textarea")) return;
     if (active === document.body || ref.current?.contains(active)) ref.current?.focus({ preventScroll: true });
   }, []);
   return [ref, refocus] as const;

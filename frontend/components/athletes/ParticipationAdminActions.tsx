@@ -72,6 +72,7 @@ export function ParticipationAdminActions({
   resultat,
   style,
   colonnes,
+  namedToast = false,
 }: {
   resultat: ResultatACorriger;
   style?: CSSProperties;
@@ -85,6 +86,8 @@ export function ParticipationAdminActions({
    * une ligne de plus par épreuve.
    */
   colonnes?: number;
+  /** Sur une liste, le compte rendu nomme le résultat : plusieurs s'y corrigent. */
+  namedToast?: boolean;
 }) {
   const session = useHydratedSession();
   const pouvoirs = session.data?.permissions;
@@ -118,7 +121,9 @@ export function ParticipationAdminActions({
       // Seul retour explicite quand la ligne était en attente de validation :
       // elle ne compte dans aucun des cinq indicateurs, donc rien d'autre ne
       // bouge à l'écran que sa disparition (US2-AC6).
-      toast.success("Résultat supprimé.");
+      toast.success(
+        namedToast ? `Résultat « ${resultat.epreuve} » de ${resultat.coureur} supprimé.` : "Résultat supprimé.",
+      );
       setConfirmation(false);
       // Le tableau et les cinq indicateurs sont calculés côté serveur (FR-015).
       router.refresh();
@@ -155,7 +160,8 @@ export function ParticipationAdminActions({
       await rattachement.mutateAsync({ participationId: resultat.id, athleteId: cible.id });
       // Même ordre que le candidat cliqué et que le back-office : le compte rendu
       // se relit contre l'intitulé qu'on vient de choisir, pas contre un autre.
-      toast.success(`Résultat rattaché à ${cible.nom} ${cible.prenom}.`);
+      const moved = namedToast ? `Résultat « ${resultat.epreuve} » de ${resultat.coureur}` : "Résultat";
+      toast.success(`${moved} rattaché à ${cible.nom} ${cible.prenom}.`);
       fermerLeRattachement();
       // Si ce résultat était le dernier de la fiche courante, le serveur vient de
       // la purger : le rafraîchissement fait alors basculer la page sur son état

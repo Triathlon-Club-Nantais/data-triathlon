@@ -27,6 +27,15 @@ describe("useQueueFocus", () => {
     expect(screen.getByRole("textbox")).toHaveFocus();
   });
 
+  it.each(["select", "input", "textarea"])("leaves the focus on a %s inside the queue", (tag) => {
+    render(<Queue expose={expose} />);
+    const field = screen.getByRole("group").appendChild(document.createElement(tag));
+    field.focus();
+    refocus();
+    expect(field).toHaveFocus();
+    field.remove();
+  });
+
   it.each(["body", "queue"])("takes the focus back from the %s without scrolling", (from) => {
     render(<Queue expose={expose} />);
     if (from === "queue") screen.getByRole("button").focus();
