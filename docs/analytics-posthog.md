@@ -150,7 +150,7 @@ Premier jet d'instrumentation — la liste des événements métier à suivre re
 | Événement | Où | Props |
 |---|---|---|
 | `login_initiated` | `app/login/page.tsx` | `provider` |
-| `results_import_started` | `components/scrape/TcnScrapeForm.tsx` | `provider` |
+| `results_import_started` | `ImportStreamProvider.tsx` (formulaire et relance depuis le toast) | `provider` |
 | `results_import_failed` | idem, et `ImportStreamProvider.tsx` écran démonté | `reason` |
 | `results_import_completed` | `ImportStreamProvider.tsx` | `imported_count`, `skipped_count`, `course_count`, `cached` |
 | `manual_result_submitted` | `components/scrape/ManualResultForm.tsx` | `event_type` |

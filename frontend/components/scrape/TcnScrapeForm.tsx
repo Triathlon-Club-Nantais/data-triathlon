@@ -171,8 +171,7 @@ export function TcnScrapeForm() {
     soumiseRef.current = v;
     setManual(false);
     setSaved(null);
-    captureEvent("results_import_started", { provider: providerSlug });
-    importStream.start(v, singleHeat);
+    importStream.start(v, singleHeat, providerSlug);
   }, [url, running, providerUnsupported, singleHeat, importStream, providerSlug]);
 
   // Sur échec de lecture **avéré** : proposer la saisie manuelle, et signaler le
