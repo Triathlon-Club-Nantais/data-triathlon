@@ -328,7 +328,7 @@ export function QualityQueueTable({
                               page publique » de `CoursesAdminTable`. */}
                           <Link
                             href={`/courses/${course.id}`}
-                            className="font-medium text-primary hover:underline"
+                            className="font-medium text-primary hover:underline max-sm:py-1"
                           >
                             {course.name}
                           </Link>

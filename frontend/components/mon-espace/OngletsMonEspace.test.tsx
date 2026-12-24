@@ -15,9 +15,7 @@ vi.mock("@/lib/api/client", async (importOriginal) => {
   return { ...original, apiClient: { ...original.apiClient, getMyVolunteerActions } };
 });
 vi.mock("@/components/athletes/EventsTable", () => ({
-  EventsTable: ({ participations, titreVide, actionVide }: { participations: unknown[]; titreVide: string; actionVide?: React.ReactNode }) => (
-    <div data-testid="events" title={titreVide}>{participations.length} épreuves{actionVide}</div>
-  ),
+  EventsTable: ({ participations }: { participations: unknown[] }) => <div data-testid="events">{participations.length} épreuves</div>,
 }));
 vi.mock("@/components/challenges/AthleteChallenges", () => ({
   AthleteChallenges: ({ challenges }: { challenges: unknown[] }) => <div data-testid="challenges">{challenges.length} challenges</div>,
@@ -27,11 +25,10 @@ vi.mock("./OngletProgression", () => ({ OngletProgression: () => <div data-testi
 vi.mock("./OngletRecords", () => ({ OngletRecords: ({ federalOnly }: { federalOnly: boolean }) => <div data-testid="records">{String(federalOnly)}</div> }));
 vi.mock("@/components/dashboard/SeasonGoals", () => ({ SeasonGoals: ({ seasons }: { seasons: number[] }) => <div data-testid="goals">{seasons.join(",")}</div> }));
 
-import { seasonPeriodLabel } from "@/lib/utils/season";
 import { OngletsMonEspace } from "./OngletsMonEspace";
 
 const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-const arbre = () => (
+const arbre = (participations: unknown[] = [{ id: 1 }, { id: 2 }]) => (
   <QueryClientProvider client={client}>
     <OngletsMonEspace
       precedent={null}
@@ -39,13 +36,13 @@ const arbre = () => (
       athleteId={42}
       athleteName="Léa Martin"
       federalOnly
-      participations={[{ id: 1 }, { id: 2 }] as unknown as Participation[]}
+      participations={participations as Participation[]}
       carriere={[]}
       challenges={[{ id: 9 }] as unknown as AthleteChallenge[]}
     />
   </QueryClientProvider>
 );
-const afficher = () => render(arbre());
+const afficher = (participations?: unknown[]) => render(arbre(participations));
 
 beforeEach(() => {
   searchParams = new URLSearchParams();
@@ -79,11 +76,16 @@ describe("OngletsMonEspace", () => {
 
     expect(screen.getByRole("tab", { name: "Épreuves" })).toHaveAttribute("aria-selected", "true");
     expect(screen.getByTestId("events")).toHaveTextContent("2 épreuves");
-    // An empty season is not an athlete without results.
-    expect(screen.getByTestId("events")).toHaveAttribute("title", `Aucune épreuve ${seasonPeriodLabel([2026])}, sans compter les autres disciplines`);
-    expect(screen.getByRole("link", { name: "Inclure les autres disciplines" })).toHaveAttribute("href", "/mon-espace?onglet=epreuves&sports=all");
     expect(screen.getByTestId("challenges")).toHaveTextContent("1 challenges");
     expect(getMyVolunteerActions).not.toHaveBeenCalled();
+  });
+
+  it("leaves an empty selection to the page to announce", () => {
+    afficher([]);
+
+    expect(screen.queryByTestId("events")).not.toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "Inclure les autres disciplines" })).not.toBeInTheDocument();
+    expect(screen.getByTestId("challenges")).toBeInTheDocument();
   });
 
   it("selects the tab named by ?onglet and shows my validated actions", async () => {
