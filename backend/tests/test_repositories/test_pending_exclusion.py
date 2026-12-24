@@ -1,7 +1,7 @@
 """Le point unique d'exclusion des résultats non vérifiés (#270, FR-021/FR-022).
 
 Comportemental plutôt qu'AST : la règle traverse onze fonctions publiques,
-réparties sur trois repositories, via des helpers partagés (`_apply_filters`
+réparties sur cinq repositories, via des helpers partagés (`_apply_filters`
 notamment), qu'un lecteur d'appels statique attribuerait mal. Un test par
 fonction publique, sur une participation pendante et une validée, vaut mieux
 ici qu'un motif de code — sur le principe de `test_core/test_discipline.py`,
@@ -22,7 +22,7 @@ initiale), `course_repository._filtered` (branche `club_only`), et
 `app.core.validation` avant #562.
 
 #581 en ajoute deux de plus, sur deux repositories (`athlete_repository` et
-`participation_repository`) : `club_roster` et `club_podiums`, agrégations de
+`club_stats_repository`) : `club_roster` et `club_podiums`, agrégations de
 synthèse d'un club pour la page `/club` (SSR côté frontend).
 """
 from datetime import date
