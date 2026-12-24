@@ -1,18 +1,17 @@
 "use client";
 
-import { useQuery } from "@tanstack/react-query";
 import { Badge, Card, FormatChip, LigneCarte } from "@/components/tcn";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Skeleton } from "@/components/ui/skeleton";
-import { apiClient } from "@/lib/api/client";
 import { eventTypeLabel } from "@/lib/constants";
 import { recordsPersonnels } from "@/lib/mon-espace";
 import type { Participation } from "@/lib/types";
 import { formatDate } from "@/lib/utils/date";
+import { useCarriere } from "./useCarriere";
 
 const LIBELLE_BADGE = { record: "record perso", premiere: "1re fois" };
 
-/** Records de la sélection face à la carrière entière (toutes saisons, requête propre). */
+/** Records de la sélection face à la carrière entière (toutes saisons). */
 export function OngletRecords({
   athleteId,
   federalOnly,
@@ -22,11 +21,7 @@ export function OngletRecords({
   federalOnly: boolean;
   selection: Participation[];
 }) {
-  const carriere = useQuery({
-    queryKey: ["mon-espace", "carriere", athleteId, federalOnly],
-    queryFn: () => apiClient.getAthlete(athleteId, { federal_only: federalOnly }),
-    retry: false,
-  });
+  const carriere = useCarriere(athleteId, federalOnly);
 
   return (
     <Card>

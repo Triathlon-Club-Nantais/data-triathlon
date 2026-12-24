@@ -1,7 +1,5 @@
 "use client";
 
-import { useQuery } from "@tanstack/react-query";
-import { apiClient } from "@/lib/api/client";
 import { chiffresSaison, prochainPalier, recordsPersonnels } from "@/lib/mon-espace";
 import type { Participation } from "@/lib/types";
 import { compteMaSaison } from "@/lib/utils/ma-saison";
@@ -16,6 +14,7 @@ import { MiniCarte } from "./MiniCarte";
 import { RappelObjectifMajeur } from "./ObjectifMajeur";
 import { ResultatEquipeManquant } from "./ResultatEquipeManquant";
 import { ProchainPalier } from "./ProchainPalier";
+import { useCarriere } from "./useCarriere";
 
 /** Encarts de droite de Mon espace : dernier résultat, place au club, prochain palier. */
 export function ColonneDroite({
@@ -29,12 +28,7 @@ export function ColonneDroite({
   seasons: number[];
   federalOnly: boolean;
 }) {
-  // Même requête que l'onglet Records : le cache la partage.
-  const carriere = useQuery({
-    queryKey: ["mon-espace", "carriere", athleteId, federalOnly],
-    queryFn: () => apiClient.getAthlete(athleteId, { federal_only: federalOnly }),
-    retry: false,
-  });
+  const carriere = useCarriere(athleteId, federalOnly);
   const validees = selection.filter((p) => !p.is_pending_validation && p.course.event_date !== null);
   const dernier = validees.reduce<Participation | null>(
     // Même jour : le plus grand id l'emporte, pour un résultat stable.
