@@ -19,6 +19,11 @@ describe("buildResultsQuery", () => {
   });
 });
 
+async function openSheet() {
+  await userEvent.click(screen.getByRole("button", { name: /^Filtres/ }));
+  return screen.findByRole("dialog");
+}
+
 const push = vi.fn();
 const replace = vi.fn();
 let searchParams = new URLSearchParams();
@@ -44,9 +49,15 @@ describe("ResultsFilters: selected season (#1899)", () => {
 
   it.each([
     ["Filtrer", "/resultats?event_type=triathlon-m&seasons=2024"],
-    [/^Retirer/, "/resultats?seasons=2024"],
-    ["Réinitialiser", "/resultats?seasons=2024"],
-  ])("keeps the season on « %s »", async (name, url) => {
+    ["Réinitialiser ces filtres", "/resultats?seasons=2024"],
+  ])("keeps the season on « %s » in the sheet", async (name, url) => {
+    render(<ResultsFilters />);
+    const sheet = await openSheet();
+    await userEvent.click(within(sheet).getByRole("button", { name }));
+    expect(push).toHaveBeenCalledExactlyOnceWith(url);
+  });
+
+  it.each([[/^Retirer/, "/resultats?seasons=2024"]])("keeps the season on « %s »", async (name, url) => {
     render(<ResultsFilters />);
     await userEvent.click(screen.getByRole("button", { name }));
     expect(push).toHaveBeenCalledExactlyOnceWith(url);
@@ -72,6 +83,7 @@ describe("ResultsFilters — recherche live", () => {
 
   it("filtre sur le nom d'épreuve dès la frappe, sans clic ni Entrée", async () => {
     render(<ResultsFilters />);
+    await openSheet();
 
     await userEvent.type(screen.getByPlaceholderText("Rechercher une épreuve"), "nantes");
 
@@ -91,11 +103,11 @@ describe("ResultsFilters — recherche live", () => {
     expect(push).not.toHaveBeenCalled();
   });
 
-  it("le bouton Filtrer applique toujours via push (entrée d'historique explicite)", async () => {
+  it("applies through push on Enter in the athlete field (explicit history entry)", async () => {
     searchParams = new URLSearchParams("event_type=triathlon-m&scope=club");
     render(<ResultsFilters />);
 
-    await userEvent.click(screen.getByRole("button", { name: "Filtrer" }));
+    await userEvent.type(screen.getByPlaceholderText("Rechercher un athlète"), "{Enter}");
 
     expect(push).toHaveBeenCalledWith("/resultats?event_type=triathlon-m&scope=club");
   });
@@ -105,11 +117,12 @@ describe("ResultsFilters — recherche live", () => {
     // par la recherche live déclenchée par le champ texte : seuls les
     // champs texte filtrent dès la frappe, le reste attend une action
     // explicite (bouton, Entrée).
-    const { container } = render(<ResultsFilters />);
-    const dateFrom = container.querySelector('input[type="date"]');
-    fireEvent.change(dateFrom as HTMLInputElement, { target: { value: "2026-01-01" } });
+    render(<ResultsFilters />);
+    await openSheet();
+    fireEvent.change(screen.getByLabelText("Du"), { target: { value: "2026-01-01" } });
+    // Still typing with the sheet open: the event name is the other live field.
 
-    await userEvent.type(screen.getByPlaceholderText("Rechercher un athlète"), "mar");
+    await userEvent.type(screen.getByPlaceholderText("Rechercher une épreuve"), "mar");
 
     await waitFor(() => {
       expect(replace).toHaveBeenCalled();
@@ -200,20 +213,23 @@ describe("ResultsFilters — libellés associés (WCAG 3.3.2)", () => {
     searchParams = new URLSearchParams();
   });
 
-  it("associe chacun des cinq libellés à son champ", () => {
+  it("associe chacun des cinq libellés à son champ", async () => {
     render(<ResultsFilters />);
+    // Read before the sheet opens: it hides the rest of the page from queries.
+    expect(screen.getByLabelText("Athlète")).toBeInTheDocument();
+    await openSheet();
 
     // Un `<label>` posé à côté d'un `<input>` n'est pas un libellé : un lecteur
     // d'écran annonçait « Du » et « Au » comme deux champs de date anonymes.
-    expect(screen.getByLabelText("Athlète")).toBeInTheDocument();
     expect(screen.getByLabelText("Épreuve")).toBeInTheDocument();
     expect(screen.getByLabelText("Discipline")).toBeInTheDocument();
     expect(screen.getByLabelText("Du")).toBeInTheDocument();
     expect(screen.getByLabelText("Au")).toBeInTheDocument();
   });
 
-  it("associe les deux dates par htmlFor/id, pas par proximité", () => {
+  it("associe les deux dates par htmlFor/id, pas par proximité", async () => {
     render(<ResultsFilters />);
+    await openSheet();
 
     const du = screen.getByLabelText("Du");
     expect(du).toHaveAttribute("type", "date");
@@ -221,7 +237,7 @@ describe("ResultsFilters — libellés associés (WCAG 3.3.2)", () => {
   });
 });
 
-describe("ResultsFilters — volet mobile", () => {
+describe("ResultsFilters: filters sheet", () => {
   beforeEach(() => {
     push.mockReset();
     replace.mockReset();
@@ -243,25 +259,18 @@ describe("ResultsFilters — volet mobile", () => {
     expect(screen.getByRole("button", { name: "Filtres" })).toBeInTheDocument();
   });
 
-  it("ouvre le volet et y rend les quatre champs repliés", async () => {
+  it("keeps only the athlete search in view, at every width (#1876)", async () => {
+    searchParams = new URLSearchParams("event_name=nantes");
     render(<ResultsFilters />);
 
-    await userEvent.click(screen.getByRole("button", { name: "Filtres" }));
-
-    expect(await screen.findByRole("dialog")).toBeInTheDocument();
-    // Deux rendus du même champ : l'inline (masqué sous `sm`) et celui du volet.
-    expect(screen.getAllByLabelText("Épreuve")).toHaveLength(2);
-    expect(screen.getAllByLabelText("Du")).toHaveLength(2);
-  });
-
-  it("ne duplique aucun identifiant entre le rendu inline et celui du volet", async () => {
-    render(<ResultsFilters />);
-
-    await userEvent.click(screen.getByRole("button", { name: "Filtres" }));
-    await screen.findByRole("dialog");
-
-    const ids = screen.getAllByLabelText("Épreuve").map((champ) => champ.id);
-    expect(new Set(ids).size).toBe(2);
+    for (const label of ["Épreuve", "Discipline", "Du", "Au"]) {
+      expect(screen.queryByLabelText(label)).not.toBeInTheDocument();
+    }
+    expect(screen.queryByRole("button", { name: "Filtrer" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Réinitialiser" })).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Filtres (1)" })).not.toHaveClass("sm:hidden");
+    await openSheet();
+    expect(screen.getByLabelText("Épreuve")).toHaveValue("nantes");
   });
 
   it("« Filtrer » du volet pousse l'URL et ferme le volet (#485 — même verbe qu'en bandeau)", async () => {
@@ -269,7 +278,7 @@ describe("ResultsFilters — volet mobile", () => {
 
     await userEvent.click(screen.getByRole("button", { name: "Filtres" }));
     const dialogue = await screen.findByRole("dialog");
-    const [, epreuveVolet] = screen.getAllByLabelText("Épreuve");
+    const epreuveVolet = screen.getByLabelText("Épreuve");
     fireEvent.change(epreuveVolet, { target: { value: "nantes" } });
     await userEvent.click(within(dialogue).getByRole("button", { name: "Filtrer" }));
 
@@ -297,7 +306,7 @@ describe("ResultsFilters — volet mobile", () => {
 
     await userEvent.click(screen.getByRole("button", { name: "Filtres" }));
     await screen.findByRole("dialog");
-    const [, disciplineVolet] = screen.getAllByLabelText("Discipline");
+    const disciplineVolet = screen.getByLabelText("Discipline");
     await userEvent.click(disciplineVolet);
     await userEvent.click(await screen.findByRole("option", { name: /triathlon m/i }));
 
@@ -317,7 +326,7 @@ describe("ResultsFilters — volet mobile", () => {
 
     await userEvent.click(screen.getByRole("button", { name: "Filtres" }));
     await screen.findByRole("dialog");
-    const [, disciplineVolet] = screen.getAllByLabelText("Discipline");
+    const disciplineVolet = screen.getByLabelText("Discipline");
     await userEvent.click(disciplineVolet);
     await userEvent.click(await screen.findByRole("option", { name: /triathlon m/i }));
 
@@ -328,17 +337,8 @@ describe("ResultsFilters — volet mobile", () => {
 
     await userEvent.click(screen.getByRole("button", { name: "Filtres" }));
     await screen.findByRole("dialog");
-    const [, disciplineReouverte] = screen.getAllByLabelText("Discipline");
+    const disciplineReouverte = screen.getByLabelText("Discipline");
     expect(disciplineReouverte).toHaveTextContent("Toutes les disciplines");
-  });
-
-  it("le « Réinitialiser » du bandeau se replie sous `sm`, comme « Filtrer » (#M1)", () => {
-    searchParams = new URLSearchParams("name=marie");
-    render(<ResultsFilters />);
-
-    expect(screen.getByRole("button", { name: "Réinitialiser" }).className).toMatch(
-      /(^|\s)hidden(\s|$)/,
-    );
   });
 
   it("« Réinitialiser ces filtres » du volet ne remet pas à zéro le champ « Athlète », qui n'y figure pas (#M2, #485)", async () => {
@@ -461,8 +461,6 @@ describe("ResultsFilters, touch targets under md (#1440)", () => {
     expect(within(dialogue).getByRole("button", { name: "Fermer les filtres" })).toHaveClass(
       "tcn-cible-tactile",
     );
-    for (const discipline of screen.getAllByRole("combobox", { name: "Discipline" })) {
-      expect(discipline).toHaveClass("tcn-cible-tactile");
-    }
+    expect(within(dialogue).getByRole("combobox", { name: "Discipline" })).toHaveClass("tcn-cible-tactile");
   });
 });
