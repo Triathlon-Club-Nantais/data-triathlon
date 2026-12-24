@@ -132,8 +132,8 @@ Sans statut publié, le statut est déduit du temps conservé (finisher ou DNF).
   relais composé garde ses équipiers. Leurs valeurs suivent la source ;
 - une saisie manuelle n'est protégée **que dans une manche jeunes**, sous un
   libellé TCN (ou ambigu) et non refusée (#1906) : la ligne publiée est celle de
-  même dossard ou, sans dossard, de même nom (sauf un relais composé, #2085).
-  En attente, un résultat officiel
+  même dossard ou, sans dossard, de même nom (pour un relais composé, le nom de
+  l'équipe). En attente, un résultat officiel
   de membres du club (libellés sans ambiguïté) la remplace, sauf fiche
   réattribuée ou relais composé. Validée, elle reste intacte. Confirmée
   auparavant par la source (ni en attente, ni validée) et munie d'un lien de

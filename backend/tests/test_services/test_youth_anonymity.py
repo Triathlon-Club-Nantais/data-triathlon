@@ -934,3 +934,36 @@ def test_a_second_bibless_namesake_still_gets_its_own_row(db_session):
     _persist(db_session, _row("", "SAISIE", "Sam", club=TCN), _row("", "SAISIE", "Sam", club=TCN))
 
     assert sorted(p.total_time for p in db_session.query(Participation)) == ["00:19:00", "00:20:00"]
+
+
+def _composed_bibless_entry(db, state):
+    """A bibless relay typed by hand, then given to its teammates by an admin."""
+    row = _manual_entry(db, state, bib=None)
+    db.query(Course).one().is_relay = True
+    admin = user_repository.create(db, email="admin@example.org", display_name="Admin")
+    team = [_athlete(db, "EQUIPIER", "Sam"), _athlete(db, "EQUIPIER", "Lou")]
+    admin_actions.set_teammates(db, participation_id=row.id, teammates=[a.id for a in team], user_id=admin.id)
+    db.expire_all()  # a rescrape reads the row in a session of its own
+
+
+@pytest.mark.parametrize("club", [TCN, "TCN", "BLAIN TRI"], ids=["clear", "ambiguous", "other"])
+@pytest.mark.parametrize("state", ["pending", "validated"])
+def test_a_bibless_relay_entry_composed_by_an_admin_is_left_as_it_is(db_session, state, club):
+    _composed_bibless_entry(db_session, state)
+
+    for _ in range(2):
+        _persist(db_session, _row("", "SAISIE", "Sam", club=club, is_relay=True))
+
+    row = db_session.query(Participation).one()
+    assert (row.total_time, row.club, row.is_pending_validation) == ("00:19:00", "TCN", state == "pending")
+    assert (row.athlete.nom, len(row.teammate_links)) == ("EQUIPIER", 2)
+
+
+def test_a_second_bibless_relay_under_the_name_of_a_composed_entry_gets_its_own_row(db_session):
+    _composed_bibless_entry(db_session, "validated")
+    line = _row("", "SAISIE", "Sam", club=TCN, is_relay=True)
+
+    _persist(db_session, line, line)
+
+    assert sorted(p.total_time for p in db_session.query(Participation)) == ["00:19:00", "00:20:00"]
+
