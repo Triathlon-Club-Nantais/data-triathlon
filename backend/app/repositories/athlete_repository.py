@@ -705,6 +705,34 @@ def _has_teammates(participation_id):
     return exists().where(teammate.participation_id == participation_id)
 
 
+def release_emptied(db: Session, athlete_ids: list[int]) -> list[int]:
+    """Parmi `athlete_ids`, les fiches qu'aucun résultat ne porte plus. Rend leurs ids.
+
+    Celles sans compte ni demande de rattachement perdent leurs variantes et clubs
+    confirmés, qui ne doivent pas retenir un nom anonymisé (#1906).
+    """
+    if not athlete_ids:
+        return []
+    emptied = list(db.scalars(
+        select(Athlete.id).where(
+            Athlete.id.in_(athlete_ids),
+            ~exists().where(Participation.athlete_id == Athlete.id),
+            ~exists().where(ParticipationTeammate.athlete_id == Athlete.id),
+        )
+    ))
+    released = list(db.scalars(
+        select(Athlete.id).where(
+            Athlete.id.in_(emptied),
+            ~exists().where(User.athlete_id == Athlete.id),
+            ~exists().where(AthleteClaim.athlete_id == Athlete.id),
+        )
+    ))
+    if released:
+        db.execute(sql_delete(AthleteAlias).where(AthleteAlias.athlete_id.in_(released)))
+        db.execute(sql_delete(AthleteKnownClub).where(AthleteKnownClub.athlete_id.in_(released)))
+    return emptied
+
+
 def delete_orphans_among(db: Session, athlete_ids: list[int] | None = None) -> list[int]:
     """Supprime les athlètes sans participation, **parmi** `athlete_ids`. Rend les ids supprimés.
 

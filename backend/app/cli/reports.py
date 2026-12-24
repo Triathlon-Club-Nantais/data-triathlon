@@ -208,6 +208,7 @@ def render_youth_report(outcome: YouthOutcome) -> str:
         _line("Épreuves concernées", outcome.courses),
         _line(f"Résultats {verb}", outcome.results),
         _line(f"Fiches orphelines {'à supprimer' if outcome.dry_run else 'supprimées'}", outcome.athletes_deleted),
+        _line(f"Fiches vidées {'à conserver' if outcome.dry_run else 'conservées'}", outcome.athletes_kept),
     ])
 
 

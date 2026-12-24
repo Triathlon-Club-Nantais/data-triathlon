@@ -365,6 +365,9 @@ class _Persister:
         # une fois par participant, un classement de 250 lignes rendrait sinon
         # 250 fois la même phrase et ferait compter 250 sources pour une.
         self._passive: dict[int, PassiveSource] = {}
+        self._youth = youth_anonymity.ClubYouth(db)
+        #: (course, bib, published key) of the rows anonymised as youth (#1906).
+        self.masked_youth: list[tuple[int, str, str]] = []
 
     @property
     def passive_sources(self) -> list[PassiveSource]:
@@ -404,9 +407,6 @@ class _Persister:
         if course_id in self._by_bib:
             return
         rows = participation_repository.list_for_course(self.db, course_id)
-        # Stored youth of other clubs lose their name before anything is matched (#1906).
-        if youth_anonymity.anonymise_course(self.db, self._courses[course_id], rows)[0]:
-            rows = participation_repository.list_for_course(self.db, course_id)
         by_bib: dict[str, Participation] = {}
         without: dict[str | None, list[Participation]] = {}
         for row in rows:
@@ -554,15 +554,30 @@ class _Persister:
         self._courses[course.id] = course
         self._excluded_ranks[course.id] |= scraped.excluded_ranks
         self._index_course(course.id)
-        if nameless or opposed:
-            # Le dossard est unique sur l'épreuve : l'identité se retrouve au rescrape.
-            scraped = replace(
-                scraped, athlete_name=f"Anonyme {course.id}-{scraped.bib_number}",
-                athlete_firstname="",
+        bib = scraped.bib_number or None
+        decision = youth_anonymity.Decision(scraped)
+        if not opposed:
+            stored = self._by_bib[course.id].get(bib) if bib else None
+            decision = self._youth.apply(
+                course, scraped, stored,
+                same_line=stored is not None and _stored_source_key(stored) == _source_key(scraped),
             )
+            if decision.row.youth_masked:
+                if bib is None:
+                    if scraped.rank_overall:
+                        # The row is not stored: its rank must not read as a gap (#1222).
+                        self._excluded_ranks[course.id].add(scraped.rank_overall)
+                    self.skipped += 1
+                    return
+                self.masked_youth.append((course.id, bib, _source_key(scraped)))
+            scraped = decision.row
+        if nameless or opposed or scraped.youth_masked:
+            # Le dossard est unique sur l'épreuve : l'identité se retrouve au rescrape.
+            name = opposition_service.anonymous_name(course.id, bib, None)
+            scraped = replace(scraped, athlete_name=name, athlete_firstname="")
             if scraped.youth_masked and scraped.teammates:
                 scraped = replace(scraped, teammates=tuple(
-                    (f"{scraped.athlete_name}-{position}", "") if pair[0] == youth_anonymity.MASKED else pair
+                    (f"{name}-e{position}", "") if pair[0] == youth_anonymity.MASKED else pair
                     for position, pair in enumerate(scraped.teammates, start=1)
                 ))
         if opposed:
@@ -570,7 +585,6 @@ class _Persister:
             # Un relais qui la compte reste entier mais anonyme : son libellé la nomme, et le
             # découper ferait renaître ce libellé en fiche d'équipe dès qu'un découpage est refusé.
             scraped = replace(scraped, club="", category="", raw_data={}, team_name="")
-        bib = scraped.bib_number or None
 
         if bib is not None:
             added = self._added_bibs[course.id]
@@ -585,7 +599,9 @@ class _Persister:
             if existing is not None:
                 added.add(bib)
                 if scraped.youth_masked:
-                    youth_anonymity.anonymise_published(self.db, existing, scraped)
+                    youth_anonymity.anonymise_published(self.db, existing, decision)
+                if existing.teammate_links:
+                    youth_anonymity.restore(self.db, existing, decision)
                 if existing.teammate_links or existing.athlete_locked:
                     # Relais attribué à ses équipiers (#894), ou fiche choisie par
                     # un admin (#896) : l'identité scrapée n'est ni résolue ni
@@ -601,6 +617,9 @@ class _Persister:
                         course.id, scraped, bib=bib, participation=existing, teammates=teammates,
                         reconcile_blocked=self._reconcile_blocked(scraped, existing),
                     )
+                    return
+                if (nameless or opposed or scraped.youth_masked) and self._keeps_anonymous(existing, scraped):
+                    self._upsert(existing, scraped)
                     return
                 # Deux axes indépendants sur une ligne appariée : l'identité
                 # (`athlete_id`, #66) puis les valeurs (#68). La réconciliation
@@ -643,6 +662,31 @@ class _Persister:
             course.id, scraped, bib=bib, participation=None,
             teammates=_proposed_teammates(scraped),
         )
+
+    @staticmethod
+    def _keeps_anonymous(existing: Participation, scraped: ScrapedResult) -> bool:
+        """An anonymous record already on the row stays, whatever the format of its name; a
+        record shared with another result is a past name collision, and is split."""
+        athlete = existing.athlete
+        return opposition_service.is_anonymous(athlete.prenom, athlete.nom) and (
+            athlete.nom == scraped.athlete_name or len(athlete.participations) == 1
+        )
+
+    def masked_matches(self, event_date) -> list[tuple[int, str, int]]:
+        """(record, published key, course) of the anonymised youth rows of that day."""
+        by_course: dict[int, dict[str, int]] = {}
+        matches = []
+        for course_id, bib, key in self.masked_youth:
+            if self._courses[course_id].event_date != event_date:
+                continue
+            if course_id not in by_course:
+                by_course[course_id] = {
+                    row.bib_number: row.athlete_id
+                    for row in participation_repository.list_for_course(self.db, course_id)
+                }
+            if athlete_id := by_course[course_id].get(bib):
+                matches.append((athlete_id, key, course_id))
+        return matches
 
     def _is_opposed(self, scraped: ScrapedResult) -> bool:
         """La ligne désigne une personne opposée (#334) : elle-même, ou l'un des équipiers
@@ -1281,6 +1325,9 @@ class _Persister:
                 self.db, [self._athlete_updates[aid] for aid in sorted(self._athlete_updates)]
             )
             self._athlete_updates.clear()
+        # Stored youth of other clubs that no line of this scrape settled lose their name (#1906).
+        for course_id, course in self._courses.items():
+            youth_anonymity.anonymise_course(self.db, course, self._participations[course_id])
         # Verdict du club avant les compteurs : `recount` le lit (#1206). La
         # portée s'étend aux autres résultats des athlètes importés.
         tcn_count_repository.recompute_counts_for_tcn(
@@ -1744,10 +1791,17 @@ def _persist_challenges(
     leftovers: list[ScrapedResult] = []
     for (name, event_date), rows in groups.items():
         challenge_rows = [ChallengeRow.from_scraped(r) for r in rows]
-        found = challenge_service.match(db, challenge_rows, event_date=event_date)
+        found = challenge_service.match(
+            db, challenge_rows, event_date=event_date, masked=persisted.masked_matches(event_date)
+        )
         if found is None:
             leftovers.extend(rows)
             continue
+        records = athlete_repository.get_many(db, list(found.athlete_ids.values()))
+        for index, athlete_id in found.athlete_ids.items():
+            record = records[athlete_id]
+            if opposition_service.is_anonymous(record.prenom, record.nom):
+                challenge_rows[index] = replace(challenge_rows[index], raw_data=None)
         challenge_service.save(
             db, name=name, event_date=event_date,
             source_url=rows[0].source_url or url, rows=challenge_rows, found=found,
@@ -1816,7 +1870,6 @@ def persist_steps(
     ligne, pour qu'un flux SSE rapporte sa progression. Le persister est finalisé
     une fois le générateur épuisé.
     """
-    results = youth_anonymity.mask(db, results)
     published = {(r.source_url or url, published_identity.published_of(r)) for r in results}
     scraped_all = results
     held = [r for r in results if heat_is_challenge(r.event_name)]

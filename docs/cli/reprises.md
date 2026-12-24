@@ -78,9 +78,12 @@ autres épreuves du même jour. La logique vit dans
 
 Reprise des manches jeunes déjà importées : les jeunes des autres clubs perdent
 nom, club, catégorie, équipe et ligne brute, rang et temps restent, et les fiches
-devenues orphelines sont supprimées (`delete_orphans_among`). **Irréversible** :
+devenues orphelines sont supprimées (`delete_orphans_among`), avec leurs
+variantes et clubs confirmés ; une fiche qu'un compte, une demande, un licencié
+ou un bénévolat désigne reste, et le rapport la compte. **Irréversible** :
 seul un rescrape ou une sauvegarde rendrait un nom, et le rescrape ne le rend
 pas. `--dry-run` calcule tout puis annule, et n'affiche que des nombres. Sans
 réseau, rejouable sans effet. Vérifier avant que la liste des licenciés des
 saisons concernées est à jour : un jeune du club sans libellé clair et absent de
-la liste est anonymisé. Logique : `services/youth_anonymity.py`.
+la liste est anonymisé. Une saison sans aucune liste est jugée sur toutes les
+autres. Logique : `services/youth_anonymity.py`.

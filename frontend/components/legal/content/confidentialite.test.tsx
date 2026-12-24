@@ -269,10 +269,13 @@ describe("Politique de confidentialité (#333)", () => {
     const texte = rendre();
     expect(texte).toMatch(/les jeunes des autres clubs sont anonymisés : leur rang, leurs temps/);
     expect(texte).toMatch(/Sans dossard, leur résultat n.est pas enregistré du tout/);
+    expect(texte).toMatch(/publié sous le nom du club, sigle « TCN » compris/);
+    expect(texte).toMatch(/catégorie espoir, senior ou master/);
+    expect(texte).toMatch(/un administrateur a attribué le résultat à sa fiche/);
     expect(texte).not.toMatch(/jeunes[^.]*ne sont pas importé/);
   });
 
   it("date la politique du jour de sa dernière modification", () => {
-    expect(PRIVACY_POLICY.updatedAt).toBe("2026-12-23");
+    expect(PRIVACY_POLICY.updatedAt).toBe("2026-12-24");
   });
 });

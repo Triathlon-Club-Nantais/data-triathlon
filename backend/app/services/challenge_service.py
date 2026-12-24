@@ -10,7 +10,7 @@ Une ligne n'est jamais créatrice d'athlète : sans appariement unique, elle est
 l'empreinte de son nom est testée à l'enregistrement.
 """
 from collections import Counter
-from collections.abc import Set
+from collections.abc import Iterable, Set
 from dataclasses import dataclass, field
 from datetime import date
 from typing import Literal
@@ -84,7 +84,10 @@ def match(
     *,
     event_date: date | None,
     exclude_course_ids: Set[int] = frozenset(),
+    masked: Iterable[tuple[int, str | None, int]] = (),
 ) -> ChallengeMatch | None:
+    """`masked` : (fiche, clé publiée, épreuve) des lignes que ce lot a anonymisées (#1906), que
+    la base ne sait plus reconnaître par leur nom."""
     if not rows or event_date is None:
         return None
     # Deux clés par résultat : la graphie de la ligne source (#896), qui suit le
@@ -98,6 +101,12 @@ def match(
         record_key = None if last_name_key is None else f"{last_name_key}|{first_name_key}"
         for key in {source_key, record_key} - {None}:
             by_key.setdefault(key, {}).setdefault(athlete_id, set()).add(course_id)
+
+    # Chaque épreuve a sa fiche anonyme : la clé publiée les ramène à une seule, sinon
+    # la personne passerait pour deux homonymes et le Challenge pour une épreuve.
+    folded: dict[str | None, int] = {}
+    for athlete_id, key, course_id in masked:
+        by_key.setdefault(key, {}).setdefault(folded.setdefault(key, athlete_id), set()).add(course_id)
 
     athlete_ids: dict[int, int] = {}
     per_course: Counter[int] = Counter()

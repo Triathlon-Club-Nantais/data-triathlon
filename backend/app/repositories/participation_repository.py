@@ -229,6 +229,17 @@ def manual_work_clauses() -> dict:
     }
 
 
+def is_human_attributed(db: Session, participation_id: int) -> bool:
+    """Fiche choisie par un admin, ou relais composé par lui (#1906)."""
+    clauses = manual_work_clauses()
+    return db.scalar(
+        select(Participation.id).where(
+            Participation.id == participation_id,
+            or_(clauses["locked_results"], clauses["composed_relays"]),
+        )
+    ) is not None
+
+
 def count_manual_work(db: Session, *, course_id: int | None = None) -> dict[str, int]:
     """Lignes de chaque sorte, d'une épreuve ou de toute la base."""
     query = select(*(func.count().filter(clause).label(kind) for kind, clause in manual_work_clauses().items()))

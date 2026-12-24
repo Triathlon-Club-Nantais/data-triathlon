@@ -341,29 +341,56 @@ son compte à un adhérent qui revient.
 
 ## Avenant du 2026-12-23 : jeunes des autres clubs (#1906)
 
+Règle précisée le 2026-12-24.
+
 **Constat.** Depuis #1221, une manche jeunes où figure un jeune du club était
 importée entière : les jeunes des autres clubs y arrivaient nommés.
 
+**Import de la manche.** Elle est importée si un de ses jeunes porte un libellé
+du club, le sigle « TCN » compris, qui désigne aussi d'autres clubs. Ce sigle
+déclenche l'import sans suffire à nommer qui que ce soit.
+
+**Qui est jeune.** Catégorie ou nom d'épreuve jusqu'à Minime inclus. Pour
+l'anonymisation seulement, une catégorie espoir, senior ou master l'emporte sur
+le nom de l'épreuve, et « MIX » (équipe mixte) n'est pas « MI ». Le filtre
+d'import, lui, est inchangé.
+
 **Règle.** Leur rang, leurs temps, leur dossard et leur sexe restent, sous une
-fiche « Anonyme <épreuve>-<dossard> ». Ni nom, ni prénom, ni date de naissance,
+fiche « Anonyme <épreuve>-d<dossard> ». Ni nom, ni prénom, ni date de naissance,
 ni club, ni catégorie, ni nom d'équipe, ni ligne brute ne sont stockés ni
 journalisés. Sans dossard, la ligne n'est pas enregistrée.
 
-**Jeune du club**, donc nommé : le libellé de sa ligne est un libellé du club
-non ambigu ; ou il figure sur la liste des licenciés de la saison de l'épreuve
-et la ligne ne porte aucun autre club (libellé vide, ville, ou libellé
-ambigu). Un homonyme publié sous un autre club est anonymisé, et un licencié
-d'une autre saison aussi. Dans un relais sans libellé clair du club, seuls les
-équipiers licenciés restent nommés.
+**Jeune du club**, donc nommé, si l'une de ces conditions est vraie (la même
+décision sert à l'import, à la relecture et à la reprise) :
+
+1. un administrateur a attribué le résultat à sa fiche, ou composé son relais ;
+2. son libellé est un libellé du club non ambigu ;
+3. sa fiche est rattachée à un licencié de la saison de l'épreuve ;
+4. son libellé est ambigu (« TCN ») et sa fiche est rattachée au club par un
+   autre résultat validé sous un libellé non ambigu, ou par une licence ;
+5. il figure sur la liste des licenciés de la saison et aucun autre club n'est
+   publié pour lui (libellé vide, ville ou sigle ambigu).
+
+Les conditions 3 et 4 sont celles du compteur du club (#1206). Une saison sans
+aucune liste est jugée sur les listes de toutes les saisons. Un relais se juge
+équipier par équipier ; quand la source publie un club par équipier, celui de
+l'un ne s'étend pas à l'autre. Sans dossard, un relais ne garde que ses jeunes
+du club. Une ligne déjà anonyme n'est renommée que sur l'une de ces preuves.
 
 **Stock.** La commande `anonymize-youth` applique la même règle aux résultats
-déjà enregistrés, et supprime les fiches devenues sans résultat. Elle est
+déjà enregistrés, et supprime les fiches devenues sans résultat, avec leurs
+variantes de nom et clubs confirmés. Une fiche qu'un compte, une demande de
+rattachement, un licencié, un bénévolat ou une validation de saison désigne est
+conservée avec son nom, sans résultat ; le rapport les compte. La commande est
 irréversible et se lance à la main ; la relecture d'une épreuve applique aussi
-la règle à ses lignes. Les entrées passées du journal d'administration ne sont
-pas réécrites (12 mois de conservation).
+la règle à ses lignes. Les nouvelles entrées du journal d'administration ne
+nomment pas un jeune d'un autre club ; les entrées passées ne sont pas réécrites
+(12 mois de conservation).
 
-**Limite.** Le dossard reste : il permet de retrouver la personne sur le site du
-chronométreur, qui publie déjà son nom.
+**Limites.** Le dossard reste : il permet de retrouver la personne sur le site
+du chronométreur, qui publie déjà son nom. Un duo déjà enregistré sous un
+libellé du club ne dit plus le club de chacun : seule sa relecture anonymise le
+partenaire sans club.
 
 ## Hors de cette décision, signalé
 

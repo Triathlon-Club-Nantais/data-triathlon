@@ -40,7 +40,7 @@ def test_dry_run_prints_counts_only_and_writes_nothing(base_fichier):
     sessions = base_fichier(cmd)
     _stored_youth(sessions)
 
-    assert _run("--dry-run") == {"dry_run": True, "courses": 1, "results": 1, "athletes_deleted": 1}
+    assert _run("--dry-run") == {"dry_run": True, "courses": 1, "results": 1, "athletes_deleted": 1, "athletes_kept": 0}
     assert _names(sessions) == ["ETRANGER"]
 
 
@@ -48,6 +48,6 @@ def test_it_commits_once_and_replays_without_effect(base_fichier):
     sessions = base_fichier(cmd)
     _stored_youth(sessions)
 
-    assert _run() == {"dry_run": False, "courses": 1, "results": 1, "athletes_deleted": 1}
+    assert _run() == {"dry_run": False, "courses": 1, "results": 1, "athletes_deleted": 1, "athletes_kept": 0}
     assert all(name.startswith("Anonyme ") for name in _names(sessions))
-    assert _run() == {"dry_run": False, "courses": 0, "results": 0, "athletes_deleted": 0}
+    assert _run() == {"dry_run": False, "courses": 0, "results": 0, "athletes_deleted": 0, "athletes_kept": 0}
