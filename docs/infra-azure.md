@@ -224,5 +224,8 @@ Les seules autres identités présentes sont celles des humains qui font
 
 - **Migrations SQL** — pilotées par Alembic depuis l'application (`uv run alembic upgrade head`).
 - **Backups applicatifs** — les 21 jours de rétention Azure sont un filet, pas une politique de sauvegarde applicative.
+  La politique de confidentialité annonce cette durée (une donnée effacée reste au plus 21 jours dans les sauvegardes) :
+  changer l'une sans l'autre la rend fausse. Toute restauration rejoue les effacements
+  (`docs/ci-cd.md`, « Dernier recours : restaurer la base Azure »).
 - **Rotation du mot de passe admin** — manuelle, sans planification.
 - **Réplique de lecture** — capacité disponible (`replicaCapacity: 5`) mais aucune réplique créée.

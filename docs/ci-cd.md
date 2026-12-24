@@ -1406,6 +1406,7 @@ Quand la descente est impossible ou que des données sont détruites. La
 écrit après l'instant choisi y manque, et il coûte tant que les deux existent. Il
 faut ensuite :
 
+- **avant tout changement de `DATABASE_URL`**, rejouer les effacements (ci-dessous) ;
 - recopier les règles de pare-feu et les paramètres du serveur, qui ne suivent pas ;
 - changer `DATABASE_URL` sur le service Render avec **Save only**
   ([« Save and deploy »](https://render.com/docs/configure-environment-variables)
@@ -1415,6 +1416,138 @@ faut ensuite :
   `PG Firewall Rule Writer`, scopé à l'ancien (`docs/infra-azure.md`) ;
 - refaire l'alerte de stockage, puis redéployer (étapes 2 et 4, sans descente si
   l'instant restauré précède la migration).
+
+#### Rejouer les effacements après une restauration
+
+La base restaurée contient de nouveau ce qui a été effacé après l'instant choisi,
+et son journal d'administration s'arrête à cet instant : la trace des effacements
+n'existe plus que dans la **base remplacée**. Ne pas la supprimer avant la fin.
+Les commandes se lancent depuis `backend/`, avec `DATABASE_URL` posé sur la base
+indiquée, sur le code de la version **qui sera remise en ligne** : son schéma est
+celui de la base restaurée, ce qui n'est pas le cas de la version fautive après
+une migration. L'extrait ci-dessous ne tourne pas sur `v0.9.2` ou antérieure ;
+les effacements se rejouent alors à la main après la mise en ligne.
+
+1. **Figer la base remplacée** : suspendre le service (Actions → *render-sleep* →
+   `suspend`, `production`) et désactiver *Batch* dans Actions, hors de la veille
+   de 23 h 15 à 2 h 15 UTC (le réveil planifié relancerait le service).
+2. **Relever sur la base remplacée** (`SELECT` seul, résultats gardés hors du
+   dépôt), avec l'instant restauré en UTC :
+
+   ```sql
+   SELECT created_at, user_id, action, entity_id, payload FROM admin_action_log
+   WHERE action IN ('youth_profile.log_entry_delete', 'youth_profile.delete',
+                    'account.delete', 'member_emails.remove', 'opposition.apply')
+     AND created_at >= '<instant restauré, UTC>'
+   ORDER BY created_at;
+   ```
+
+   La purge de rétention et la suppression d'un test chronométré ne sont pas au
+   journal. Lancer aussi ces requêtes sur **les deux bases** et comparer : un `id`
+   présent sur la restaurée et absent de la remplacée a été effacé (sauf si
+   l'incident lui-même l'a détruit : ne pas le rejouer).
+
+   ```sql
+   SELECT id, membership_ended_on FROM personal_profiles ORDER BY id;
+   SELECT id, profile_id FROM profile_measurements ORDER BY id;
+   SELECT id, season FROM member_emails ORDER BY id;
+   ```
+
+   Une `membership_ended_on` saisie ou changée après l'instant se reporte aussi.
+   Les adresses d'adhérents absentes (un import en retire sans les nommer au
+   journal) vont dans `MEMBER_EMAILS`.
+3. **Relever les noms des personnes opposées**, avant de toucher aux comptes. Le
+   journal n'en porte aucun : les prendre dans les demandes écrites reçues par le
+   club. Un adhérent qui s'est opposé lui-même se retrouve sur la base restaurée,
+   par le `user_id` de la ligne `opposition.apply` ; si son compte a été effacé
+   ensuite, ce `user_id` est le compte système et il faut chercher parmi les
+   `entity_id` des `account.delete` :
+
+   ```sql
+   SELECT u.id, a.id AS athlete_id, a.nom, a.prenom
+   FROM users u JOIN athletes a ON a.id = u.athlete_id
+   WHERE u.id IN (<user_id et entity_id relevés>);
+   ```
+
+   Cette requête rend aussi des personnes qui ne se sont pas opposées. Une fiche
+   encore présente sur la base remplacée (`SELECT id FROM athletes WHERE id IN
+   (...)`) n'est pas opposée : l'écarter. Une fiche absente peut aussi venir d'une
+   fusion (`athlete.merge` au journal) : le vérifier, l'opposition est sans retour.
+
+4. **Rejouer sur la base restaurée, avant qu'elle serve**, en remplissant les
+   listes (un identifiant absent est ignoré) :
+
+   ```bash
+   DATABASE_URL='<url de la base restaurée>' uv run python - <<'EOF'
+   from datetime import date
+
+   from app.core.exceptions import NotFoundError
+   from app.core.database import session_scope
+   from app.repositories import profile_repository, user_repository
+   from app.services import counter_scope, member_emails_service, opposition_service
+   from app.services import profile_service, volunteer_access
+   from app.services.auth import accounts
+
+   LOG_ENTRIES = []  # (entity_id, log_entry_id du payload), ex. [(7, 31)]
+   MEASUREMENTS = []  # (profile_id, id) absents de la base remplacée
+   PROFILES = []  # youth_profile.delete et id absents de la base remplacée
+   MEMBERSHIP_ENDS = {}  # ex. {7: "2025-06-30"}
+   MEMBER_EMAILS = []  # entity_id des member_emails.remove
+   ACCOUNTS = []  # entity_id des account.delete
+   OPPOSITIONS = []  # (nom, prénom, requested_on), ex. [("NOM", "Prénom", "2027-01-05")]
+
+   with session_scope() as db:
+       counter_scope.load_from_db(db)
+       actor = user_repository.get(db, volunteer_access.system_user_id(db))
+       for profile_id, entry_id in LOG_ENTRIES:
+           if profile_repository.get_log_entry(db, profile_id, entry_id):
+               profile = profile_repository.get(db, profile_id)
+               profile_service.delete_log_entry(db, actor, profile, entry_id)
+       for profile_id, measurement_id in MEASUREMENTS:
+           if profile_repository.get_measurement(db, profile_id, measurement_id):
+               profile = profile_repository.get(db, profile_id)
+               profile_service.delete_measurement(db, actor, profile, measurement_id)
+       for profile_id in PROFILES:
+           if profile := profile_repository.get(db, profile_id):
+               profile_service.delete_profile(db, actor, profile)
+       for profile_id, ended in MEMBERSHIP_ENDS.items():
+           if profile := profile_repository.get(db, profile_id):
+               profile_service.update_profile(
+                   db, actor, profile, membership_ended_on=date.fromisoformat(ended)
+               )
+       for entry_id in MEMBER_EMAILS:
+           try:
+               member_emails_service.remove(db, entry_id=entry_id, user_id=actor.id)
+           except NotFoundError:
+               pass
+       db.commit()
+       for nom, prenom, requested_on in OPPOSITIONS:
+           opposition_service.apply(
+               db, actor, nom=nom, prenom=prenom, requested_on=date.fromisoformat(requested_on)
+           )
+       for user_id in ACCOUNTS:
+           if user := user_repository.get(db, user_id):
+               accounts.force_delete_account(db, user, dry_run=False)
+       db.commit()
+   EOF
+   ```
+
+   Puis `uv run python -m app.cli purge-retention` (purge les fins d'adhésion et
+   les durées échues) et, s'il a tourné depuis l'instant,
+   `uv run python -m app.cli anonymize-youth`, en simulation puis avec `--yes`
+   (`docs/cli/reprises.md`).
+5. **Sur la base remplacée**, `uv run python -m app.cli entra-deletions --since
+   <date du dernier nettoyage de l'annuaire>` et traiter la liste : un compte créé
+   puis supprimé après l'instant n'apparaît que là.
+6. Basculer, redéployer, réactiver *Batch*, puis supprimer l'ancien serveur.
+
+**Si la base remplacée est perdue ou illisible**, la trace des effacements
+postérieurs à l'instant restauré est perdue avec elle. Restent la purge de
+rétention et les demandes écrites reçues hors du site (courriel, courrier), à
+réappliquer à la main. Ne sont plus récupérables : les effacements faits sans
+demande écrite, les signalements de retrait envoyés depuis le site après
+l'instant, les fins d'adhésion saisies après lui et les identifiants Entra des
+comptes créés puis supprimés depuis.
 
 La preview (Supabase) se répare par la descente, ou en repartant d'une base vide.
 
