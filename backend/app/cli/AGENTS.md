@@ -132,8 +132,9 @@ Sans statut publié, le statut est déduit du temps conservé (finisher ou DNF).
   libellé TCN (ou ambigu) et non refusée (#1906). En attente, un résultat officiel
   de membres du club (libellés sans ambiguïté) la remplace, sauf fiche
   réattribuée ou relais composé. Validée, elle reste intacte. Confirmée
-  auparavant par la source, seule la même personne, sous un libellé sans
-  ambiguïté, la met à jour ;
+  auparavant par la source (ni en attente, ni validée), seule la même personne,
+  sous un libellé sans ambiguïté, la met à jour. Si le dossard passe à une autre
+  personne, le résultat officiel n'est pas enregistré ;
 - **ailleurs, une saisie manuelle n'est pas protégée** : la ligne publiée de même
   dossard (sans dossard, de même nom) écrase ses valeurs par les siennes non vides
   et lève son attente de validation. Avec un dossard, sa fiche peut aussi changer.
