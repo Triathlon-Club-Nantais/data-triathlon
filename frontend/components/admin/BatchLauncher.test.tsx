@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { render, screen, waitFor } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { toast } from "sonner";
@@ -24,6 +24,7 @@ vi.mock("@/lib/api/client", async (importOriginal) => {
 });
 
 import { BatchLauncher } from "./BatchLauncher";
+import { DangerConfirmProvider } from "./DangerConfirm";
 
 const SESSION = (permissions: string[]): SessionUser =>
   ({
@@ -53,7 +54,9 @@ function afficher() {
   });
   return render(
     <QueryClientProvider client={qc}>
-      <BatchLauncher />
+      <DangerConfirmProvider>
+        <BatchLauncher />
+      </DangerConfirmProvider>
     </QueryClientProvider>,
   );
 }
@@ -66,7 +69,54 @@ beforeEach(() => {
   launchBatch.mockResolvedValue({ correlation_id: "b7c1f2e4", state: "pending" });
 });
 
+/** Sans filtre ni simulation, le lancement passe par la confirmation (#2049). */
+async function lancerSansLimite(user: ReturnType<typeof userEvent.setup>) {
+  await user.click(await screen.findByRole("button", { name: /lancer/i }));
+  await user.click(
+    within(await screen.findByRole("dialog")).getByRole("button", { name: /lancer/i }),
+  );
+}
+
 describe("BatchLauncher", () => {
+  it("confirme une reprise sans limite, et « Renoncer » n'envoie rien", async () => {
+    const user = userEvent.setup();
+    afficher();
+
+    await user.click(await screen.findByRole("button", { name: /lancer/i }));
+    const dialogue = await screen.findByRole("dialog");
+    expect(dialogue).toHaveAccessibleDescription(/toutes les épreuves/i);
+    await user.click(within(dialogue).getByRole("button", { name: "Renoncer" }));
+
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(launchBatch).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ["un fournisseur", async (user: ReturnType<typeof userEvent.setup>) => {
+      await user.click(await screen.findByRole("combobox"));
+      await user.click(await screen.findByRole("option", { name: "Klikego" }));
+    }],
+    ["une ancienneté", async (user: ReturnType<typeof userEvent.setup>) => {
+      await user.type(screen.getByLabelText(/ancienneté/i), "30");
+    }],
+    ["un nombre maximum", async (user: ReturnType<typeof userEvent.setup>) => {
+      await user.type(screen.getByLabelText(/nombre maximum/i), "50");
+    }],
+    ["la simulation", async (user: ReturnType<typeof userEvent.setup>) => {
+      await user.click(screen.getByLabelText(/simulation/i));
+    }],
+  ])("lance directement avec %s", async (_, regler) => {
+    const user = userEvent.setup();
+    afficher();
+    const bouton = await screen.findByRole("button", { name: /lancer/i });
+
+    await regler(user);
+    await user.click(bouton);
+
+    await waitFor(() => expect(launchBatch).toHaveBeenCalled());
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
   it("lance une reprise avec les filtres saisis", async () => {
     const user = userEvent.setup();
     afficher();
@@ -93,7 +143,7 @@ describe("BatchLauncher", () => {
     const user = userEvent.setup();
     afficher();
 
-    await user.click(await screen.findByRole("button", { name: /lancer/i }));
+    await lancerSansLimite(user);
 
     await waitFor(() =>
       expect(launchBatch).toHaveBeenCalledWith({ mode: "rescrape", dry_run: false }),
@@ -106,7 +156,7 @@ describe("BatchLauncher", () => {
     const user = userEvent.setup();
     afficher();
 
-    await user.click(await screen.findByRole("button", { name: /lancer/i }));
+    await lancerSansLimite(user);
 
     await waitFor(() => expect(launchBatch).toHaveBeenCalled());
     expect(launchBatch.mock.calls[0][0]).not.toHaveProperty("target");
@@ -131,7 +181,7 @@ describe("BatchLauncher", () => {
     const user = userEvent.setup();
     afficher();
 
-    await user.click(await screen.findByRole("button", { name: /lancer/i }));
+    await lancerSansLimite(user);
 
     await waitFor(() => expect(toast.error).toHaveBeenCalledWith(message));
   });

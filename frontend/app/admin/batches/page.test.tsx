@@ -15,13 +15,16 @@ vi.mock("@/lib/api/client", async (importOriginal) => {
   };
 });
 
+import { DangerConfirmProvider } from "@/components/admin/DangerConfirm";
 import AdminBatchesPage from "./page";
 
 function afficher(permissions: string[]) {
   getSession.mockResolvedValue({ id: 1, email: "a@exemple.fr", display_name: "A", roles: [], permissions });
   render(
     <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
-      <AdminBatchesPage />
+      <DangerConfirmProvider>
+        <AdminBatchesPage />
+      </DangerConfirmProvider>
     </QueryClientProvider>,
   );
 }
