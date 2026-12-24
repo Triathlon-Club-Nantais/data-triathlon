@@ -14,21 +14,21 @@ import { MiniCarte } from "./MiniCarte";
 import { RappelObjectifMajeur } from "./ObjectifMajeur";
 import { ResultatEquipeManquant } from "./ResultatEquipeManquant";
 import { ProchainPalier } from "./ProchainPalier";
-import { useCarriere } from "./useCarriere";
 
 /** Encarts de droite de Mon espace : dernier résultat, place au club, prochain palier. */
 export function ColonneDroite({
   athleteId,
+  carriere,
   selection,
   seasons,
   federalOnly,
 }: {
   athleteId: number;
+  carriere: Participation[];
   selection: Participation[];
   seasons: number[];
   federalOnly: boolean;
 }) {
-  const carriere = useCarriere(athleteId, federalOnly);
   const validees = selection.filter((p) => !p.is_pending_validation && p.course.event_date !== null);
   const dernier = validees.reduce<Participation | null>(
     // Même jour : le plus grand id l'emporte, pour un résultat stable.
@@ -39,15 +39,14 @@ export function ColonneDroite({
     },
     null,
   );
-  const toutes = carriere.data?.participations;
   const record =
-    dernier !== null && toutes !== undefined && recordsPersonnels(selection, toutes).some((r) => r.badge === "record" && r.meilleur.participation.id === dernier.id);
+    dernier !== null && recordsPersonnels(selection, carriere).some((r) => r.badge === "record" && r.meilleur.participation.id === dernier.id);
 
-  // Un palier vise la saison en cours : pas de « prochain » pour une saison close, ni sans carrière.
+  // Un palier vise la saison en cours : pas de « prochain » pour une saison close.
   let palier = null;
-  if (seasons.length === 1 && seasons[0] === currentSeason() && toutes !== undefined) {
+  if (seasons.length === 1 && seasons[0] === currentSeason()) {
     const parSaison = new Map<number, Participation[]>();
-    for (const p of toutes) {
+    for (const p of carriere) {
       if (p.course.event_date === null) continue;
       const saison = seasonOf(p.course.event_date);
       parSaison.set(saison, [...(parSaison.get(saison) ?? []), p]);

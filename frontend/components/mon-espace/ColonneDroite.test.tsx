@@ -48,9 +48,9 @@ describe("ColonneDroite", () => {
     const vieux = resultat({ id: 1, course: course(1, "Ancienne", "2025-05-01") });
     const autre = resultat({ id: 3, course: course(4, "Autre", "2025-06-01") });
     const recent = resultat({ id: 2, course: course(2, "Récente", "2026-10-01"), total_time: "1:50:00" });
-    getAthlete.mockResolvedValue({ athlete: LEA, participations: [vieux, autre, recent], challenges: [] });
+    getAthlete.mockResolvedValue({ athlete: LEA, participations: [], challenges: [] });
     getClubRosterRank.mockResolvedValue(null);
-    afficher(<ColonneDroite athleteId={42} selection={[recent]} seasons={[currentSeason()]} federalOnly />);
+    afficher(<ColonneDroite athleteId={42} carriere={[vieux, autre, recent]} selection={[recent]} seasons={[currentSeason()]} federalOnly />);
 
     expect(await screen.findByRole("link", { name: /Récente/ })).toBeInTheDocument();
     expect(await screen.findByText("record perso")).toBeInTheDocument();
@@ -67,7 +67,7 @@ describe("ColonneDroite season card", () => {
       validated_count: 1, has_volunteer_action: false, has_pending_volunteer_action: false,
       season_validated: false, quota_met: false, season: 2026, required_events: 3,
     });
-    const { container } = afficher(<ColonneDroite athleteId={42} selection={[recent]} seasons={[currentSeason()]} federalOnly />);
+    const { container } = afficher(<ColonneDroite athleteId={42} carriere={[]} selection={[recent]} seasons={[currentSeason()]} federalOnly />);
 
     await screen.findByRole("link", { name: /Triathlon de Nantes/ });
     const titre = await screen.findByRole("heading", { level: 2, name: /Ma saison au club/ });
@@ -83,7 +83,7 @@ describe("ColonneDroite team result card (#1773)", () => {
       { id: 1, season: currentSeason(), kind: "race", event_type: "triathlon-m", target: 9000, best_time: null, count: null,
         reached: false, course_id: null, race_name: "Triathlon de Nantes", race_date: "2099-10-12", major: true, outcome: "upcoming" },
     ]);
-    afficher(<ColonneDroite athleteId={42} selection={[]} seasons={[currentSeason()]} federalOnly />);
+    afficher(<ColonneDroite athleteId={42} carriere={[]} selection={[]} seasons={[currentSeason()]} federalOnly />);
 
     const carte = await screen.findByText("Un résultat d'équipe manque ?");
     const rappel = await screen.findByText(/^Objectif majeur, Saison/);
@@ -97,14 +97,10 @@ describe("ColonneDroite past season", () => {
     const course = (id: number, event_date: string) => ({ id, name: "Passée", event_date, event_type: "triathlon-m" }) as Participation["course"];
     const passe = resultat({ id: 2, course: course(2, "2025-05-01") });
     const autres = [resultat({ id: 3, course: course(3, "2025-06-01") }), resultat({ id: 4, course: course(4, "2025-07-01") })];
-    getAthlete.mockResolvedValue({ athlete: LEA, participations: [ancien, passe, ...autres], challenges: [] });
     getClubRosterRank.mockResolvedValue(null);
-    afficher(<ColonneDroite athleteId={42} selection={[ancien]} seasons={[2024]} federalOnly />);
+    afficher(<ColonneDroite athleteId={42} carriere={[ancien, passe, ...autres]} selection={[ancien]} seasons={[2024]} federalOnly />);
 
     expect(await screen.findByRole("link", { name: /Ancienne/ })).toBeInTheDocument();
-    await vi.waitFor(() => expect(getAthlete).toHaveBeenCalled());
-    await getAthlete.mock.results[0].value;
-    await new Promise((r) => setTimeout(r, 20));
     expect(screen.queryByText(/Encore \d+ (épreuve|podium)/)).toBeNull();
   });
 });
@@ -113,7 +109,7 @@ describe("ColonneDroite empty data", () => {
   it("shows the map card nowhere and the teammates card as empty", async () => {
     getAthlete.mockResolvedValue({ athlete: LEA, participations: [], challenges: [] });
     getClubRosterRank.mockResolvedValue(null);
-    afficher(<ColonneDroite athleteId={42} selection={[resultat()]} seasons={[2026]} federalOnly />);
+    afficher(<ColonneDroite athleteId={42} carriere={[]} selection={[resultat()]} seasons={[2026]} federalOnly />);
 
     expect(await screen.findByText(/Aucun coéquipier de course/)).toBeInTheDocument();
     expect(getEventsGeo).toHaveBeenCalled();
@@ -128,7 +124,7 @@ describe("ColonneDroite ties", () => {
     const second = resultat({ id: 9, course: course(9, "Seconde") });
     getAthlete.mockResolvedValue({ athlete: LEA, participations: [], challenges: [] });
     getClubRosterRank.mockResolvedValue(null);
-    afficher(<ColonneDroite athleteId={42} selection={[second, premier]} seasons={[2026]} federalOnly />);
+    afficher(<ColonneDroite athleteId={42} carriere={[]} selection={[second, premier]} seasons={[2026]} federalOnly />);
 
     expect(await screen.findByRole("link", { name: /Seconde/ })).toBeInTheDocument();
     expect(screen.queryByRole("link", { name: /Premiere/ })).toBeNull();
