@@ -7,6 +7,7 @@ import { AnnonceStatut, Avatar, Input, Modal } from "@/components/tcn";
 import { EmptyState } from "@/components/ui/empty-state";
 import { ApiError, apiClient } from "@/lib/api/client";
 import { formatAttente, motCompte, plural } from "@/lib/utils/format";
+import { serializeSeasons } from "@/lib/utils/season";
 import { foldAccents } from "@/lib/utils/text";
 import type { AthleteSearchResult } from "@/lib/types";
 
@@ -196,7 +197,8 @@ export type ScreenLink = { label: string; href: string; context: string };
  *
  * En mode recherche, elle mène aussi aux écrans de la nav dont le libellé
  * contient la saisie (#1246) : filtrés sur place, sans requête, et en liens
- * plutôt qu'en options du combobox, qui reste celui des athlètes.
+ * plutôt qu'en options du combobox. Celui-ci porte les athlètes, puis la
+ * recherche de la saisie dans les épreuves (#2052).
  */
 export function AthletePicker({
   mode,
@@ -226,6 +228,24 @@ export function AthletePicker({
   const listboxId = useId();
   const optionId = (id: number) => `${listboxId}-${id}`;
   const visibles = rows.slice(0, PAGE_SIZE);
+  const designation = mode === "select";
+
+  // `/resultats` n'a pas de valeur « toutes saisons » : sans `seasons`, il s'en tient à la saison en cours.
+  const [seasons, setSeasons] = useState<number[]>([]);
+  useEffect(() => {
+    if (designation) return;
+    let cancelled = false;
+    apiClient
+      .listSeasons()
+      .then((found) => {
+        if (!cancelled) setSeasons(found.map((s) => s.start_year));
+      })
+      // Sans la liste, pas de ligne : un lien limité à la saison en cours tromperait.
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [designation]);
 
   useEffect(() => {
     const q = query.trim();
@@ -263,17 +283,23 @@ export function AthletePicker({
     return () => clearTimeout(t);
   }, [attenteEnCours, erreur]);
 
-  const designation = mode === "select";
   const choisir = (a: AthleteSearchResult) => onPick({ id: a.id, prenom: a.prenom, nom: a.nom });
 
   const q = query.trim();
   const withScreens = !designation && screens.length > 0;
   const matchedScreens = !withScreens || q.length < 2 ? [] : screens.filter((e) => foldAccents(e.label).includes(foldAccents(q)));
+  const eventHref =
+    !designation && q.length >= 2 && seasons.length > 0
+      ? `/resultats?${new URLSearchParams({ event_name: q, seasons: serializeSeasons(seasons) })}`
+      : null;
+  const eventOptionId = `${listboxId}-events`;
+  const optionIds = [...visibles.map((a) => optionId(a.id)), ...(eventHref ? [eventOptionId] : [])];
   // Un seul résultat à l'écran est actif d'office, pour qu'Entrée soit prévisible. Pas pendant un
   // chargement, où il répond encore à la saisie précédente.
-  const onlyResult = rows.length === 1 && matchedScreens.length === 0 && !loading;
+  const onlyResult =
+    (rows.length === 1 || (rows.length === 0 && eventHref !== null)) && matchedScreens.length === 0 && !loading;
   const activeIndex = actif >= 0 ? actif : onlyResult ? 0 : -1;
-  const actifId = visibles[activeIndex] ? optionId(visibles[activeIndex].id) : undefined;
+  const actifId: string | undefined = optionIds[activeIndex];
   useEffect(() => {
     if (actifId) document.getElementById(actifId)?.scrollIntoView?.({ block: "nearest" });
   }, [actifId]);
@@ -317,21 +343,22 @@ export function AthletePicker({
         role="combobox"
         aria-label={withScreens ? "Rechercher un nom ou un écran" : "Rechercher un athlète"}
         aria-autocomplete="list"
-        aria-expanded={visibles.length > 0}
-        aria-controls={visibles.length > 0 ? listboxId : undefined}
+        aria-expanded={optionIds.length > 0}
+        aria-controls={optionIds.length > 0 ? listboxId : undefined}
         aria-activedescendant={actifId}
         onKeyDown={(e) => {
-          if (visibles.length === 0) return;
-          const choix = visibles[activeIndex];
+          if (optionIds.length === 0) return;
           if (e.key === "ArrowDown") {
             e.preventDefault();
-            setActif((i) => Math.min(i + 1, visibles.length - 1));
+            setActif((i) => Math.min(i + 1, optionIds.length - 1));
           } else if (e.key === "ArrowUp") {
             e.preventDefault();
             setActif((i) => Math.max(i - 1, 0));
-          } else if (e.key === "Enter" && choix) {
+          } else if (e.key === "Enter" && actifId) {
             e.preventDefault();
-            choisir(choix);
+            const choix = visibles[activeIndex];
+            if (choix) choisir(choix);
+            else document.getElementById(eventOptionId)?.click();
           }
         }}
         placeholder={withScreens ? "Rechercher un nom ou un écran…" : "Rechercher un nom…"}
@@ -366,8 +393,8 @@ export function AthletePicker({
             ))}
           </ul>
         )}
-        {visibles.length > 0 && (
-          <div role="listbox" id={listboxId} aria-label="Athlètes trouvés">
+        {optionIds.length > 0 && (
+          <div role="listbox" id={listboxId} aria-label={eventHref ? "Athlètes et épreuves" : "Athlètes trouvés"}>
             {visibles.map((a, i) => {
               const fullName = nomComplet(a);
               const club = a.club ?? "Sans club";
@@ -405,6 +432,35 @@ export function AthletePicker({
                 </div>
               );
             })}
+            {eventHref && (
+              <Link
+                href={eventHref}
+                id={eventOptionId}
+                role="option"
+                aria-selected={activeIndex === visibles.length}
+                // Atteinte aux flèches, comme les autres options.
+                tabIndex={-1}
+                onClick={onClose}
+                onMouseEnter={() => setActif(visibles.length)}
+                style={{
+                  display: "flex",
+                  alignItems: "center",
+                  gap: 14,
+                  minHeight: 44,
+                  padding: "11px 14px",
+                  borderRadius: 12,
+                  textDecoration: "none",
+                  background: activeIndex === visibles.length ? "var(--tcn-fill)" : "transparent",
+                  outline: activeIndex === visibles.length ? "2px solid var(--tcn-orange)" : undefined,
+                  outlineOffset: -2,
+                }}
+              >
+                <span style={{ flex: 1, minWidth: 0, overflowWrap: "anywhere", fontWeight: 700, color: "var(--tcn-ink)", fontSize: 15 }}>
+                  Chercher « {q} » dans les épreuves
+                </span>
+                <span aria-hidden="true" style={{ color: "var(--tcn-text-disabled)", fontSize: 18 }}>→</span>
+              </Link>
+            )}
           </div>
         )}
         {!loading && rows.length > PAGE_SIZE && (

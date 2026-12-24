@@ -13,9 +13,10 @@ import {
 } from "./AthletePicker";
 
 const searchAthletes = vi.fn();
+const listSeasons = vi.fn().mockResolvedValue([]);
 vi.mock("@/lib/api/client", async (importOriginal) => ({
   ApiError: (await importOriginal<typeof import("@/lib/api/client")>()).ApiError,
-  apiClient: { searchAthletes: (q: string, limit?: number) => searchAthletes(q, limit) },
+  apiClient: { searchAthletes: (q: string, limit?: number) => searchAthletes(q, limit), listSeasons: () => listSeasons() },
 }));
 
 const ATHLETE = { id: 7, prenom: "Marie", nom: "Gaudin" };
@@ -622,5 +623,76 @@ describe("AthletePicker: screens in the ⌘K palette (#1246)", () => {
       await vi.advanceTimersByTimeAsync(250);
     });
     expect(screen.getByRole("status")).toHaveTextContent("Aucun athlète trouvé");
+  });
+});
+
+describe("AthletePicker — event search line (#2052)", () => {
+  const NAME = "Chercher « Vannes » dans les épreuves";
+  const LEA = { id: 1, nom: "VANNES", prenom: "Léa", gender: "", club: "TCN", participation_count: 3 };
+
+  beforeEach(() => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    searchAthletes.mockResolvedValue([]);
+    listSeasons.mockResolvedValue([{ start_year: 2026 }, { start_year: 2025 }]);
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+    listSeasons.mockResolvedValue([]);
+  });
+
+  async function search(term: string, mode: "search" | "select" = "search") {
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+    const onClose = vi.fn();
+    const onPick = vi.fn();
+    render(<AthletePicker mode={mode} onClose={onClose} onPick={onPick} />);
+    await user.type(screen.getByRole("combobox"), term);
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(250);
+    });
+    return { user, onClose, onPick };
+  }
+
+  it("offers the line even without any athlete, across all seasons", async () => {
+    await search("Vannes");
+
+    expect(screen.getByRole("option", { name: NAME })).toHaveAttribute("href", "/resultats?event_name=Vannes&seasons=2026%2C2025");
+    expect(screen.getByRole("button", { name: "Effacer la recherche" })).toBeInTheDocument();
+  });
+
+  it("offers nothing under two characters", async () => {
+    await search("V");
+
+    expect(screen.queryByRole("option")).not.toBeInTheDocument();
+  });
+
+  it("is reached with the arrows after the athletes and opens on Enter", async () => {
+    searchAthletes.mockResolvedValue([LEA]);
+    const { user, onClose, onPick } = await search("Vannes");
+    const line = screen.getByRole("option", { name: NAME });
+    // Navigation itself belongs to Next: only the activation is observed.
+    line.addEventListener("click", (e) => e.preventDefault());
+
+    await user.keyboard("{ArrowDown}{ArrowDown}");
+    expect(screen.getByRole("combobox")).toHaveAttribute("aria-activedescendant", line.id);
+    await user.keyboard("{Enter}");
+
+    expect(onClose).toHaveBeenCalled();
+    expect(onPick).not.toHaveBeenCalled();
+  });
+
+  it("keeps Enter on the only athlete", async () => {
+    searchAthletes.mockResolvedValue([LEA]);
+    const { user, onPick } = await search("Vannes");
+
+    await user.keyboard("{Enter}");
+
+    expect(onPick).toHaveBeenCalledWith({ id: 1, prenom: "Léa", nom: "VANNES" });
+  });
+
+  it("is not offered when the palette designates one's own profile", async () => {
+    await search("Vannes", "select");
+
+    expect(screen.queryByText(NAME)).not.toBeInTheDocument();
   });
 });

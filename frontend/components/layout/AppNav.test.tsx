@@ -75,6 +75,7 @@ vi.mock("@/lib/api/client", async (importOriginal) => {
     ...original,
     apiClient: {
       searchAthletes,
+      listSeasons: vi.fn().mockResolvedValue([]),
       getSession,
       logout,
       countCourses,
