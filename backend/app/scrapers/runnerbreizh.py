@@ -26,7 +26,7 @@ from urllib.parse import parse_qs, urlencode, urlparse
 from bs4 import BeautifulSoup
 
 from app.core import http
-from app.core.athlete_identity import UNMATCHED_PREFIX
+from app.core.athlete_identity import is_unmatched_label
 from app.scrapers.base import (
     MissingResultsError,
     ScrapedResult,
@@ -235,7 +235,7 @@ def _split_identity(label: str) -> tuple[str, str]:
     `split_athlete_name` would yield (« ?DOSSARD », « #9998 »), and the UI would
     render an internal id as somebody's first name.
     """
-    if label.startswith(UNMATCHED_PREFIX):
+    if is_unmatched_label(label):
         return label, ""
     return _split_name(label)
 

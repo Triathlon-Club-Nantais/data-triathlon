@@ -1599,14 +1599,17 @@ def test_search_by_relevance_counts_only_the_matched_athletes_participations(db_
     assert "participation_teammates, athletes" not in sql, sql
 
 
-@pytest.mark.parametrize("nom", [
-    anonymous_name(12, "34", 1),
-    anonymous_name(12, None, 34),
-    "Anonyme 1234-34",
-    "?DOSSARD #9934",
+@pytest.mark.parametrize(("nom", "prenom"), [
+    (anonymous_name(12, "34", 1), ""),
+    (anonymous_name(12, None, 34), ""),
+    ("Anonyme 1234-34", ""),
+    ("?DOSSARD #9934", ""),
+    ("", "?Dossard #9934"),
+    ("?DOSSARD", "#9934"),
+    ("#9934", "?Dossard"),
 ])
-def test_search_by_relevance_leaves_out_records_that_stand_for_no_person(db_session, nom):
-    athlete_repository.get_or_create(db_session, nom=nom, prenom="")
+def test_search_by_relevance_leaves_out_records_that_stand_for_no_person(db_session, nom, prenom):
+    athlete_repository.get_or_create(db_session, nom=nom, prenom=prenom)
 
     assert athlete_repository.search_by_relevance(db_session, term="34", hide_pending_only=False) == []
     assert [a.nom for a, _ in athlete_repository.search_admin(db_session, search="34")] == [nom]

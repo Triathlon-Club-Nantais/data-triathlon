@@ -1010,9 +1010,12 @@ def search_by_relevance(
         .scalar_subquery()
     )
     relevance = _relevance_rank(term)
-    no_person = and_(
-        Athlete.prenom == "",
-        or_(*(Athlete.nom.startswith(prefix, autoescape=True) for prefix in (ANONYMOUS_PREFIX, UNMATCHED_PREFIX))),
+    no_person = or_(
+        and_(Athlete.prenom == "", Athlete.nom.startswith(ANONYMOUS_PREFIX, autoescape=True)),
+        *(
+            func.upper(name).startswith(UNMATCHED_PREFIX, autoescape=True)
+            for name in (Athlete.nom, Athlete.prenom)
+        ),
     )
     query = db.query(Athlete, result_count).filter(name_filter(term), ~no_person)
     if club_only:

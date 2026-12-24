@@ -39,7 +39,8 @@ Deux paramètres traversent l'API de lecture, sur le même patron que `seasons` 
   ou par une licence rattachée (`club_members`), pour l'une des saisons
   demandées s'il y en a (`athlete_repository._club_record`, #1231).
 - `GET /athletes/search` ne propose pas les fiches qui ne désignent personne
-  (« Anonyme <épreuve>-<dossard> », « ?DOSSARD #n », sans prénom, #2092) ;
+  (« Anonyme <épreuve>-<dossard> » sans prénom ; « ?DOSSARD » en tête du nom
+  ou du prénom, quelle que soit la casse, #2092) ;
   `GET /athletes` et la recherche du back-office les trouvent. Le choix d'athlète
   du formulaire de bénévolat passe donc par `/athletes/search` (#2096).
 - `federal_only=true` — retire les disciplines hors fédération triathlon
