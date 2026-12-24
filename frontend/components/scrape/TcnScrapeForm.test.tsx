@@ -624,6 +624,21 @@ describe("TcnScrapeForm — trois échecs, trois écrans (#491, ACT-2)", () => {
   });
 });
 
+describe("TcnScrapeForm — épreuve déjà en cours d'import (#2000)", () => {
+  it("ne propose ni saisie manuelle ni signalement", async () => {
+    const { rerenderForm } = renderForm();
+    await userEvent.type(champUrl(), "https://www.klikego.com/resultats/x{Enter}");
+    const message = "Un import de cette épreuve est déjà en cours. Réessayez dans quelques minutes.";
+    importMock.set({ phase: "error", error: message, errorKind: "already_running" });
+    rerenderForm();
+
+    expect(screen.getByText("Import déjà en cours")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Saisir à la main" })).not.toBeInTheDocument();
+    expect(screen.queryByText("Saisie manuelle de votre participation")).not.toBeInTheDocument();
+    expect(apiClient.reportPendingProvider).not.toHaveBeenCalled();
+  });
+});
+
 describe("TcnScrapeForm — le bilan dit toute la vérité (#491, ACT-3)", () => {
   it("rend les cinq chiffres, mises à jour comprises", () => {
     importMock.set({

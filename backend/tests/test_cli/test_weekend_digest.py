@@ -1,4 +1,4 @@
-"""`weekend-digest`: Monday Slack board of the club's weekend results (#1363)."""
+"""`weekend-digest`: Monday Slack board of the club's weekly results (#1363)."""
 import logging
 
 import httpx
@@ -11,7 +11,7 @@ from app.cli.commands import weekend_digest as cmd
 from app.core import http
 from app.core.config import Settings
 from app.services.weekend_digest import DigestDeliveryError
-from tests.test_services.test_weekend_digest import SAT, _course, _result
+from tests.test_services.test_weekend_digest import SAT, _course, _result, organisation  # noqa: F401
 
 runner = CliRunner()
 ARGS = ["weekend-digest", "--date", "2026-10-19"]
@@ -41,14 +41,14 @@ def test_without_webhook_it_logs_and_exits_zero(monkeypatch, sent, caplog):
     assert sent == []
 
 
-def test_an_empty_weekend_posts_nothing(monkeypatch, sent):
+def test_an_empty_week_posts_nothing(monkeypatch, sent):
     _webhook(monkeypatch)
 
     assert runner.invoke(app, ARGS).exit_code == 0
     assert sent == []
 
 
-def test_a_weekend_with_results_is_posted(monkeypatch, sent, db_session):
+def test_a_week_with_results_is_posted(monkeypatch, sent, db_session):
     _webhook(monkeypatch)
     _result(db_session, _course(db_session, SAT), "Jean", "Dupont")
 

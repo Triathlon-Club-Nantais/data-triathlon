@@ -32,6 +32,7 @@ from app.models.athlete import Athlete
 from app.models.club_member import LINKED, ClubMember
 from app.models.course import Course
 from app.models.participation import Participation, ParticipationTeammate
+from app.repositories import lock_repository
 
 
 def _clear_label(club, labels: ClubLabels) -> ColumnElement[bool]:
@@ -175,6 +176,7 @@ def recompute_counts_for_tcn(
     if (courses is not None or athletes is not None) and not courses and not athletes:
         return
     db.flush()
+    lock_repository.lock_club_verdict(db)
 
     scope = _scope(courses, athletes)
     # Seules les lignes dont le verdict change sont écrites (#1888) : sous

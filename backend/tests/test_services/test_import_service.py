@@ -1,3 +1,4 @@
+import contextlib
 import json
 from collections import Counter
 from datetime import date, timedelta
@@ -34,6 +35,7 @@ from app.scrapers.base import (
 )
 from app.services import (
     admin_actions,
+    course_rescrape_service,
     deadlock,
     import_dispatch,
     import_persistence,
@@ -465,7 +467,10 @@ def test_concurrent_import_of_the_same_url_reuses_the_committed_result(
         if not concurrent_fait:
             concurrent_fait.append(url)
             monkeypatch.setattr(lock_repository, "lock_import_url", lambda *_: None)
-            import_service.import_event(db, URL, _settings())
+            # L'autre import tourne dans un autre process : il ne voit pas le marqueur (#2000).
+            with monkeypatch.context() as autre_process:
+                autre_process.setattr(import_service, "scraping", lambda *_, **__: contextlib.nullcontext())
+                import_service.import_event(db, URL, _settings())
 
     monkeypatch.setattr(lock_repository, "lock_import_url", _lock_import_url)
 
@@ -3093,3 +3098,35 @@ def test_bare_value_error_is_logged_with_its_traceback(db_session, monkeypatch, 
         list(import_service.iter_import_event(db_session, URL, _settings()))
 
     assert [r.exc_info[1] for r in caplog.records if r.exc_info] == [bug]
+
+
+def test_a_partial_import_keeps_its_counter_and_stays_expired(db_session, patch_scraper):
+    """The counters are written after the club verdict, and before the expiry (#1910)."""
+    rows = [_result("1", "PREMIER"), _result("2", "SECOND")]
+    rows[0].missed_heats = [("s", URL + "&heat=s")]
+    patch_scraper(rows)
+
+    course_id = import_service.import_event(db_session, URL, _settings())["courses"][0]["id"]
+
+    db_session.expire_all()
+    course = course_repository.get(db_session, course_id)
+    assert (course.participation_count, course.scraped_at) == (2, course_repository.EXPIRED)
+
+
+def test_a_source_switch_keeps_the_counter_of_the_course(db_session, patch_scraper):
+    patch_scraper([_result("1", "PREMIER")])
+    course_id = import_service.import_event(db_session, URL, _settings())["courses"][0]["id"]
+    source = course_source_repository.add(
+        db_session, course=course_repository.get(db_session, course_id), url=URL + "&heat=s", provider="klikego"
+    )
+    user_id = user_repository.create(db_session, email="admin@exemple.fr", display_name="Admin").id
+    db_session.commit()
+    patch_scraper([_result("1", "PREMIER"), _result("2", "SECOND")])
+
+    events = list(course_rescrape_service.iter_switch_course_source(
+        db_session, course_id=course_id, source_id=source.id, user_id=user_id, settings=_settings()
+    ))
+
+    assert events[-1]["phase"] == "done", events[-1]
+    db_session.expire_all()
+    assert course_repository.get(db_session, course_id).participation_count == 2

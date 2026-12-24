@@ -58,7 +58,9 @@ une `Error` nue.
   l'écran) : succès nommant l'épreuve et « Voir les résultats », doublon en
   neutre, partiel et échecs persistants (`duration: Infinity`, bouton de
   fermeture), les trois causes de #491 distinctes (délai du 429, service
-  muet avec « Relancer l'import », page illisible avec « Saisir à la main »).
+  muet avec « Relancer l'import », page illisible avec « Saisir à la main ») et
+  l'épreuve déjà en cours d'import (#2000, `error_kind: "already_running"`) :
+  « Import déjà en cours », ni saisie manuelle ni signalement.
   Un échec se dit par sa cause, jamais par le message d'exception, qui porte
   l'anglais du navigateur. Le bilan **reste dans l'état** tant que le toast
   est affiché : revenir sur l'écran le montre en entier (séries perdues,

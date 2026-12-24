@@ -5,7 +5,7 @@ Ils remplacent le verrou en mémoire d'un seul process, qui ne voyait ni la CLI
 Tous sont des verrous **de transaction** (`pg_advisory_xact_lock`) : relâchés au
 `commit` ou au `rollback`, jamais oubliés par un appelant qui lève.
 
-Trois espaces de clés :
+Quatre espaces de clés :
 
 - `_COURSE` : une épreuve. Pris en exclusif par tout geste qui l'écrit, en
   mode *try* pour un geste admin (refus 409 immédiat), bloquant pour un import,
@@ -14,6 +14,9 @@ Trois espaces de clés :
   **partagé**, une purge `wipe_*` en exclusif : une purge et un geste sur une
   épreuve s'excluent sans poser un verrou par épreuve.
 - `_IMPORT_URL` : l'URL soumise à un import, hachée par `hashtext`.
+- `_CLUB_VERDICT` : le recalcul du verdict et du compteur club. Il lit les
+  résultats d'autres épreuves : deux recalculs concurrents liraient chacun la
+  base sans les écritures de l'autre, et laisseraient un drapeau ou un compte faux.
 
 **Sans effet hors PostgreSQL** : la base de dev et de tests (SQLite) n'a qu'un
 écrivain, et ces fonctions y réussissent toujours. Le comportement concurrent
@@ -31,6 +34,7 @@ from app.repositories.dialect import is_postgres
 _COURSE = 1
 _ALL_COURSES = 2
 _IMPORT_URL = 3
+_CLUB_VERDICT = 4
 
 
 def bound_lock_waits(db: Session, timeout: str) -> None:
@@ -85,3 +89,15 @@ def lock_import_url(db: Session, url: str) -> None:
         return
     with _without_statement_timeout(db):
         db.execute(select(func.pg_advisory_xact_lock(_IMPORT_URL, func.hashtext(url))))
+
+
+def lock_club_verdict(db: Session) -> None:
+    """Sérialise les recalculs du verdict club, jusqu'à la fin de la transaction.
+
+    En `READ COMMITTED`, l'instruction qui suit l'obtention du verrou voit les
+    écritures de la transaction qui le tenait.
+    """
+    if not is_postgres(db):
+        return
+    with _without_statement_timeout(db):
+        db.execute(select(func.pg_advisory_xact_lock(_CLUB_VERDICT, 0)))

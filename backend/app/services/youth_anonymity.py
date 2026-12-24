@@ -304,10 +304,7 @@ def anonymise_row(
     return [a.id for a in rejected]
 
 
-def _purge(db: Session, course_id: int, replaced: list[int]) -> tuple[int, int]:
-    """Returns (records deleted, emptied records kept)."""
-    db.flush()
-    tcn_count_repository.recompute_counts_for_tcn(db, course_ids=[course_id], athlete_ids=replaced)
+def _purge(db: Session, replaced: list[int]) -> tuple[int, int]:
     emptied = athlete_repository.release_emptied(db, replaced)
     deleted = athlete_repository.delete_orphans_among(db, replaced)
     return len(deleted), len(emptied) - len(deleted)
@@ -315,10 +312,12 @@ def _purge(db: Session, course_id: int, replaced: list[int]) -> tuple[int, int]:
 
 def anonymise_course(
     db: Session, course: Course, rows: list[Participation], published: Collection[str] = ()
-) -> tuple[int, int, int]:
+) -> tuple[int, int, int, list[int]]:
     """Anonymises the stored youth rows of a race. `published`: the names a scrape gave it.
 
-    Returns (results changed, records deleted, emptied records kept).
+    Returns (results changed, records deleted, emptied records kept, replaced record ids).
+    The caller recomputes the club verdicts: it takes the club lock, which an import may
+    only take after its last race lock.
     """
     judge = ClubYouth(db)
     changed, replaced = 0, []
@@ -331,12 +330,14 @@ def anonymise_course(
             changed += 1
             replaced += ids
     if not changed:
-        return 0, 0, 0
-    return (changed, *_purge(db, course.id, replaced))
+        return 0, 0, 0, []
+    return (changed, *_purge(db, replaced), replaced)
 
 
-def anonymise_published(db: Session, participation: Participation, decision: Decision) -> None:
-    """A rescrape says this stored row holds another club youth: keep only the names it kept."""
+def anonymise_published(db: Session, participation: Participation, decision: Decision) -> list[int]:
+    """A rescrape says this stored row holds another club youth: keep only the names it kept.
+
+    Returns the record ids whose club verdicts the caller has to recompute."""
     kept = {
         digest for pair in decision.row.teammates or () if pair[0] != MASKED
         for digest in identity_hashes(*pair)
@@ -347,26 +348,31 @@ def anonymise_published(db: Session, participation: Participation, decision: Dec
         club=decision.row.club,
     )
     if replaced:
-        _purge(db, participation.course_id, replaced)
+        _purge(db, replaced)
+    return replaced or []
 
 
-def restore(db: Session, participation: Participation, decision: Decision) -> None:
-    """A composed relay teammate anonymised earlier is named again once the scrape proves them."""
+def restore(db: Session, participation: Participation, decision: Decision) -> list[int]:
+    """A composed relay teammate anonymised earlier is named again once the scrape proves them.
+
+    Returns the record ids whose club verdicts the caller has to recompute."""
     athletes = _persons(participation)
     if len(athletes) != len(decision.proven) or participation_repository.is_human_attributed(
         db, participation.id
     ):
-        return
+        return []
     names, replaced = list(athletes), []
     for position, (athlete, pair) in enumerate(zip(athletes, decision.proven, strict=True)):
         if _anonymous(athlete) and pair:
             names[position] = athlete_repository.get_or_create(db, nom=pair[0], prenom=pair[1], gender="")
             replaced.append(athlete.id)
     if not replaced:
-        return
+        return []
     participation_repository.replace_teammates(db, participation, [a.id for a in names])
     participation.athlete = names[0]
-    _purge(db, participation.course_id, replaced + [a.id for a in names])
+    touched = replaced + [a.id for a in names]
+    _purge(db, touched)
+    return touched
 
 
 @dataclass(frozen=True)
@@ -399,9 +405,11 @@ def anonymise_stored(db: Session, *, dry_run: bool = False) -> YouthOutcome:
     courses = results = deleted = retained = 0
     for course_id in sorted(candidates):
         course = course_repository.get(db, course_id)
-        changed, orphans, kept = anonymise_course(
+        changed, orphans, kept, replaced = anonymise_course(
             db, course, participation_repository.list_for_course(db, course_id)
         )
+        if changed:
+            tcn_count_repository.recompute_counts_for_tcn(db, course_ids=[course_id], athlete_ids=replaced)
         courses += bool(changed)
         results += changed
         deleted += orphans

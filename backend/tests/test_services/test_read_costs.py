@@ -7,9 +7,14 @@ import pytest
 from sqlalchemy import event
 
 from app.core.config import get_settings
-from app.repositories import athlete_repository, participation_repository, tcn_count_repository
+from app.repositories import (
+    athlete_repository,
+    course_repository,
+    participation_repository,
+    tcn_count_repository,
+)
 from app.scrapers.base import ScrapedResult
-from app.services import import_service, participation_stats_service
+from app.services import club_service, import_service, participation_stats_service
 
 pytestmark = pytest.mark.own_database
 
@@ -145,3 +150,35 @@ def test_result_stats_read_the_ranking_once_and_parse_each_time_once(
     assert len([s for s in seen if "participation_teammates" in s]) == 1
     assert len(seen) == 4
     assert len(parsed) == len(set(parsed))
+
+
+def test_courses_named_like_come_with_raw_data(db_session, patch_scraper):
+    patch_scraper(_scraped(3))
+    import_service.import_event(db_session, URL, get_settings())
+    db_session.expunge_all()
+    courses = course_repository.list_named_like(db_session, "nantes")
+
+    with _statements(db_session) as seen:
+        lines = [p.raw_data["line"] for course in courses for p in course.participations]
+
+    assert sorted(lines) == [1, 2, 3]
+    assert not seen
+
+
+def test_split_medians_cache_keeps_the_federal_filter_apart(db_session, patch_scraper):
+    patch_scraper(_scraped(3, club="TCN"))
+    import_service.import_event(db_session, URL, get_settings())
+    club_service.get_club_split_medians(db_session, event_type="triathlon-m")
+
+    with _statements(db_session) as seen:
+        club_service.get_club_split_medians(db_session, event_type="triathlon-m", federal_only=True)
+
+    assert [s for s in seen if "FROM participations" in s]
+
+
+def test_a_ranking_breaks_its_ties_by_id(db_session):
+    """SQLite rend déjà les ex æquo par id : seul l'`ORDER BY` le prouve pour PostgreSQL."""
+    with _statements(db_session) as seen:
+        participation_repository.list_ranking_for_course(db_session, 1)
+
+    assert seen[0].rstrip().endswith("participations.rank_overall, participations.id")

@@ -19,7 +19,7 @@ from app.models.participation import Participation
 from app.models.season_validation import SeasonValidation
 from app.models.user import User
 from app.models.volunteer_action import VolunteerAction
-from app.repositories import participation_repository, user_repository
+from app.repositories import participation_repository, tcn_count_repository, user_repository
 from app.scrapers.base import ScrapedResult
 from app.scrapers.sportinnovation import _merge_duo_teams
 from app.services import admin_actions, import_persistence, manual_work, youth_anonymity
@@ -62,7 +62,7 @@ def _as_before(monkeypatch):
             youth_anonymity.ClubYouth, "apply",
             lambda self, course, row, existing, **kwargs: youth_anonymity.Decision(row),
         )
-        before.setattr(youth_anonymity, "anonymise_course", lambda *args: (0, 0, 0))
+        before.setattr(youth_anonymity, "anonymise_course", lambda *args: (0, 0, 0, []))
         yield
 
 
@@ -775,3 +775,21 @@ def test_a_stored_duo_member_namesake_of_a_licensee_is_anonymised_on_rescrape(db
 
     assert _teammate_names(db_session, "7")[0] == "NANTAIS"
     assert record.id not in [link.athlete_id for link in _by_bib(db_session, "7").teammate_links]
+
+
+def test_an_import_takes_the_club_lock_once_after_its_races(db_session, monkeypatch):
+    """A second club verdict recompute mid-import would hold the club lock while waiting
+    for a race lock."""
+    with _as_before(monkeypatch):
+        _persist(db_session, _row("1", "NANTAIS", "Noa", club=TCN), _row("2", "ETRANGER", "Zoe"))
+    calls = []
+    recompute = tcn_count_repository.recompute_counts_for_tcn
+    monkeypatch.setattr(
+        tcn_count_repository, "recompute_counts_for_tcn",
+        lambda db, **scope: (calls.append(scope), recompute(db, **scope)),
+    )
+
+    _persist(db_session, _row("1", "NANTAIS", "Noa", club=TCN), _row("2", "ETRANGER", "Zoe"))
+
+    assert len(calls) == 1
+    _assert_anonymous(db_session, _by_bib(db_session, "2"))

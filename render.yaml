@@ -40,7 +40,7 @@ services:
     # si le clone Render n'embarque pas les tags. Elle est donc **poussée** par
     # `.github/workflows/deploy.yml` en variable `APP_VERSION` (voir plus bas),
     # depuis le seul endroit qui connaisse le tag.
-    buildCommand: uv sync --frozen --no-dev
+    buildCommand: uv sync --frozen --no-dev --compile-bytecode && uv run --no-sync python -m compileall -q app alembic
     startCommand: uv run --no-sync alembic upgrade head && uv run --no-sync uvicorn app.main:app --host 0.0.0.0 --port $PORT
     envVars: &backend_env_vars
       - key: DATABASE_URL
@@ -154,7 +154,7 @@ services:
     rootDir: backend
     region: frankfurt
     plan: free
-    buildCommand: uv sync --frozen --no-dev
+    buildCommand: uv sync --frozen --no-dev --compile-bytecode && uv run --no-sync python -m compileall -q app alembic
     startCommand: uv run --no-sync alembic upgrade head && uv run --no-sync uvicorn app.main:app --host 0.0.0.0 --port $PORT
     # `APP_VERSION` y reçoit un `git describe` (`v0.1.4-63-gxxxxxxx`) et non un
     # tag : une preview n'en porte pas.
