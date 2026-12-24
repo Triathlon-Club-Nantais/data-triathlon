@@ -70,7 +70,7 @@ export function BatchLauncher() {
       !(await confirmer({
         titre: "Reprendre toutes les épreuves ?",
         description:
-          "Aucun filtre n'est posé : toutes les épreuves ayant une source active seront relues auprès de leur chronométreur et leurs résultats mis à jour. Les épreuves sans source active (saisies à la main, par exemple) ne sont pas concernées.",
+          "Aucun filtre n'est posé : la reprise porte sur toutes les épreuves ayant une source active, relues auprès de leur fournisseur pour mettre à jour leurs résultats. Elle s'interrompt au bout de deux heures, même s'il en reste : un filtre permet de la borner. Les épreuves sans source active (saisies à la main, par exemple) ne sont pas concernées.",
         libelleAction: "Lancer la reprise",
         actionNeutre: true,
       }))
