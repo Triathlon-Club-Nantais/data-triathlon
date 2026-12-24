@@ -1,3 +1,4 @@
+import Link from "next/link";
 import type { CSSProperties, ReactNode } from "react";
 
 /**
@@ -25,6 +26,8 @@ export function StatCard({
   variant = "default",
   style,
   valueFontSize,
+  href,
+  linkLabel,
 }: {
   label?: ReactNode;
   value?: ReactNode;
@@ -37,6 +40,10 @@ export function StatCard({
   style?: CSSProperties;
   /** Override ciblé de la taille du `value` en variant `default` (voir `TuileResume.valueFontSize`). */
   valueFontSize?: number;
+  /** Rend toute la tuile cliquable, variant `default` uniquement. */
+  href?: string;
+  /** Destination du lien, lue par les lecteurs d'écran après le contenu de la tuile. */
+  linkLabel?: string;
 }) {
   if (variant === "hero") {
     return (
@@ -107,8 +114,14 @@ export function StatCard({
     );
   }
 
+  // `<a>` natif pour une ancre : le navigateur y déplace aussi le point de départ du focus.
+  const Root = !href ? "div" : href.startsWith("#") ? "a" : Link;
   return (
-    <div style={{ padding: "26px 24px", background: "var(--tcn-surface)", border: "1px solid var(--tcn-border)", borderRadius: "var(--tcn-radius-3xl)", ...style }}>
+    <Root
+      href={href as string}
+      className={href ? "group" : undefined}
+      style={{ display: "block", padding: "26px 24px", background: "var(--tcn-surface)", border: "1px solid var(--tcn-border)", borderRadius: "var(--tcn-radius-3xl)", ...style }}
+    >
       <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
         {/* `--tcn-text-muted` ne tenait que 3,97:1 sur ce fond blanc (#344) —
             `delta`/`hint` ci-dessous portent déjà `--tcn-text-faint` (4,5:1+),
@@ -117,9 +130,12 @@ export function StatCard({
             style inline ailleurs dans `components/tcn/`) reste l'objet ouvert
             de #299 — ce site-ci sort du lot parce qu'il crée une
             incohérence visible avec ses propres voisins immédiats. */}
-        <div style={{ fontWeight: 700, fontSize: 13, letterSpacing: ".04em", textTransform: "uppercase", color: "var(--tcn-text-faint)" }}>
+        <div className={href ? "group-hover:underline" : undefined} style={{ fontWeight: 700, fontSize: 13, letterSpacing: ".04em", textTransform: "uppercase", color: "var(--tcn-text-faint)" }}>
           {label}
         </div>
+        {href ? (
+          <span aria-hidden style={{ fontSize: 18, lineHeight: 1, color: "var(--tcn-orange-deeper)" }}>→</span>
+        ) : null}
         {icon ? (
           <div style={{ display: "flex", alignItems: "center", justifyContent: "center", width: 34, height: 34, borderRadius: "var(--tcn-radius-lg)", background: "var(--tcn-orange-10)" }}>
             {icon}
@@ -144,6 +160,7 @@ export function StatCard({
           {hint}
         </div>
       ) : null}
-    </div>
+      {href && linkLabel ? <span className="sr-only">, {linkLabel}</span> : null}
+    </Root>
   );
 }

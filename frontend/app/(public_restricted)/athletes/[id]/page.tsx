@@ -197,6 +197,8 @@ export default async function AthletePage({
               // de résultat plutôt que comme une validation encore à faire (#438).
               hint={pendingCount > 0 ? `${pendingCount} en attente de validation` : null}
               accent={false}
+              href="#epreuves"
+              linkLabel="voir le tableau des épreuves"
             />
             <StatCard
               label="Meilleur classement"
@@ -209,8 +211,17 @@ export default async function AthletePage({
               }
               valueColor="var(--tcn-orange)"
               accent={false}
+              href={best ? `/courses/${best.participation.course.id}/participations/${best.participation.id}` : undefined}
+              linkLabel="voir ce résultat"
             />
-            <StatCard label="Top 10" value={top10} hint={horsRelais} accent={false} />
+            <StatCard
+              label="Top 10"
+              value={top10}
+              hint={horsRelais}
+              accent={false}
+              href="#epreuves"
+              linkLabel="voir le tableau des épreuves"
+            />
             <StatCard label="Format favori" value={favFormat} accent={false} />
           </div>
         )}
@@ -280,7 +291,10 @@ export default async function AthletePage({
             )
           ))}
 
-        <EventsTable participations={participations} athleteId={athlete.id} athleteName={fullName} />
+        {/* `scroll-mt-20` : l'ancre des tuiles ne passe pas sous la barre fixe mobile. */}
+        <div id="epreuves" className="scroll-mt-20">
+          <EventsTable participations={participations} athleteId={athlete.id} athleteName={fullName} />
+        </div>
 
         <AthleteChallenges challenges={challenges} />
 

@@ -245,7 +245,7 @@ describe("bestRanking", () => {
       part({ id: 2, rank_overall: 3, course_finishers: 850 }),
       part({ id: 3, rank_overall: 2, course_finishers: 10 }),
     ]);
-    expect(best).toEqual({ rank: 3, total: 850, percent: 1 });
+    expect(best).toMatchObject({ rank: 3, total: 850, percent: 1, participation: { id: 2 } });
   });
 
   it("retombe sur le meilleur rang brut sans ratio exploitable", () => {
@@ -253,7 +253,7 @@ describe("bestRanking", () => {
       part({ id: 1, rank_overall: 42, course_finishers: 20 }),
       part({ id: 2, rank_overall: 50, course_finishers: null }),
     ]);
-    expect(best).toEqual({ rank: 42, total: null, percent: null });
+    expect(best).toMatchObject({ rank: 42, total: null, percent: null, participation: { id: 1 } });
   });
 
   it("ignore les rangs absents ou nuls et rend null sans rang", () => {

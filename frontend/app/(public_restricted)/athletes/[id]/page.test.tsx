@@ -650,6 +650,35 @@ describe("AthletePage — tuiles proportionnées au volume (PROF-4, #488)", () =
   });
 });
 
+describe("AthletePage: KPI tiles link to the results behind them (#1875)", () => {
+  it("links the three tiles", async () => {
+    const { container } = await renderAthlete([
+      part({ id: 1, rank_overall: 42, course_finishers: 300 }),
+      part({ id: 2, rank_overall: 20, course_finishers: 80 }),
+      part({ id: 3, rank_overall: 60, course_finishers: 90 }),
+    ]);
+
+    expect(screen.getByRole("link", { name: /^Meilleur classement.*42e.*voir ce résultat$/ })).toHaveAttribute(
+      "href",
+      "/courses/1/participations/1",
+    );
+    for (const name of [/^Épreuves.*voir le tableau des épreuves$/, /^Top 10.*voir le tableau des épreuves$/]) {
+      expect(screen.getByRole("link", { name })).toHaveAttribute("href", "#epreuves");
+    }
+    const anchor = container.querySelector("#epreuves");
+    expect(anchor).toHaveClass("scroll-mt-20");
+    expect(within(anchor as HTMLElement).getByRole("heading", { name: "Toutes les épreuves" })).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: /^Format favori/ })).not.toBeInTheDocument();
+  });
+
+  it("leaves « Meilleur classement » inert without a ranked result", async () => {
+    await renderAthlete([part({ id: 1 }), part({ id: 2 }), part({ id: 3 })]);
+
+    expect(screen.queryByRole("link", { name: /^Meilleur classement/ })).not.toBeInTheDocument();
+    expect(screen.getByText("Meilleur classement")).toBeInTheDocument();
+  });
+});
+
 describe("AthletePage: season validation panel stays out of the header (#927)", () => {
   it("renders the season validation card below the header, not in its actions slot", async () => {
     sessionCourante.data = { permissions: ["athletes:season_validate"] };
