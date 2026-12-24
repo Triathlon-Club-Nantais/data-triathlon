@@ -4,6 +4,7 @@ import { disciplineOf, formatToken } from "@/lib/utils/format";
 import { estRelais } from "@/lib/utils/relais";
 import { compteMaSaison } from "@/lib/utils/ma-saison";
 import { rankRatio } from "@/lib/utils/ranking";
+import { seasonOf } from "@/lib/utils/season";
 import { secondsFromHms } from "@/lib/utils/time";
 
 export interface ChiffresSaison {
@@ -38,6 +39,11 @@ export function chiffresSaison(participations: Participation[]): ChiffresSaison 
     if (pourcent !== undefined && (meilleurRatio === null || pourcent < meilleurRatio)) meilleurRatio = pourcent;
   }
   return { epreuves, podiums, km, sansDistance, tempsSecondes, meilleurRatio };
+}
+
+/** Miroir du filtre `seasons` du backend : les épreuves sans date en sortent. */
+export function participationsDesSaisons(participations: Participation[], seasons: number[]): Participation[] {
+  return participations.filter((p) => p.course.event_date !== null && seasons.includes(seasonOf(p.course.event_date)));
 }
 
 /** Saison précédente jusqu'à la même date un an plus tôt (bornes fixes au 1er septembre). */
