@@ -1723,6 +1723,7 @@ def test_supprimer_la_participation_supprime_sa_composition(db_session):
         pytest.param(lambda db, course: course_repository.delete_all(db), id="toutes-les-epreuves"),
     ],
 )
+@pytest.mark.dangling_references
 def test_une_suppression_en_masse_emporte_les_compositions(db_session, purge):
     """#894 — la base SQLite de dev n'applique pas `ON DELETE CASCADE` : sans
     nettoyage explicite, une composition survivrait à son résultat, et un id

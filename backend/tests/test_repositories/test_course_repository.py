@@ -321,6 +321,7 @@ def _objectif_sur(db_session, course):
     return goal
 
 
+@pytest.mark.dangling_references
 def test_delete_detache_les_objectifs_de_saison(db_session):
     """`ON DELETE SET NULL` est inerte sur la base SQLite de dev : le détachement est explicite."""
     course = _epreuve_peuplee(db_session, "Cible", 1)
@@ -333,6 +334,7 @@ def test_delete_detache_les_objectifs_de_saison(db_session):
     assert goal.course_id is None
 
 
+@pytest.mark.dangling_references
 def test_delete_all_detache_les_objectifs_de_saison(db_session):
     course = _epreuve_peuplee(db_session, "Cible", 1)
     goal = _objectif_sur(db_session, course)
