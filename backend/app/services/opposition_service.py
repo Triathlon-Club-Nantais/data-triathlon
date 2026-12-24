@@ -40,7 +40,7 @@ from app.repositories import (
 from app.scrapers.utils import split_relay_teammates
 from app.services import audit
 
-_TEAMMATE_SEPARATOR = re.compile(r"\s*[/+&;]\s*|\s+(?:et|-)\s+", re.IGNORECASE)
+TEAMMATE_SEPARATOR = re.compile(r"\s*[/+&;]\s*|\s+(?:et|-)\s+", re.IGNORECASE)
 OVERDUE_AFTER_DAYS = 30
 PARIS = ZoneInfo("Europe/Paris")
 REDACTED = "[anonymisé]"
@@ -89,10 +89,10 @@ def named_hashes(*labels: str | None) -> set[str]:
     hashes = set()
     for label in filter(None, labels):
         hashes |= identity_hashes(label, "")
-        for relay in (label, _TEAMMATE_SEPARATOR.sub("/", label)):
+        for relay in (label, TEAMMATE_SEPARATOR.sub("/", label)):
             for pair in split_relay_teammates(relay) or ():
                 hashes |= identity_hashes(*pair)
-        for segment in _TEAMMATE_SEPARATOR.split(label):
+        for segment in TEAMMATE_SEPARATOR.split(label):
             hashes |= identity_hashes(segment, "")
             parts = segment.split(",")
             if all(len(part.split()) >= 2 for part in parts):
@@ -168,7 +168,7 @@ def _matching_athletes(db: Session, nom: str, prenom: str) -> _Match:
     for athlete_id, label, hashes in identities:
         # Seul un libellé d'équipe nomme autre chose que sa propre identité : les autres
         # fiches ne sont pas redécoupées, l'aperçu en serait plusieurs fois plus lent.
-        team = "," in label or _TEAMMATE_SEPARATOR.search(label.strip())
+        team = "," in label or TEAMMATE_SEPARATOR.search(label.strip())
         named = named_hashes(label) if team else hashes
         if athlete_id not in persons and not core & named:
             continue

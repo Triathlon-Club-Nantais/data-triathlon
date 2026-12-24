@@ -328,6 +328,44 @@ def test_a_relay_without_team_names_its_carrier_only_if_a_member(db_session, mar
     assert [podium.name for podium in digest.podiums] == [named]
 
 
+@pytest.mark.parametrize("label", [
+    "MARTIN Alice / VOISIN Carl",
+    "MARTIN Alice & VOISIN Carl",
+    "MARTIN Alice/VOISIN Carl",
+    "MARTIN/VOISIN",
+])
+def test_an_unmarked_team_label_is_never_named(db_session, label):
+    _result(db_session, _course(db_session), "", label, rank_overall=2)
+
+    (digest,) = collect(db_session, START, END)
+
+    assert [podium.name for podium in digest.podiums] == [""]
+
+
+@pytest.mark.parametrize(("prenom", "nom", "named"), [
+    ("", "Zorro", "Zorro"),
+    ("Jean-Pierre", "LE GALL-MARTIN", "Jean-Pierre LE GALL-MARTIN"),
+])
+def test_a_person_without_first_name_or_with_a_compound_name_stays_named(db_session, prenom, nom, named):
+    _result(db_session, _course(db_session), prenom, nom, rank_overall=2)
+
+    (digest,) = collect(db_session, START, END)
+
+    assert [podium.name for podium in digest.podiums] == [named]
+
+
+def test_a_composed_team_on_an_unmarked_row_does_not_make_its_carrier_a_member(db_session):
+    course = _course(db_session)
+    names = [("Zoe", "Ailleurs"), ("Bea", "Durand")]
+    _relay(db_session, course, names, members=[("Bea", "Durand")], rank_overall=2)
+    db_session.query(Participation).filter_by(course_id=course.id).one().is_relay = False
+    db_session.flush()
+
+    (digest,) = collect(db_session, START, END)
+
+    assert [podium.name for podium in digest.podiums] == ["Bea Durand"]
+
+
 def test_an_opposed_carrier_does_not_get_the_youth_teammate_named(db_session):
     """The opposition wipes the category (#1172), so the youth filter can no longer judge."""
     course = _course(db_session)

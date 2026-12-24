@@ -18,7 +18,7 @@ from app.repositories import (
 from app.scrapers.base import STATUS_FINISHER
 from app.services import admin_badge_counts
 from app.services.club_service import best_rank
-from app.services.opposition_service import is_anonymous
+from app.services.opposition_service import TEAMMATE_SEPARATOR, is_anonymous
 
 _MEDALS = {1: "🥇", 2: "🥈", 3: "🥉"}
 _SCOPE_LABELS = {"overall": "scratch", "gender": "classement par sexe", "category": "catégorie"}
@@ -107,7 +107,12 @@ def collect(db: Session, start: date, end: date) -> list[DigestCourse]:
             if is_youth(course.name, row.category, event_year=year):
                 continue
             scope, rank = best
-            names = [name for athlete_id, name in named if athlete_id is None or athlete_id in members]
+            # Une fiche peut être un libellé d'équipe, même sur une ligne non marquée relais.
+            names = [
+                name
+                for athlete_id, name in named
+                if (athlete_id is None or athlete_id in members) and not TEAMMATE_SEPARATOR.search(name)
+            ]
             podiums.append(DigestPodium(", ".join(names), rank, scope))
         podiums.sort(key=lambda podium: (podium.rank, podium.name))
         digest.append(DigestCourse(course.id, course.name, finishers, podiums))
