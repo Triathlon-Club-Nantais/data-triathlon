@@ -47,12 +47,14 @@ import {
 import { useSession } from "@/lib/queries/auth";
 import { queryKeys } from "@/lib/queries/keys";
 import { formatDate } from "@/lib/utils/date";
-import { motCompte } from "@/lib/utils/format";
+import { motCompte, plural } from "@/lib/utils/format";
+import { cn } from "@/lib/utils";
 import { useLeaveEmptyPage } from "@/hooks/useLeaveEmptyPage";
 import { messageRescrapePartiel, useRescrapeStream } from "@/hooks/useRescrapeStream";
 import type { CourseBrief } from "@/lib/types";
 import { Champ } from "./AdminFilterField";
 import { EditCourseDialog } from "./EditCourseDialog";
+import { QUEUE_CARDS } from "./queue-cards";
 import { ReliabilityVerdictDialog, type Verdict } from "./ReliabilityVerdictDialog";
 
 const TOUTES = "all";
@@ -289,29 +291,31 @@ export function QualityQueueTable({
             />
           ) : (
             <Card className="p-0">
-              <Table>
-                <TableHeader>
-                  <TableRow>
-                    <TableHead className="w-11">
+              <Table role="table" className={QUEUE_CARDS}>
+                <TableHeader role="rowgroup">
+                  <TableRow role="row">
+                    <TableHead role="columnheader" className="w-11">
                       <span className="sr-only">Sources</span>
                     </TableHead>
-                    <TableHead>Épreuve</TableHead>
-                    <TableHead>Date</TableHead>
-                    <TableHead>Anomalies</TableHead>
-                    <TableHead className="text-right">Actions</TableHead>
+                    <TableHead role="columnheader">Épreuve</TableHead>
+                    <TableHead role="columnheader">Date</TableHead>
+                    <TableHead role="columnheader">Anomalies</TableHead>
+                    <TableHead role="columnheader" className="text-right">
+                      Actions
+                    </TableHead>
                   </TableRow>
                 </TableHeader>
-                <TableBody>
+                <TableBody role="rowgroup">
                   {affichees.map((course) => {
                     const ouverte = sourcesOuvertes.has(course.id);
                     return (
                     <Fragment key={course.id}>
-                    <TableRow>
-                      <TableCell>
+                    <TableRow role="row">
+                      <TableCell role="cell">
                         <Button
                           size="icon-sm"
                           variant="ghost"
-                          className="min-h-11 min-w-11"
+                          className="min-h-11 min-w-11 max-sm:w-full max-sm:justify-start"
                           aria-expanded={ouverte}
                           aria-label={
                             ouverte
@@ -325,9 +329,10 @@ export function QualityQueueTable({
                           ) : (
                             <ChevronRight size={14} aria-hidden="true" />
                           )}
+                          <span className="sm:hidden">Sources</span>
                         </Button>
                       </TableCell>
-                      <TableCell className="whitespace-normal">
+                      <TableCell role="cell" className="whitespace-normal">
                         {/* Vers la page publique de l'épreuve — aucune page
                             `/admin/courses/[id]` dédiée n'existe, et n'a pas
                             à exister (#719) : même route que le lien « Voir la
@@ -343,15 +348,15 @@ export function QualityQueueTable({
                           {eventTypeLabel(course.event_type)} · {providerLabel(course.provider)}
                         </div>
                       </TableCell>
-                      <TableCell>{formatDate(course.event_date)}</TableCell>
-                      <TableCell className="whitespace-normal">
+                      <TableCell role="cell">{formatDate(course.event_date)}</TableCell>
+                      <TableCell role="cell" className="whitespace-normal">
                         <ul className="space-y-1 text-sm">
                           {describeQualityIssues(course.quality_issues).map((phrase) => (
                             <li key={phrase}>{phrase}</li>
                           ))}
                         </ul>
                       </TableCell>
-                      <TableCell className="text-right">
+                      <TableCell role="cell" className="text-right">
                         <div className="flex flex-wrap justify-end gap-1.5">
                           {peutTrancher && (
                             <>
@@ -440,8 +445,8 @@ export function QualityQueueTable({
                       </TableCell>
                     </TableRow>
                     {ouverte && (
-                      <TableRow>
-                        <TableCell colSpan={5} className="bg-muted/30">
+                      <TableRow role="row">
+                        <TableCell role="cell" colSpan={5} className="bg-muted/30">
                           <SourcesDepliees courseId={course.id} />
                         </TableCell>
                       </TableRow>
@@ -597,6 +602,10 @@ function FiltresFile({
   const [au, setAu] = useState(valeurs.date_to ?? "");
 
   const actifs = Object.values(valeurs).some(Boolean);
+  // Même repli que le catalogue (`CatalogueFilters`) : seul le nom reste visible
+  // au téléphone, et un filtre actif ne reste pas caché à l'arrivée.
+  const replies = [valeurs.id, valeurs.date_from, valeurs.date_to, anomalie].filter(Boolean).length;
+  const [deplie, setDeplie] = useState(replies > 0);
 
   function appliquer() {
     onFiltrer({ id, name: nom, date_from: du, date_to: au });
@@ -613,17 +622,20 @@ function FiltresFile({
   return (
     <Card>
       <CardContent className="flex flex-wrap items-end gap-3">
-        <Champ label="ID" htmlFor="filtre-id">
-          <Input
-            id="filtre-id"
-            type="number"
-            value={id}
-            onChange={(e) => setId(e.target.value)}
-            onKeyDown={(e) => e.key === "Enter" && appliquer()}
-            placeholder="Identifiant"
-            className="w-full sm:w-24"
-          />
-        </Champ>
+        {/* `contents` : déplié, le champ reste dans la rangée du parent. */}
+        <div id="filtre-id-repliable" className={cn("sm:contents", deplie ? "contents" : "hidden")}>
+          <Champ label="ID" htmlFor="filtre-id">
+            <Input
+              id="filtre-id"
+              type="number"
+              value={id}
+              onChange={(e) => setId(e.target.value)}
+              onKeyDown={(e) => e.key === "Enter" && appliquer()}
+              placeholder="Identifiant"
+              className="w-full sm:w-24"
+            />
+          </Champ>
+        </div>
         <Champ label="Nom de l'épreuve" htmlFor="filtre-nom">
           <Input
             id="filtre-nom"
@@ -634,54 +646,67 @@ function FiltresFile({
             className="w-full sm:w-56"
           />
         </Champ>
-        <Champ label="Du" htmlFor="filtre-date-debut">
-          <Input
-            id="filtre-date-debut"
-            type="date"
-            value={du}
-            onChange={(e) => setDu(e.target.value)}
-            onKeyDown={(e) => e.key === "Enter" && appliquer()}
-            className="w-full sm:w-40"
-          />
-        </Champ>
-        <Champ label="Au" htmlFor="filtre-date-fin">
-          <Input
-            id="filtre-date-fin"
-            type="date"
-            value={au}
-            onChange={(e) => setAu(e.target.value)}
-            onKeyDown={(e) => e.key === "Enter" && appliquer()}
-            className="w-full sm:w-40"
-          />
-        </Champ>
-        {/* Immédiat, pas de brouillon (voir la doc du composant). Le code
-            sélectionné reste dans la liste même s'il a disparu de la page
-            affichée (changement de page, re-scrape) : sans ça, un `Select`
-            contrôlé sur une valeur absente de ses options se réinitialise de
-            lui-même, et le filtre se relâcherait en silence plutôt que de
-            montrer « aucune épreuve ne porte cette anomalie sur cette page ». */}
-        <Champ label="Anomalie" htmlFor="filtre-anomalie">
-          <Select
-            value={anomalie || TOUTES}
-            onValueChange={(v) => onAnomalieChange(v === TOUTES ? "" : (v as string))}
-          >
-            <SelectTrigger id="filtre-anomalie" className="h-9 w-full sm:w-48">
-              <SelectValue placeholder="Toutes">
-                {(v) => (!v || v === TOUTES ? "Toutes" : (QUALITY_ISSUE_LABELS[v as string] ?? v))}
-              </SelectValue>
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value={TOUTES}>Toutes</SelectItem>
-              {(anomalie && !codes.includes(anomalie) ? [...codes, anomalie] : codes).map(
-                (code) => (
-                  <SelectItem key={code} value={code}>
-                    {QUALITY_ISSUE_LABELS[code] ?? code}
-                  </SelectItem>
-                ),
-              )}
-            </SelectContent>
-          </Select>
-        </Champ>
+        <Button
+          variant="outline"
+          className="tcn-cible-tactile sm:hidden"
+          aria-expanded={deplie}
+          aria-controls="filtre-id-repliable filtres-secondaires"
+          onClick={() => setDeplie(!deplie)}
+        >
+          {deplie
+            ? "Moins de filtres"
+            : `Plus de filtres${replies > 0 ? ` (${replies} ${plural(replies, "actif")})` : ""}`}
+        </Button>
+        <div id="filtres-secondaires" className={cn("sm:contents", deplie ? "contents" : "hidden")}>
+          <Champ label="Du" htmlFor="filtre-date-debut">
+            <Input
+              id="filtre-date-debut"
+              type="date"
+              value={du}
+              onChange={(e) => setDu(e.target.value)}
+              onKeyDown={(e) => e.key === "Enter" && appliquer()}
+              className="w-full sm:w-40"
+            />
+          </Champ>
+          <Champ label="Au" htmlFor="filtre-date-fin">
+            <Input
+              id="filtre-date-fin"
+              type="date"
+              value={au}
+              onChange={(e) => setAu(e.target.value)}
+              onKeyDown={(e) => e.key === "Enter" && appliquer()}
+              className="w-full sm:w-40"
+            />
+          </Champ>
+          {/* Immédiat, pas de brouillon (voir la doc du composant). Le code
+              sélectionné reste dans la liste même s'il a disparu de la page
+              affichée (changement de page, re-scrape) : sans ça, un `Select`
+              contrôlé sur une valeur absente de ses options se réinitialise de
+              lui-même, et le filtre se relâcherait en silence plutôt que de
+              montrer « aucune épreuve ne porte cette anomalie sur cette page ». */}
+          <Champ label="Anomalie" htmlFor="filtre-anomalie">
+            <Select
+              value={anomalie || TOUTES}
+              onValueChange={(v) => onAnomalieChange(v === TOUTES ? "" : (v as string))}
+            >
+              <SelectTrigger id="filtre-anomalie" className="h-9 w-full sm:w-48">
+                <SelectValue placeholder="Toutes">
+                  {(v) => (!v || v === TOUTES ? "Toutes" : (QUALITY_ISSUE_LABELS[v as string] ?? v))}
+                </SelectValue>
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value={TOUTES}>Toutes</SelectItem>
+                {(anomalie && !codes.includes(anomalie) ? [...codes, anomalie] : codes).map(
+                  (code) => (
+                    <SelectItem key={code} value={code}>
+                      {QUALITY_ISSUE_LABELS[code] ?? code}
+                    </SelectItem>
+                  ),
+                )}
+              </SelectContent>
+            </Select>
+          </Champ>
+        </div>
         <div className="flex gap-2">
           <Button className="min-h-11" onClick={appliquer}>
             Filtrer
