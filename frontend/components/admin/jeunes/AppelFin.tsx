@@ -12,8 +12,9 @@ import { motCompte, plural } from "@/lib/utils/format";
  * **Aucune écriture** (FR-007, research.md D2) : la liste de présents vient des
  * `participants` de l'écran parent (`AppelPresence`, qui la relit à chaque
  * passage sur cet onglet), et l'état des cases cochées ne vit que dans ce
- * composant, il n'existe nulle part côté serveur. Le démonter (sortie de
- * l'écran) réinitialise l'appel de fin, ce qui **est** le comportement voulu.
+ * composant, il n'existe nulle part côté serveur. Remonter ce composant (bascule
+ * d'onglet, réouverture de l'écran) réinitialise l'appel de fin, ce qui **est**
+ * le comportement voulu ; une relecture pendant qu'il est affiché garde les coches.
  */
 export function AppelFin({
   participants,
@@ -47,12 +48,6 @@ export function AppelFin({
     });
   }
 
-  // Un jeune sorti de la liste des présents puis revenu est à revérifier.
-  const idsPresents = new Set(presents.map((participant) => participant.profile_id));
-  if ([...retrouves].some((id) => !idsPresents.has(id))) {
-    setRetrouves(new Set([...retrouves].filter((id) => idsPresents.has(id))));
-  }
-
   const alerte = [
     nonConfirmes.length > 0 &&
       `${plural(nonConfirmes.length, "Pointage")} non ${plural(nonConfirmes.length, "confirmé")} : ${nonConfirmes.join(", ")}.`,
@@ -71,6 +66,8 @@ export function AppelFin({
     );
   }
 
+  // `retrouves` n'est jamais réconcilié avec les props : un id qui a quitté
+  // `presents` ne doit pas réduire le compte.
   const manquants = presents.filter((participant) => !retrouves.has(participant.profile_id)).length;
 
   return (

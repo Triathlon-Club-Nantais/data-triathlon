@@ -75,9 +75,8 @@ entrée de navigation unique « Jeunes » :
   un seul geste (aucun état intermédiaire visible) ;
 - basculer sur « Appel de fin » ne montre que les jeunes marqués présents ;
   cocher/décocher n'écrit rien (vérifiable : aucune requête réseau
-  d'écriture dans l'onglet réseau du navigateur) ; chaque passage sur l'onglet
-  relit la séance, les coches sont gardées et l'appel de fin ne repart vierge
-  qu'à la réouverture de l'écran (#1923) ;
+  d'écriture dans l'onglet réseau du navigateur) et repart vierge à la
+  réouverture de l'onglet, qui relit la séance (#1923) ;
 - ajouter une note de séance et une note à un jeune les enregistre ; la note
   du jeune apparaît sur son profil (`/admin/jeunes/{id}`), atteignable en un
   clic depuis l'appel ;

@@ -397,7 +397,7 @@ describe("AppelPresence", () => {
     });
   });
 
-  it("keeps the unsaved session note and the final roll call ticks across the tabs (#1900)", async () => {
+  it("keeps the unsaved session note across the tabs, and still resets the final roll call (#1900)", async () => {
     getTrainingSession.mockResolvedValue({
       ...DETAIL_UN_PARTICIPANT,
       participants: [{ profile_id: 42, present: true, added_manually: true, category: null, created_at: "2026-09-15T10:00:00Z", emergency_contact: null }],
@@ -415,8 +415,7 @@ describe("AppelPresence", () => {
     expect(screen.getByLabelText("Note de séance")).toHaveValue("Eau froide");
 
     await openTab(/appel de fin/i);
-    expect(screen.getByRole("checkbox", { name: /alix martin/i })).toBeChecked();
-    expect(await screen.findByText(/tous les jeunes présents/i)).toBeInTheDocument();
+    expect(await screen.findByText(/1 jeune restant/i)).toBeInTheDocument();
   });
 
   describe("check-ins while others are saving (#1923)", () => {
@@ -863,7 +862,7 @@ describe("AppelPresence", () => {
       await waitFor(() => expect(panel).not.toHaveTextContent("ont été retrouvés"));
     });
 
-    it("reads the list at each visit of the end roll call, keeping the ticks", async () => {
+    it("reads the list at each visit of the end roll call, which starts over", async () => {
       getTrainingSession.mockResolvedValue(alone);
       afficher();
       await shown();
@@ -874,8 +873,32 @@ describe("AppelPresence", () => {
       await openTab(/appel de fin/i);
 
       expect(await screen.findByRole("checkbox", { name: "Zoé Roux" })).not.toBeChecked();
+      expect(screen.getByRole("checkbox", { name: "Alix Martin" })).not.toBeChecked();
+      expect(screen.getByRole("tabpanel")).toHaveTextContent("2 jeunes restants");
+    });
+
+    it.each([
+      ["succeeds", false, (read: PromiseWithResolvers<TrainingSessionDetail>) => read.resolve(alone)],
+      ["fails", false, (read: PromiseWithResolvers<TrainingSessionDetail>) => read.reject(offline())],
+      ["is suspended offline", true, () => {}],
+    ])("keeps the ticks of the visit when its read %s", async (_outcome, coupe, finir) => {
+      const read = Promise.withResolvers<TrainingSessionDetail>();
+      getTrainingSession.mockResolvedValueOnce(alone).mockReturnValue(read.promise);
+      onTestFinished(() => onlineManager.setOnline(true));
+      afficher();
+      await shown();
+      if (coupe) onlineManager.setOnline(false);
+      await openTab(/appel de fin/i);
+      await userEvent.click(screen.getByRole("checkbox", { name: "Alix Martin" }));
+
+      await act(async () => finir(read));
+      await waitFor(() =>
+        expect(screen.getByRole("tabpanel")).toHaveTextContent(
+          coupe ? "Pas de réseau" : /ont été retrouvés|n'a pas pu être relue/,
+        ),
+      );
+
       expect(screen.getByRole("checkbox", { name: "Alix Martin" })).toBeChecked();
-      expect(screen.getByRole("tabpanel")).toHaveTextContent("1 jeune restant");
     });
 
     it("says the read failed, and leaves the roll call usable", async () => {

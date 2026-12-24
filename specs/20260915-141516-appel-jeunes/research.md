@@ -38,7 +38,8 @@ participants et leur `present`). Un composant dédié (`AppelFin.tsx`) filtre
 côté client les seuls participants `present === true`, garde une liste de
 cases cochées en état React local, et ne fait aucun appel réseau d'écriture.
 Depuis #1923, chaque passage sur l'onglet relit la séance (un autre encadrant a
-pu ajouter un jeune) ; les coches survivent au changement d'onglet.
+pu ajouter un jeune). Les coches repartent vierges à chaque passage ; une
+relecture qui arrive pendant qu'on est sur l'onglet les garde.
 
 **Rationale**: FR-007 l'exige explicitement — « son résultat n'a jamais été
 conservé ». Poser une route ou une table pour un état qui doit disparaître au

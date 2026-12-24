@@ -71,9 +71,10 @@ const avec = (map: ReadonlyMap<number, boolean>, cle: number, valeur?: boolean) 
  * inscrire puis pointer séparément exposerait le geste de l'encadrant à deux
  * requêtes, sur un réseau mobile incertain.
  *
- * Bascule vers l'appel de fin (US2) via `Tabs` : chaque passage relit la liste,
- * un autre encadrant a pu y ajouter un jeune. Les coches survivent aux passages,
- * pas à la sortie de l'écran (FR-007, aucun état conservé côté serveur).
+ * Bascule vers l'appel de fin (US2) via `Tabs` : la remontée de ce panneau à chaque
+ * activation réinitialise `AppelFin`, ce qui **est** le comportement voulu
+ * (FR-007, aucun état conservé côté serveur). Chaque activation relit aussi la
+ * liste, un autre encadrant a pu y ajouter un jeune.
  */
 export function AppelPresence({ sessionId }: { sessionId: number }) {
   const { data, isPending, isFetching, fetchStatus, error, refetch } = useTrainingSession(sessionId);
@@ -83,7 +84,6 @@ export function AppelPresence({ sessionId }: { sessionId: number }) {
   const ajouter = useAddTrainingParticipant();
   const [jeuneNote, setJeuneNote] = useState<{ id: number; nom: string } | null>(null);
   const [onglet, setOnglet] = useState("debut");
-  const [finOuvert, setFinOuvert] = useState(false);
   const [recherche, setRecherche] = useState("");
   const client = useQueryClient();
   const [notes, ecrireNotes] = useMemoire<Record<number, Note>>(queryKeys.appelLocal("notes"), {});
@@ -274,7 +274,7 @@ export function AppelPresence({ sessionId }: { sessionId: number }) {
             (incertains > 0 ? `, ${incertains} non ${plural(incertains, "confirmé")}` : "") +
             (aPointer > 0 ? `, ${aPointer} à pointer` : "")}
         </p>
-        {/* Sur l'appel de début seul : la note n'est pas sous l'appel de fin. */}
+        {/* Sur l'appel de début seul : y basculer depuis l'appel de fin perdrait ses coches. */}
         {onglet === "debut" && data.note && (
           <a href="#note-de-seance" className="tcn-cible-tactile mb-4 inline-flex items-center text-sm underline underline-offset-2">
             Voir la note de séance
@@ -284,9 +284,7 @@ export function AppelPresence({ sessionId }: { sessionId: number }) {
           value={onglet}
           onValueChange={(valeur) => {
             setOnglet(valeur);
-            if (valeur !== "fin") return;
-            setFinOuvert(true);
-            relire();
+            if (valeur === "fin") relire();
           }}
         >
           <TabsList className="w-full max-md:group-data-horizontal/tabs:h-[52px]">
@@ -434,8 +432,7 @@ export function AppelPresence({ sessionId }: { sessionId: number }) {
             </div>
           </TabsContent>
 
-          {/* Gardé une fois ouvert : ses coches survivent au passage par l'appel de début. */}
-          <TabsContent value="fin" keepMounted={finOuvert} className="pt-4">
+          <TabsContent value="fin" className="pt-4">
             <AppelFin participants={participants} profils={profils.data ?? []} nonConfirmes={nonConfirmes} aJour={aJour} motif={motif} />
           </TabsContent>
         </Tabs>

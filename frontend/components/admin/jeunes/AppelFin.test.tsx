@@ -102,17 +102,6 @@ describe("AppelFin", () => {
     expect(screen.queryByText(/tous les jeunes présents/i)).not.toBeInTheDocument();
   });
 
-  it("unticks a youth who left the present list and came back", async () => {
-    const [alix] = PARTICIPANTS;
-    const { rerender } = render(<AppelFin participants={[alix]} profils={[ALIX]} />);
-    await userEvent.click(screen.getByRole("checkbox", { name: /alix martin/i }));
-
-    rerender(<AppelFin participants={[{ ...alix, present: false }]} profils={[ALIX]} />);
-    rerender(<AppelFin participants={[alix]} profils={[ALIX]} />);
-
-    expect(screen.getByRole("checkbox", { name: /alix martin/i })).not.toBeChecked();
-  });
-
   it("repart vierge après un remontage", async () => {
     const { unmount } = render(<AppelFin participants={PARTICIPANTS} profils={[ALIX, ZOE]} />);
     await userEvent.click(screen.getByRole("checkbox", { name: /alix martin/i }));
