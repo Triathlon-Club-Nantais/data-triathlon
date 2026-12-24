@@ -201,6 +201,14 @@ jobs:
         env:
           VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
 
+      # Après la publication (#1951) : `/api/v1/version` ne dit rien du front.
+      - name: Contrôle du site publié
+        timeout-minutes: 7
+        env:
+          SITE_URL: ${{ secrets.AUTH_REDIRECT_BASE_URL }}
+          SITE_ACCESS_CODE: ${{ secrets.SITE_ACCESS_CODE }}
+        run: .github/scripts/smoke-site.sh
+
   # ---- PRODUCTION : push d'un tag v* ----
   # `push` exigé en plus du préfixe : un « Run workflow » lancé sur un tag `v*`
   # porte lui aussi `refs/tags/v…`, et ne doit déployer que la preview. Vaut
@@ -355,3 +363,11 @@ jobs:
         run: vercel deploy --prebuilt --prod --token="$VERCEL_TOKEN"
         env:
           VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+
+      # Après la publication (#1951) : `/api/v1/version` ne dit rien du front.
+      - name: Contrôle du site publié
+        timeout-minutes: 7
+        env:
+          SITE_URL: ${{ secrets.AUTH_REDIRECT_BASE_URL || 'https://data.triathlon-club-nantais.com' }}
+          SITE_ACCESS_CODE: ${{ secrets.SITE_ACCESS_CODE }}
+        run: .github/scripts/smoke-site.sh
