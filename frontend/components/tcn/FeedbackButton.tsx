@@ -85,7 +85,8 @@ export function FeedbackButton() {
         // l'écran : décalé au-dessus d'elle, sans quoi elle en couvrirait une
         // bonne partie et intercepterait les appuis sur sa destination la
         // plus à droite.
-        className="bottom-[calc(24px+var(--tcn-nav-bottom))] md:bottom-6"
+        // Le bandeau de consentement le soulève par `translate`, hors CLS, contrairement à `bottom` (#1873).
+        className="bottom-[calc(24px+var(--tcn-nav-bottom))] -translate-y-[var(--tcn-consent-height,0px)] md:bottom-6"
         style={{
           position: "fixed",
           right: 24,

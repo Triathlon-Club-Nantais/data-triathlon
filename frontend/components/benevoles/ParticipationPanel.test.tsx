@@ -136,6 +136,15 @@ describe("ParticipationPanel — lecture", () => {
   });
 });
 
+describe("ParticipationPanel — barre d'action", () => {
+  it("colle au-dessus du bandeau de consentement à partir de lg (#1873)", () => {
+    render(<ParticipationPanel participation={participation()} onChanged={vi.fn()} />);
+    const barre = screen.getByRole("button", { name: "Valider ce résultat" }).parentElement!;
+    expect(barre).toHaveClass("bottom-0", "lg:bottom-[var(--tcn-consent-height,0px)]");
+    expect(barre.style.bottom).toBe("");
+  });
+});
+
 describe("ParticipationPanel — enregistrement unique", () => {
   it("n'offre qu'un seul bouton d'enregistrement, et seulement sur un brouillon modifié", async () => {
     render(<ParticipationPanel participation={participation()} onChanged={vi.fn()} />);

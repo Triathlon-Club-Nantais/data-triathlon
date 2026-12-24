@@ -584,7 +584,7 @@ class _Persister:
             # Opposition (#334) : rien de ce qui désigne la personne n'est gardé, rangs et temps si.
             # Un relais qui la compte reste entier mais anonyme : son libellé la nomme, et le
             # découper ferait renaître ce libellé en fiche d'équipe dès qu'un découpage est refusé.
-            scraped = replace(scraped, club="", category="", raw_data={}, team_name="")
+            scraped = replace(scraped, club="", category="", raw_data={}, team_name="", teammates=None)
 
         if bib is not None:
             added = self._added_bibs[course.id]
@@ -1870,6 +1870,7 @@ def persist_steps(
     ligne, pour qu'un flux SSE rapporte sa progression. Le persister est finalisé
     une fois le générateur épuisé.
     """
+    published_identity.name_heats(db, url, results)
     published = {(r.source_url or url, published_identity.published_of(r)) for r in results}
     scraped_all = results
     held = [r for r in results if heat_is_challenge(r.event_name)]

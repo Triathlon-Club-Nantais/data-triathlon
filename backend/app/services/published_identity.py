@@ -13,6 +13,7 @@ from app.repositories import (
     published_identity_repository,
 )
 from app.scrapers.base import ScrapedResult
+from app.services import course_reconciliation
 
 #: `(nom, date, type, relais)`, l'ordre de `uq_course_identity`.
 Identity = tuple[str, date | None, str, bool]
@@ -46,6 +47,30 @@ def published_of(scraped: ScrapedResult) -> Identity:
     return scraped.published_identity
 
 
+def name_heats(db: Session, event_url: str, results: list[ScrapedResult]) -> None:
+    """Rend leur libellé de manche aux lignes dont l'épreuve est connue sous ce nom.
+
+    Une adresse de manche Breizh Chrono nomme aussi bien une épreuve au nom nu (#1140)
+    qu'une épreuve qualifiée par le fan-out. À appeler avant `published_of`.
+    """
+    known: dict[str, set[str]] = {}
+    for scraped in results:
+        if scraped.heat_qualified is None:
+            continue
+        url = scraped.source_url or event_url
+        if url not in known:
+            course = course_reconciliation.find_reconcilable_course(
+                db, provider=scraped.provider, source_url=url
+            )
+            known[url] = {row.name for row, _ in published_identity_repository.list_matching(
+                db, urls={url}
+            )} | ({course.name} if course else set())
+        name, is_relay = scraped.heat_qualified
+        if course_repository.clean_name(name) in known[url]:
+            scraped.event_name, scraped.is_relay = name, is_relay
+            scraped.heat_qualified = None
+
+
 def translate(db: Session, event_url: str, results: list[ScrapedResult]) -> None:
     """Pose sur les lignes les champs corrigés de leur épreuve.
 
@@ -54,6 +79,7 @@ def translate(db: Session, event_url: str, results: list[ScrapedResult]) -> None
     """
     if not results:
         return
+    name_heats(db, event_url, results)
     keys = [(scraped.source_url or event_url, published_of(scraped)) for scraped in results]
     # Une URL inconnue n'est rapprochée d'aucune correction : un doublon se voit et se
     # fusionne, deux classements mélangés non.

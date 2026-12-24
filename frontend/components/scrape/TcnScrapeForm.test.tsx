@@ -294,7 +294,7 @@ describe("TcnScrapeForm — validation de l'URL avant appel backend (#249)", () 
     expect(bouton).not.toBeDisabled();
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
     await userEvent.click(bouton);
-    expect(importMock.start).toHaveBeenCalledWith("https://www.klikego.com/resultats/x", true);
+    expect(importMock.start).toHaveBeenCalledWith("https://www.klikego.com/resultats/x", true, null);
   });
 });
 
@@ -497,7 +497,7 @@ describe("TcnScrapeForm — portée de l'import (#698)", () => {
     );
     await userEvent.click(screen.getByRole("button", { name: /Enregistrer les résultats/ }));
     expect(importMock.start).toHaveBeenCalledWith(
-      "https://www.klikego.com/resultats/foo/1", false,
+      "https://www.klikego.com/resultats/foo/1", false, "klikego",
     );
   });
 
@@ -513,7 +513,7 @@ describe("TcnScrapeForm — portée de l'import (#698)", () => {
     );
     await userEvent.click(screen.getByRole("radio", { name: /tout l.événement/ }));
     await userEvent.click(screen.getByRole("button", { name: /Enregistrer les résultats/ }));
-    expect(importMock.start).toHaveBeenCalledWith(url, false);
+    expect(importMock.start).toHaveBeenCalledWith(url, false, "klikego");
   });
 });
 
@@ -604,7 +604,7 @@ describe("TcnScrapeForm — trois échecs, trois écrans (#491, ACT-2)", () => {
     expect(apiClient.reportPendingProvider).not.toHaveBeenCalled();
 
     await userEvent.click(screen.getByRole("button", { name: "Réessayer" }));
-    expect(importMock.start).toHaveBeenCalledWith("https://www.klikego.com/resultats/x", true);
+    expect(importMock.start).toHaveBeenCalledWith("https://www.klikego.com/resultats/x", true, null);
   });
 
   it("coupure réseau : même écran que le service muet", async () => {
@@ -989,17 +989,17 @@ describe("TcnScrapeForm — télémétrie sans URL ni message (#1528)", () => {
   const URL_SOUMISE = "https://www.klikego.com/resultats/x?token=secret";
   const appels = () => JSON.stringify(captureEvent.mock.calls);
 
-  it("results_import_started porte le slug du fournisseur, pas l'URL", async () => {
+  it("passe à `start` le slug du fournisseur, et n'envoie pas l'URL à la mesure", async () => {
     renderForm();
     await userEvent.type(champUrl(), URL_SOUMISE);
     await screen.findByText("Chronométreur reconnu : Klikego");
     await userEvent.click(screen.getByRole("button", { name: /Enregistrer les résultats/ }));
 
-    expect(captureEvent).toHaveBeenCalledWith("results_import_started", { provider: "klikego" });
+    expect(importMock.start).toHaveBeenCalledWith(expect.any(String), expect.any(Boolean), "klikego");
     expect(appels()).not.toMatch(/klikego\.com|secret/);
   });
 
-  it("results_import_started n'envoie pas le fournisseur d'une adresse précédente", async () => {
+  it("ne passe pas à `start` le fournisseur d'une adresse précédente", async () => {
     renderForm();
     await userEvent.type(champUrl(), URL_SOUMISE);
     await screen.findByText("Chronométreur reconnu : Klikego");
@@ -1007,7 +1007,7 @@ describe("TcnScrapeForm — télémétrie sans URL ni message (#1528)", () => {
     fireEvent.change(champUrl(), { target: { value: "https://autre.test/ev" } });
     await userEvent.click(screen.getByRole("button", { name: /Enregistrer les résultats/ }));
 
-    expect(captureEvent).toHaveBeenCalledWith("results_import_started", { provider: null });
+    expect(importMock.start).toHaveBeenCalledWith("https://autre.test/ev", true, null);
   });
 
   it.each([

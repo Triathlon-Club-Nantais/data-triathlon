@@ -43,6 +43,18 @@ describe("captureEvent", () => {
     expect(init.mock.invocationCallOrder[0]).toBeLessThan(capture.mock.invocationCallOrder[0]);
   });
 
+  it("attribue le CLS sans perdre l'attribution d'INP et de LCP, active par défaut (#1874)", async () => {
+    vi.stubEnv("NEXT_PUBLIC_POSTHOG_PROJECT_TOKEN", "test-token");
+    const { captureEvent } = await freshModule();
+    captureEvent("warmup");
+    await vi.waitFor(() => expect(init).toHaveBeenCalled());
+
+    expect(init.mock.calls[0][1].capture_performance).toEqual({
+      web_vitals: true,
+      web_vitals_attribution: ["CLS", "INP", "LCP"],
+    });
+  });
+
   it("appelle posthog.capture sans attendre une fois la bibliothèque chargée (sendBeacon avant navigation)", async () => {
     vi.stubEnv("NEXT_PUBLIC_POSTHOG_PROJECT_TOKEN", "test-token");
     const { captureEvent } = await freshModule();

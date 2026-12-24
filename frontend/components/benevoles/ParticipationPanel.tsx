@@ -258,9 +258,10 @@ export function ParticipationPanel({
             sur le chemin de lecture — elle était la dernière du DOM, donc hors
             écran au chargement sur mobile (#490, PROF-10). */}
         <div
+          // À partir de `lg`, le panneau est dans la page : la barre reste au-dessus du bandeau de consentement (#1873).
+          className="bottom-0 lg:bottom-[var(--tcn-consent-height,0px)]"
           style={{
             position: "sticky",
-            bottom: 0,
             background: "var(--tcn-surface)",
             // La feuille mobile garde 16 px sous la barre collée : sans ce fond, le texte y défile à vu.
             boxShadow: "0 16px 0 var(--tcn-surface)",

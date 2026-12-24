@@ -20,14 +20,11 @@ export default function Loading() {
         <Skeleton className="h-6 w-24 rounded-full" />
         <Skeleton className="h-6 w-16 rounded-full" />
       </div>
-      {/* Trois tuiles, pas cinq : le squelette ne peut pas connaître le
-          régime (complet/réduit/vide) avant que les données n'arrivent, et
-          trois est le majorant du cas fréquent — 47% des membres tombent en
-          régime réduit ou vide, à qui cinq tuiles promettaient plus qu'elles
-          n'en rendraient (#488). */}
-      <div className="mb-6 grid grid-cols-1 gap-4 sm:grid-cols-3">
-        {Array.from({ length: 3 }).map((_, i) => (
-          <Skeleton key={i} className="h-24 w-full rounded-lg" />
+      {/* Le squelette ignore le régime avant les données : il suit la grille du plus fréquent, le
+          complet (les régimes réduit et vide font 47 % des fiches, #488). */}
+      <div className="mb-6 grid grid-cols-2 gap-4 lg:grid-cols-4">
+        {Array.from({ length: 4 }).map((_, i) => (
+          <Skeleton key={i} className="h-40 w-full rounded-lg" />
         ))}
       </div>
       <Skeleton className="h-96 w-full rounded-lg" />

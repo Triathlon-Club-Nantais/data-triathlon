@@ -31,6 +31,16 @@ export function ImportStreamProvider({ children }: { children: ReactNode }) {
   const router = useRouter();
   const attaches = useRef(0);
   const etatRef = useRef(state);
+  // Gardé pour la relance depuis le toast, qui n'a pas la détection du formulaire.
+  const fournisseur = useRef<string | null>(null);
+  const lancer = useCallback(
+    (adresse: string, portee: boolean, provider: string | null) => {
+      fournisseur.current = provider;
+      captureEvent("results_import_started", { provider });
+      start(adresse, portee);
+    },
+    [start],
+  );
   // Vrai tant qu'un bilan annoncé par toast n'a été ni vu à l'écran ni fermé.
   const bilanEnAttente = useRef(false);
   useEffect(() => {
@@ -80,12 +90,12 @@ export function ImportStreamProvider({ children }: { children: ReactNode }) {
       aller: (href) => router.push(href),
       relancer: () => {
         bilanEnAttente.current = false;
-        start(url, singleHeat);
+        lancer(url, singleHeat, fournisseur.current);
         router.push("/ajouter");
       },
       fermer,
     });
-  }, [state, url, singleHeat, router, reset, start]);
+  }, [state, url, singleHeat, router, reset, lancer]);
 
   // Fermer l'onglet, lui, coupe la SSE à mi-course, où que l'on soit.
   useEffect(() => {
@@ -96,8 +106,8 @@ export function ImportStreamProvider({ children }: { children: ReactNode }) {
   }, [state.running]);
 
   const valeur = useMemo(
-    () => ({ state, url, singleHeat, start, cancel, reset, attach }),
-    [state, url, singleHeat, start, cancel, reset, attach],
+    () => ({ state, url, singleHeat, start: lancer, cancel, reset, attach }),
+    [state, url, singleHeat, lancer, cancel, reset, attach],
   );
   return <ImportStreamContext.Provider value={valeur}>{children}</ImportStreamContext.Provider>;
 }

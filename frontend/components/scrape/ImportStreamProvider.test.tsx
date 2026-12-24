@@ -203,7 +203,16 @@ describe("ImportStreamProvider — l'import survit à la navigation", () => {
   });
 
   it("service muet : jamais le message anglais du navigateur, et « Relancer l'import » garde l'URL", async () => {
-    const { echouer } = await lancerPuisQuitter();
+    const pilote = fluxPilote();
+    importEventStream.mockReturnValue(pilote.flux());
+    const { naviguer } = monter();
+    fireEvent.change(screen.getByRole("textbox", { name: /Adresse des résultats/ }), {
+      target: { value: URL_KLIKEGO },
+    });
+    await screen.findByText("Chronométreur reconnu : Klikego");
+    await lancer();
+    naviguer(false);
+    const { echouer } = pilote;
     await act(async () => echouer(new TypeError("Failed to fetch")));
 
     await waitFor(() => expect(toast.error).toHaveBeenCalledTimes(1));
@@ -214,7 +223,9 @@ describe("ImportStreamProvider — l'import survit à la navigation", () => {
     expect(reportPendingProvider).not.toHaveBeenCalled();
 
     importEventStream.mockReturnValue(fluxPilote().flux());
+    vi.mocked(captureEvent).mockClear();
     options.action.onClick();
+    expect(captureEvent).toHaveBeenCalledWith("results_import_started", { provider: "klikego" });
     expect(importEventStream).toHaveBeenCalledTimes(2);
     expect(importEventStream.mock.calls[1][0]).toBe(URL_KLIKEGO);
     expect(push).toHaveBeenCalledWith("/ajouter");
