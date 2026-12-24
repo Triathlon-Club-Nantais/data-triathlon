@@ -57,10 +57,10 @@ describe("ResultsFilters: selected season (#1899)", () => {
     expect(push).toHaveBeenCalledExactlyOnceWith(url);
   });
 
-  it.each([[/^Retirer/, "/resultats?seasons=2024"]])("keeps the season on « %s »", async (name, url) => {
+  it("keeps the season when a chip is removed", async () => {
     render(<ResultsFilters />);
-    await userEvent.click(screen.getByRole("button", { name }));
-    expect(push).toHaveBeenCalledExactlyOnceWith(url);
+    await userEvent.click(screen.getByRole("button", { name: /^Retirer/ }));
+    expect(push).toHaveBeenCalledExactlyOnceWith("/resultats?seasons=2024");
   });
 });
 
@@ -273,7 +273,7 @@ describe("ResultsFilters: filters sheet", () => {
     expect(screen.getByLabelText("Épreuve")).toHaveValue("nantes");
   });
 
-  it("« Filtrer » du volet pousse l'URL et ferme le volet (#485 — même verbe qu'en bandeau)", async () => {
+  it("« Filtrer » du volet pousse l'URL et ferme le volet (#485)", async () => {
     render(<ResultsFilters />);
 
     await userEvent.click(screen.getByRole("button", { name: "Filtres" }));
