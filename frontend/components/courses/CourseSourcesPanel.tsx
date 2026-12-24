@@ -95,8 +95,9 @@ export function CourseSourcesPanel({
     }
   }
 
-  // Classement, synthèse et pastilles de la page sont rendus côté serveur en
-  // `no-store` : seul un `refresh()` les recalcule (#948).
+  // Classement, synthèse et pastilles de la page sont rendus côté serveur : seul
+  // un `refresh()` les recalcule (#948). Synthèse et pastilles sont en cache,
+  // que l'écriture par `apiClient` ou `sse.ts` a déjà purgé (#2009).
   function resultatsModifies() {
     router.refresh();
     onUpdated?.();
