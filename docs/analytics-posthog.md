@@ -157,6 +157,9 @@ Premier jet d'instrumentation — la liste des événements métier à suivre re
 | `season_changed` | `components/dashboard/SeasonSelector.tsx` | `season_count`, `seasons` |
 | `results_filter_applied` | `components/results/ResultsFilters.tsx` | `filter_count`, `has_*_filter` |
 | `error_screen_shown` | `components/tcn/ErrorScreen.tsx` | `digest`, `during_nightly_sleep` (vrai pendant la veille nocturne du backend, panne attendue) |
+| `site_access_gate_shown` | `components/site-access/SiteAccessGate.tsx` | `mode` : `sur_place` (rendu par le layout à la place de la page demandée) ou `page` (`/acces`) |
+| `site_access_granted` | idem | aucune |
+| `site_access_failed` | idem | `reason` : `invalid_code` (401), `rate_limited` (429), `other` ; jamais le code saisi |
 
 ### Backend (`backend/app/api/v1/`)
 
@@ -211,7 +214,7 @@ porter une query string, le message d'erreur citer une URL ou un nom.
 rien), `results_import_failed` une cause fermée, `reason`, qui vaut `lecture`,
 `plafond` ou `service` (`motifEchec` de `lib/import-outcome.ts`, la cause qui
 choisit déjà le toast). Le détail par type d'erreur serveur vit dans
-`event_scrape_failed.error_kind`. Aucune PII athlète dans ces 22 événements : le scraping
+`event_scrape_failed.error_kind`. Aucune PII athlète dans ces événements : le scraping
 mono-athlète a été retiré, seul l'import d'épreuve complète existe, et
 `athlete_updated` ne porte que les **noms** des champs modifiés.
 
