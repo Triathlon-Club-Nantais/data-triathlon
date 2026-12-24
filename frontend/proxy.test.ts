@@ -154,13 +154,12 @@ describe("buildCspPolicy", () => {
     expect(directive(politique, "style-src")).not.toContain("'unsafe-inline'");
   });
 
-  it("autorise en images les deux seules origines tierces du front", () => {
-    // Tuiles OSM et les trois marqueurs Leaflet ; tout le reste du trafic
+  it("autorise en images la seule origine tierce du front", () => {
+    // Tuiles OSM ; tout le reste du trafic
     // navigateur est même-origine, PostHog compris (proxy inverse `/ingest`).
     const imgSrc = directive(buildCspPolicy("abc", { dev: false }), "img-src");
 
-    expect(imgSrc).toContain("https://*.tile.openstreetmap.org");
-    expect(imgSrc).toContain("https://unpkg.com");
+    expect(imgSrc).toBe("img-src 'self' data: https://*.tile.openstreetmap.org");
   });
 
   it("couvre les scripts par 'strict-dynamic', ce qui rend tout hash de script inutile", () => {

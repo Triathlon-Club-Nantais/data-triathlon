@@ -102,11 +102,10 @@ export function buildCspPolicy(nonce: string, { dev }: { dev: boolean }): string
     // la retirer supposerait de supprimer les 412 attributs du front, chantier
     // sans rapport avec la politique elle-même.
     "style-src-attr 'unsafe-inline'",
-    // Les deux seules origines tierces du front, toutes deux des images : les
-    // tuiles de la carte et les trois marqueurs Leaflet servis par unpkg.
+    // La seule origine tierce du front : les tuiles de la carte.
     // `data:` couvre les SVG inlinés par Tailwind ; pas de `blob:`, rien ne
     // crée d'URL d'objet.
-    "img-src 'self' data: https://*.tile.openstreetmap.org https://unpkg.com",
+    "img-src 'self' data: https://*.tile.openstreetmap.org",
     // Polices Anton/Barlow auto-hébergées au build par `next/font/google`.
     "font-src 'self'",
     // Tout le trafic navigateur est même-origine : `/api/v1` en relatif, et
