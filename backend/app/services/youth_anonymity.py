@@ -215,13 +215,16 @@ class ClubYouth:
         if existing and self.club_entry(existing):
             clear = all(map(self.labels.counts_by_label, clubs))
             # The official result of club members takes the place of a still pending entry.
-            if clear and existing.is_pending_validation and not participation_repository.is_human_attributed(
-                self.db, existing.id
-            ):
+            human = participation_repository.is_human_attributed(self.db, existing.id)
+            if clear and existing.is_pending_validation and not human:
                 if not self.labels.counts_by_label(scraped.club):
                     scraped = replace(scraped, club=clubs[0])
                 return Decision(scraped, replaces=True)
-            if not (clear and same_line and existing.validated_at is None):
+            # A pending relay an admin composed waits for validation as it is (#2097).
+            composed = human and bool(existing.teammate_links)
+            if not (clear and same_line and existing.validated_at is None) or (
+                composed and existing.is_pending_validation
+            ):
                 return Decision(scraped, untouched=True)
         protected = existing is not None and self._protected(existing)
         if protected and not same_line and not all(keeps):

@@ -154,6 +154,8 @@ class _Persister:
         self._pending_splits: dict[int, list[_PendingResolution]] = {}
         self._credits: dict[int, dict[str | None, int]] = {}
         self._updated_single: dict[int, set[str | None]] = {}
+        # Hand-typed youth entries already given their published line, before it is resolved.
+        self._served_entries: set[int] = set()
         self._courses: dict[int, Course] = {}
         self._reached_by_active: set[int] = set()
         #: Changements de club et de genre, appliqués une fois par `finalize` (#980).
@@ -400,10 +402,12 @@ class _Persister:
         self._index_course(course.id)
         bib = scraped.bib_number or None
         decision = youth_anonymity.Decision(scraped)
+        youth_entry = None  # the hand-typed youth entry this bibless line belongs to
         if not opposed:
+            youth = self._youth.is_youth_row(course, scraped.category, [scraped.event_name])
             stored = (
                 self._by_bib[course.id].get(bib) if bib
-                else self._entry_without_bib(course.id, import_fields.source_key(scraped))
+                else self._entry_without_bib(course.id, import_fields.source_key(scraped), youth=youth)
             )
             # A composed relay is keyed by its first teammate: only its team name finds it (#2085).
             team_rows = None
@@ -418,6 +422,8 @@ class _Persister:
                 same_line=stored is not None and import_fields.stored_source_key(stored) == import_fields.source_key(scraped),
             )
             if bib is None and stored is not None:
+                if youth:
+                    youth_entry = stored
                 if decision.untouched:
                     if scraped.rank_overall:
                         self._excluded_ranks[course.id].add(scraped.rank_overall)
@@ -431,6 +437,7 @@ class _Persister:
                             self._match_without_bib(course.id, import_fields.source_key(scraped))
                     self.skipped += 1
                     return
+                self._served_entries.add(stored.id)
                 if decision.replaces:
                     participation_repository.update(self.db, stored, **_TYPED_BY_HAND)
             if decision.row.youth_masked:
@@ -528,8 +535,8 @@ class _Persister:
             # `course.is_relay` : l'épreuve peut avoir été marquée relais à la
             # main, et `set_teammates` compose alors ses résultats.
             team_rows = self._teams_without_bib[course.id].get(import_fields.team_key(import_fields.published_name(scraped)))
-            # A line that just replaced a pending entry is that entry's, not the composed relay's.
-            if team_rows and not (decision.replaces and team_rows[-1] is not stored):
+            # A line that belongs to a youth entry is not the composed relay's.
+            if team_rows and not (youth_entry is not None and team_rows[-1] is not youth_entry):
                 team_row = team_rows.pop()
                 if team_row is not None:
                     self._upsert(team_row, scraped)
@@ -1138,12 +1145,16 @@ class _Persister:
         self._credits[course_id][source_key] -= 1
         return rows[0]
 
-    def _entry_without_bib(self, course_id: int, source_key: str | None) -> Participation | None:
+    def _entry_without_bib(self, course_id: int, source_key: str | None, *, youth: bool) -> Participation | None:
         """The hand-typed club entry a bibless row would be matched to by name (#1906)."""
         rows = self._without_bib[course_id].get(source_key, [])
+        # A composed relay under the same name leaves the line to the still pending entry (#2097).
+        single = [row for row in rows if not row.teammate_links]
+        if youth and len(rows) > len(single) == 1 and single[0].is_pending_validation and self._youth.club_entry(single[0]):
+            self._without_bib[course_id][source_key] = rows = single
         if len(rows) != 1 or source_key in self._updated_single[course_id] or not self._youth.club_entry(rows[0]):
             return None
-        return rows[0]
+        return None if rows[0].id in self._served_entries else rows[0]
 
     def _locked_without_bib(self, course_id: int, source_key: str | None) -> Participation | None:
         """La ligne sans dossard réattribuée par un admin que cette clé source
