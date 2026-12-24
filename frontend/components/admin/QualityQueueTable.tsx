@@ -1,5 +1,5 @@
 "use client";
-import { Fragment, useEffect, useState } from "react";
+import { Fragment, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -47,12 +47,14 @@ import {
 import { useSession } from "@/lib/queries/auth";
 import { queryKeys } from "@/lib/queries/keys";
 import { formatDate } from "@/lib/utils/date";
-import { motCompte } from "@/lib/utils/format";
+import { motCompte, plural } from "@/lib/utils/format";
+import { cn } from "@/lib/utils";
 import { useLeaveEmptyPage } from "@/hooks/useLeaveEmptyPage";
 import { messageRescrapePartiel, useRescrapeStream } from "@/hooks/useRescrapeStream";
 import type { CourseBrief } from "@/lib/types";
 import { Champ } from "./AdminFilterField";
 import { EditCourseDialog } from "./EditCourseDialog";
+import { QUEUE_CARDS, QUEUE_FOCUS } from "./queue-cards";
 import { ReliabilityVerdictDialog, type Verdict } from "./ReliabilityVerdictDialog";
 
 const TOUTES = "all";
@@ -109,6 +111,7 @@ export function QualityQueueTable({
     null,
   );
   const [aCorriger, setACorriger] = useState<CourseBrief | null>(null);
+  const file = useRef<HTMLDivElement>(null);
   // La ligne dont le re-scrape est en cours — posé au clic, remis à `null`
   // juste après l'attente du flux (l'effet ci-dessous s'occupe déjà du toast :
   // lui ajouter cette écriture le ferait poser un état, ce que
@@ -233,264 +236,264 @@ export function QualityQueueTable({
   // `CoursesAdminTable.filtresActifs`).
   const filtresActifs = Object.values(filtres).some(Boolean);
 
-  if (isPending || pageQuittee) {
-    return (
-      <div className="space-y-4">
-        {barre}
-        <Skeleton className="h-40 w-full" />
-      </div>
-    );
-  }
-
-  if (error) {
-    return (
-      <div className="space-y-4">
-        {barre}
-        <EmptyState
-          title="File indisponible"
-          description={
-            error instanceof Error
-              ? error.message
-              : "La file de revalidation n'a pas pu être chargée. Réessayez plus tard."
-          }
-        />
-      </div>
-    );
-  }
-
   return (
     <div className="space-y-4">
       {barre}
 
-      {lignes.length === 0 ? (
-        filtresActifs ? (
+      {/* Survit à la file vide et au chargement : le focus y revient après un verdict. */}
+      <div ref={file} tabIndex={-1} role="group" aria-label="File de revalidation" className={cn("space-y-4", QUEUE_FOCUS)}>
+        {isPending || pageQuittee ? (
+          <Skeleton className="h-40 w-full" />
+        ) : error ? (
           <EmptyState
-            title="Aucun résultat"
-            description="Aucune épreuve à revalider ne correspond à ces filtres. Élargissez la recherche."
+            title="File indisponible"
+            description={
+              error instanceof Error
+                ? error.message
+                : "La file de revalidation n'a pas pu être chargée. Réessayez plus tard."
+            }
           />
-        ) : (
-          <EmptyState
-            title="Aucune épreuve à revalider"
-            description="Toutes les épreuves du catalogue passent l'indice de fiabilité, ou ont été tranchées à la main."
-          />
-        )
-      ) : (
-        <>
-          {affichees.length === 0 ? (
-            // Le filtre d'anomalie n'agit que sur la page affichée (limite
-            // assumée, voir la doc du composant) : il peut vider une page tout
-            // en laissant du monde ailleurs — distinct de la file réellement
-            // vide. La pagination reste donc hors de ce ternaire (ci-dessous) :
-            // sans elle, cet état serait une impasse dès que la file dépasse
-            // une page — le seul moyen d'en sortir serait de relâcher le filtre.
+        ) : lignes.length === 0 ? (
+          filtresActifs ? (
             <EmptyState
-              title="Aucune épreuve ne porte cette anomalie sur cette page"
-              description="Le filtre ne s'applique qu'à la page affichée. Changez de page ou choisissez une autre anomalie."
+              title="Aucun résultat"
+              description="Aucune épreuve à revalider ne correspond à ces filtres. Élargissez la recherche."
             />
           ) : (
-            <Card className="p-0">
-              <Table>
-                <TableHeader>
-                  <TableRow>
-                    <TableHead className="w-11">
-                      <span className="sr-only">Sources</span>
-                    </TableHead>
-                    <TableHead>Épreuve</TableHead>
-                    <TableHead>Date</TableHead>
-                    <TableHead>Anomalies</TableHead>
-                    <TableHead className="text-right">Actions</TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {affichees.map((course) => {
-                    const ouverte = sourcesOuvertes.has(course.id);
-                    return (
-                    <Fragment key={course.id}>
-                    <TableRow>
-                      <TableCell>
-                        <Button
-                          size="icon-sm"
-                          variant="ghost"
-                          className="min-h-11 min-w-11"
-                          aria-expanded={ouverte}
-                          aria-label={
-                            ouverte
-                              ? `Masquer les sources — ${course.name}`
-                              : `Afficher les sources — ${course.name}`
-                          }
-                          onClick={() => basculerSources(course.id)}
-                        >
-                          {ouverte ? (
-                            <ChevronDown size={14} aria-hidden="true" />
-                          ) : (
-                            <ChevronRight size={14} aria-hidden="true" />
-                          )}
-                        </Button>
-                      </TableCell>
-                      <TableCell className="whitespace-normal">
-                        {/* Vers la page publique de l'épreuve — aucune page
-                            `/admin/courses/[id]` dédiée n'existe, et n'a pas
-                            à exister (#719) : même route que le lien « Voir la
-                            page publique » de `CoursesAdminTable`. */}
-                        <Link
-                          href={`/courses/${course.id}`}
-                          className="font-medium text-primary hover:underline"
-                        >
-                          {course.name}
-                        </Link>
-                        <div className="text-xs text-muted-foreground">
-                          <span className="tabular-nums">n° {course.id}</span> ·{" "}
-                          {eventTypeLabel(course.event_type)} · {providerLabel(course.provider)}
-                        </div>
-                      </TableCell>
-                      <TableCell>{formatDate(course.event_date)}</TableCell>
-                      <TableCell className="whitespace-normal">
-                        <ul className="space-y-1 text-sm">
-                          {describeQualityIssues(course.quality_issues).map((phrase) => (
-                            <li key={phrase}>{phrase}</li>
-                          ))}
-                        </ul>
-                      </TableCell>
-                      <TableCell className="text-right">
-                        <div className="flex flex-wrap justify-end gap-1.5">
-                          {peutTrancher && (
-                            <>
-                              {/* Seul le geste courant reste en toutes lettres — les
-                                  deux autres, plus rares, passent en boutons-icône
-                                  sur le patron de `CoursesAdminTable` : sans quoi
-                                  la colonne Actions dépasse la ligne (constat 2). */}
-                              <Button
-                                size="sm"
-                                className="min-h-11"
-                                onClick={() => setATrancher({ course, verdict: "fiable" })}
-                              >
-                                Marquer fiable
-                              </Button>
-                              <Button
-                                size="icon-sm"
-                                variant="outline"
-                                className="min-h-11 min-w-11"
-                                title="Marquer douteuse"
-                                aria-label={`Marquer douteuse — ${course.name}`}
-                                onClick={() => setATrancher({ course, verdict: "douteuse" })}
-                              >
-                                <ShieldAlert />
-                              </Button>
-                              <Button
-                                size="icon-sm"
-                                variant="ghost"
-                                className="min-h-11 min-w-11"
-                                title="Revenir à l'avis calculé"
-                                aria-label={`Revenir à l'avis calculé — ${course.name}`}
-                                onClick={() => setATrancher({ course, verdict: "calcule" })}
-                              >
-                                <RotateCcw />
-                              </Button>
-                            </>
-                          )}
-                          {peutRescraper && (() => {
-                            const active = enCoursId === course.id && rescrape.state.running;
-                            return (
-                              <Button
-                                size="icon-sm"
-                                variant="outline"
-                                className="min-h-11 min-w-11"
-                                // Le hook n'expose qu'un état unique (`activeRef`) : un
-                                // second appel concurrent serait silencieusement
-                                // ignoré plutôt que traité en parallèle. Toutes les
-                                // lignes restent donc désactivées pendant un
-                                // re-scrape — seule la ligne active se distingue par
-                                // sa progression, ce qui répond au constat sans
-                                // prétendre à un re-scrape multi-lignes que le hook
-                                // ne porte pas (réserve documentée dans le rapport).
-                                disabled={rescrape.state.running}
-                                onClick={() => lancerRescrape(course)}
-                                title={active ? "Re-scrape en cours" : "Re-scraper l'épreuve"}
-                                aria-label={
-                                  active
-                                    ? `Re-scrape en cours — ${course.name}${
-                                        rescrape.state.total > 0
-                                          ? ` (${rescrape.state.progress} sur ${rescrape.state.total})`
-                                          : ""
-                                      }`
-                                    : `Re-scraper ${course.name}`
-                                }
-                              >
-                                {active ? (
-                                  <Loader2 size={14} className="animate-spin" aria-hidden="true" />
-                                ) : (
-                                  <RefreshCw size={14} aria-hidden="true" />
-                                )}
-                              </Button>
-                            );
-                          })()}
-                          {peutCorriger && (
-                            <Button
-                              size="icon-sm"
-                              variant="outline"
-                              className="min-h-11 min-w-11"
-                              title="Corriger l'épreuve"
-                              aria-label={`Éditer ${course.name}`}
-                              onClick={() => setACorriger(course)}
-                            >
-                              <Pencil size={14} />
-                            </Button>
-                          )}
-                        </div>
-                      </TableCell>
+            <EmptyState
+              title="Aucune épreuve à revalider"
+              description="Toutes les épreuves du catalogue passent l'indice de fiabilité, ou ont été tranchées à la main."
+            />
+          )
+        ) : (
+          <>
+            {affichees.length === 0 ? (
+              // Le filtre d'anomalie n'agit que sur la page affichée (limite
+              // assumée, voir la doc du composant) : il peut vider une page tout
+              // en laissant du monde ailleurs — distinct de la file réellement
+              // vide. La pagination reste donc hors de ce ternaire (ci-dessous) :
+              // sans elle, cet état serait une impasse dès que la file dépasse
+              // une page — le seul moyen d'en sortir serait de relâcher le filtre.
+              <EmptyState
+                title="Aucune épreuve ne porte cette anomalie sur cette page"
+                description="Le filtre ne s'applique qu'à la page affichée. Changez de page ou choisissez une autre anomalie."
+              />
+            ) : (
+              <Card className="p-0">
+                <Table role="table" className={QUEUE_CARDS}>
+                  <TableHeader role="rowgroup">
+                    <TableRow role="row">
+                      <TableHead role="columnheader" className="w-11">
+                        <span className="sr-only">Sources</span>
+                      </TableHead>
+                      <TableHead role="columnheader">Épreuve</TableHead>
+                      <TableHead role="columnheader">Date</TableHead>
+                      <TableHead role="columnheader">Anomalies</TableHead>
+                      <TableHead role="columnheader" className="text-right">
+                        Actions
+                      </TableHead>
                     </TableRow>
-                    {ouverte && (
-                      <TableRow>
-                        <TableCell colSpan={5} className="bg-muted/30">
-                          <SourcesDepliees courseId={course.id} />
+                  </TableHeader>
+                  <TableBody role="rowgroup">
+                    {affichees.map((course) => {
+                      const ouverte = sourcesOuvertes.has(course.id);
+                      return (
+                      <Fragment key={course.id}>
+                      <TableRow role="row">
+                        <TableCell role="cell">
+                          <Button
+                            size="icon-sm"
+                            variant="ghost"
+                            className="min-h-11 min-w-11 max-sm:w-full max-sm:justify-start"
+                            aria-expanded={ouverte}
+                            aria-label={
+                              ouverte
+                                ? `Masquer les sources — ${course.name}`
+                                : `Afficher les sources — ${course.name}`
+                            }
+                            onClick={() => basculerSources(course.id)}
+                          >
+                            {ouverte ? (
+                              <ChevronDown size={14} aria-hidden="true" />
+                            ) : (
+                              <ChevronRight size={14} aria-hidden="true" />
+                            )}
+                            <span className="sm:hidden">Sources</span>
+                          </Button>
+                        </TableCell>
+                        <TableCell role="cell" className="whitespace-normal">
+                          {/* Vers la page publique de l'épreuve — aucune page
+                              `/admin/courses/[id]` dédiée n'existe, et n'a pas
+                              à exister (#719) : même route que le lien « Voir la
+                              page publique » de `CoursesAdminTable`. */}
+                          <Link
+                            href={`/courses/${course.id}`}
+                            className="font-medium text-primary hover:underline"
+                          >
+                            {course.name}
+                          </Link>
+                          <div className="text-xs text-muted-foreground">
+                            <span className="tabular-nums">n° {course.id}</span> ·{" "}
+                            {eventTypeLabel(course.event_type)} · {providerLabel(course.provider)}
+                          </div>
+                        </TableCell>
+                        <TableCell role="cell">{formatDate(course.event_date)}</TableCell>
+                        <TableCell role="cell" className="whitespace-normal">
+                          <ul className="space-y-1 text-sm">
+                            {describeQualityIssues(course.quality_issues).map((phrase) => (
+                              <li key={phrase}>{phrase}</li>
+                            ))}
+                          </ul>
+                        </TableCell>
+                        <TableCell role="cell" className="text-right">
+                          <div className="flex flex-wrap justify-end gap-1.5">
+                            {peutTrancher && (
+                              <>
+                                {/* Seul le geste courant reste en toutes lettres — les
+                                    deux autres, plus rares, passent en boutons-icône
+                                    sur le patron de `CoursesAdminTable` : sans quoi
+                                    la colonne Actions dépasse la ligne (constat 2). */}
+                                <Button
+                                  size="sm"
+                                  className="min-h-11"
+                                  onClick={() => setATrancher({ course, verdict: "fiable" })}
+                                >
+                                  Marquer fiable
+                                </Button>
+                                <Button
+                                  size="icon-sm"
+                                  variant="outline"
+                                  className="min-h-11 min-w-11"
+                                  title="Marquer douteuse"
+                                  aria-label={`Marquer douteuse — ${course.name}`}
+                                  onClick={() => setATrancher({ course, verdict: "douteuse" })}
+                                >
+                                  <ShieldAlert />
+                                </Button>
+                                <Button
+                                  size="icon-sm"
+                                  variant="ghost"
+                                  className="min-h-11 min-w-11"
+                                  title="Revenir à l'avis calculé"
+                                  aria-label={`Revenir à l'avis calculé — ${course.name}`}
+                                  onClick={() => setATrancher({ course, verdict: "calcule" })}
+                                >
+                                  <RotateCcw />
+                                </Button>
+                              </>
+                            )}
+                            {peutRescraper && (() => {
+                              const active = enCoursId === course.id && rescrape.state.running;
+                              return (
+                                <Button
+                                  size="icon-sm"
+                                  variant="outline"
+                                  className="min-h-11 min-w-11"
+                                  // Le hook n'expose qu'un état unique (`activeRef`) : un
+                                  // second appel concurrent serait silencieusement
+                                  // ignoré plutôt que traité en parallèle. Toutes les
+                                  // lignes restent donc désactivées pendant un
+                                  // re-scrape — seule la ligne active se distingue par
+                                  // sa progression, ce qui répond au constat sans
+                                  // prétendre à un re-scrape multi-lignes que le hook
+                                  // ne porte pas (réserve documentée dans le rapport).
+                                  disabled={rescrape.state.running}
+                                  onClick={() => lancerRescrape(course)}
+                                  title={active ? "Re-scrape en cours" : "Re-scraper l'épreuve"}
+                                  aria-label={
+                                    active
+                                      ? `Re-scrape en cours — ${course.name}${
+                                          rescrape.state.total > 0
+                                            ? ` (${rescrape.state.progress} sur ${rescrape.state.total})`
+                                            : ""
+                                        }`
+                                      : `Re-scraper ${course.name}`
+                                  }
+                                >
+                                  {active ? (
+                                    <Loader2 size={14} className="animate-spin" aria-hidden="true" />
+                                  ) : (
+                                    <RefreshCw size={14} aria-hidden="true" />
+                                  )}
+                                </Button>
+                              );
+                            })()}
+                            {peutCorriger && (
+                              <Button
+                                size="icon-sm"
+                                variant="outline"
+                                className="min-h-11 min-w-11"
+                                title="Corriger l'épreuve"
+                                aria-label={`Éditer ${course.name}`}
+                                onClick={() => setACorriger(course)}
+                              >
+                                <Pencil size={14} />
+                                <span className="sm:hidden">Éditer</span>
+                              </Button>
+                            )}
+                          </div>
                         </TableCell>
                       </TableRow>
-                    )}
-                    </Fragment>
-                    );
-                  })}
-                </TableBody>
-              </Table>
-            </Card>
-          )}
+                      {ouverte && (
+                        <TableRow role="row">
+                          <TableCell
+                            role="cell"
+                            colSpan={5}
+                            // Les cellules du tableau imbriqué héritent sinon de la coupure
+                            // en plein mot des cartes.
+                            className="bg-muted/30 max-sm:wrap-normal! max-sm:[&_td]:wrap-normal!"
+                          >
+                            <SourcesDepliees courseId={course.id} />
+                          </TableCell>
+                        </TableRow>
+                      )}
+                      </Fragment>
+                      );
+                    })}
+                  </TableBody>
+                </Table>
+              </Card>
+            )}
 
-          {/* Hors du ternaire ci-dessus, à dessein : `affichees` peut être
-              vide (filtre d'anomalie qui ne retient rien sur cette page) sans
-              que `pages` le soit — le total vient de `comptage`, non affecté
-              par ce filtre client. La pagination doit rester atteignable dans
-              les deux branches non vides, sous peine d'impasse. */}
-          {pages > 1 && (
-            <nav
-              aria-label="Pagination de la file de revalidation"
-              className="flex items-center justify-between gap-3 rounded-xl border p-3 text-sm"
-            >
-              <span aria-current="page">
-                Page {page} sur {pages} — {motCompte(total, "épreuve")} à revalider
-              </span>
-              <div className="flex gap-2">
-                <Button
-                  variant="outline"
-                  size="sm"
-                  className="min-h-11"
-                  disabled={page <= 1}
-                  onClick={() => naviguer(filtres, page - 1)}
-                >
-                  ‹ Précédent
-                </Button>
-                <Button
-                  variant="outline"
-                  size="sm"
-                  className="min-h-11"
-                  disabled={page >= pages}
-                  onClick={() => naviguer(filtres, page + 1)}
-                >
-                  Suivant ›
-                </Button>
-              </div>
-            </nav>
-          )}
-        </>
-      )}
+            {/* Hors du ternaire ci-dessus, à dessein : `affichees` peut être
+                vide (filtre d'anomalie qui ne retient rien sur cette page) sans
+                que `pages` le soit — le total vient de `comptage`, non affecté
+                par ce filtre client. La pagination doit rester atteignable dans
+                les deux branches non vides, sous peine d'impasse. */}
+            {pages > 1 && (
+              <nav
+                aria-label="Pagination de la file de revalidation"
+                className="flex items-center justify-between gap-3 rounded-xl border p-3 text-sm"
+              >
+                <span aria-current="page">
+                  Page {page} sur {pages} — {motCompte(total, "épreuve")} à revalider
+                </span>
+                <div className="flex gap-2">
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    className="min-h-11"
+                    disabled={page <= 1}
+                    onClick={() => naviguer(filtres, page - 1)}
+                  >
+                    ‹ Précédent
+                  </Button>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    className="min-h-11"
+                    disabled={page >= pages}
+                    onClick={() => naviguer(filtres, page + 1)}
+                  >
+                    Suivant ›
+                  </Button>
+                </div>
+              </nav>
+            )}
+          </>
+        )}
+
+      </div>
 
       {/* Région live, montée en permanence : un `<p role="status">` inséré
           déjà rempli n'est pas annoncé par plusieurs lecteurs d'écran (seules
@@ -514,6 +517,7 @@ export function QualityQueueTable({
           course={aTrancher.course}
           verdict={aTrancher.verdict}
           onOpenChange={(ouvert) => !ouvert && setATrancher(null)}
+          focusAfterDecision={file}
         />
       )}
       {aCorriger && (
@@ -597,6 +601,10 @@ function FiltresFile({
   const [au, setAu] = useState(valeurs.date_to ?? "");
 
   const actifs = Object.values(valeurs).some(Boolean);
+  // Même repli que le catalogue (`CatalogueFilters`) : seul le nom reste visible
+  // au téléphone, et un filtre actif ne reste pas caché à l'arrivée.
+  const replies = [valeurs.id, valeurs.date_from, valeurs.date_to, anomalie].filter(Boolean).length;
+  const [deplie, setDeplie] = useState(replies > 0);
 
   function appliquer() {
     onFiltrer({ id, name: nom, date_from: du, date_to: au });
@@ -613,17 +621,20 @@ function FiltresFile({
   return (
     <Card>
       <CardContent className="flex flex-wrap items-end gap-3">
-        <Champ label="ID" htmlFor="filtre-id">
-          <Input
-            id="filtre-id"
-            type="number"
-            value={id}
-            onChange={(e) => setId(e.target.value)}
-            onKeyDown={(e) => e.key === "Enter" && appliquer()}
-            placeholder="Identifiant"
-            className="w-full sm:w-24"
-          />
-        </Champ>
+        {/* `contents` : déplié, le champ reste dans la rangée du parent. */}
+        <div id="filtre-id-repliable" className={cn("sm:contents", deplie ? "contents" : "hidden")}>
+          <Champ label="ID" htmlFor="filtre-id">
+            <Input
+              id="filtre-id"
+              type="number"
+              value={id}
+              onChange={(e) => setId(e.target.value)}
+              onKeyDown={(e) => e.key === "Enter" && appliquer()}
+              placeholder="Identifiant"
+              className="w-full sm:w-24"
+            />
+          </Champ>
+        </div>
         <Champ label="Nom de l'épreuve" htmlFor="filtre-nom">
           <Input
             id="filtre-nom"
@@ -634,54 +645,67 @@ function FiltresFile({
             className="w-full sm:w-56"
           />
         </Champ>
-        <Champ label="Du" htmlFor="filtre-date-debut">
-          <Input
-            id="filtre-date-debut"
-            type="date"
-            value={du}
-            onChange={(e) => setDu(e.target.value)}
-            onKeyDown={(e) => e.key === "Enter" && appliquer()}
-            className="w-full sm:w-40"
-          />
-        </Champ>
-        <Champ label="Au" htmlFor="filtre-date-fin">
-          <Input
-            id="filtre-date-fin"
-            type="date"
-            value={au}
-            onChange={(e) => setAu(e.target.value)}
-            onKeyDown={(e) => e.key === "Enter" && appliquer()}
-            className="w-full sm:w-40"
-          />
-        </Champ>
-        {/* Immédiat, pas de brouillon (voir la doc du composant). Le code
-            sélectionné reste dans la liste même s'il a disparu de la page
-            affichée (changement de page, re-scrape) : sans ça, un `Select`
-            contrôlé sur une valeur absente de ses options se réinitialise de
-            lui-même, et le filtre se relâcherait en silence plutôt que de
-            montrer « aucune épreuve ne porte cette anomalie sur cette page ». */}
-        <Champ label="Anomalie" htmlFor="filtre-anomalie">
-          <Select
-            value={anomalie || TOUTES}
-            onValueChange={(v) => onAnomalieChange(v === TOUTES ? "" : (v as string))}
-          >
-            <SelectTrigger id="filtre-anomalie" className="h-9 w-full sm:w-48">
-              <SelectValue placeholder="Toutes">
-                {(v) => (!v || v === TOUTES ? "Toutes" : (QUALITY_ISSUE_LABELS[v as string] ?? v))}
-              </SelectValue>
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value={TOUTES}>Toutes</SelectItem>
-              {(anomalie && !codes.includes(anomalie) ? [...codes, anomalie] : codes).map(
-                (code) => (
-                  <SelectItem key={code} value={code}>
-                    {QUALITY_ISSUE_LABELS[code] ?? code}
-                  </SelectItem>
-                ),
-              )}
-            </SelectContent>
-          </Select>
-        </Champ>
+        <Button
+          variant="outline"
+          className="tcn-cible-tactile sm:hidden"
+          aria-expanded={deplie}
+          aria-controls="filtre-id-repliable filtres-secondaires"
+          onClick={() => setDeplie(!deplie)}
+        >
+          {deplie
+            ? "Moins de filtres"
+            : `Plus de filtres${replies > 0 ? ` (${replies} ${plural(replies, "actif")})` : ""}`}
+        </Button>
+        <div id="filtres-secondaires" className={cn("sm:contents", deplie ? "contents" : "hidden")}>
+          <Champ label="Du" htmlFor="filtre-date-debut">
+            <Input
+              id="filtre-date-debut"
+              type="date"
+              value={du}
+              onChange={(e) => setDu(e.target.value)}
+              onKeyDown={(e) => e.key === "Enter" && appliquer()}
+              className="w-full sm:w-40"
+            />
+          </Champ>
+          <Champ label="Au" htmlFor="filtre-date-fin">
+            <Input
+              id="filtre-date-fin"
+              type="date"
+              value={au}
+              onChange={(e) => setAu(e.target.value)}
+              onKeyDown={(e) => e.key === "Enter" && appliquer()}
+              className="w-full sm:w-40"
+            />
+          </Champ>
+          {/* Immédiat, pas de brouillon (voir la doc du composant). Le code
+              sélectionné reste dans la liste même s'il a disparu de la page
+              affichée (changement de page, re-scrape) : sans ça, un `Select`
+              contrôlé sur une valeur absente de ses options se réinitialise de
+              lui-même, et le filtre se relâcherait en silence plutôt que de
+              montrer « aucune épreuve ne porte cette anomalie sur cette page ». */}
+          <Champ label="Anomalie" htmlFor="filtre-anomalie">
+            <Select
+              value={anomalie || TOUTES}
+              onValueChange={(v) => onAnomalieChange(v === TOUTES ? "" : (v as string))}
+            >
+              <SelectTrigger id="filtre-anomalie" className="h-9 w-full sm:w-48">
+                <SelectValue placeholder="Toutes">
+                  {(v) => (!v || v === TOUTES ? "Toutes" : (QUALITY_ISSUE_LABELS[v as string] ?? v))}
+                </SelectValue>
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value={TOUTES}>Toutes</SelectItem>
+                {(anomalie && !codes.includes(anomalie) ? [...codes, anomalie] : codes).map(
+                  (code) => (
+                    <SelectItem key={code} value={code}>
+                      {QUALITY_ISSUE_LABELS[code] ?? code}
+                    </SelectItem>
+                  ),
+                )}
+              </SelectContent>
+            </Select>
+          </Champ>
+        </div>
         <div className="flex gap-2">
           <Button className="min-h-11" onClick={appliquer}>
             Filtrer

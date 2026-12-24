@@ -14,6 +14,7 @@ vi.mock("@/lib/api/client", async (importOriginal) => {
 });
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 
+import { toast } from "sonner";
 import { AthleteLinksTable } from "./AthleteLinksTable";
 
 const ANCIEN: AthleteLink = {
@@ -67,5 +68,29 @@ describe("AthleteLinksTable (#1633)", () => {
     afficher();
 
     expect(await screen.findByText(/aucun compte rattaché/i)).toBeInTheDocument();
+  });
+
+  it("turns each row into a card on a phone, keeping the table roles (#2047)", async () => {
+    getAthleteLinks.mockResolvedValue([ANCIEN]);
+    afficher();
+
+    const table = await screen.findByRole("table");
+    expect(table.className).toContain("max-sm:block");
+    expect(table).toHaveAttribute("role", "table");
+    expect(within(table).getAllByRole("columnheader")).toHaveLength(4);
+    expect(within(table).getAllByRole("cell")).toHaveLength(4);
+  });
+
+  it("names the detached account and keeps focus in the list (#2048)", async () => {
+    getAthleteLinks.mockResolvedValueOnce([ANCIEN, LEA]).mockResolvedValue([LEA]);
+    detachAthleteLink.mockResolvedValue(null);
+    afficher();
+
+    await userEvent.click(await screen.findByRole("button", { name: "Détacher Paul D. de sa fiche" }));
+    await userEvent.click(await screen.findByRole("button", { name: "Détacher" }));
+
+    await waitFor(() => expect(screen.queryByText("paul@exemple.fr")).toBeNull());
+    expect(toast.success).toHaveBeenCalledWith("Compte Paul D. détaché.");
+    expect(screen.getByRole("group", { name: "Comptes rattachés" })).toHaveFocus();
   });
 });

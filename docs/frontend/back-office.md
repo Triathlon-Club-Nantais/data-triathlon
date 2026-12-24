@@ -95,14 +95,21 @@ points qui se re-cassent séparément :
 ## Files de décision
 
 Rattachements, résultats réclamés, fournisseurs signalés et demandes
-d'adhésion partagent quatre règles :
+d'adhésion partagent quatre règles. La revalidation qualité, les cas d'identité,
+les rôles et les comptes rattachés suivent les deux premières ; la revalidation, les comptes
+rattachés et les rôles prennent aussi la carte sous `sm` :
 
 - **Le focus va à la file après une décision** : la ligne qui le portait
-  disparaît. Il n'est repris que s'il est perdu ou resté dans la file, sans
-  faire défiler la page (`useQueueFocus`). La file est un `role="group"` nommé, en `tabIndex={-1}`, qui
-  survit à l'état vide (`QUEUE_FOCUS`, `queue-cards.ts`).
+  disparaît. Il n'est repris que s'il est perdu ou resté dans la file, jamais
+  sur un champ de saisie, et sans faire défiler la page (`useQueueFocus`). La
+  file est un `role="group"` nommé, en `tabIndex={-1}`, qui survit à l'état vide
+  et au chargement (`QUEUE_FOCUS`, `queue-cards.ts`). Un geste confirmé dans une
+  fenêtre vise la file par `finalFocus` (`queueFinalFocus`) ; sur les cas
+  d'identité, où la fenêtre revient à un bouton que la relecture retire ensuite,
+  la liste reprend le focus perdu à l'arrivée des nouvelles données.
 - **Le toast nomme ce qui vient d'être décidé**, la ligne n'étant plus là pour
-  le dire.
+  le dire. Les gestes partagés avec les pages publiques ne le font que dans la
+  revue d'identité (`namedToast`).
 - **Sous `sm`, chaque ligne est une carte** (`QUEUE_CARDS`). Un seul arbre, donc
   des `role` de tableau explicites (`tableaux.md`).
 - **Refuser une adhésion se confirme** : le serveur bloque toute nouvelle

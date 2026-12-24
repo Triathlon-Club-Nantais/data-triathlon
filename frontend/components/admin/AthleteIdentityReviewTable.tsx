@@ -1,5 +1,5 @@
 "use client";
-import { useState } from "react";
+import { useEffect, useRef, useState, type RefObject } from "react";
 import Link from "next/link";
 import { toast } from "sonner";
 import { Card, CardContent } from "@/components/ui/card";
@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { EmptyState } from "@/components/ui/empty-state";
 import { useDangerConfirm } from "@/components/admin/DangerConfirm";
+import { QUEUE_FOCUS, queueFinalFocus, useQueueFocus } from "@/components/admin/queue-cards";
 import { MergeAthletesDialog, nomDe } from "@/components/admin/MergeAthletesDialog";
 import { ReasonHelp, RecordGestures, ResultGestures } from "@/components/admin/IdentityCaseGestures";
 import {
@@ -74,7 +75,7 @@ function Conflits({ candidate }: { candidate: IdentityReviewCandidate }) {
   );
 }
 
-function ClubsAVerifier({ candidate }: { candidate: IdentityReviewCandidate }) {
+function ClubsAVerifier({ candidate, onDecided }: { candidate: IdentityReviewCandidate; onDecided: () => void }) {
   const confirmerClub = useConfirmIdentityClub();
   const confirmer = useDangerConfirm();
   const [fiche] = candidate.athletes;
@@ -95,9 +96,11 @@ function ClubsAVerifier({ candidate }: { candidate: IdentityReviewCandidate }) {
     }
     try {
       await confirmerClub.mutateAsync({ athleteId: fiche.id, clubKey: club.club_key });
-      toast.success("Club confirmé : il ne sera plus signalé pour cette fiche.");
+      toast.success(`Club « ${club.club} » confirmé pour ${nomDe(fiche)} : il ne sera plus signalé.`);
     } catch (erreur) {
       toast.error((erreur as Error).message);
+    } finally {
+      onDecided();
     }
   }
 
@@ -130,11 +133,16 @@ function ClubsAVerifier({ candidate }: { candidate: IdentityReviewCandidate }) {
 function CarteCas({
   candidate,
   peutFusionner,
+  file,
+  onDecided,
 }: {
   candidate: IdentityReviewCandidate;
   peutFusionner: boolean;
+  file: RefObject<HTMLDivElement | null>;
+  onDecided: () => void;
 }) {
   const [fusionOuverte, setFusionOuverte] = useState(false);
+  const fusionnee = useRef(false);
   const ecarter = useIgnoreIdentityPair();
   const ecarterLeCas = useDismissIdentityCase();
   const confirmer = useDangerConfirm();
@@ -161,9 +169,11 @@ function CarteCas({
     }
     try {
       await ecarterLeCas.mutateAsync(ficheA.id);
-      toast.success("Cas écarté : il ne reviendra que si ses épreuves en conflit changent.");
+      toast.success(`Cas de ${noms} écarté : il ne reviendra que si ses épreuves en conflit changent.`);
     } catch (erreur) {
       toast.error((erreur as Error).message);
+    } finally {
+      onDecided();
     }
   }
 
@@ -183,9 +193,11 @@ function CarteCas({
     }
     try {
       await ecarter.mutateAsync({ athleteIdA: ficheA.id, athleteIdB: ficheB.id });
-      toast.success("Paire écartée : elle ne reviendra plus dans cette liste.");
+      toast.success(`Paire ${noms} écartée : elle ne reviendra plus dans cette liste.`);
     } catch (erreur) {
       toast.error((erreur as Error).message);
+    } finally {
+      onDecided();
     }
   }
 
@@ -246,12 +258,22 @@ function CarteCas({
           <ReasonHelp candidate={candidate} />
           <RecordGestures candidate={candidate} />
           <Conflits candidate={candidate} />
-          <ClubsAVerifier candidate={candidate} />
+          <ClubsAVerifier candidate={candidate} onDecided={onDecided} />
         </CardContent>
       </Card>
 
       {fusionOuverte && ficheB && (
-        <MergeAthletesDialog athleteA={ficheA} athleteB={ficheB} open onOpenChange={setFusionOuverte} />
+        <MergeAthletesDialog
+          athleteA={ficheA}
+          athleteB={ficheB}
+          open
+          onOpenChange={setFusionOuverte}
+          onMerged={() => {
+            fusionnee.current = true;
+          }}
+          // Après une fusion, la carte et son bouton disparaissent : le focus va à la liste.
+          finalFocus={() => queueFinalFocus(fusionnee.current ? file.current : null)}
+        />
       )}
     </article>
   );
@@ -272,10 +294,27 @@ function CarteCas({
  * s'écarte aussi (#1252).
  */
 export function AthleteIdentityReviewTable() {
+  const [file, refocus] = useQueueFocus();
+  return (
+    <div ref={file} tabIndex={-1} role="group" aria-label="Cas d'identité" className={QUEUE_FOCUS}>
+      <IdentityCases file={file} onDecided={refocus} />
+    </div>
+  );
+}
+
+function IdentityCases({ file, onDecided }: { file: RefObject<HTMLDivElement | null>; onDecided: () => void }) {
   const { data, isPending, error } = useIdentityReview();
   const session = useSession();
   const pouvoirs = session.data?.permissions ?? [];
   const peutFusionner = pouvoirs.includes("athletes:write") && pouvoirs.includes("athletes:read");
+
+  // « Corriger », « Séparer », rattacher et supprimer referment leur fenêtre sur un
+  // bouton que la relecture de la liste retire ensuite : le focus perdu y revient là.
+  const previous = useRef(data);
+  useEffect(() => {
+    if (previous.current && previous.current !== data && document.activeElement === document.body) onDecided();
+    previous.current = data;
+  }, [data, onDecided]);
 
   if (isPending) return <Skeleton className="h-40 w-full" />;
   if (error) return <EmptyState {...messageDeRefus(error, REFUS)} />;
@@ -295,6 +334,8 @@ export function AthleteIdentityReviewTable() {
           key={`${candidate.reason}-${candidate.athletes.map((fiche) => fiche.id).join("-")}`}
           candidate={candidate}
           peutFusionner={peutFusionner}
+          file={file}
+          onDecided={onDecided}
         />
       ))}
     </div>

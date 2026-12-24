@@ -1,6 +1,6 @@
 "use client";
 import Link from "next/link";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { toast } from "sonner";
 import { DangerConfirm } from "@/components/admin/DangerConfirm";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { EmptyState } from "@/components/ui/empty-state";
+import { QUEUE_CARDS, QUEUE_FOCUS, queueFinalFocus } from "@/components/admin/queue-cards";
 import { nomComplet } from "@/components/layout/AthletePicker";
 import { useAthleteLinks, useDetachAthleteLink } from "@/lib/queries/admin";
 import { messageDeRefus } from "@/lib/api/refus";
@@ -24,58 +25,64 @@ export function AthleteLinksTable() {
   const { data, isPending, error } = useAthleteLinks();
   const detacher = useDetachAthleteLink();
   const [cible, setCible] = useState<AthleteLink | null>(null);
+  const file = useRef<HTMLDivElement>(null);
 
   if (isPending) return <Skeleton className="h-32 w-full" />;
   if (error) return <EmptyState {...messageDeRefus(error, REFUS)} />;
-  if (data.length === 0) {
-    return <EmptyState title="Aucun compte rattaché" description="Une demande validée ci-dessus apparaîtra ici." />;
-  }
-
   const qui = (link: AthleteLink) => link.user.display_name || link.user.email;
 
   return (
     <>
-      <Card className="p-0">
-        <Table>
-          <TableHeader>
-            <TableRow>
-              <TableHead>Compte</TableHead>
-              <TableHead>Fiche</TableHead>
-              <TableHead>Adhésion par la licence</TableHead>
-              <TableHead></TableHead>
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {data.map((link) => (
-              <TableRow key={link.user.id}>
-                <TableCell>
-                  {link.user.display_name && <div className="font-semibold">{link.user.display_name}</div>}
-                  <div className="text-sm text-muted-foreground">{link.user.email}</div>
-                </TableCell>
-                <TableCell>
-                  <Link href={`/athletes/${link.athlete.id}`} className="underline underline-offset-2">
-                    {nomComplet(link.athlete)}
-                  </Link>
-                </TableCell>
-                <TableCell>{link.licensed_this_season ? "Licencié cette saison" : "Pas de licence cette saison"}</TableCell>
-                <TableCell>
-                  <Button
-                    size="sm"
-                    variant="outline"
-                    onClick={() => {
-                      detacher.reset();
-                      setCible(link);
-                    }}
-                    aria-label={`Détacher ${qui(link)} de sa fiche`}
-                  >
-                    Détacher
-                  </Button>
-                </TableCell>
-              </TableRow>
-            ))}
-          </TableBody>
-        </Table>
-      </Card>
+      {/* Survit à la liste vide : le focus y revient après un détachement. */}
+      <div ref={file} tabIndex={-1} role="group" aria-label="Comptes rattachés" className={QUEUE_FOCUS}>
+        {data.length === 0 ? (
+          <EmptyState title="Aucun compte rattaché" description="Une demande validée ci-dessus apparaîtra ici." />
+        ) : (
+          <Card className="p-0">
+            <Table role="table" className={QUEUE_CARDS}>
+              <TableHeader role="rowgroup">
+                <TableRow role="row">
+                  <TableHead role="columnheader">Compte</TableHead>
+                  <TableHead role="columnheader">Fiche</TableHead>
+                  <TableHead role="columnheader">Adhésion par la licence</TableHead>
+                  <TableHead role="columnheader">
+                    <span className="sr-only">Actions</span>
+                  </TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody role="rowgroup">
+                {data.map((link) => (
+                  <TableRow role="row" key={link.user.id}>
+                    <TableCell role="cell">
+                      {link.user.display_name && <div className="font-semibold">{link.user.display_name}</div>}
+                      <div className="text-sm text-muted-foreground">{link.user.email}</div>
+                    </TableCell>
+                    <TableCell role="cell">
+                      <Link href={`/athletes/${link.athlete.id}`} className="underline underline-offset-2">
+                        {nomComplet(link.athlete)}
+                      </Link>
+                    </TableCell>
+                    <TableCell role="cell">{link.licensed_this_season ? "Licencié cette saison" : "Pas de licence cette saison"}</TableCell>
+                    <TableCell role="cell">
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        onClick={() => {
+                          detacher.reset();
+                          setCible(link);
+                        }}
+                        aria-label={`Détacher ${qui(link)} de sa fiche`}
+                      >
+                        Détacher
+                      </Button>
+                    </TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          </Card>
+        )}
+      </div>
       <DangerConfirm
         open={cible !== null}
         onOpenChange={(ouvert) => !ouvert && setCible(null)}
@@ -91,11 +98,12 @@ export function AthleteLinksTable() {
         libelleAction="Détacher"
         avertissement={detacher.error?.message}
         enAttente={detacher.isPending}
+        finalFocus={() => queueFinalFocus(detacher.isSuccess ? file.current : null)}
         onConfirm={() => {
           if (!cible) return;
           detacher.mutate(cible.user.id, {
             onSuccess: () => {
-              toast.success("Compte détaché.");
+              toast.success(`Compte ${qui(cible)} détaché.`);
               setCible(null);
             },
           });

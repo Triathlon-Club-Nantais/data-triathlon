@@ -592,4 +592,71 @@ describe("QualityQueueTable", () => {
     await waitFor(() => expect(listCourses.mock.calls.length).toBeGreaterThan(1));
     await waitFor(() => expect(getCourseSources.mock.calls.length).toBeGreaterThan(1));
   });
+
+  it("labels the edit button on a phone and leaves nested source tables unbroken (#2046)", async () => {
+    getSession.mockResolvedValue({ ...AVEC_POUVOIR, permissions: ["courses:write"] });
+    rendre();
+
+    const edit = await screen.findByRole("button", { name: "Éditer Triathlon de Vertou" });
+    expect(within(edit).getByText("Éditer").className).toContain("sm:hidden");
+    await userEvent.click(screen.getByRole("button", { name: /Afficher les sources — Triathlon de Vertou/ }));
+    const detail = screen.getAllByRole("cell").find((cell) => cell.getAttribute("colspan") === "5")!;
+    expect(detail.className).toContain("max-sm:wrap-normal!");
+  });
+
+  it("keeps focus in the queue after a verdict empties page 2 (#2048)", async () => {
+    listCourses.mockResolvedValueOnce([VERTOU]).mockResolvedValue([]);
+    countCourses.mockResolvedValueOnce({ total: 51 }).mockResolvedValue({ total: 50 });
+    rendre({ page: 2 });
+
+    await userEvent.click(await screen.findByRole("button", { name: "Marquer fiable" }));
+    await userEvent.click(within(await screen.findByRole("dialog")).getByRole("button", { name: "Marquer fiable" }));
+
+    await waitFor(() => expect(replace).toHaveBeenCalledWith("/admin/quality"));
+    expect(screen.getByRole("group", { name: "File de revalidation" })).toHaveFocus();
+  });
+
+  it("keeps focus in the queue after a verdict removes the row (#2048)", async () => {
+    listCourses.mockResolvedValueOnce([VERTOU, CARNAC]).mockResolvedValue([CARNAC]);
+    rendre();
+    const ligne = (await screen.findByText("Triathlon de Vertou")).closest("tr")!;
+
+    await userEvent.click(within(ligne).getByRole("button", { name: /^marquer fiable$/i }));
+    await userEvent.click(within(await screen.findByRole("dialog")).getByRole("button", { name: /^marquer fiable$/i }));
+
+    await waitFor(() => expect(screen.queryByText("Triathlon de Vertou")).not.toBeInTheDocument());
+    await waitFor(() => expect(screen.getByRole("group", { name: "File de revalidation" })).toHaveFocus());
+  });
+
+  it("shows only the name filter on a phone, the others behind a button (#2046)", async () => {
+    rendre();
+
+    const more = await screen.findByRole("button", { name: "Plus de filtres" });
+    expect(more.className).toContain("sm:hidden");
+    expect(more).toHaveAttribute("aria-expanded", "false");
+    for (const id of ["filtre-id-repliable", "filtres-secondaires"]) {
+      expect(document.getElementById(id)!.className).toContain("hidden");
+    }
+    await userEvent.click(more);
+    expect(more).toHaveAttribute("aria-expanded", "true");
+  });
+
+  it("opens the collapsed filters on arrival when one is active (#2046)", async () => {
+    rendre({ filtres: { id: "7", date_from: "2026-01-01" } });
+
+    const less = await screen.findByRole("button", { name: "Moins de filtres" });
+    expect(less).toHaveAttribute("aria-expanded", "true");
+    await userEvent.click(less);
+    expect(screen.getByRole("button", { name: "Plus de filtres (2 actifs)" })).toBeInTheDocument();
+  });
+
+  it("turns each row into a card on a phone, keeping the table roles (#2046)", async () => {
+    rendre();
+
+    const table = await screen.findByRole("table");
+    expect(table.className).toContain("max-sm:block");
+    expect(table).toHaveAttribute("role", "table");
+    expect(within(table).getAllByRole("columnheader")).toHaveLength(5);
+    expect(within(table).getAllByRole("cell")).toHaveLength(10);
+  });
 });
