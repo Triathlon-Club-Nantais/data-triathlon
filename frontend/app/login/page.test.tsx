@@ -156,6 +156,7 @@ describe("Page de connexion — deux parcours (#1666)", () => {
 
     const bouton = await screen.findByRole("link", { name: /code par e-mail/ });
     expect(bouton.nextElementSibling).toHaveTextContent(PARCOURS_ENTRA);
+    expect(bouton).toHaveAccessibleDescription(PARCOURS_ENTRA);
     expect(screen.getAllByText(PARCOURS_ENTRA)).toHaveLength(1);
   });
 
