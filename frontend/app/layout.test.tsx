@@ -1,3 +1,5 @@
+import { readdirSync, readFileSync } from "node:fs";
+import { join } from "node:path";
 import { describe, it, expect, vi } from "vitest";
 import { render, screen } from "@testing-library/react";
 
@@ -135,5 +137,32 @@ describe("RootLayout — nonce transmis à Base UI (#570)", () => {
     render(await RootLayout({ children: <p>contenu de la page</p> }));
 
     expect(NONCE_RECU).toBeUndefined();
+  });
+});
+
+describe("RootLayout, shared link preview (#1916)", () => {
+  const image = readFileSync(join(__dirname, "../public/og-tcn.png"));
+
+  it("names the site and points to the club image on the production domain", () => {
+    expect(String(metadata.metadataBase)).toBe("https://data.triathlon-club-nantais.com/");
+    expect(metadata.openGraph).toMatchObject({
+      siteName: "Triathlon Club Nantais",
+      images: [{ url: "/og-tcn.png", width: 1200, height: 630, alt: "Logo du Triathlon Club Nantais" }],
+    });
+  });
+
+  it("ships a PNG of the declared size, light enough for WhatsApp (300 KB)", () => {
+    expect([image.readUInt32BE(16), image.readUInt32BE(20)]).toEqual([1200, 630]);
+    expect(image.byteLength).toBeLessThan(300 * 1024);
+  });
+
+  // Next remplace tout l'objet `openGraph` d'un segment parent : image et siteName seraient perdus.
+  it("is the only module declaring openGraph", () => {
+    const declaring = readdirSync(__dirname, { recursive: true, encoding: "utf8" }).filter(
+      (file) =>
+        /(page|layout|not-found)\.tsx$/.test(file) &&
+        /openGraph/.test(readFileSync(join(__dirname, file), "utf8")),
+    );
+    expect(declaring).toEqual(["layout.tsx"]);
   });
 });
