@@ -24,7 +24,7 @@ const TITRE_LIEN = "Ouvrir les résultats du chronométreur dans un nouvel ongle
  * dérouté un administrateur lisant « 0 ajoutés, 0 mis à jour » comme un échec
  * plutôt que comme une confirmation (aucune régression : `imported`/`updated`
  * à 0 est le comportement attendu de l'upsert quand la source n'a rien de
- * neuf à publier, cf. `_merge_fields` côté backend).
+ * neuf à publier, cf. `import_fields.merge_fields` côté backend).
  */
 function messageFinRescrape(state: RescrapeState): string {
   if (state.imported === 0 && state.updated === 0) {
