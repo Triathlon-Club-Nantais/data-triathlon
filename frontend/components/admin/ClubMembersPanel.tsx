@@ -22,7 +22,7 @@ import {
   useLinkClubMember,
   useSyncClubMembers,
   useUnlinkClubMember,
-} from "@/lib/queries/admin";
+} from "@/lib/queries/admin/club-members";
 import type { ClubMember, ClubMembersSeason } from "@/lib/types";
 import { formatDate } from "@/lib/utils/date";
 import { motCompte, plural } from "@/lib/utils/format";

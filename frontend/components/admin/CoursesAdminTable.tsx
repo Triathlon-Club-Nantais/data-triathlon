@@ -31,7 +31,7 @@ import {
   useAdminCoursesCount,
   TAILLE_PAGE_ADMIN,
   type FiltresCourses,
-} from "@/lib/queries/admin";
+} from "@/lib/queries/admin/data";
 import { useLeaveEmptyPage } from "@/hooks/useLeaveEmptyPage";
 import { useSession } from "@/lib/queries/auth";
 import { cn } from "@/lib/utils";

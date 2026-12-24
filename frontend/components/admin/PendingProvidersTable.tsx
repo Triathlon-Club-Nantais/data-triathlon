@@ -12,7 +12,7 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { EmptyState } from "@/components/ui/empty-state";
-import { usePendingProviders, useMarkProviderHandled } from "@/lib/queries/admin";
+import { usePendingProviders, useMarkProviderHandled } from "@/lib/queries/admin/providers";
 import { useSession } from "@/lib/queries/auth";
 import { QUEUE_CARDS, QUEUE_FOCUS, useQueueFocus } from "@/components/admin/queue-cards";
 import { messageDeRefus } from "@/lib/api/refus";

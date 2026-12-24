@@ -22,7 +22,7 @@ import {
   useAddCounterScopeEntry,
   useRemoveCounterScopeEntry,
   useSetCounterScopeAmbiguity,
-} from "@/lib/queries/admin";
+} from "@/lib/queries/admin/counter-scope";
 import type { CounterScopeEntry, ScopeKind } from "@/lib/types";
 import { timeAgo } from "@/lib/utils/date";
 

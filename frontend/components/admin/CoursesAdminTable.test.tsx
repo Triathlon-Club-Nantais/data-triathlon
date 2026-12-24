@@ -27,7 +27,7 @@ vi.mock("@/lib/api/client", async (importOriginal) => {
   };
 });
 
-import { TAILLE_PAGE_ADMIN } from "@/lib/queries/admin";
+import { TAILLE_PAGE_ADMIN } from "@/lib/queries/admin/data";
 import { CoursesAdminTable } from "./CoursesAdminTable";
 import { rendreAvecRelanceSuspendue } from "@/test/requete-suspendue";
 

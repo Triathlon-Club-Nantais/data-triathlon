@@ -21,7 +21,7 @@ import {
   useTrainingRecurrencePreview,
   useTrainingRecurrences,
   useUpdateTrainingRecurrence,
-} from "@/lib/queries/admin";
+} from "@/lib/queries/admin/youth";
 import { formatDate } from "@/lib/utils/date";
 import { motCompte, plural } from "@/lib/utils/format";
 import type { TrainingGroup, TrainingRecurrence, TrainingRecurrenceInput } from "@/lib/types";

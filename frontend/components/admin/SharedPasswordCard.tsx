@@ -20,7 +20,7 @@ import {
   useReplaceSharedPassword,
   useSharedPasswordConfig,
   type SharedPasswordKind,
-} from "@/lib/queries/admin";
+} from "@/lib/queries/admin/shared-passwords";
 import { timeAgo } from "@/lib/utils/date";
 
 /** Les textes propres à chaque carte ; le reste du rendu est commun. */

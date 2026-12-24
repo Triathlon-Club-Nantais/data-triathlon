@@ -4,7 +4,7 @@ import { toast } from "sonner";
 import { RETOUR_CONNEXION_KEY } from "@/lib/constants";
 import { saveConsent } from "@/lib/analytics-consent";
 import { QueryClient, onlineManager, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useSetPresence } from "@/lib/queries/admin";
+import { useSetPresence } from "@/lib/queries/admin/youth";
 import { SESSION_QUERY_DEFAULTS } from "@/lib/queries/auth";
 import type { SessionUser } from "@/lib/types";
 

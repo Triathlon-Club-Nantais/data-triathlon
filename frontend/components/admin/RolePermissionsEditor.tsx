@@ -23,7 +23,7 @@ import {
   useRoles,
   useDeleteRole,
   useUpdateRole,
-} from "@/lib/queries/admin";
+} from "@/lib/queries/admin/roles";
 import { useSession } from "@/lib/queries/auth";
 import type { PermissionGroup, Role, RoleUpdate, SessionUser } from "@/lib/types";
 import { motCompte } from "@/lib/utils/format";

@@ -3,7 +3,7 @@ import { useState, type ComponentProps } from "react";
 import { toast } from "sonner";
 import { Skeleton } from "@/components/ui/skeleton";
 import { DangerConfirm } from "@/components/admin/DangerConfirm";
-import { useAthleteMergeImpact, useMergeAthletes } from "@/lib/queries/admin";
+import { useAthleteMergeImpact, useMergeAthletes } from "@/lib/queries/admin/data";
 import { formatDate } from "@/lib/utils/date";
 import { motCompte } from "@/lib/utils/format";
 import type { AthleteMergeSide } from "@/lib/types";

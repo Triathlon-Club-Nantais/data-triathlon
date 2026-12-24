@@ -4,7 +4,7 @@ import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { Alert, Button, Input, Modal } from "@/components/tcn";
 import { ApiError, apiClient } from "@/lib/api/client";
-import { useApplyOpposition } from "@/lib/queries/admin";
+import { useApplyOpposition } from "@/lib/queries/admin/data";
 import { useHydratedSession } from "@/lib/queries/auth";
 import type { AdminOppositionPreview } from "@/lib/types";
 import { avertissementFiches, messageApplique } from "@/lib/opposition";

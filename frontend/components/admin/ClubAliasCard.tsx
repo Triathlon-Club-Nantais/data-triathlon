@@ -7,7 +7,7 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Skeleton } from "@/components/ui/skeleton";
-import { useAddClubAlias, useRemoveClubAlias } from "@/lib/queries/admin";
+import { useAddClubAlias, useRemoveClubAlias } from "@/lib/queries/admin/club-aliases";
 import type { ClubAlias } from "@/lib/types";
 import { timeAgo } from "@/lib/utils/date";
 

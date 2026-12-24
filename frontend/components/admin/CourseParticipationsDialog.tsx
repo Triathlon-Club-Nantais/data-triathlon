@@ -16,7 +16,7 @@ import { apiClient } from "@/lib/api/client";
 import { messageDeRefus } from "@/lib/api/refus";
 import { queryKeys } from "@/lib/queries/keys";
 import { useSession } from "@/lib/queries/auth";
-import { useAdminAthlete } from "@/lib/queries/admin";
+import { useAdminAthlete } from "@/lib/queries/admin/data";
 import { useDebounce } from "@/hooks/useDebounce";
 import type { CourseBrief, Participation } from "@/lib/types";
 import { ReassignParticipationDialog } from "./ReassignParticipationDialog";

@@ -18,7 +18,7 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { GroupDetailDialog } from "@/components/admin/GroupDetailDialog";
 import { slugifier } from "@/components/admin/CreateRoleDialog";
 import { useDangerConfirm } from "@/components/admin/DangerConfirm";
-import { useCreateGroup, useDeleteGroup, useGroups } from "@/lib/queries/admin";
+import { useCreateGroup, useDeleteGroup, useGroups } from "@/lib/queries/admin/groups";
 import { useSession } from "@/lib/queries/auth";
 import { messageDeRefus } from "@/lib/api/refus";
 import { formatDate } from "@/lib/utils/date";

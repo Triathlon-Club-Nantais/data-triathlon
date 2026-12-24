@@ -16,7 +16,7 @@ import {
   useDismissIdentityCase,
   useIdentityReview,
   useIgnoreIdentityPair,
-} from "@/lib/queries/admin";
+} from "@/lib/queries/admin/data";
 import { useSession } from "@/lib/queries/auth";
 import { messageDeRefus } from "@/lib/api/refus";
 import { formatDate } from "@/lib/utils/date";

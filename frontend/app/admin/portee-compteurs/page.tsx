@@ -6,7 +6,7 @@ import { CounterScopeCard } from "@/components/admin/CounterScopeCard";
 import { EmptyState } from "@/components/ui/empty-state";
 import { CLUB_NAME } from "@/lib/club";
 import { messageDeRefus } from "@/lib/api/refus";
-import { useCounterScope } from "@/lib/queries/admin";
+import { useCounterScope } from "@/lib/queries/admin/counter-scope";
 
 /**
  * Ce que les compteurs comptent (#95).

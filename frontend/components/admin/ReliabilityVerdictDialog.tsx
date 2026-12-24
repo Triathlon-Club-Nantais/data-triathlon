@@ -14,7 +14,7 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { describeQualityIssues } from "@/lib/quality";
 import { queueFinalFocus } from "@/components/admin/queue-cards";
-import { useSetCourseReliability } from "@/lib/queries/admin";
+import { useSetCourseReliability } from "@/lib/queries/admin/data";
 import type { CourseBrief } from "@/lib/types";
 
 /** Les trois gestes que porte `PATCH …/reliability`, nommés côté écran. */

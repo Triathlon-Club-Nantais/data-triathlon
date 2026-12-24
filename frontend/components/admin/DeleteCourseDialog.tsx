@@ -2,7 +2,7 @@
 import { toast } from "sonner";
 import { Skeleton } from "@/components/ui/skeleton";
 import { DangerConfirm } from "@/components/admin/DangerConfirm";
-import { useCourseDeletionImpact, useDeleteCourse } from "@/lib/queries/admin";
+import { useCourseDeletionImpact, useDeleteCourse } from "@/lib/queries/admin/data";
 import type { CourseBrief } from "@/lib/types";
 import { plural } from "@/lib/utils/format";
 

@@ -2,7 +2,7 @@
 import { useState } from "react";
 import { toast } from "sonner";
 import { Button, Card, SegmentedControl } from "@/components/tcn";
-import { useSeasonQuota, useUnvalidateSeason, useValidateSeason } from "@/lib/queries/admin";
+import { useSeasonQuota, useUnvalidateSeason, useValidateSeason } from "@/lib/queries/admin/data";
 import { useHydratedSession } from "@/lib/queries/auth";
 import type { SeasonQuota } from "@/lib/types";
 import { currentSeason, seasonLabel } from "@/lib/utils/season";

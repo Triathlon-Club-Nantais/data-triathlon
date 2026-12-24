@@ -6,7 +6,7 @@ import { PageShell } from "@/components/layout/PageShell";
 import { ClubMembersPanel } from "@/components/admin/ClubMembersPanel";
 import { EmptyState } from "@/components/ui/empty-state";
 import { messageDeRefus } from "@/lib/api/refus";
-import { useClubMembers } from "@/lib/queries/admin";
+import { useClubMembers } from "@/lib/queries/admin/club-members";
 import { currentSeason } from "@/lib/utils/season";
 
 /**

@@ -20,8 +20,8 @@ import {
   useAllowedEmails,
   useAddAllowedEmail,
   useRemoveAllowedEmail,
-  useRevokeSessions,
-} from "@/lib/queries/admin";
+} from "@/lib/queries/admin/allowed-emails";
+import { useRevokeSessions } from "@/lib/queries/admin/sessions";
 import { useSession } from "@/lib/queries/auth";
 import { useRolesAttribuables } from "@/lib/roles";
 import { messageDeRefus } from "@/lib/api/refus";

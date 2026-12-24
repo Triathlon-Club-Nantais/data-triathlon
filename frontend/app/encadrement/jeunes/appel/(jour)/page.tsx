@@ -11,7 +11,11 @@ import { PageHeader } from "@/components/layout/PageHeader";
 import { ecran } from "@/components/layout/nav.config";
 import { PageShell } from "@/components/layout/PageShell";
 import { GroupesPicker } from "@/components/admin/jeunes/GroupesPicker";
-import { useCreateTrainingSession, useTrainingGroups, useTrainingSessions } from "@/lib/queries/admin";
+import {
+  useCreateTrainingSession,
+  useTrainingGroups,
+  useTrainingSessions,
+} from "@/lib/queries/admin/youth";
 import { useSession } from "@/lib/queries/auth";
 import { messageDeRefus } from "@/lib/api/refus";
 import { localToday } from "@/lib/utils/date";
