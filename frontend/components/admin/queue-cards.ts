@@ -33,3 +33,14 @@ export function useQueueFocus() {
   }, []);
   return [ref, refocus] as const;
 }
+
+/**
+ * `finalFocus` d'un dialog fermé par une décision. La file est focalisée ici :
+ * rendue à Base UI, non tabulable, elle le ferait viser son premier bouton.
+ * Sans file (renoncement), Base UI rend le focus au déclencheur.
+ */
+export function queueFinalFocus(queue: HTMLElement | null | undefined) {
+  if (!queue) return true;
+  queue.focus({ preventScroll: true });
+  return false;
+}

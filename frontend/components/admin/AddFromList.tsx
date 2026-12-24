@@ -28,7 +28,7 @@ export function AddFromList({
   action?: string;
   /** Nom accessible du bouton, quand l'écran en aligne plusieurs. */
   actionName?: string;
-  success: string;
+  success: string | ((value: number) => string);
   onAdd: (value: number) => Promise<unknown>;
 }) {
   const id = useId();
@@ -47,7 +47,7 @@ export function AddFromList({
       await onAdd(Number(value));
       // Un choix fait pendant l'envoi reste en place.
       setChoice((current) => (current === value ? "" : current));
-      toast.success(success);
+      toast.success(typeof success === "function" ? success(Number(value)) : success);
     } catch (e) {
       toast.error((e as Error).message);
     } finally {

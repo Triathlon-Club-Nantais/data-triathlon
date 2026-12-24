@@ -593,6 +593,18 @@ describe("QualityQueueTable", () => {
     await waitFor(() => expect(getCourseSources.mock.calls.length).toBeGreaterThan(1));
   });
 
+  it("keeps focus in the queue after a verdict removes the row (#2048)", async () => {
+    listCourses.mockResolvedValueOnce([VERTOU, CARNAC]).mockResolvedValue([CARNAC]);
+    rendre();
+    const ligne = (await screen.findByText("Triathlon de Vertou")).closest("tr")!;
+
+    await userEvent.click(within(ligne).getByRole("button", { name: /^marquer fiable$/i }));
+    await userEvent.click(within(await screen.findByRole("dialog")).getByRole("button", { name: /^marquer fiable$/i }));
+
+    await waitFor(() => expect(screen.queryByText("Triathlon de Vertou")).not.toBeInTheDocument());
+    await waitFor(() => expect(screen.getByRole("group", { name: "File de revalidation" })).toHaveFocus());
+  });
+
   it("shows only the name filter on a phone, the others behind a button (#2046)", async () => {
     rendre();
 

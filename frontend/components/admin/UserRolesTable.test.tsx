@@ -512,4 +512,33 @@ describe("UserRolesTable", () => {
     );
   });
 
+  it("names the role and account after a removal and keeps focus in the list (#2048)", async () => {
+    listAdminUsers.mockResolvedValueOnce([CAMILLE]).mockResolvedValue([{ ...CAMILLE, roles: [] }]);
+    revokeRole.mockResolvedValue(null);
+    afficher();
+
+    await userEvent.click(await screen.findByRole("button", { name: /retirer le rôle administrateur de/i }));
+    await confirmerDansLeDialog("Retirer le rôle");
+
+    await waitFor(() =>
+      expect(toast.success).toHaveBeenCalledWith("Rôle « Administrateur » retiré à Camille Durand."),
+    );
+    await waitFor(() => expect(screen.getByRole("group", { name: "Rôles des utilisateurs" })).toHaveFocus());
+  });
+
+  it("names the role and account after an assignment (#2048)", async () => {
+    listAdminUsers.mockResolvedValue([DOMINIQUE]);
+    grantRole.mockResolvedValue(null);
+    afficher();
+
+    await userEvent.selectOptions(
+      await screen.findByRole("combobox", { name: "Attribuer un rôle à Dominique Martin" }),
+      String(BENEVOLE.id),
+    );
+    await userEvent.click(screen.getByRole("button", { name: "Attribuer le rôle choisi à Dominique Martin" }));
+
+    await waitFor(() =>
+      expect(toast.success).toHaveBeenCalledWith("Rôle « Bénévole » attribué à Dominique Martin."),
+    );
+  });
 });

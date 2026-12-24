@@ -19,7 +19,7 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { useAdminUsers, useGrantRole, useRevokeRole } from "@/lib/queries/admin";
 import { useSession } from "@/lib/queries/auth";
 import { useRolesAttribuables } from "@/lib/roles";
-import { QUEUE_CARDS } from "@/components/admin/queue-cards";
+import { QUEUE_CARDS, QUEUE_FOCUS, useQueueFocus } from "@/components/admin/queue-cards";
 import { AddFromList } from "@/components/admin/AddFromList";
 import { useDangerConfirm } from "@/components/admin/DangerConfirm";
 import { messageDeRefus } from "@/lib/api/refus";
@@ -46,6 +46,7 @@ export function UserRolesTable() {
   const confirmerLeDanger = useDangerConfirm();
   const session = useSession();
   const [recherche, setRecherche] = useState("");
+  const [file, refocus] = useQueueFocus();
 
   async function oter(utilisateur: AdminUser, role: SessionRole) {
     // Un retrait de rôle ôte des pouvoirs : il se confirme, nommément, comme le
@@ -74,7 +75,9 @@ export function UserRolesTable() {
     }
     try {
       await retirer.mutateAsync({ userId: utilisateur.id, roleId: role.id });
-      toast.success("Rôle retiré.");
+      toast.success(`Rôle « ${role.name} » retiré à ${utilisateur.display_name}.`);
+      // La croix qui portait le focus disparaît avec le rôle.
+      refocus();
     } catch (e) {
       // Le 409 du dernier administrateur porte son message côté serveur, déjà
       // en français ; le front le rend tel quel plutôt que d'en inventer un
@@ -126,129 +129,139 @@ export function UserRolesTable() {
         {motCompte(visibles.length, "utilisateur")}
         {terme && ` sur ${data.length}`}
       </p>
-      <Card className="p-0">
-        <Table role="table" className={QUEUE_CARDS}>
-          <TableHeader role="rowgroup">
-            <TableRow role="row">
-              <TableHead role="columnheader">Utilisateur</TableHead>
-              <TableHead role="columnheader">Rôles</TableHead>
-              {peutAttribuer && <TableHead role="columnheader">Attribuer</TableHead>}
-              <TableHead role="columnheader">Inscrit le</TableHead>
-            </TableRow>
-          </TableHeader>
-          <TableBody role="rowgroup">
-            {visibles.length === 0 && (
+      <div
+        ref={file}
+        tabIndex={-1}
+        role="group"
+        aria-label="Rôles des utilisateurs"
+        className={QUEUE_FOCUS}
+      >
+        <Card className="p-0">
+          <Table role="table" className={QUEUE_CARDS}>
+            <TableHeader role="rowgroup">
               <TableRow role="row">
-                <TableCell role="cell" colSpan={peutAttribuer ? 4 : 3} className="text-[var(--tcn-text-faint)]">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <span>Aucun utilisateur ne correspond à cette recherche.</span>
-                    <Button size="sm" variant="outline" className="tcn-cible-tactile" onClick={() => setRecherche("")}>
-                      Effacer la recherche
-                    </Button>
-                  </div>
-                </TableCell>
+                <TableHead role="columnheader">Utilisateur</TableHead>
+                <TableHead role="columnheader">Rôles</TableHead>
+                {peutAttribuer && <TableHead role="columnheader">Attribuer</TableHead>}
+                <TableHead role="columnheader">Inscrit le</TableHead>
               </TableRow>
-            )}
-            {visibles.map((utilisateur) => {
-              const disponibles = roles.filter(
-                (role) => !utilisateur.roles.some((porte) => porte.id === role.id),
-              );
-              return (
-                <TableRow role="row" key={utilisateur.id}>
-                  <TableCell role="cell">
+            </TableHeader>
+            <TableBody role="rowgroup">
+              {visibles.length === 0 && (
+                <TableRow role="row">
+                  <TableCell role="cell" colSpan={peutAttribuer ? 4 : 3} className="text-[var(--tcn-text-faint)]">
                     <div className="flex flex-wrap items-center gap-2">
-                      <div>
-                        <div className="font-medium">{utilisateur.display_name}</div>
-                        <div className="text-[var(--tcn-text-faint)] text-xs">
-                          {utilisateur.email}
-                        </div>
-                      </div>
-                      {!utilisateur.is_active && (
-                        // Effet d'un retrait de la liste d'autorisation (#170) :
-                        // le compte et ses rôles survivent, la connexion non.
-                        <Badge variant="destructive">Désactivé</Badge>
-                      )}
-                      {utilisateur.is_system_account && (
-                        <Badge variant="outline">Compte système</Badge>
-                      )}
+                      <span>Aucun utilisateur ne correspond à cette recherche.</span>
+                      <Button size="sm" variant="outline" className="tcn-cible-tactile" onClick={() => setRecherche("")}>
+                        Effacer la recherche
+                      </Button>
                     </div>
                   </TableCell>
-                  <TableCell role="cell">
-                    <span className="text-[var(--tcn-text-faint)] block text-xs sm:hidden">Rôles</span>
-                    {utilisateur.roles.length === 0 ? (
-                      <span className="text-[var(--tcn-text-faint)]">—</span>
-                    ) : (
-                      <div className="flex flex-wrap gap-1">
-                        {utilisateur.roles.map((role) => (
-                          // `h-7` (28 px) : le badge grandit avec la croix — sans
-                          // quoi `overflow-hidden` (badge, `h-5` par défaut) la
-                          // retaillerait à sa taille d'origine, 16 px (#479).
-                          <Badge
-                            key={role.id}
-                            variant="secondary"
-                            // Au téléphone, la croix prend 44 px et le libellé passe à la ligne.
-                            className="h-7 gap-1 pr-1 max-sm:h-auto max-sm:min-h-11 max-sm:max-w-full max-sm:shrink max-sm:pr-0 max-sm:whitespace-normal"
-                          >
-                            {role.name}
-                            {peutAttribuer && (
-                              <Button
-                                size="icon-xs"
-                                variant="ghost"
-                                // `ghost` au repos, `destructive` au survol et
-                                // au focus : c'est la seule exception à la
-                                // règle de couleur (#499), et elle tient à la
-                                // densité — une croix par badge, plusieurs
-                                // badges par ligne. En rouge permanent, plus
-                                // rien ne ressort du tableau ; là, le rouge
-                                // arrive au moment où l'on vise.
-                                className="rounded-full p-0 text-xs max-sm:w-11 hover:bg-destructive/10 hover:text-destructive focus-visible:bg-destructive/10 focus-visible:text-destructive"
-                                aria-label={`Retirer le rôle ${role.name} de ${utilisateur.display_name}`}
-                                onClick={() => oter(utilisateur, role)}
-                              >
-                                ×
-                              </Button>
-                            )}
-                          </Badge>
-                        ))}
-                      </div>
-                    )}
-                  </TableCell>
-                  {peutAttribuer && (
+                </TableRow>
+              )}
+              {visibles.map((utilisateur) => {
+                const disponibles = roles.filter(
+                  (role) => !utilisateur.roles.some((porte) => porte.id === role.id),
+                );
+                return (
+                  <TableRow role="row" key={utilisateur.id}>
                     <TableCell role="cell">
-                      {utilisateur.is_system_account ? (
-                        // Le serveur refuse tout rôle à ce compte (#1112) : le
-                        // dire avant le clic plutôt que de proposer un geste en 409.
-                        <span className="text-[var(--tcn-text-faint)] text-sm">
-                          Aucun rôle possible
-                        </span>
+                      <div className="flex flex-wrap items-center gap-2">
+                        <div>
+                          <div className="font-medium">{utilisateur.display_name}</div>
+                          <div className="text-[var(--tcn-text-faint)] text-xs">
+                            {utilisateur.email}
+                          </div>
+                        </div>
+                        {!utilisateur.is_active && (
+                          // Effet d'un retrait de la liste d'autorisation (#170) :
+                          // le compte et ses rôles survivent, la connexion non.
+                          <Badge variant="destructive">Désactivé</Badge>
+                        )}
+                        {utilisateur.is_system_account && (
+                          <Badge variant="outline">Compte système</Badge>
+                        )}
+                      </div>
+                    </TableCell>
+                    <TableCell role="cell">
+                      <span className="text-[var(--tcn-text-faint)] block text-xs sm:hidden">Rôles</span>
+                      {utilisateur.roles.length === 0 ? (
+                        <span className="text-[var(--tcn-text-faint)]">—</span>
                       ) : (
-                        <AddFromList
-                          label={`Attribuer un rôle à ${utilisateur.display_name}`}
-                          hideLabel
-                          placeholder="Choisir un rôle…"
-                          options={disponibles.map((role) => ({
-                            value: role.id,
-                            label: role.name,
-                            disabled: !accordable(role),
-                          }))}
-                          action="Attribuer"
-                          actionName={`Attribuer le rôle choisi à ${utilisateur.display_name}`}
-                          success="Rôle attribué."
-                          onAdd={(roleId) => attribuer.mutateAsync({ userId: utilisateur.id, roleId })}
-                        />
+                        <div className="flex flex-wrap gap-1">
+                          {utilisateur.roles.map((role) => (
+                            // `h-7` (28 px) : le badge grandit avec la croix — sans
+                            // quoi `overflow-hidden` (badge, `h-5` par défaut) la
+                            // retaillerait à sa taille d'origine, 16 px (#479).
+                            <Badge
+                              key={role.id}
+                              variant="secondary"
+                              // Au téléphone, la croix prend 44 px et le libellé passe à la ligne.
+                              className="h-7 gap-1 pr-1 max-sm:h-auto max-sm:min-h-11 max-sm:max-w-full max-sm:shrink max-sm:pr-0 max-sm:whitespace-normal"
+                            >
+                              {role.name}
+                              {peutAttribuer && (
+                                <Button
+                                  size="icon-xs"
+                                  variant="ghost"
+                                  // `ghost` au repos, `destructive` au survol et
+                                  // au focus : c'est la seule exception à la
+                                  // règle de couleur (#499), et elle tient à la
+                                  // densité — une croix par badge, plusieurs
+                                  // badges par ligne. En rouge permanent, plus
+                                  // rien ne ressort du tableau ; là, le rouge
+                                  // arrive au moment où l'on vise.
+                                  className="rounded-full p-0 text-xs max-sm:w-11 hover:bg-destructive/10 hover:text-destructive focus-visible:bg-destructive/10 focus-visible:text-destructive"
+                                  aria-label={`Retirer le rôle ${role.name} de ${utilisateur.display_name}`}
+                                  onClick={() => oter(utilisateur, role)}
+                                >
+                                  ×
+                                </Button>
+                              )}
+                            </Badge>
+                          ))}
+                        </div>
                       )}
                     </TableCell>
-                  )}
-                  <TableCell role="cell">
-                    <span className="sm:hidden">Inscrit le </span>
-                    {formatDate(utilisateur.created_at)}
-                  </TableCell>
-                </TableRow>
-              );
-            })}
-          </TableBody>
-        </Table>
-      </Card>
+                    {peutAttribuer && (
+                      <TableCell role="cell">
+                        {utilisateur.is_system_account ? (
+                          // Le serveur refuse tout rôle à ce compte (#1112) : le
+                          // dire avant le clic plutôt que de proposer un geste en 409.
+                          <span className="text-[var(--tcn-text-faint)] text-sm">
+                            Aucun rôle possible
+                          </span>
+                        ) : (
+                          <AddFromList
+                            label={`Attribuer un rôle à ${utilisateur.display_name}`}
+                            hideLabel
+                            placeholder="Choisir un rôle…"
+                            options={disponibles.map((role) => ({
+                              value: role.id,
+                              label: role.name,
+                              disabled: !accordable(role),
+                            }))}
+                            action="Attribuer"
+                            actionName={`Attribuer le rôle choisi à ${utilisateur.display_name}`}
+                            success={(roleId) =>
+                              `Rôle « ${roles.find((role) => role.id === roleId)?.name} » attribué à ${utilisateur.display_name}.`
+                            }
+                            onAdd={(roleId) => attribuer.mutateAsync({ userId: utilisateur.id, roleId })}
+                          />
+                        )}
+                      </TableCell>
+                    )}
+                    <TableCell role="cell">
+                      <span className="sm:hidden">Inscrit le </span>
+                      {formatDate(utilisateur.created_at)}
+                    </TableCell>
+                  </TableRow>
+                );
+              })}
+            </TableBody>
+          </Table>
+        </Card>
+      </div>
     </div>
   );
 }
