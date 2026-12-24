@@ -48,8 +48,9 @@ class DigestCourse:
 
 
 def week_before(day: date) -> tuple[date, date]:
-    """Les sept jours qui précèdent `day`, jour exclu : deux lancements hebdomadaires ne se chevauchent pas."""
-    return day - timedelta(days=7), day - timedelta(days=1)
+    """La semaine du lundi au dimanche qui précède celle de `day` : une relance tardive du lundi vise la même."""
+    monday = day - timedelta(days=day.weekday())
+    return monday - timedelta(days=7), monday - timedelta(days=1)
 
 
 def collect(db: Session, start: date, end: date) -> list[DigestCourse]:
