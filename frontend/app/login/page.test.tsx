@@ -128,6 +128,8 @@ const ENTRA: AuthMethod = { slug: "entra", label: "Google ou code par e-mail", a
 const GITHUB: AuthMethod = { slug: "github", label: "GitHub", audience: "admin" };
 const INDISPONIBLE =
   "La connexion adhérent n'est pas disponible sur ce site. Les résultats du club se consultent avec le code d'accès.";
+const PARCOURS_ENTRA =
+  "Une page Microsoft va s'ouvrir : continuez avec Google, ou avec un code envoyé à votre adresse e-mail.";
 
 function region(nom: string) {
   return screen.getByRole("region", { name: nom });
@@ -149,6 +151,14 @@ describe("Page de connexion — deux parcours (#1666)", () => {
     expect(adherent.compareDocumentPosition(admin) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
+  it("annonce la page Microsoft et le code e-mail sous le bouton Entra (#1872)", async () => {
+    afficher([GITHUB, ENTRA]);
+
+    const bouton = await screen.findByRole("link", { name: /code par e-mail/ });
+    expect(bouton.nextElementSibling).toHaveTextContent(PARCOURS_ENTRA);
+    expect(screen.getAllByText(PARCOURS_ENTRA)).toHaveLength(1);
+  });
+
   it("sans méthode adhérent, ne rend que le bloc administration", async () => {
     afficher([GITHUB]);
 
@@ -156,6 +166,7 @@ describe("Page de connexion — deux parcours (#1666)", () => {
     expect(screen.queryByRole("region", { name: "Espace adhérent" })).not.toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "Administration" })).toBeInTheDocument();
     expect(screen.getByText(INDISPONIBLE)).toBeInTheDocument();
+    expect(screen.queryByText(PARCOURS_ENTRA)).not.toBeInTheDocument();
     expect(screen.queryByText(/ouvre votre espace personnel/)).not.toBeInTheDocument();
   });
 
