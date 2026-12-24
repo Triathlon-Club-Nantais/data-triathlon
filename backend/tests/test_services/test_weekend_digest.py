@@ -1,4 +1,4 @@
-"""Collecte et rendu du récap du week-end (#1363)."""
+"""Collecte et rendu du récap hebdomadaire (#1363)."""
 from datetime import date, timedelta
 
 import httpx
@@ -52,8 +52,9 @@ def _result(db_session, course, prenom, nom, *, status="finisher", gender="M", p
     db_session.flush()
 
 
-def test_week_before_is_the_seven_days_ending_the_eve_of_the_run():
-    assert week_before(date(2026, 10, 19)) == (START, END)
+@pytest.mark.parametrize("day", range(19, 26))
+def test_week_before_is_the_previous_monday_to_sunday_even_for_a_late_rerun(day):
+    assert week_before(date(2026, 10, day)) == (START, END)
 
 
 def test_two_weekly_runs_never_overlap():
@@ -100,7 +101,7 @@ def test_collect_ignores_courses_outside_the_week(db_session):
     assert collect(db_session, START, END) == []
 
 
-def test_collect_returns_nothing_for_an_empty_weekend(db_session):
+def test_collect_returns_nothing_for_an_empty_week(db_session):
     assert collect(db_session, START, END) == []
 
 

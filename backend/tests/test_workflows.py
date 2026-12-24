@@ -140,7 +140,7 @@ def test_the_weekly_purges_and_members_sync_are_still_scheduled(workflow):
 
 
 def test_the_weekend_digest_runs_on_the_schedule_only(workflow):
-    """#1363 : le point du week-end part du lundi planifié, et un échec Slack
+    """#1363 : le point de la semaine part du lundi planifié, et un échec Slack
     rougit le run (donc `notify-failure`) au lieu d'être avalé."""
     steps = {step.get("id"): step for job in _step_jobs(workflow) for step in job["steps"]}
     step = steps["digest"]

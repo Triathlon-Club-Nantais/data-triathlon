@@ -83,8 +83,8 @@ après l'épreuve A peut être ré-attaché par l'épreuve B du même batch.
 ## `weekend-digest` (#1363)
 
 Message Slack du lundi pour le bureau : `--date AAAA-MM-JJ` (défaut : aujourd'hui,
-UTC) couvre les **sept jours précédant** cette date, jour du lancement exclu : deux
-lancements hebdomadaires ne se chevauchent pas. Une ligne par épreuve ayant au
+UTC) couvre la **semaine du lundi au dimanche** qui précède celle de cette date :
+une relance le mardi vise la même semaine que le lundi. Une ligne par épreuve ayant au
 moins un TCN validé : nom (lié à `AUTH_REDIRECT_BASE_URL/courses/<id>`, sans lien
 si vide), nombre de TCN classés, podiums (rang 1 à 3 au général, par sexe M/F ou
 dans leur catégorie). Les noms cités excluent les fiches anonymisées par une
