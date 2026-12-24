@@ -191,4 +191,8 @@ l'invalide lui-même. La pastille de la revalidation compte les
 voit le tableau fournisseur × anomalie (`ProviderQualityTable`, #1366). La palette ⌘K mène aussi aux écrans : `AthletePicker`
 reçoit les destinations visibles du rail, plus `/admin` et `/admin/guide`
 pour un compte d'administration, les filtre sur place, en liens hors du
-combobox des athlètes, et compte les écrans trouvés dans son statut.
+combobox, et compte les écrans trouvés dans son statut. En mode recherche,
+dès deux caractères, le combobox finit par « Chercher « … » dans les épreuves »
+(#2052), qui mène à `/resultats?event_name=…` sur toutes les saisons : elles
+sont lues de `/stats/seasons` à l'ouverture, et sans elles la ligne n'apparaît
+pas.

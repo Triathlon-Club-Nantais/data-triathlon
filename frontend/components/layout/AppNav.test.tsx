@@ -75,6 +75,7 @@ vi.mock("@/lib/api/client", async (importOriginal) => {
     ...original,
     apiClient: {
       searchAthletes,
+      listSeasons: vi.fn().mockResolvedValue([]),
       getSession,
       logout,
       countCourses,
@@ -416,7 +417,7 @@ describe("AppNav: searching is not choosing (#952)", () => {
 
     const modale = await screen.findByRole("dialog", { name: "Rechercher un athlète" });
     expect(within(modale).getByText("Rechercher un athlète")).toBeInTheDocument();
-    expect(within(modale).getByText("Saisissez au moins 2 lettres d'un nom ou d'un écran.")).toBeInTheDocument();
+    expect(within(modale).getByText("Saisissez au moins 2 lettres d'un nom, d'un écran ou d'une épreuve.")).toBeInTheDocument();
     expect(within(modale).queryByText("Sélectionnez votre nom")).not.toBeInTheDocument();
     expect(within(modale).queryByText(/Votre saison s'affichera/)).not.toBeInTheDocument();
   });
