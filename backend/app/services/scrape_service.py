@@ -86,7 +86,9 @@ def save_public_entry(db: Session, scraped: ScrapedResult) -> None:
     seen = holder is not None or (
         not scraped.bib_number and participation_repository.has_identical_bibless_entry(db, fields)
     )
-    if opposed or seen or participation_repository.create_unless_bib_taken(db, **fields) is None:
+    # Toutes les saisies passent par la même insertion, même celle qu'on annule ensuite (#1514).
+    inserted = participation_repository.create_unless_bib_taken(db, **(fields | {"bib_number": None} if seen else fields))
+    if opposed or seen or inserted is None:
         db.rollback()
     else:
         db.commit()
