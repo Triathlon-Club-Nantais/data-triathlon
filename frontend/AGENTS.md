@@ -130,6 +130,10 @@ de la ligne concernée **avant** de toucher à ce qu'elle nomme.
   Les gestes sans retour dont la portée est la base entière vivent sur
   `/admin/maintenance`, jamais au pied d'un écran d'édition.
 
+- **Saisie non enregistrée** (#2050) : un écran qui peut la perdre appelle
+  `useUnsavedGuard` (`hooks/`) : lien interne, retour du navigateur et fermeture
+  de l'onglet demandent confirmation. Un `router.push` programmatique (palette
+  ⌘K) n'est pas retenu.
 - **Deux bibliothèques, une frontière.** `components/tcn/` porte l'identité
   visuelle (tokens `--tcn-*`, Anton/Barlow, dégradé orange) ; `components/ui/`
   porte les primitives complexes bâties sur `@base-ui/react` — `dialog`,

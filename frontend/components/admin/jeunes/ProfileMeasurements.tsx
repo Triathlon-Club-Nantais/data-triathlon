@@ -7,6 +7,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { ProgressionChart, type ProgressionAxis } from "@/components/charts/ProgressionChart";
 import { useDangerConfirm } from "@/components/admin/DangerConfirm";
+import { useUnsavedGuard } from "@/hooks/useUnsavedGuard";
 import {
   useAddProfileMeasurement,
   useDeleteProfileMeasurement,
@@ -135,6 +136,8 @@ function FormulaireTest({ profileId }: { profileId: number }) {
   const [epreuveVide, setEpreuveVide] = useState(false);
   const seances = useTrainingSessionsOn(profileId, date);
   const dureeComprise = parseDuration(duree);
+  // La durée seule : épreuve et date restent volontairement après un enregistrement.
+  useUnsavedGuard(duree.trim() !== "", "Le test saisi et non enregistré sera perdu.");
 
   async function enregistrer(evenement: React.SyntheticEvent) {
     evenement.preventDefault();
