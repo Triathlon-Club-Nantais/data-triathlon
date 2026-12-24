@@ -9,7 +9,12 @@ from sqlalchemy.orm import Session
 from app.core import http
 from app.core.gender import is_gender_podium
 from app.core.youth import is_youth, is_youth_birth_year
-from app.repositories import club_stats_repository, course_repository, participation_repository
+from app.repositories import (
+    athlete_repository,
+    club_stats_repository,
+    course_repository,
+    participation_repository,
+)
 from app.scrapers.base import STATUS_FINISHER
 from app.services import admin_badge_counts
 from app.services.club_service import best_rank
@@ -62,6 +67,9 @@ def collect(db: Session, start: date, end: date) -> list[DigestCourse]:
     teams = participation_repository.teammate_identities(db, [row.id for row in rows])
     for row in rows:
         rows_by_course[row.course_id].append(row)
+    members = athlete_repository.member_record_ids(
+        db, {athlete_id for team in teams.values() for *_, athlete_id in team}, individual_only=True
+    )
 
     digest = []
     for course in sorted(courses, key=lambda course: (course.event_date, course.name)):
@@ -79,21 +87,23 @@ def collect(db: Session, start: date, end: date) -> list[DigestCourse]:
             if best is None:
                 continue
             year = course.event_date.year
-            team = teams.get(row.id) or [(row.prenom, row.nom, row.birth_date)]
-            names = [
-                name
-                for first_name, last_name, born in team
+            # Sans équipe composée, pas de fiche à vérifier : le résultat est déjà celui du club.
+            team = teams.get(row.id) or [(row.prenom, row.nom, row.birth_date, None)]
+            named = [
+                (athlete_id, name)
+                for first_name, last_name, born, athlete_id in team
                 if not is_anonymous(None, name := f"{first_name} {last_name}".strip())
                 and not (born and is_youth_birth_year(born.year, year))
             ]
             # L'opposition du porteur vide la catégorie (#1172) : sans elle, on ne
             # peut plus juger si un équipier est un jeune.
-            removed = len(names) < len(team) or is_anonymous(row.prenom, row.nom)
-            if not names or (removed and not row.category):
+            removed = len(named) < len(team) or is_anonymous(row.prenom, row.nom)
+            if not named or (removed and not row.category):
                 continue
             if is_youth(course.name, row.category, event_year=year):
                 continue
             scope, rank = best
+            names = [name for athlete_id, name in named if athlete_id is None or athlete_id in members]
             podiums.append(DigestPodium(", ".join(names), rank, scope))
         podiums.sort(key=lambda podium: (podium.rank, podium.name))
         digest.append(DigestCourse(course.id, course.name, finishers, podiums))
@@ -112,7 +122,7 @@ def render(courses: list[DigestCourse], *, start: date, end: date, base_url: str
         plural = "s" if course.finishers > 1 else ""
         lines.append(f"• {title} : {course.finishers} TCN classé{plural}")
         lines.extend(
-            f"    {_MEDALS[podium.rank]} {_escape(podium.name)} ({_SCOPE_LABELS[podium.scope]})"
+            f"    {_MEDALS[podium.rank]} {_escape(podium.name) or 'relais'} ({_SCOPE_LABELS[podium.scope]})"
             for podium in course.podiums
         )
     return "\n".join(lines)

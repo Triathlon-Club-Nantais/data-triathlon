@@ -251,7 +251,7 @@ export const PRIVACY_POLICY: LegalDocument = {
               ],
               [
                 "Slack Technologies, LLC",
-                "Messagerie du bureau : récapitulatif hebdomadaire des résultats, avec le prénom, le nom et la place des athlètes du club sur un podium, équipiers de relais compris, et le nombre d'éléments à traiter par le bureau, sans aucun nom",
+                "Messagerie du bureau : récapitulatif hebdomadaire des résultats, avec le prénom, le nom et la place des athlètes du club sur un podium (pour un relais, seuls sont nommés les équipiers que le site reconnaît au club, par une licence rattachée à leur fiche ou un résultat individuel compté pour le club), et le nombre d'éléments à traiter par le bureau, sans aucun nom",
                 "Non précisé (société américaine)",
               ],
             ]}
