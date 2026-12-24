@@ -45,3 +45,8 @@ def test_version_endpoint_ne_requiert_pas_dauth(client, monkeypatch):
     assert resp.status_code == 200
     # Aucun 401/403 sur cet endpoint, jamais.
     assert "version" in resp.json()
+
+
+def test_version_is_cacheable_by_the_browser(client):
+    resp = client.get("/api/v1/version")
+    assert resp.headers["Cache-Control"] == "public, max-age=300"
