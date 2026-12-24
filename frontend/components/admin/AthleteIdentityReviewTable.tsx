@@ -35,7 +35,7 @@ function LigneFiche({ fiche }: { fiche: IdentityReviewAthlete }) {
   ].filter(Boolean);
   return (
     <div className="text-sm">
-      <Link href={`/athletes/${fiche.id}`} className="font-medium underline underline-offset-2">
+      <Link href={`/athletes/${fiche.id}`} className="font-medium underline underline-offset-2 max-sm:py-1">
         {nomDe(fiche)}
       </Link>
       <span className="text-[var(--tcn-text-faint)]"> · {details.join(" · ")}</span>

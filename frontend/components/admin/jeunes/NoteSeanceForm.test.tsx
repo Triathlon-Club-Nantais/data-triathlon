@@ -119,6 +119,7 @@ describe("NoteSeanceForm", () => {
     afficher();
     const field = screen.getByLabelText<HTMLTextAreaElement>(/note de séance/i);
     await userEvent.type(field, "Bassin partagé");
+    expect(screen.getByRole("button", { name: "Enregistrer la note" })).toHaveClass("max-sm:min-h-11");
 
     await userEvent.type(field, "nord ", { initialSelectionStart: 7, initialSelectionEnd: 7 });
 

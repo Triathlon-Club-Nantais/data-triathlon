@@ -214,6 +214,7 @@ describe("QualityQueueTable", () => {
 
     const lien = await screen.findByRole("link", { name: "Triathlon de Vertou" });
     expect(lien).toHaveAttribute("href", "/courses/7");
+    expect(lien).toHaveClass("max-sm:py-1");
   });
 
   it("« Marquer fiable » envoie le verdict favorable (AC4)", async () => {

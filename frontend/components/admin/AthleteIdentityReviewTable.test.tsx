@@ -140,6 +140,7 @@ describe("AthleteIdentityReviewTable", () => {
     expect(within(cartes[0]).getByText(/IRONMAN Tours/)).toBeInTheDocument();
     expect(within(cartes[0]).getByText(/2348/)).toBeInTheDocument();
     expect(within(cartes[0]).getByText(/1715/)).toBeInTheDocument();
+    expect(within(cartes[0]).getByRole("link", { name: /MARTIN Thomas/ })).toHaveClass("max-sm:py-1");
   });
 
   it("un cas à une fiche s'écarte sans se fusionner, et se règle aussi sur la fiche", async () => {
