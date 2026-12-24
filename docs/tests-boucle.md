@@ -64,6 +64,16 @@ uv run pytest tests/test_migrations.py --migrations -n 0
 
 La CI passe toujours `--migrations`.
 
+Les tests de migration marqués `migration_data` (ceux qui posent ou vérifient des
+lignes) sont rejoués sur PostgreSQL par le job `backend-postgres` (#1949). Un
+test qui sème des lignes porte ce marqueur, et écrit ses booléens `TRUE`/`FALSE`.
+En local, avec un PostgreSQL jetable :
+
+```bash
+TEST_MIGRATIONS_POSTGRES_URL=postgresql://postgres:postgres@localhost:5432/postgres \
+  uv run pytest tests/test_migrations.py --migrations -m migration_data -n 0
+```
+
 ## testmon
 
 `pytest-testmon` (groupe `dev`) est un opt-in local pour le backend : il rejoue
