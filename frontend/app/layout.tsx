@@ -40,7 +40,7 @@ export const metadata: Metadata = {
   // Chaque écran porte son titre, complété ici (#1040, WCAG 2.4.2).
   title: { template: "%s · TCN", default: "TCN — Résultats triathlon" },
   description: `Résultats de compétition des membres du ${CLUB_NAME}`,
-  // Domaine de production, pour l'URL absolue de l'image ; Next lui substitue celle d'une preview Vercel.
+  // Domaine de production dans tous les environnements : preview et local annoncent aussi l'image de production.
   metadataBase: new URL("https://data.triathlon-club-nantais.com"),
   // Une page qui déclare son propre `openGraph` remplace tout cet objet : image et nom de site compris.
   openGraph: {
