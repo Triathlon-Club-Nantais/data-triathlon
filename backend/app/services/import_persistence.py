@@ -154,6 +154,8 @@ class _Persister:
         self._pending_splits: dict[int, list[_PendingResolution]] = {}
         self._credits: dict[int, dict[str | None, int]] = {}
         self._updated_single: dict[int, set[str | None]] = {}
+        # Hand-typed youth entries already given their published line, before it is resolved.
+        self._served_entries: set[int] = set()
         self._courses: dict[int, Course] = {}
         self._reached_by_active: set[int] = set()
         #: Changements de club et de genre, appliqués une fois par `finalize` (#980).
@@ -435,6 +437,7 @@ class _Persister:
                             self._match_without_bib(course.id, import_fields.source_key(scraped))
                     self.skipped += 1
                     return
+                self._served_entries.add(stored.id)
                 if decision.replaces:
                     participation_repository.update(self.db, stored, **_TYPED_BY_HAND)
             if decision.row.youth_masked:
@@ -1151,7 +1154,7 @@ class _Persister:
             self._without_bib[course_id][source_key] = rows = single
         if len(rows) != 1 or source_key in self._updated_single[course_id] or not self._youth.club_entry(rows[0]):
             return None
-        return rows[0]
+        return None if rows[0].id in self._served_entries else rows[0]
 
     def _locked_without_bib(self, course_id: int, source_key: str | None) -> Participation | None:
         """La ligne sans dossard réattribuée par un admin que cette clé source

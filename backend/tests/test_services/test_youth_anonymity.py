@@ -1042,3 +1042,20 @@ def test_outside_a_youth_heat_a_composed_relay_still_follows_the_source(db_sessi
     _persist(db_session, _row("", "SAISIE", "Sam", club="BLAIN TRI", category="S1", event_name="Tri A", is_relay=True))
 
     assert (composed.total_time, again.total_time, again.is_pending_validation) == ("00:20:00", "00:18:00", True)
+
+
+@pytest.mark.parametrize("first_label", [TCN, "TCN"], ids=["clear", "ambiguous-first"])
+def test_a_confirmed_namesake_serves_one_line_only(db_session, first_label):
+    _composed_entry(db_session, "pending")
+    composed = db_session.query(Participation).one()
+    participation_repository.update(db_session, composed, team_name="SAISIE Sam")
+    _namesake_entry(db_session, composed, is_pending_validation=False, evidence_url="https://exemple.fr/preuve")
+
+    for _ in range(2):
+        _persist(
+            db_session, _row("", "SAISIE", "Sam", club=first_label, is_relay=True),
+            _row("", "SAISIE", "Sam", club=TCN, is_relay=True),
+        )
+
+    assert (composed.total_time, composed.club) == ("00:19:00", "TCN")
+    assert db_session.query(Participation).count() == 2
