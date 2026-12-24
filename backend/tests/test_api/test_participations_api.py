@@ -567,3 +567,14 @@ def test_create_participation_refuses_an_oversized_text(client, field):
 @pytest.mark.parametrize("segments", [[["s", "00:01:00"]] * 51, [["s" * 101, "00:01:00"]]])
 def test_create_participation_refuses_oversized_segments(client, segments):
     assert client.post("/api/v1/participations", json=_payload() | {"segments": segments}).status_code == 422
+
+
+@pytest.mark.parametrize("extra", [
+    {"athlete_name": "DU\x00PONT"}, {"athlete_firstname": "Je\x00an"}, {"event_name": "Triathlon\x00"},
+    {"club": "\x00"}, {"bib_number": "1\x002"}, {"team_name": "a\x00b"}, {"evidence_url": "https://e.fr/\x00"},
+    {"segments": [["na\x00tation", "00:01:00"]]},
+])
+def test_create_participation_refuses_a_nul_character(client, db_session, extra):
+    """PostgreSQL rejects it at insertion, SQLite does not: the schema has to."""
+    assert client.post("/api/v1/participations", json=_payload() | extra).status_code == 422
+    assert _stored_rows(db_session) == (0, 0, 0)
