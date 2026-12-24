@@ -57,12 +57,12 @@ beforeEach(() => {
 });
 
 describe("OngletsMonEspace", () => {
-  it("lists the tabs in order and opens the progression by default", () => {
+  it("puts my races and goals first and opens the races by default", () => {
     afficher();
 
-    expect(screen.getAllByRole("tab").map((t) => t.textContent)).toEqual(["Progression", "Records", "Disciplines", "Épreuves", "Bénévolat", "Objectifs"]);
-    expect(screen.getByRole("tab", { name: "Progression" })).toHaveAttribute("aria-selected", "true");
-    expect(screen.getByTestId("progression")).toBeInTheDocument();
+    expect(screen.getAllByRole("tab").map((t) => t.textContent)).toEqual(["Épreuves", "Objectifs", "Progression", "Records", "Disciplines", "Bénévolat"]);
+    expect(screen.getByRole("tab", { name: "Épreuves" })).toHaveAttribute("aria-selected", "true");
+    expect(screen.getByTestId("events")).toBeInTheDocument();
     expect(getMyVolunteerActions).not.toHaveBeenCalled();
   });
 
@@ -111,7 +111,7 @@ describe("OngletsMonEspace", () => {
     searchParams = new URLSearchParams("onglet=zzz");
     afficher();
 
-    expect(screen.getByRole("tab", { name: "Progression" })).toHaveAttribute("aria-selected", "true");
+    expect(screen.getByRole("tab", { name: "Épreuves" })).toHaveAttribute("aria-selected", "true");
   });
 
   it("shows my goals in their tab", () => {
@@ -125,7 +125,7 @@ describe("OngletsMonEspace", () => {
     searchParams = new URLSearchParams("seasons=2026");
     const { rerender } = afficher();
 
-    screen.getByRole("tab", { name: "Épreuves" }).focus();
+    screen.getByRole("tab", { name: "Disciplines" }).focus();
     await userEvent.keyboard("{ArrowRight}");
     rerender(arbre());
 

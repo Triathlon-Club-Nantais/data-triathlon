@@ -85,12 +85,12 @@ export function OngletsMonEspace({
   const pathname = usePathname();
   const sp = useSearchParams();
   const onglets = [
+    { value: "epreuves", label: "Épreuves" },
+    { value: "objectifs", label: "Objectifs" },
     { value: "progression", label: "Progression" },
     { value: "records", label: "Records" },
     { value: "disciplines", label: "Disciplines" },
-    { value: "epreuves", label: "Épreuves" },
     { value: "benevolat", label: "Bénévolat" },
-    { value: "objectifs", label: "Objectifs" },
   ];
   const courant = onglets.find((o) => o.value === sp.get(ONGLET_PARAM))?.value ?? onglets[0].value;
 

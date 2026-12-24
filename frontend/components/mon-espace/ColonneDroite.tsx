@@ -11,7 +11,6 @@ import { MaPlaceAuClub } from "./MaPlaceAuClub";
 import { MaSaisonAuClub } from "./MaSaisonAuClub";
 import { MesCoequipiers } from "./MesCoequipiers";
 import { MiniCarte } from "./MiniCarte";
-import { RappelObjectifMajeur } from "./ObjectifMajeur";
 import { ResultatEquipeManquant } from "./ResultatEquipeManquant";
 import { ProchainPalier } from "./ProchainPalier";
 
@@ -59,7 +58,6 @@ export function ColonneDroite({
     <>
       <MaSaisonAuClub />
       <MesDemandes />
-      <RappelObjectifMajeur />
       <ResultatEquipeManquant />
       <DernierResultat participation={dernier} record={record} />
       <MaPlaceAuClub athleteId={athleteId} seasons={seasons} federalOnly={federalOnly} />

@@ -76,7 +76,7 @@ describe("ColonneDroite season card", () => {
 });
 
 describe("ColonneDroite team result card (#1773)", () => {
-  it("offers the missing team result card right after the major goal reminder", async () => {
+  it("offers the missing team result card without repeating the major goal", async () => {
     getAthlete.mockResolvedValue({ athlete: LEA, participations: [], challenges: [] });
     getClubRosterRank.mockResolvedValue(null);
     getSeasonGoals.mockResolvedValue([
@@ -85,9 +85,9 @@ describe("ColonneDroite team result card (#1773)", () => {
     ]);
     afficher(<ColonneDroite athleteId={42} carriere={[]} selection={[]} seasons={[currentSeason()]} federalOnly />);
 
-    const carte = await screen.findByText("Un résultat d'équipe manque ?");
-    const rappel = await screen.findByText(/^Objectif majeur, Saison/);
-    expect(rappel.compareDocumentPosition(carte) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(await screen.findByText("Un résultat d'équipe manque ?")).toBeInTheDocument();
+    await new Promise((r) => setTimeout(r, 0));
+    expect(screen.queryByText(/Objectif majeur|Triathlon de Nantes/)).toBeNull();
   });
 });
 

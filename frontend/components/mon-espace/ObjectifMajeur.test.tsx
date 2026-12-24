@@ -9,7 +9,7 @@ vi.mock("@/lib/api/client", async (importOriginal) => {
   return { ...original, apiClient: { ...original.apiClient, getSeasonGoals } };
 });
 
-import { ObjectifMajeur, RappelObjectifMajeur } from "./ObjectifMajeur";
+import { ObjectifMajeur } from "./ObjectifMajeur";
 
 const BASE: SeasonGoal = {
   id: 1, season: 2026, kind: "race", event_type: "triathlon-m", target: 9000, best_time: null, count: null,
@@ -85,29 +85,5 @@ describe("ObjectifMajeur", () => {
     afficher(<ObjectifMajeur />);
     expect(await screen.findByText("2 sur 6")).toBeInTheDocument();
     expect(screen.queryByText(/^J‑/)).not.toBeInTheDocument();
-  });
-});
-
-describe("RappelObjectifMajeur", () => {
-  it("renders nothing without a major goal", async () => {
-    getSeasonGoals.mockResolvedValue([]);
-    const { container } = afficher(<RappelObjectifMajeur />);
-    await vi.waitFor(() => expect(getSeasonGoals).toHaveBeenCalled());
-    await new Promise((r) => setTimeout(r, 0));
-    expect(container).toBeEmptyDOMElement();
-  });
-
-  it("gives the label and the countdown on one line", async () => {
-    getSeasonGoals.mockResolvedValue([goal({})]);
-    afficher(<RappelObjectifMajeur />);
-    expect(await screen.findByText(/Triathlon de Nantes/)).toBeInTheDocument();
-    expect(screen.getByText("Objectif majeur, Saison 2026 — 2027")).toBeInTheDocument();
-    expect(screen.getByText(/^Dans 11 jours$/)).toBeInTheDocument();
-  });
-
-  it("gives the outcome of a finished race", async () => {
-    getSeasonGoals.mockResolvedValue([goal({ outcome: "reached", reached: true })]);
-    afficher(<RappelObjectifMajeur />);
-    expect(await screen.findByText("Atteint")).toBeInTheDocument();
   });
 });
