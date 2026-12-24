@@ -320,18 +320,21 @@ class _Persister:
         la personne ; deux homonymes ont chacun leur résultat."""
         entries = self._held[course_id]
         course = self._courses[course_id]
-        youth_line = self._youth.is_youth_row(course, scraped.category, [scraped.event_name])
-        if youth_line:
+        if self._youth.is_youth_row(course, scraped.category, [scraped.event_name]):
             # Youth anonymity (#1906) comes before another club's entry of the same person.
             for row in [r for r in entries if not self._youth.club_entry(r)]:
-                if (row.bib_number == bib or not (bib and row.bib_number)) and import_fields.names_entry(row, scraped):
+                same_bib = bib and row.bib_number == bib
+                # An anonymised row names nobody any more: its bib is all that designates it.
+                if same_bib and youth_anonymity.is_anonymised(row) or (
+                    (same_bib or not (bib and row.bib_number)) and import_fields.names_entry(row, scraped)
+                ):
                     self._release(course_id, row)
         at_bib = next((row for row in entries if bib and row.bib_number == bib), None)
         if at_bib is not None:
             if import_fields.names_entry(at_bib, scraped):
                 self._bib_keys[course_id][bib] = import_fields.identity_key(scraped)
                 self._served_entries.add(at_bib.id)
-            elif not (self._is_opposed(scraped) or youth_line and youth_anonymity.is_anonymised(at_bib)):
+            elif not self._is_opposed(scraped):
                 # The entry stays unserved: its own line may come under another bib.
                 self._held_bibs[course_id].add(bib)
             return True

@@ -244,3 +244,15 @@ def test_a_pending_entry_is_not_handed_to_another_person_by_a_line_without_resul
 
     assert _rows(db_session) == [("7", "SAISIE", "00:59:00")]
     assert row.is_pending_validation
+
+
+def test_an_anonymised_entry_follows_its_youth_line_once_the_club_is_corrected(db_session):
+    row = _entry(db_session)
+    row.club = "BLAIN TRI"
+    db_session.flush()
+    teammate = _line("9", "JEUNE", "Max", category="MIM", club="TCN")
+
+    _persist(db_session, _line("7", category="MIM", club="BLAIN TRI"), teammate)
+    _persist(db_session, _line("7", category="MIM", club="TCN"), teammate)
+
+    assert ("7", "SAISIE", "01:00:00") in _rows(db_session)
