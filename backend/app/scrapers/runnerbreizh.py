@@ -26,6 +26,7 @@ from urllib.parse import parse_qs, urlencode, urlparse
 from bs4 import BeautifulSoup
 
 from app.core import http
+from app.core.athlete_identity import UNMATCHED_PREFIX
 from app.scrapers.base import (
     MissingResultsError,
     ScrapedResult,
@@ -69,9 +70,6 @@ _TEAM_CATEGORY = re.compile(r"[A-Z]\s*\+\s*[A-Z]", re.I)
 # Rank trend: « \u2197 3 », « \u2198 56 », or a bare « = ».
 _TREND = re.compile(r"[\u2197\u2198]\s*\d+|=")
 _RUNNER_ID = re.compile(r"[?&]di=(\d+)")
-#: Label of a row the site could not attach to a runner: « ?DOSSARD #9998 ».
-_UNMATCHED_PREFIX = "?DOSSARD"
-
 #: Every ranking row has 8 cells, whatever the sport (probed on 7 events).
 _EXPECTED_CELLS = 8
 
@@ -237,7 +235,7 @@ def _split_identity(label: str) -> tuple[str, str]:
     `split_athlete_name` would yield (« ?DOSSARD », « #9998 »), and the UI would
     render an internal id as somebody's first name.
     """
-    if label.startswith(_UNMATCHED_PREFIX):
+    if label.startswith(UNMATCHED_PREFIX):
         return label, ""
     return _split_name(label)
 
