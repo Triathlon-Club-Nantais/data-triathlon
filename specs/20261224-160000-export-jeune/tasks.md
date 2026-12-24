@@ -13,4 +13,4 @@
 ## Finitions
 
 - [x] T005 Politique de confidentialité, guide
-- [ ] T006 Essai navigateur 360 et 1280 px, revues
+- [x] T006 Essai navigateur 360 et 1280 px, revues

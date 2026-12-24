@@ -263,7 +263,9 @@ export function ProfileDetail({ profileId }: { profileId: number }) {
       <GroupesDuProfil profileId={profileId} groupes={data.groups} peutEcrire={peutEcrire} />
 
       <Card className="space-y-3 p-4">
-        <div className="text-lg font-bold">Journal de bord</div>
+        <div id="jeune-journal" tabIndex={-1} className="text-lg font-bold">
+          Journal de bord
+        </div>
 
         {peutEcrire && (
           <form onSubmit={ajouter} className="space-y-2">
@@ -294,10 +296,17 @@ export function ProfileDetail({ profileId }: { profileId: number }) {
                     {entree.created_by_name ? ` — ${entree.created_by_name}` : ""}
                   </div>
                   {peutEcrire && (
-                    <DeleteLogEntry profileId={profileId} entryId={entree.id} entryDate={entree.entry_date} />
+                    <DeleteLogEntry
+                      profileId={profileId}
+                      entryId={entree.id}
+                      entryDate={entree.entry_date}
+                      entryText={entree.text}
+                    />
                   )}
                 </div>
-                <div className="whitespace-pre-wrap text-sm">{entree.text}</div>
+                <div id={`jeune-entree-${entree.id}`} className="whitespace-pre-wrap text-sm">
+                  {entree.text}
+                </div>
               </li>
             ))}
           </ul>

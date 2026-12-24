@@ -49,7 +49,8 @@ export function DeleteProfile({ profileId, name }: { profileId: number; name: st
     <Button
       size="sm"
       variant="destructive"
-      className="tcn-cible-tactile"
+      // Posé hors carte : l'anneau `destructive` n'y atteint pas 3:1.
+      className="tcn-cible-tactile focus-visible:ring-ring"
       disabled={supprimer.isPending || supprimer.isSuccess}
       onClick={() => void retirer()}
     >

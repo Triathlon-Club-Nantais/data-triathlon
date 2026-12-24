@@ -51,6 +51,16 @@ describe("DeleteProfile", () => {
     expect(client.getQueryData(queryKeys.profile(7))).toBeUndefined();
   });
 
+  it("forgets the roll call note still being written about the deleted youth", async () => {
+    const { client } = monter(<DeleteProfile profileId={7} name="Alix Martin" />);
+    client.setQueryData(queryKeys.appelLocal("notes"), { 7: { texte: "brouillon" }, 8: { texte: "autre" } });
+    await userEvent.click(screen.getByRole("button", { name: "Supprimer le profil" }));
+    await userEvent.click(screen.getByRole("button", { name: "Supprimer définitivement" }));
+
+    await waitFor(() => expect(replace).toHaveBeenCalled());
+    expect(client.getQueryData(queryKeys.appelLocal("notes"))).toEqual({ 8: { texte: "autre" } });
+  });
+
   it("does nothing when the confirmation is dismissed", async () => {
     monter(<DeleteProfile profileId={7} name="Alix Martin" />);
     await userEvent.click(screen.getByRole("button", { name: "Supprimer le profil" }));
@@ -73,15 +83,26 @@ describe("DeleteProfile", () => {
 
 describe("DeleteLogEntry", () => {
   it("deletes the entry after confirmation", async () => {
-    monter(<DeleteLogEntry profileId={7} entryId={3} entryDate="2026-06-01" />);
+    monter(
+      <>
+        <h2 id="jeune-journal" tabIndex={-1}>
+          Journal de bord
+        </h2>
+        <DeleteLogEntry profileId={7} entryId={3} entryDate="2026-06-01" entryText="Chute à vélo" />
+      </>,
+    );
     await userEvent.click(screen.getByRole("button", { name: "Supprimer l'entrée du 01/06/2026" }));
+    // Deux entrées du même jour : la confirmation cite le texte.
+    expect(screen.getByRole("dialog")).toHaveTextContent("Chute à vélo");
     await userEvent.click(screen.getByRole("button", { name: "Supprimer" }));
 
     await waitFor(() => expect(deleteProfileLogEntry).toHaveBeenCalledWith(7, 3));
+    // La ligne disparaît avec son bouton : le focus va au titre du journal.
+    await waitFor(() => expect(screen.getByText("Journal de bord")).toHaveFocus());
   });
 
   it("keeps the entry when the confirmation is dismissed", async () => {
-    monter(<DeleteLogEntry profileId={7} entryId={3} entryDate="2026-06-01" />);
+    monter(<DeleteLogEntry profileId={7} entryId={3} entryDate="2026-06-01" entryText="Chute à vélo" />);
     await userEvent.click(screen.getByRole("button", { name: "Supprimer l'entrée du 01/06/2026" }));
     await userEvent.click(screen.getByRole("button", { name: "Renoncer" }));
 

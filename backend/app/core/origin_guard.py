@@ -5,7 +5,8 @@
 contrôle) ou par un autre sous-domaine est du même site, et porte les cookies de
 session sur un `<form>` ou un `fetch` en `no-cors`, sans preflight CORS.
 
-Règle, pour `POST`/`PUT`/`PATCH`/`DELETE` :
+Règle, pour `POST`/`PUT`/`PATCH`/`DELETE` et pour les `GET` qui écrivent au journal
+d'administration (export d'un profil jeune, #1964) :
 
 - `Sec-Fetch-Site`, quand le navigateur l'envoie, tranche seul : `same-origin` et
   `none` (adresse tapée) passent, `same-site` et `cross-site` sont refusés. Un
@@ -14,11 +15,13 @@ Règle, pour `POST`/`PUT`/`PATCH`/`DELETE` :
 - Sans aucun des deux (serveur à serveur, CLI, tests), la requête passe.
 """
 import json
+import re
 from urllib.parse import urlsplit
 
 from starlette.types import ASGIApp, Receive, Scope, Send
 
 _WRITE_METHODS = frozenset({"POST", "PUT", "PATCH", "DELETE"})
+_LOGGED_READ = re.compile(r"/admin/profiles/\d+/export/?$")
 _ALLOWED_FETCH_SITES = frozenset({"same-origin", "none"})
 _BODY = json.dumps(
     {"detail": "Requête refusée : son origine n'est pas l'interface du site."}
@@ -37,7 +40,10 @@ class OriginGuardMiddleware:
         self.allowed = {_origin(o) for o in allowed_origins if o}
 
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
-        if scope["type"] == "http" and scope["method"] in _WRITE_METHODS and not self._allowed(scope):
+        writes = scope["type"] == "http" and (
+            scope["method"] in _WRITE_METHODS or _LOGGED_READ.search(scope["path"]) is not None
+        )
+        if writes and not self._allowed(scope):
             await send({
                 "type": "http.response.start",
                 "status": 403,
