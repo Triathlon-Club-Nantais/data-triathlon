@@ -381,7 +381,8 @@ class P:
         "jeunes:read",
         "Consulter les jeunes",
         "Voir la liste des jeunes, leur profil (contact d'urgence, âge, "
-        "notes, journal de bord) et le calendrier des entraînements.",
+        "notes, journal de bord), exporter ce profil et consulter le calendrier des "
+        "entraînements.",
         FEATURE_YOUTH,
         kind="supervision",
     )

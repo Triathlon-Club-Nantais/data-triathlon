@@ -2,7 +2,8 @@
 
 Patron `app/schemas/admin.py` (`GroupRead`/`GroupCreate`/`GroupUpdate`).
 """
-from datetime import date
+from datetime import date, time
+from datetime import date as date_
 
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -95,6 +96,49 @@ class ProfileDetailRead(ProfileRead):
     log_entries: list[ProfileLogEntryRead] | None
     attendance: ProfileAttendanceRead | None
     measurements: list[ProfileMeasurementRead] | None
+
+
+class ProfileExportLogEntry(BaseModel):
+    entry_date: date
+    text: str
+    created_at: UtcDatetime
+
+
+class ProfileExportMeasurement(BaseModel):
+    measured_on: date
+    event: str
+    duration_tenths: int
+    during_session: bool
+    created_at: UtcDatetime
+
+
+class ProfileExportAttendance(BaseModel):
+    """Une séance où le jeune est inscrit ; `present` à `None` : pas pointé."""
+
+    date: date_
+    start_time: time | None
+    location: str | None
+    session_type: str | None
+    present: bool | None
+
+
+class ProfileExport(BaseModel):
+    """La copie remise sur demande d'accès (#1964). Aucune donnée d'une autre personne : ni l'auteur
+    d'une entrée ou d'un test, ni la note de séance, qui peut citer d'autres jeunes."""
+
+    first_name: str
+    last_name: str
+    birth_date: date | None
+    category: str | None
+    membership_ended_on: date | None
+    created_at: UtcDatetime
+    updated_at: UtcDatetime
+    emergency_contact: str
+    notes: str
+    groups: list[str]
+    log_entries: list[ProfileExportLogEntry]
+    measurements: list[ProfileExportMeasurement]
+    attendances: list[ProfileExportAttendance]
 
 
 class ProfileCreate(BaseModel):

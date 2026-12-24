@@ -289,7 +289,11 @@ export const PRIVACY_POLICY: LegalDocument = {
               votre sujet (compte, connexions, demandes de rattachement, objectifs, réglages de la fiche publique, déclarations de bénévolat,
               signalements et résultats de votre fiche), dans un fichier au format JSON, lisible par un logiciel.
               La liste des licenciés et la liste des adresses d&apos;adhérents ne figurent pas dans ce fichier :
-              écrivez au club pour les obtenir ;
+              écrivez au club pour les obtenir. Le profil d&apos;un jeune de l&apos;école de triathlon n&apos;est lié à
+              aucun compte : ses parents en demandent la copie au club (adresses ci-dessous), et un encadrant
+              l&apos;exporte au format JSON (identité, contact d&apos;urgence, notes, journal, tests, groupes et présences
+              de toutes les saisons), sans le nom des encadrants ni les notes de séance. Les passages de ces notes
+              qui concernent le jeune se demandent de la même façon ;
             </li>
             <li>
               <strong>faire rectifier</strong> une donnée inexacte (un nom mal orthographié, un club erroné) ;

@@ -183,7 +183,7 @@ describe("ProfileDetail", () => {
     afficher();
 
     expect(await screen.findByText("Voir avec le club")).toBeInTheDocument();
-    expect(screen.queryByRole("link")).not.toBeInTheDocument();
+    expect(document.querySelector('a[href^="tel:"]')).toBeNull();
   });
 
   it("marque d'un tiret un contact d'urgence vide", async () => {

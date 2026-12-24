@@ -146,6 +146,32 @@ def profile_detail_view(
     }
 
 
+def export_profile(db: Session, actor: User, profile: PersonalProfile) -> dict:
+    """Tout ce que le profil porte, toutes saisons, et rien d'un tiers (#1964). Tracé au journal."""
+    audit.record(db, actor.id, action="youth_profile.export", entity_type="youth_profile", entity_id=profile.id)
+    return profile_view(profile) | {
+        "updated_at": profile.updated_at,
+        "emergency_contact": profile.emergency_contact,
+        "notes": profile.notes,
+        "groups": [group.name for group in training_group_repository.list_groups_of_profile(db, profile.id)],
+        "log_entries": [_log_entry_view(entry) for entry in profile_repository.list_log_entries(db, profile.id)],
+        "measurements": [
+            _measurement_view(measurement) | {"during_session": measurement.training_session_id is not None}
+            for measurement in profile_repository.list_measurements(db, profile.id)
+        ],
+        "attendances": [
+            {
+                "date": row.training_session.date,
+                "start_time": row.training_session.start_time,
+                "location": row.training_session.location,
+                "session_type": row.training_session.session_type,
+                "present": row.present,
+            }
+            for row in training_session_repository.list_participations_of_profile(db, profile.id)
+        ],
+    }
+
+
 def list_profiles(db: Session) -> list[PersonalProfile]:
     return profile_repository.list_all(db)
 

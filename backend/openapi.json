@@ -7957,6 +7957,237 @@
         "title": "ProfileDetailRead",
         "type": "object"
       },
+      "ProfileExport": {
+        "description": "La copie remise sur demande d'accès (#1964). Aucune donnée d'une autre personne : ni l'auteur\nd'une entrée ou d'un test, ni la note de séance, qui peut citer d'autres jeunes.",
+        "properties": {
+          "attendances": {
+            "items": {
+              "$ref": "#/components/schemas/ProfileExportAttendance"
+            },
+            "title": "Attendances",
+            "type": "array"
+          },
+          "birth_date": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Birth Date"
+          },
+          "category": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Category"
+          },
+          "created_at": {
+            "title": "Created At",
+            "type": "string"
+          },
+          "emergency_contact": {
+            "title": "Emergency Contact",
+            "type": "string"
+          },
+          "first_name": {
+            "title": "First Name",
+            "type": "string"
+          },
+          "groups": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Groups",
+            "type": "array"
+          },
+          "last_name": {
+            "title": "Last Name",
+            "type": "string"
+          },
+          "log_entries": {
+            "items": {
+              "$ref": "#/components/schemas/ProfileExportLogEntry"
+            },
+            "title": "Log Entries",
+            "type": "array"
+          },
+          "measurements": {
+            "items": {
+              "$ref": "#/components/schemas/ProfileExportMeasurement"
+            },
+            "title": "Measurements",
+            "type": "array"
+          },
+          "membership_ended_on": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Membership Ended On"
+          },
+          "notes": {
+            "title": "Notes",
+            "type": "string"
+          },
+          "updated_at": {
+            "title": "Updated At",
+            "type": "string"
+          }
+        },
+        "required": [
+          "first_name",
+          "last_name",
+          "birth_date",
+          "category",
+          "membership_ended_on",
+          "created_at",
+          "updated_at",
+          "emergency_contact",
+          "notes",
+          "groups",
+          "log_entries",
+          "measurements",
+          "attendances"
+        ],
+        "title": "ProfileExport",
+        "type": "object"
+      },
+      "ProfileExportAttendance": {
+        "description": "Une séance où le jeune est inscrit ; `present` à `None` : pas pointé.",
+        "properties": {
+          "date": {
+            "format": "date",
+            "title": "Date",
+            "type": "string"
+          },
+          "location": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Location"
+          },
+          "present": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Present"
+          },
+          "session_type": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Session Type"
+          },
+          "start_time": {
+            "anyOf": [
+              {
+                "format": "time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Start Time"
+          }
+        },
+        "required": [
+          "date",
+          "start_time",
+          "location",
+          "session_type",
+          "present"
+        ],
+        "title": "ProfileExportAttendance",
+        "type": "object"
+      },
+      "ProfileExportLogEntry": {
+        "properties": {
+          "created_at": {
+            "title": "Created At",
+            "type": "string"
+          },
+          "entry_date": {
+            "format": "date",
+            "title": "Entry Date",
+            "type": "string"
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "entry_date",
+          "text",
+          "created_at"
+        ],
+        "title": "ProfileExportLogEntry",
+        "type": "object"
+      },
+      "ProfileExportMeasurement": {
+        "properties": {
+          "created_at": {
+            "title": "Created At",
+            "type": "string"
+          },
+          "duration_tenths": {
+            "title": "Duration Tenths",
+            "type": "integer"
+          },
+          "during_session": {
+            "title": "During Session",
+            "type": "boolean"
+          },
+          "event": {
+            "title": "Event",
+            "type": "string"
+          },
+          "measured_on": {
+            "format": "date",
+            "title": "Measured On",
+            "type": "string"
+          }
+        },
+        "required": [
+          "measured_on",
+          "event",
+          "duration_tenths",
+          "during_session",
+          "created_at"
+        ],
+        "title": "ProfileExportMeasurement",
+        "type": "object"
+      },
       "ProfileGroupRead": {
         "properties": {
           "id": {
@@ -15306,6 +15537,51 @@
           }
         },
         "summary": "Update Profile",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/api/v1/admin/profiles/{profile_id}/export": {
+      "get": {
+        "description": "La copie d'un profil en pièce jointe (#1964), pour répondre à une demande d'accès. Ni le\nnom de fichier ni le journal ne portent le nom du jeune.",
+        "operationId": "export_profile_api_v1_admin_profiles__profile_id__export_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "profile_id",
+            "required": true,
+            "schema": {
+              "maximum": 2147483647,
+              "minimum": 1,
+              "title": "Profile Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProfileExport"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Export Profile",
         "tags": [
           "admin"
         ]
