@@ -3119,11 +3119,12 @@ def test_a_source_switch_keeps_the_counter_of_the_course(db_session, patch_scrap
     source = course_source_repository.add(
         db_session, course=course_repository.get(db_session, course_id), url=URL + "&heat=s", provider="klikego"
     )
+    user_id = user_repository.create(db_session, email="admin@exemple.fr", display_name="Admin").id
     db_session.commit()
     patch_scraper([_result("1", "PREMIER"), _result("2", "SECOND")])
 
     events = list(course_rescrape_service.iter_switch_course_source(
-        db_session, course_id=course_id, source_id=source.id, user_id=1, settings=_settings()
+        db_session, course_id=course_id, source_id=source.id, user_id=user_id, settings=_settings()
     ))
 
     assert events[-1]["phase"] == "done", events[-1]
