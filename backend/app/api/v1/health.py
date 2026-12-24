@@ -1,7 +1,7 @@
 """Endpoints d'infra : santé de l'API/base, et version du backend."""
 import logging
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, Response
 from fastapi.responses import JSONResponse
 from sqlalchemy.orm import Session
 
@@ -30,7 +30,7 @@ def health(db: Session = Depends(get_db)):
 
 
 @router.get("/version")
-def version() -> dict:
+def version(response: Response) -> dict:
     """Version du backend en cours d'exécution (#134).
 
     Utilisé par le front pour afficher un footer et détecter les mismatches
@@ -38,4 +38,6 @@ def version() -> dict:
     non authentifié : la donnée n'est pas sensible et un utilisateur qui
     remonte un bug doit pouvoir la voir sans être connecté.
     """
+    # Ne change qu'au déploiement : le pied de page la redemandait à chaque chargement (#2011).
+    response.headers["Cache-Control"] = "public, max-age=300"
     return {"version": app_version()}
