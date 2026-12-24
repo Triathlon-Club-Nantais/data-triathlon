@@ -125,9 +125,59 @@ export function ProfileMeasurements({
   );
 }
 
+/** Le champ « Épreuve », avec les épreuves déjà saisies en suggestions. */
+export function EventField({
+  value,
+  onChange,
+  missing,
+  readOnly,
+}: {
+  value: string;
+  onChange: (value: string) => void;
+  missing: boolean;
+  readOnly?: boolean;
+}) {
+  const suggestions = useMeasurementEvents();
+  return (
+    <div className="space-y-1.5">
+      <Label htmlFor="test-epreuve">Épreuve</Label>
+      <Input
+        id="test-epreuve"
+        className="tcn-cible-tactile"
+        required
+        maxLength={100}
+        readOnly={readOnly}
+        list="test-epreuves"
+        aria-invalid={missing}
+        aria-describedby={missing ? "test-epreuve-erreur" : undefined}
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+      />
+      {missing && (
+        <p id="test-epreuve-erreur" role="alert" className="text-destructive text-sm">
+          Indiquez l&apos;épreuve.
+        </p>
+      )}
+      <datalist id="test-epreuves">
+        {(suggestions.data ?? []).map((name) => (
+          <option key={name} value={name} />
+        ))}
+      </datalist>
+    </div>
+  );
+}
+
+/** « 742 » vaut 742 secondes, pas 7:42 : le dire avant l'enregistrement. */
+export function UnderstoodDuration({ tenths }: { tenths: number | null }) {
+  return (
+    <p aria-live="polite" className="text-sm font-medium">
+      {tenths !== null && `Compris : ${formatDuration(tenths)}`}
+    </p>
+  );
+}
+
 function FormulaireTest({ profileId }: { profileId: number }) {
   const ajouter = useAddProfileMeasurement();
-  const suggestions = useMeasurementEvents();
   const [date, setDate] = useState(localToday);
   const [epreuve, setEpreuve] = useState("");
   const [duree, setDuree] = useState("");
@@ -176,28 +226,7 @@ function FormulaireTest({ profileId }: { profileId: number }) {
           }}
         />
       </div>
-      <div className="space-y-1.5">
-        <Label htmlFor="test-epreuve">Épreuve</Label>
-        <Input
-          id="test-epreuve"
-          required
-          list="test-epreuves"
-          aria-invalid={epreuveVide}
-          aria-describedby={epreuveVide ? "test-epreuve-erreur" : undefined}
-          value={epreuve}
-          onChange={(e) => setEpreuve(e.target.value)}
-        />
-        {epreuveVide && (
-          <p id="test-epreuve-erreur" role="alert" className="text-destructive text-sm">
-            Indiquez l&apos;épreuve.
-          </p>
-        )}
-        <datalist id="test-epreuves">
-          {(suggestions.data ?? []).map((nom) => (
-            <option key={nom} value={nom} />
-          ))}
-        </datalist>
-      </div>
+      <EventField value={epreuve} onChange={setEpreuve} missing={epreuveVide} />
       <div className="space-y-1.5">
         <Label htmlFor="test-duree">Durée</Label>
         <Input
@@ -211,10 +240,7 @@ function FormulaireTest({ profileId }: { profileId: number }) {
         <p id="test-duree-aide" className="text-[var(--tcn-text-faint)] text-xs">
           En secondes (42,3), min:s (7:42) ou h:min:s (1:02:05)
         </p>
-        {/* « 742 » vaut 742 secondes, pas 7:42 : le dire avant l'enregistrement. */}
-        <p aria-live="polite" className="text-sm font-medium">
-          {dureeComprise !== null && `Compris : ${formatDuration(dureeComprise)}`}
-        </p>
+        <UnderstoodDuration tenths={dureeComprise} />
         {illisible && (
           <p role="alert" className="text-destructive text-sm">
             Durée illisible. Exemples : 42,3 ou 7:42.

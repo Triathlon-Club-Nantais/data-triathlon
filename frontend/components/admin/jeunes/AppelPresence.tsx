@@ -32,12 +32,10 @@ import { useMemoire } from "@/lib/queries/useMemoire";
 import type { TrainingSessionDetail } from "@/lib/types";
 import { formatDate } from "@/lib/utils/date";
 import { motCompte, plural } from "@/lib/utils/format";
-import { foldAccents } from "@/lib/utils/text";
+import { compareNames, foldAccents } from "@/lib/utils/text";
 
 // `sujet` au masculin pluriel : « consulter les … », « Les … n'ont pas pu être chargés ».
 const REFUS = { sujet: "relevés de présence", action: "consulter l'appel" };
-
-const parNom = (a: string, b: string) => a.localeCompare(b, "fr", { sensitivity: "base" });
 
 type Note = { texte?: string; envoi?: boolean; douteux?: string };
 
@@ -177,7 +175,7 @@ export function AppelPresence({ sessionId }: { sessionId: number }) {
       const nom = nomDe(participant.profile_id);
       return { participant, nom, cle: [profil?.last_name ?? nom, profil?.first_name ?? ""] };
     })
-    .sort((a, b) => parNom(a.cle[0], b.cle[0]) || parNom(a.cle[1], b.cle[1]))
+    .sort((a, b) => compareNames(a.cle[0], b.cle[0]) || compareNames(a.cle[1], b.cle[1]))
     .filter(({ nom }) => foldAccents(nom).includes(terme));
 
   /** Pointe un jeune, ou l'ajoute en le pointant (`ajout`) : même envoi, même doute. */
@@ -319,6 +317,14 @@ export function AppelPresence({ sessionId }: { sessionId: number }) {
 
           {/* `keepMounted` : la note en cours de saisie survit au changement d'onglet (#1900). */}
           <TabsContent value="debut" keepMounted className="space-y-4 pt-4">
+            {peutEcrire && participants.length > 0 && (
+              <Link
+                href={`/encadrement/jeunes/appel/${sessionId}/test`}
+                className={buttonVariants({ variant: "outline", className: "tcn-cible-tactile w-fit" })}
+              >
+                Saisir un test chronométré
+              </Link>
+            )}
             {participants.length === 0 ? (
               <EmptyState
                 {...(nonConfirmes.length > 0
