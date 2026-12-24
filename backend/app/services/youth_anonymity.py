@@ -96,6 +96,8 @@ class Decision:
     proven: tuple[tuple[str, str] | None, ...] = ()
     #: A hand-typed entry the source does not confirm: the scrape writes nothing on it.
     untouched: bool = False
+    #: The stored row is a pending manual entry this published row overwrites.
+    replaces: bool = False
 
 
 class ClubYouth:
@@ -210,10 +212,17 @@ class ClubYouth:
         keeps = self._verdicts(course.event_date, pairs, self._records(pairs), clubs, row_id)
         proven = tuple(pair if keep else None for pair, keep in zip(pairs, keeps, strict=True))
         kept_ids: frozenset[int] = frozenset()
-        if existing and self._club_entry(existing) and not (
-            same_line and all(map(self.labels.counts_by_label, clubs))
-        ):
-            return Decision(scraped, untouched=True)
+        if existing and self._club_entry(existing):
+            clear = all(map(self.labels.counts_by_label, clubs))
+            # The official result of club members takes the place of a still pending entry.
+            if clear and existing.is_pending_validation and not participation_repository.is_human_attributed(
+                self.db, existing.id
+            ):
+                if not self.labels.counts_by_label(scraped.club):
+                    scraped = replace(scraped, club=clubs[0])
+                return Decision(scraped, replaces=True)
+            if not (clear and same_line and existing.validated_at is None):
+                return Decision(scraped, untouched=True)
         protected = existing is not None and self._protected(existing)
         if protected and not same_line and not all(keeps):
             # The bib changed hands, or the spelling did: nothing naming that line is written.

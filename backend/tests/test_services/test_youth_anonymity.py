@@ -22,7 +22,7 @@ from app.models.volunteer_action import VolunteerAction
 from app.repositories import participation_repository, tcn_count_repository, user_repository
 from app.scrapers.base import ScrapedResult
 from app.scrapers.sportinnovation import _merge_duo_teams
-from app.services import admin_actions, import_persistence, manual_work, youth_anonymity
+from app.services import admin_actions, import_persistence, manual_work, quality, youth_anonymity
 
 URL = "https://exemple.fr/resultats"
 TCN = "TRIATHLON CLUB NANTAIS"
@@ -793,3 +793,80 @@ def test_an_import_takes_the_club_lock_once_after_its_races(db_session, monkeypa
 
     assert len(calls) == 1
     _assert_anonymous(db_session, _by_bib(db_session, "2"))
+
+
+def test_an_ignored_published_row_leaves_no_rank_gap(db_session):
+    _manual_entry(db_session, "pending")
+
+    _persist(
+        db_session, _row("1", "NANTAIS", "Noa", club=TCN), _row("2", "ETRANGER", "Zoe"),
+        _row("3", "NANTAISE", "Lou", club=TCN),
+    )
+
+    course = db_session.query(Course).one()
+    assert quality.ANOMALY_RANK_GAP not in (course.quality_issues or [])
+
+
+@pytest.mark.parametrize("people", [_YOUTH_CHALLENGE, _MIXED_CHALLENGE], ids=["youth", "mixed"])
+@pytest.mark.parametrize("heats_again", [(), ("Tri A - Poussins",)], ids=["challenge-only", "one-heat"])
+def test_a_known_challenge_read_again_without_its_heats_does_not_become_a_race(db_session, people, heats_again):
+    _persist(db_session, *_challenge(people))
+    kept = db_session.query(ChallengeResult).count()
+
+    for _ in range(2):
+        outcome = _persist(
+            db_session, *[r for r in _challenge(people) if r.event_name in (*heats_again, "Challenge Poussins")]
+        )
+
+    assert outcome["challenges"] == 1
+    assert db_session.query(Challenge).count() == 1
+    assert db_session.query(ChallengeResult).count() == kept
+    assert sorted(c.name for c in db_session.query(Course)) == ["Course A - Poussins", "Tri A - Poussins"]
+
+
+def _typed_entry(db, state):
+    row = _manual_entry(db, state)
+    participation_repository.update(
+        db, row, evidence_url="https://exemple.fr/preuve", splits={"swim": "00:05:00"}
+    )
+
+
+def test_an_official_club_result_replaces_a_pending_manual_entry(db_session):
+    _typed_entry(db_session, "pending")
+
+    for _ in range(2):
+        _persist(db_session, _row("2", "SAISI", "Sam", club=TCN))
+
+    row = _by_bib(db_session, "2")
+    assert db_session.query(Participation).count() == 1
+    assert (row.athlete.nom, row.total_time, row.club) == ("SAISI", "00:20:00", TCN)
+    assert not (row.is_pending_validation or row.evidence_url or row.splits)
+
+
+@pytest.mark.parametrize("nom", ["SAISI", "SAISIE"], ids=["typo", "same"])
+def test_an_official_club_result_leaves_a_validated_manual_entry(db_session, nom):
+    _typed_entry(db_session, "validated")
+
+    _persist(db_session, _row("2", nom, "Sam", club=TCN))
+
+    row = _by_bib(db_session, "2")
+    assert (row.athlete.nom, row.total_time, row.club) == ("SAISIE", "00:19:00", "TCN")
+    assert row.evidence_url and row.validated_at
+
+
+@pytest.mark.parametrize("published", [
+    _row("2", "SAISI", "Sam", club="TCN"),
+    _row(
+        "2", "SAISI / AUTRE", "", club=TCN, is_relay=True, teammates=(("SAISI", "Sam"), ("AUTRE", "Bo")),
+        teammate_clubs=(TCN, "BLAIN TRI"),
+    ),
+], ids=["ambiguous-label", "duo-half-clear"])
+def test_a_pending_manual_entry_stays_protected_without_clear_labels(db_session, published):
+    _typed_entry(db_session, "pending")
+    db_session.query(Course).one().is_relay = published.is_relay
+
+    _persist(db_session, published)
+
+    row = _by_bib(db_session, "2")
+    assert (row.athlete.nom, row.total_time, row.is_pending_validation) == ("SAISIE", "00:19:00", True)
+    assert not row.teammate_links

@@ -276,6 +276,9 @@ describe("Politique de confidentialité (#333)", () => {
     expect(texte).toMatch(/saisi à la main sous le sigle « TCN » et n.a pas été refusé/);
     expect(texte).toMatch(/si l.épreuve n.a pas de date/);
     expect(texte).not.toMatch(/jeunes[^.]*ne sont pas importé/);
+    expect(texte).toMatch(/dès l.import, avec les exceptions détaillées plus haut/);
+    expect(texte).toMatch(/l.homonyme d.un licencié publié sans club/);
+    expect(texte).toMatch(/tant que cette saisie attend sa\s+validation/);
   });
 
   it("date la politique du jour de sa dernière modification", () => {

@@ -89,3 +89,13 @@ des licenciés compte moins de 50 noms : la compléter avant, un jeune du club
 sans libellé clair et absent de la liste est anonymisé. Une saison sans aucune
 liste, ou une épreuve sans date, est jugée sur toutes les saisons. Une saisie
 manuelle « TCN » en attente ou validée n'est pas touchée. Logique : `services/youth_anonymity.py`.
+
+Avant une exécution en production, dans cet ordre :
+
+1. **Listes des licenciés sans alerte.** `--yes` écrit même quand le rapport
+   affiche `ALERTE` : c'est à l'opérateur de s'arrêter.
+2. **Contrôle à la main des licenciés rattachés** dont la fiche porte des lignes
+   jeunes sous un autre club : un club que la fiche ne connaît que par ces
+   lignes ne la garde pas nommée.
+3. **Sauvegarde** de la base, seul retour possible.
+4. **Simulation relue** (sans `--yes`), sur la base telle qu'elle sera reprise.

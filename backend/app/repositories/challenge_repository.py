@@ -29,6 +29,14 @@ def athletes_on_date(
     )
 
 
+def find(db: Session, *, name: str, event_date: date, source_url: str) -> Challenge | None:
+    return (
+        db.query(Challenge)
+        .filter(Challenge.name == name, Challenge.event_date == event_date, Challenge.source_url == source_url)
+        .one_or_none()
+    )
+
+
 def upsert(db: Session, *, name: str, event_date: date, source_url: str) -> Challenge:
     challenge = (
         db.query(Challenge)

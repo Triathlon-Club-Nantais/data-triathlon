@@ -71,7 +71,9 @@ export const PRIVACY_POLICY: LegalDocument = {
             licenciés de cette saison et aucun autre club n&apos;est publié pour lui ; il est publié sous le sigle
             « TCN » et sa fiche est déjà rattachée au club (autre résultat validé sous son nom complet, ou
             licence) ; un administrateur a attribué le résultat à sa fiche ou composé son relais ; le résultat a
-            été saisi à la main sous le sigle « TCN » et n&apos;a pas été refusé. Si aucune liste n&apos;existe
+            été saisi à la main sous le sigle « TCN » et n&apos;a pas été refusé (tant que cette saisie attend sa
+            validation, un résultat officiel publié sur le même dossard sous le nom du club, sans ambiguïté, la
+            remplace). Si aucune liste n&apos;existe
             pour la saison de l&apos;épreuve, ou si l&apos;épreuve n&apos;a pas de date, les listes de toutes les
             saisons servent. Dans un relais, seuls les équipiers qui remplissent l&apos;une de ces conditions
             restent nommés. Un jeune enregistré avant cette règle est anonymisé quand l&apos;épreuve est relue, ou
@@ -161,7 +163,10 @@ export const PRIVACY_POLICY: LegalDocument = {
             <li>
               le site est réservé aux adhérents, par un code d&apos;accès, et il est exclu des moteurs de recherche ;
             </li>
-            <li>les jeunes des autres clubs sont anonymisés dès l&apos;import ;</li>
+            <li>
+              les jeunes des autres clubs sont anonymisés dès l&apos;import, avec les exceptions détaillées plus haut
+              (« Les résultats des jeunes »), par exemple l&apos;homonyme d&apos;un licencié publié sans club ;
+            </li>
             <li>aucune donnée n&apos;est vendue, cédée ni utilisée à des fins commerciales.</li>
           </List>
           <p>

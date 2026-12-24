@@ -383,8 +383,13 @@ source le dit. Un relais se juge
 l'un ne s'étend pas à l'autre. Sans dossard, un relais ne garde que ses jeunes
 du club. Une ligne déjà anonyme n'est renommée que sur l'une de ces preuves.
 
-**Saisie manuelle.** La relecture n'écrit sur une saisie « TCN » que si la
-source publie la même personne sous un libellé non ambigu du club.
+**Saisie manuelle.** Sur le dossard d'une saisie « TCN », la relecture n'écrit
+rien, sauf dans deux cas. Saisie en attente : un résultat dont toutes les
+personnes portent un libellé non ambigu du club la remplace (la fiche choisie ou
+le relais composé par un administrateur restent protégés). Saisie ni en attente
+ni validée par un bénévole (confirmée auparavant par la source) : la même
+personne sous un tel libellé la met à jour. Une saisie validée n'est jamais
+modifiée.
 
 **Stock.** La commande `anonymize-youth` simule par défaut (`--yes` pour
 écrire) et signale les saisons dont la liste de licenciés compte moins de 50
@@ -406,8 +411,14 @@ n'est gardé que pour une épreuve qu'un administrateur a corrigée : ailleurs, 
 reprise juge sur le nom enregistré et la catégorie, et seule la relecture
 rattrape un nom jeune. Une ligne sans dossard masquée à l'import n'existe pas en
 base : si la source cesse de la dire jeune, elle est enregistrée nommée. Un
-Challenge jeunes importé dans un lot séparé de ses manches n'est plus reconnu
-(les noms anonymisés ne se rapprochent plus) et devient une épreuve à part.
+Challenge jeunes lu pour la première fois sans ses manches dans le même lot
+n'est pas reconnu (les noms anonymisés ne se rapprochent plus) et devient une
+épreuve à part : import de sa seule manche, Challenge publié après les manches
+puis événement réimporté moins de 30 jours après (les manches en cache ne sont
+pas relues), ou manches publiées sous une autre URL. Relire tout l'événement en
+un lot (`rescrape-db --url <url de l'événement>`) enregistre le Challenge et
+retire cette épreuve. `requalify-challenges` ne la reconnaît pas (noms
+anonymisés). Un Challenge déjà enregistré est conservé tel quel.
 
 ## Hors de cette décision, signalé
 

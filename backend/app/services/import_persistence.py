@@ -31,6 +31,7 @@ from app.repositories import (
     admin_action_log_repository,
     athlete_alias_repository,
     athlete_repository,
+    challenge_repository,
     club_alias_repository,
     course_repository,
     course_source_repository,
@@ -179,6 +180,12 @@ def _non_finisher_overrides(existing, scraped: ScrapedResult, fields: dict) -> d
 #: source (`research.md` de la feature #706) — un détail d'implémentation,
 #: pas un critère d'acceptation.
 _CHUNK_SIZE = 500
+
+#: What a pending manual entry loses when the official result replaces it (#1906).
+_TYPED_BY_HAND = {
+    "rank_overall": None, "rank_category": None, "rank_gender": None, "total_time": None, "splits": None,
+    "category": None, "team_name": None, "evidence_url": None, "is_pending_validation": False,
+}
 
 
 def _team_key(team_name: str | None) -> str:
@@ -601,8 +608,14 @@ class _Persister:
             if existing is not None:
                 added.add(bib)
                 if decision.untouched:
+                    if scraped.rank_overall:
+                        # The published row is not stored: its rank must not read as a gap (#1222).
+                        self._excluded_ranks[course.id].add(scraped.rank_overall)
                     self.skipped += 1
                     return
+                if decision.replaces:
+                    # Nothing typed by hand may outlive the official result.
+                    participation_repository.update(self.db, existing, **_TYPED_BY_HAND)
                 if scraped.youth_masked:
                     self._previous_athlete_ids.update(
                         youth_anonymity.anonymise_published(self.db, existing, decision)
@@ -1811,7 +1824,12 @@ def _persist_challenges(
             db, challenge_rows, event_date=event_date, masked=persisted.masked_matches(event_date)
         )
         if found is None:
-            leftovers.extend(rows)
+            # A Challenge already known, read again without its heats: its masked youth can
+            # no longer be matched by name (#1906). Keep it rather than making a race of it.
+            if challenge_repository.find(db, name=name, event_date=event_date, source_url=rows[0].source_url or url):
+                persisted.challenges += 1
+            else:
+                leftovers.extend(rows)
             continue
         records = athlete_repository.get_many(db, list(found.athlete_ids.values()))
         for index, athlete_id in found.athlete_ids.items():
