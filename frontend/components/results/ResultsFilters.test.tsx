@@ -220,6 +220,87 @@ describe("ResultsFilters: resync with the URL on navigation (#949)", () => {
   });
 });
 
+describe("ResultsFilters: the URL is slow to change (#2064)", () => {
+  // `searchParams` never moves here: every navigation is still under way.
+  const athlete = () => screen.getByPlaceholderText("Rechercher un athlète");
+  const pastDebounce = () => new Promise((resolve) => setTimeout(resolve, 400));
+
+  beforeEach(() => {
+    push.mockReset();
+    replace.mockReset();
+  });
+
+  it.each(["Athlète : marie", "Triathlon M"])("keeps the « %s » chip removed", async (label) => {
+    searchParams = new URLSearchParams("name=marie&event_type=triathlon-m");
+    render(<ResultsFilters />);
+    await userEvent.click(screen.getByRole("button", { name: `Retirer ${label}` }));
+    await pastDebounce();
+    expect(replace).not.toHaveBeenCalled();
+  });
+
+  it("does not restore the first removed chip when a second one is removed", async () => {
+    searchParams = new URLSearchParams("name=marie&event_type=triathlon-m&date_from=2026-01-01");
+    render(<ResultsFilters />);
+    await userEvent.click(screen.getByRole("button", { name: "Retirer Triathlon M" }));
+    await userEvent.click(screen.getByRole("button", { name: /^Retirer Du/ }));
+    expect(push).toHaveBeenLastCalledWith("/resultats?name=marie");
+  });
+
+  it("keeps the sheet filters cleared by « Réinitialiser ces filtres »", async () => {
+    searchParams = new URLSearchParams("event_name=nantes&event_type=triathlon-m");
+    render(<ResultsFilters />);
+    const sheet = await openSheet();
+    await userEvent.click(within(sheet).getByRole("button", { name: "Réinitialiser ces filtres" }));
+    await pastDebounce();
+    expect(replace).not.toHaveBeenCalled();
+  });
+
+  it("keeps a chip removed right after a keystroke, and the keystroke with it", async () => {
+    searchParams = new URLSearchParams("event_type=triathlon-m");
+    render(<ResultsFilters />);
+    await userEvent.type(athlete(), "mar");
+    await userEvent.click(screen.getByRole("button", { name: "Retirer Triathlon M" }));
+    expect(push).toHaveBeenLastCalledWith("/resultats?name=mar");
+    await pastDebounce();
+    expect(athlete()).toHaveValue("mar");
+    expect(replace).not.toHaveBeenCalled();
+  });
+
+  it("drops a keystroke made right before « Réinitialiser »", async () => {
+    searchParams = new URLSearchParams("name=marie&event_type=triathlon-m");
+    render(<ResultsFilters />);
+    await userEvent.type(athlete(), "x");
+    await userEvent.click(screen.getByRole("button", { name: "Réinitialiser" }));
+    await pastDebounce();
+    expect(athlete()).toHaveValue("");
+    expect(replace).not.toHaveBeenCalled();
+  });
+
+  it("does not undo « Filtrer » clicked right after a keystroke", async () => {
+    searchParams = new URLSearchParams();
+    render(<ResultsFilters />);
+    const sheet = await openSheet();
+    fireEvent.change(screen.getByLabelText("Du"), { target: { value: "2026-01-01" } });
+    await userEvent.type(screen.getByLabelText("Épreuve"), "mar");
+    await userEvent.click(within(sheet).getByRole("button", { name: "Filtrer" }));
+    await pastDebounce();
+    expect(replace).not.toHaveBeenCalled();
+  });
+
+  it("keeps a validated date when typing in « Athlète » before the URL changes", async () => {
+    searchParams = new URLSearchParams();
+    render(<ResultsFilters />);
+    const sheet = await openSheet();
+    fireEvent.change(screen.getByLabelText("Du"), { target: { value: "2026-01-01" } });
+    await userEvent.click(within(sheet).getByRole("button", { name: "Filtrer" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+    await userEvent.type(athlete(), "mar");
+    await waitFor(() =>
+      expect(replace).toHaveBeenLastCalledWith("/resultats?name=mar&date_from=2026-01-01"),
+    );
+  });
+});
+
 describe("ResultsFilters — libellés associés (WCAG 3.3.2)", () => {
   beforeEach(() => {
     push.mockReset();
