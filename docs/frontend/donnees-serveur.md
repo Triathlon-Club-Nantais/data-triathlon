@@ -49,10 +49,14 @@ sous le tag `course-data` ; le classement reste relu à chaque demande. Toute
 écriture faite par `apiClient` (hors GET) ou par un flux SSE de `lib/api/sse.ts`
 appelle `POST /cache/courses`, qui expire le tag (`{ expire: 0 }`) pour tous les
 visiteurs avant le `router.refresh()`. Un nouveau chemin d'écriture qui
-contourne ces deux modules doit appeler `purgeCourseCache()` lui-même. Une
-écriture qui ne passe pas par le navigateur (CLI, batch) n'est pas purgée : la
-fenêtre de 30 s s'applique, et la première visite après elle reçoit encore
-l'ancienne valeur pendant que Next la relit.
+contourne ces deux modules doit appeler `purgeCourseCache()` lui-même.
+
+Hors navigateur, `batch.yml` appelle la même route à la fin de chaque exécution
+qui n'est pas une simulation, sur l'URL du secret `AUTH_REDIRECT_BASE_URL` de
+l'environment visé (absent : purge sautée, avec une annotation). Une CLI lancée à
+la main ne purge rien : passé 30 s, la première visite reçoit encore l'ancienne
+valeur pendant que Next la relit, donc la donnée reste périmée sans durée
+maximale, jusqu'à une purge ou à la visite suivante.
 
 ## `/club` et sa charge RSC (#487, #581)
 

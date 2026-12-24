@@ -473,6 +473,26 @@ jobs:
             --name "$RULE_NAME" --yes \
             --only-show-errors --output none || true
 
+      # Le front garde la synthèse et les sources d'une épreuve en cache (#2009) :
+      # sans cette purge, une écriture du batch peut rester invisible. `always()` :
+      # un batch en échec ou interrompu a pu écrire. L'URL est celle du front de
+      # l'environment visé ; la purge ne fait jamais rougir le run.
+      - name: Purge the front course cache
+        id: front_cache
+        if: always() && inputs.dry_run != true
+        continue-on-error: true
+        env:
+          FRONT_URL: ${{ secrets.AUTH_REDIRECT_BASE_URL }}
+        run: |
+          set -uo pipefail
+          if [ -z "$FRONT_URL" ]; then
+            echo "::notice::Cache du front non purgé : secret AUTH_REDIRECT_BASE_URL absent de cet environment."
+            exit 0
+          fi
+          status=$(curl -sS -o /dev/null -w '%{http_code}' -X POST --connect-timeout 10 --max-time 30 --retry 3 \
+            "${FRONT_URL%/}/cache/courses") || true
+          [ "$status" = "204" ] || echo "::warning::Purge du cache du front en échec (HTTP $status)."
+
   # Rappel des effacements Entra (#1635) : une issue `ops` ouverte ou complétée
   # quand la semaine a laissé des utilisateurs dans l'annuaire du tenant. Le
   # nombre seul et la commande à lancer en local, jamais les identifiants.
