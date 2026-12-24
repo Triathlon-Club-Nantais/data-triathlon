@@ -231,7 +231,7 @@ describe("Politique de confidentialité (#333)", () => {
     expect(rendre()).toContain("la fiche indique alors aux visiteurs qu'elle est rattachée à son athlète, sans montrer le compte ni son adresse");
   });
 
-  it("nomme Slack et ce que le récapitulatif du week-end lui transmet (#1908)", () => {
+  it("nomme Slack et ce que le récapitulatif hebdomadaire lui transmet (#1908)", () => {
     rendre();
     const ligne = screen.getByRole("row", { name: /^Slack/ });
     expect(ligne).toHaveTextContent(/le prénom, le nom et la place des athlètes du club sur un podium/);
@@ -266,6 +266,6 @@ describe("Politique de confidentialité (#333)", () => {
   });
 
   it("date la politique du jour de sa dernière modification", () => {
-    expect(PRIVACY_POLICY.updatedAt).toBe("2026-12-23");
+    expect(PRIVACY_POLICY.updatedAt).toBe("2026-12-24");
   });
 });

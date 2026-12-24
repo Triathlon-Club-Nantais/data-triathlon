@@ -1,4 +1,4 @@
-"""Récap Slack des résultats TCN d'un week-end (#1363)."""
+"""Récap Slack hebdomadaire des résultats TCN (#1363, #1892)."""
 from collections import defaultdict
 from dataclasses import dataclass
 from datetime import date, timedelta
@@ -33,15 +33,14 @@ class DigestCourse:
     podiums: list[DigestPodium]
 
 
-def weekend_before(day: date) -> tuple[date, date]:
-    """Samedi et dimanche du week-end qui précède `day` (un samedi ou un dimanche vise le précédent)."""
-    sunday = day - timedelta(days=(day.weekday() + 1) % 7 or 7)
-    return sunday - timedelta(days=1), sunday
+def week_before(day: date) -> tuple[date, date]:
+    """Les sept jours qui précèdent `day`, jour exclu : deux lancements hebdomadaires ne se chevauchent pas."""
+    return day - timedelta(days=7), day - timedelta(days=1)
 
 
-def collect(db: Session, saturday: date, sunday: date) -> list[DigestCourse]:
+def collect(db: Session, start: date, end: date) -> list[DigestCourse]:
     courses = course_repository.list_all(
-        db, club_only=True, date_from=saturday, date_to=sunday, page_size=500, hide_pending_only=True
+        db, club_only=True, date_from=start, date_to=end, page_size=500, hide_pending_only=True
     )
     rows_by_course = defaultdict(list)
     rows = participation_repository.weekend_digest_rows(db, [course.id for course in courses])
@@ -90,8 +89,8 @@ def _escape(text: str) -> str:
     return text.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
 
 
-def render(courses: list[DigestCourse], *, saturday: date, sunday: date, base_url: str) -> str:
-    lines = [f"*Résultats TCN du week-end des {saturday:%d/%m} et {sunday:%d/%m/%Y}*"]
+def render(courses: list[DigestCourse], *, start: date, end: date, base_url: str) -> str:
+    lines = [f"*Résultats TCN du {start:%d/%m} au {end:%d/%m/%Y}*"]
     for course in courses:
         name = _escape(course.name)
         title = f"<{base_url}/courses/{course.course_id}|{name}>" if base_url else name
@@ -109,9 +108,9 @@ class DigestDeliveryError(Exception):
 
 
 def build(db: Session, day: date, *, base_url: str) -> str | None:
-    saturday, sunday = weekend_before(day)
-    courses = collect(db, saturday, sunday)
-    return render(courses, saturday=saturday, sunday=sunday, base_url=base_url) if courses else None
+    start, end = week_before(day)
+    courses = collect(db, start, end)
+    return render(courses, start=start, end=end, base_url=base_url) if courses else None
 
 
 def send(text: str, webhook_url: str, *, transport: httpx.BaseTransport | None = None) -> None:
