@@ -18,6 +18,9 @@ et rend désormais un `422` :
 - un temps (`total_time`, les cinq segments nommés, les temps de `segments`)
   qui n'est ni vide ni au format `H:MM:SS`.
 
+S'y ajoute un texte qui contient le caractère NUL (`\u0000`), que PostgreSQL
+refuse et qui rendait un `500`.
+
 **Format de temps accepté, exactement** (motif `^(\d{1,3}:[0-5]\d:[0-5]\d)?$`,
 après retrait des blancs de bord) : la chaîne vide, ou des heures sur 1 à 3
 chiffres, puis minutes et secondes sur **deux** chiffres chacune, de 00 à 59.

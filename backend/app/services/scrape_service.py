@@ -12,8 +12,10 @@ from sqlalchemy.orm import Session
 from app.core.club import is_tcn
 from app.core.exceptions import DomainError, DuplicateError
 from app.core.youth import is_youth
+from app.models.athlete import Athlete
 from app.models.course import Course
-from app.repositories import participation_repository
+from app.repositories import course_repository, participation_repository
+from app.repositories.dialect import skip_next_id
 from app.scrapers.base import ScrapedResult
 from app.services import mapping, opposition_service
 
@@ -74,6 +76,9 @@ def save_public_entry(db: Session, scraped: ScrapedResult) -> None:
         db, scraped.athlete_name, scraped.athlete_firstname, scraped.team_name
     )
     ensure_not_youth(scraped.event_name, scraped.event_date, scraped.category, scraped.club)
+    known_course = course_repository.get_by_identity(
+        db, scraped.event_name, scraped.event_date, scraped.event_type, scraped.is_relay
+    )
     course = mapping.get_or_create_course(db, scraped, "").course
     holder = participation_repository.get_by_bib(db, course.id, scraped.bib_number) if scraped.bib_number else None
     if holder is not None and not holder.is_pending_validation:
@@ -81,7 +86,12 @@ def save_public_entry(db: Session, scraped: ScrapedResult) -> None:
             f"Ce résultat existe déjà (dossard {scraped.bib_number} — "
             f"{scraped.event_name} / {scraped.event_type})."
         )
-    athlete = mapping.get_or_create_athlete(db, scraped, event_date=course.event_date)
+    athlete, created = mapping.resolve_athlete(db, scraped, event_date=course.event_date)
+    # Chaque saisie consomme autant d'identifiants, qu'elle crée ou retrouve ses fiches (#1514).
+    if known_course is not None:
+        skip_next_id(db, Course)
+    if not created:
+        skip_next_id(db, Athlete)
     fields = mapping.participation_fields(scraped, athlete_id=athlete.id, course_id=course.id)
     seen = holder is not None or (
         not scraped.bib_number and participation_repository.has_identical_bibless_entry(db, fields)
