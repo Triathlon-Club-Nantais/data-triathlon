@@ -1414,7 +1414,78 @@ faut ensuite :
 - pointer `AZURE_POSTGRES_SERVER` sur le nouveau serveur et lui redonner le rôle
   `PG Firewall Rule Writer`, scopé à l'ancien (`docs/infra-azure.md`) ;
 - refaire l'alerte de stockage, puis redéployer (étapes 2 et 4, sans descente si
-  l'instant restauré précède la migration).
+  l'instant restauré précède la migration) ;
+- **avant de changer `DATABASE_URL`**, rejouer les effacements (ci-dessous).
+
+#### Rejouer les effacements après une restauration
+
+La base restaurée contient de nouveau ce qui a été effacé après l'instant choisi,
+et son journal d'administration s'arrête à cet instant : la liste des effacements
+n'existe plus que dans la **base remplacée**. Ne pas la supprimer avant la fin.
+
+1. **Figer la base remplacée** : suspendre le service (Actions → *render-sleep* →
+   `suspend`, `production`) et ne lancer aucun batch.
+2. **Lire son journal** (`SELECT` seul, résultat gardé hors du dépôt), avec
+   l'instant restauré en UTC :
+
+   ```sql
+   SELECT created_at, user_id, action, entity_id, payload FROM admin_action_log
+   WHERE action IN ('youth_profile.log_entry_delete', 'youth_profile.delete',
+                    'account.delete', 'opposition.apply')
+     AND created_at >= '<instant restauré, UTC>'
+   ORDER BY created_at;
+   ```
+
+3. **Sur la base restaurée, avant qu'elle serve** (un profil créé après la bascule
+   pourrait reprendre l'identifiant d'un profil effacé), effacer les profils jeunes
+   et les entrées de journal. `PROFILES` reçoit les `entity_id` des
+   `youth_profile.delete`, `LOG_ENTRIES` les couples `(entity_id, log_entry_id du
+   payload)` des `youth_profile.log_entry_delete` :
+
+   ```bash
+   cd backend && DATABASE_URL='<url de la base restaurée>' uv run python - <<'EOF'
+   from app.core.database import session_scope
+   from app.repositories import profile_repository, user_repository
+   from app.services import profile_service, volunteer_access
+
+   PROFILES = []  # ex. [12, 15]
+   LOG_ENTRIES = []  # ex. [(7, 31)]
+
+   with session_scope() as db:
+       actor = user_repository.get(db, volunteer_access.system_user_id(db))
+       for profile_id, entry_id in LOG_ENTRIES:
+           if profile_repository.get_log_entry(db, profile_id, entry_id):
+               profile = profile_repository.get(db, profile_id)
+               profile_service.delete_log_entry(db, actor, profile, entry_id)
+       for profile_id in PROFILES:
+           if profile := profile_repository.get(db, profile_id):
+               profile_service.delete_profile(db, actor, profile)
+       db.commit()
+   EOF
+   ```
+
+   Un identifiant absent de la base restaurée (créé après l'instant) est ignoré.
+   Les gestes rejoués sont de nouveau journalisés.
+4. Toujours sur la base restaurée, pour chaque `account.delete` (`entity_id` est le
+   compte), avec le même `DATABASE_URL` :
+   `uv run python -m app.cli delete-account --user-id <id>`, puis la même commande
+   avec `--yes`. Un compte absent est signalé, sans effet. Finir par
+   `uv run python -m app.cli purge-retention`, qui rejoue les effacements
+   automatiques (ils ne sont pas au journal).
+5. Basculer et redéployer, puis enregistrer de nouveau chaque opposition
+   (`opposition.apply`) sur `/admin/oppositions`, avec la date de demande du
+   `payload`. Le journal ne porte aucun nom : le prendre dans la demande écrite
+   reçue par le club ou, quand `user_id` est un adhérent qui s'est opposé
+   lui-même, dans la fiche rattachée à son compte sur la base restaurée.
+6. Supprimer l'ancien serveur.
+
+**Si la base remplacée est perdue ou illisible**, la liste des effacements
+postérieurs à l'instant restauré est perdue avec elle. Restent la purge de
+rétention (`purge-retention`, pour les durées déjà échues à cet instant) et les
+demandes écrites reçues hors du site (courriel, courrier), à réappliquer à la
+main. Ne sont plus récupérables : les profils, entrées, comptes et oppositions
+effacés sans demande écrite, les signalements de retrait envoyés depuis le site
+après l'instant, et les fins d'adhésion saisies après lui.
 
 La preview (Supabase) se répare par la descente, ou en repartant d'une base vide.
 

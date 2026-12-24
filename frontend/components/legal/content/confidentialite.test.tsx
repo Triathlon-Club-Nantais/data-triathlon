@@ -281,6 +281,14 @@ describe("Politique de confidentialité (#333)", () => {
     expect(texte).toMatch(/tant que cette saisie attend sa\s+validation/);
   });
 
+  it("announces how long an erased record stays in the database backups", () => {
+    render(<LegalPage document={PRIVACY_POLICY} />);
+    const row = screen.getByRole("row", { name: /Sauvegardes de la base de données/ });
+    expect(row).toHaveTextContent(/21 jours/);
+    expect(row).toHaveTextContent(/profil d.un jeune, compte, opposition/);
+    expect(row).toHaveTextContent(/rejoue les effacements/);
+  });
+
   it("date la politique du jour de sa dernière modification", () => {
     expect(PRIVACY_POLICY.updatedAt).toBe("2026-12-24");
   });

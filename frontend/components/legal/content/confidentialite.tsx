@@ -197,6 +197,10 @@ export const PRIVACY_POLICY: LegalDocument = {
             ["Signalements, adresse IP comprise", "12 mois après leur envoi"],
             ["Journal des actions d'administration", "12 mois"],
             [
+              "Sauvegardes de la base de données",
+              "21 jours : une donnée effacée (profil d'un jeune, compte, opposition…) y reste au plus ce temps. Si la base est restaurée depuis une sauvegarde, le club rejoue les effacements",
+            ],
+            [
               "Compte",
               "Jusqu'à sa suppression depuis la page Mon compte, ou 5 ans sans connexion ; un compte qui porte un rôle est gardé tant qu'il le porte",
             ],
