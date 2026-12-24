@@ -1,7 +1,7 @@
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { QueryClient, QueryClientProvider, onlineManager } from "@tanstack/react-query";
 import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { describe, it, expect, vi, beforeEach } from "vitest";
+import { describe, it, expect, vi, beforeEach, onTestFinished } from "vitest";
 import type { ProfileMeasurement, TrainingSession } from "@/lib/types";
 
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn() }) }));
@@ -56,7 +56,9 @@ const SEANCE: TrainingSession = {
 };
 
 function afficher(measurements: ProfileMeasurement[], peutEcrire = true) {
-  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const client = new QueryClient({
+    defaultOptions: { queries: { retry: false }, mutations: { networkMode: "always" } },
+  });
   return render(
     <QueryClientProvider client={client}>
       <DangerConfirmProvider>
@@ -72,6 +74,20 @@ describe("ProfileMeasurements", () => {
     listMeasurementEvents.mockResolvedValue(["50 m nage libre"]);
     listTrainingSessions.mockResolvedValue([]);
     addProfileMeasurement.mockResolvedValue({});
+  });
+
+  it("hors ligne, l'envoi échoue au lieu de rester en attente", async () => {
+    addProfileMeasurement.mockRejectedValue(new Error("Erreur réseau"));
+    const user = userEvent.setup();
+    afficher([]);
+    await user.type(screen.getByLabelText("Épreuve"), "Cooper");
+    await user.type(screen.getByLabelText("Durée"), "42");
+    onlineManager.setOnline(false);
+    onTestFinished(() => onlineManager.setOnline(true));
+
+    await user.click(screen.getByRole("button", { name: "Enregistrer le test" }));
+
+    await waitFor(() => expect(addProfileMeasurement).toHaveBeenCalled());
   });
 
   it("groupe les tests par épreuve, durées formatées", () => {

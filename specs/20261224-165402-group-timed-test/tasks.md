@@ -19,4 +19,4 @@
 ## Finitions
 
 - [x] T007 Doc `frontend/AGENTS.md` si une règle change ; lint, types, tests ciblés
-- [ ] T008 Essai navigateur 360 et 1280 px sur base SQLite jetable, échec partiel compris
+- [x] T008 Essai navigateur 360 et 1280 px sur base SQLite jetable, échec partiel compris

@@ -22,6 +22,8 @@ vi.mock("@/lib/api/client", async (importOriginal) => {
 });
 
 import { ApiError } from "@/lib/api/client";
+import { rendreAvecRelanceSuspendue } from "@/test/requete-suspendue";
+import { toast } from "sonner";
 import { DangerConfirmProvider } from "@/components/admin/DangerConfirm";
 import { GroupTimedTest } from "./GroupTimedTest";
 
@@ -70,15 +72,18 @@ const measurement = (tenths: number, event = "50 m"): ProfileMeasurement => ({
 
 function show(permissions = ["jeunes:read", "jeunes:write"]) {
   api.getSession.mockResolvedValue({ id: 1, permissions, roles: [] });
-  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  render(
+  // Le défaut de mutation de `Providers`, sans quoi le hors ligne se comporte autrement.
+  const client = new QueryClient({
+    defaultOptions: { queries: { retry: false }, mutations: { networkMode: "always" } },
+  });
+  const { unmount } = render(
     <QueryClientProvider client={client}>
       <DangerConfirmProvider>
         <GroupTimedTest sessionId={9} />
       </DangerConfirmProvider>
     </QueryClientProvider>,
   );
-  return userEvent.setup();
+  return Object.assign(userEvent.setup(), { unmount });
 }
 
 type User = ReturnType<typeof userEvent.setup>;
@@ -181,7 +186,7 @@ describe("GroupTimedTest", () => {
 
     await send(user);
 
-    expect(await screen.findByText(/Non enregistré ou non confirmé : Zoé Roux \(45 s\)/)).toBeInTheDocument();
+    expect(await screen.findByText(/Non enregistré ou non confirmé : Zoé Roux \(45 s, 50 m\)/)).toBeInTheDocument();
     expect(screen.getByText("Non enregistré. Refus du serveur.")).toBeInTheDocument();
     expect(seconds("Zoé Roux")).toHaveValue("45");
 
@@ -247,7 +252,7 @@ describe("GroupTimedTest", () => {
 
     await send(user);
 
-    expect(await screen.findByText(/42 s était déjà enregistré/)).toBeInTheDocument();
+    expect(await screen.findByText(/Un test précédent était déjà passé/)).toBeInTheDocument();
     expect(seconds("Alix Martin")).toHaveValue("43");
     expect(sentTo()).toEqual([1]);
   });
@@ -262,7 +267,7 @@ describe("GroupTimedTest", () => {
 
     await send(user);
 
-    expect(await screen.findByText(/Non enregistré ou non confirmé : Alix Martin \(42 s\)/)).toBeInTheDocument();
+    expect(await screen.findByText(/Non enregistré ou non confirmé : Alix Martin \(42 s, 50 m\)/)).toBeInTheDocument();
   });
 
   it("retient la page tant qu'une durée n'est pas enregistrée", async () => {
@@ -285,5 +290,94 @@ describe("GroupTimedTest", () => {
 
     expect(await screen.findByText(/demande le pouvoir/)).toBeInTheDocument();
     expect(screen.queryByRole("textbox")).not.toBeInTheDocument();
+  });
+
+  it("écran quitté pendant l'envoi : rien de plus ne part, l'échec en vol est dit", async () => {
+    let fail: (error: Error) => void = () => {};
+    api.addProfileMeasurement.mockImplementationOnce(() => new Promise((_, reject) => (fail = reject)));
+    const user = show();
+    await fillEvent(user);
+    await user.type(seconds("Alix Martin"), "42");
+    await user.type(seconds("Zoé Roux"), "45");
+    await send(user);
+
+    expect(screen.getByLabelText("Épreuve")).toHaveAttribute("readonly");
+    user.unmount();
+    fail(new ApiError(422, "Refus."));
+
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith("Alix Martin : non enregistré. Refus."));
+    expect(sentTo()).toEqual([1]);
+  });
+
+  it("après un refus, relit la séance : le nouvel essai prend sa date", async () => {
+    api.addProfileMeasurement.mockRejectedValueOnce(new ApiError(422, "Pas à cette date."));
+    const user = show();
+    await fillEvent(user);
+    await user.type(seconds("Alix Martin"), "42");
+    api.getTrainingSession.mockResolvedValue({ ...SESSION, date: "2026-10-22" });
+    await send(user);
+    await screen.findByText("Séance du 22/10/2026");
+
+    await send(user);
+
+    await waitFor(() => expect(seconds("Alix Martin")).toHaveValue(""));
+    expect(api.addProfileMeasurement.mock.calls[1][1].measured_on).toBe("2026-10-22");
+  });
+
+  it("deux envois en doute : reconnaît d'abord celui qui est saisi", async () => {
+    api.addProfileMeasurement.mockRejectedValue(new TypeError("Failed to fetch"));
+    api.getProfile.mockResolvedValue({ measurements: [] });
+    const user = show();
+    await fillEvent(user);
+    await user.type(seconds("Alix Martin"), "42");
+    await send(user);
+    await user.clear(seconds("Alix Martin"));
+    await user.type(seconds("Alix Martin"), "43");
+    await send(user);
+    await waitFor(() => expect(sentTo()).toEqual([1, 1]));
+    api.getProfile.mockResolvedValue({ measurements: [measurement(420), measurement(430)] });
+
+    await send(user);
+
+    await waitFor(() => expect(seconds("Alix Martin")).toHaveValue(""));
+    expect(screen.getByText("Enregistré : 50 m, 43 s")).toBeInTheDocument();
+    expect(sentTo()).toEqual([1, 1]);
+  });
+
+  it("porte le focus sur le premier champ en faute", async () => {
+    const user = show();
+    await screen.findByRole("textbox", { name: "Secondes de Alix Martin" });
+    await user.type(minutes("Zoé Roux"), "7");
+
+    await send(user);
+    expect(screen.getByLabelText("Épreuve")).toHaveFocus();
+
+    await fillEvent(user);
+    await send(user);
+    expect(minutes("Zoé Roux")).toHaveFocus();
+    expect(minutes("Zoé Roux")).toHaveAccessibleDescription(/Durée illisible/);
+  });
+
+  it("propose de réessayer quand la séance ne se charge pas", async () => {
+    api.getTrainingSession.mockRejectedValueOnce(new ApiError(503, "Indisponible"));
+    const user = show();
+
+    await user.click(await screen.findByRole("button", { name: "Réessayer" }));
+
+    expect(await screen.findByRole("textbox", { name: "Secondes de Alix Martin" })).toBeInTheDocument();
+  });
+
+  it("ne prend pas une relance suspendue pour une séance absente (#1290)", async () => {
+    api.getTrainingSession.mockRejectedValue(new ApiError(503, "Indisponible"));
+    api.getSession.mockResolvedValue({ id: 1, permissions: ["jeunes:write"], roles: [] });
+
+    await rendreAvecRelanceSuspendue(
+      <DangerConfirmProvider>
+        <GroupTimedTest sessionId={9} />
+      </DangerConfirmProvider>,
+      ["admin-training-session", 9],
+    );
+
+    expect(screen.queryByText("Séance introuvable")).not.toBeInTheDocument();
   });
 });

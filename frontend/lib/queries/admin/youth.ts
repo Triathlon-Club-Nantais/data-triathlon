@@ -359,10 +359,9 @@ export function useSendLogEntry() {
 
 type MeasurementBody = Parameters<typeof apiClient.addProfileMeasurement>[1];
 
-export function useAddProfileMeasurement(networkMode?: "always") {
+export function useAddProfileMeasurement() {
   const qc = useQueryClient();
   return useMutation({
-    networkMode,
     mutationFn: ({
       id,
       ...body
@@ -386,8 +385,7 @@ const sameMeasurement = (a: MeasurementBody, b: MeasurementBody) =>
  * test que le serveur détient : `body`, ou un de ces envois, et alors `body` n'est pas parti.
  */
 export function useSendMeasurement() {
-  // `always` : hors ligne, l'envoi échoue et se nomme au lieu d'attendre le réseau.
-  const add = useAddProfileMeasurement("always");
+  const add = useAddProfileMeasurement();
   const client = useQueryClient();
   return async (
     profileId: number,
@@ -397,10 +395,13 @@ export function useSendMeasurement() {
     try {
       if (doubts.length > 0) {
         const { measurements } = await apiClient.getProfile(profileId);
-        const found = doubts.find((doubt) => measurements?.some((m) => sameMeasurement(m, doubt)));
+        const isOnFile = (doubt: MeasurementBody) => !!measurements?.some((m) => sameMeasurement(m, doubt));
+        // La saisie d'abord : deux envois en doute peuvent avoir été écrits tous les deux.
+        const found =
+          doubts.find((doubt) => sameMeasurement(doubt, body) && isOnFile(doubt)) ?? doubts.find(isOnFile);
         if (found) {
           client.invalidateQueries({ queryKey: queryKeys.profile(profileId) });
-          return { onFile: found, doubts: [] };
+          return { onFile: found, doubts: doubts.filter((doubt) => doubt !== found) };
         }
       }
     } catch (error) {
@@ -410,6 +411,10 @@ export function useSendMeasurement() {
       await add.mutateAsync({ id: profileId, ...body });
       return { onFile: body, doubts: [] };
     } catch (error) {
+      // Un refus peut venir d'une séance déplacée entre-temps : la relire avant le nouvel essai.
+      if (body.training_session_id !== null) {
+        client.invalidateQueries({ queryKey: queryKeys.trainingSession(body.training_session_id) });
+      }
       return { doubts: mayHaveBeenWritten(error) ? [...doubts, body] : doubts, error: error as Error };
     }
   };

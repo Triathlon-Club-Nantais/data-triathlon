@@ -46,6 +46,7 @@ fois, puis une durée en face de chaque participant, et enregistre le tout.
 - **FR-005** : échec partiel nommé, saisie gardée, pas de renvoi des réussites ni de doublon.
 - **FR-006** : cibles de 44 px à 360 px ; aucune saisie tenue par le cache de requêtes.
 - **FR-007** : aucun classement ni barème ; API et schéma inchangés.
+- **FR-008** : quitter pendant un envoi arrête les envois suivants ; après un refus, la séance est relue.
 
 ## Success Criteria
 

@@ -1,5 +1,5 @@
 "use client";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -9,15 +9,13 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { PageHeader } from "@/components/layout/PageHeader";
 import { EventField, UnderstoodDuration } from "@/components/admin/jeunes/ProfileMeasurements";
 import { useUnsavedGuard } from "@/hooks/useUnsavedGuard";
-import { messageDeRefus } from "@/lib/api/refus";
+import { estRefusDuSite, messageDeRefus } from "@/lib/api/refus";
 import { useProfiles, useSendMeasurement, useTrainingSession } from "@/lib/queries/admin/youth";
 import { useSession } from "@/lib/queries/auth";
 import { formatDate } from "@/lib/utils/date";
 import { formatDuration, parseDuration } from "@/lib/utils/duration";
 import { motCompte, plural } from "@/lib/utils/format";
 import { compareNames } from "@/lib/utils/text";
-
-const REFUS = { sujet: "relevés de présence", action: "saisir un test" };
 
 type Sent = Parameters<ReturnType<typeof useSendMeasurement>>[1];
 
@@ -29,6 +27,8 @@ interface Row {
   doubts?: Sent[];
   saved?: Sent;
   failure?: string;
+  /** Épreuve de l'envoi échoué : le champ a pu changer depuis. */
+  failedEvent?: string;
 }
 
 const EMPTY: Row = { minutes: "", seconds: "" };
@@ -53,8 +53,21 @@ export function GroupTimedTest({ sessionId }: { sessionId: number }) {
   // Saisie en état local : une relecture du cache ne doit rien réécrire (#2087).
   const [rows, setRows] = useState<Record<number, Row>>({});
   const [sending, setSending] = useState(false);
+  // Écran quitté pendant l'envoi : plus rien ne doit partir.
+  const left = useRef(false);
+  useEffect(() => {
+    left.current = false;
+    return () => {
+      left.current = true;
+    };
+  }, []);
 
-  useUnsavedGuard(sending || Object.values(rows).some(isFilled), "Les durées non enregistrées seront perdues.");
+  useUnsavedGuard(
+    sending || Object.values(rows).some(isFilled),
+    sending
+      ? "Envoi en cours : les durées déjà parties restent enregistrées, les autres ne seront pas envoyées."
+      : "Les durées non enregistrées seront perdues.",
+  );
 
   const update = (id: number, changes: Partial<Row>) =>
     setRows((current) => ({ ...current, [id]: { ...EMPTY, ...current[id], ...changes } }));
@@ -85,7 +98,12 @@ export function GroupTimedTest({ sessionId }: { sessionId: number }) {
       .map((id) => ({ id, row: rows[id], tenths: parseDuration(typed(rows[id])) }));
     setEventMissing(!event.trim());
     for (const { id, tenths } of filled) update(id, { unreadable: tenths === null });
-    if (!event.trim() || filled.some(({ tenths }) => tenths === null)) return;
+    const unreadable = filled.find(({ tenths }) => tenths === null);
+    if (!event.trim() || unreadable) {
+      // Le champ en faute peut être hors de l'écran du téléphone.
+      document.getElementById(event.trim() ? `minutes-${unreadable?.id}` : "test-epreuve")?.focus();
+      return;
+    }
     if (filled.length === 0) {
       toast.error("Saisissez au moins une durée.");
       return;
@@ -94,6 +112,7 @@ export function GroupTimedTest({ sessionId }: { sessionId: number }) {
     let saved = 0;
     // L'un après l'autre : le serveur est modeste et chaque échec se nomme.
     for (const { id, row, tenths } of filled) {
+      if (left.current) break;
       const body: Sent = {
         measured_on: data.date,
         event: event.trim(),
@@ -103,7 +122,8 @@ export function GroupTimedTest({ sessionId }: { sessionId: number }) {
       const { onFile, doubts, error } = await send(id, body, row.doubts ?? []);
       if (error) {
         const state = doubts.length > 0 ? "Non confirmé" : "Non enregistré";
-        update(id, { doubts, failure: `${state}. ${error.message}` });
+        update(id, { doubts, failure: `${state}. ${error.message}`, failedEvent: body.event });
+        if (left.current) toast.error(`${nameOf(id)} : ${state.toLowerCase()}. ${error.message}`);
         continue;
       }
       // `onFile` est `body`, ou un envoi précédent resté sans réponse.
@@ -115,7 +135,9 @@ export function GroupTimedTest({ sessionId }: { sessionId: number }) {
         update(id, {
           doubts,
           saved: found,
-          failure: `${found.event}, ${formatDuration(found.duration_tenths)} était déjà enregistré. La nouvelle saisie n'est pas envoyée : videz la ligne, ou enregistrez à nouveau pour ajouter un second test.`,
+          failedEvent: body.event,
+          failure:
+            "Non enregistré. Un test précédent était déjà passé : videz la ligne, ou enregistrez à nouveau pour ajouter un second test.",
         });
       }
     }
@@ -123,15 +145,33 @@ export function GroupTimedTest({ sessionId }: { sessionId: number }) {
     if (saved > 0) toast.success(`${motCompte(saved, "test")} ${plural(saved, "enregistré")}.`);
   }
 
+  const refusal = (error: Error, subject: string, retry: () => unknown) => {
+    const message = messageDeRefus(error, { sujet: subject, action: "saisir un test" });
+    return (
+      <EmptyState
+        {...message}
+        action={
+          estRefusDuSite(error) ? (
+            message.action
+          ) : (
+            <Button variant="outline" className="tcn-cible-tactile" onClick={() => void retry()}>
+              Réessayer
+            </Button>
+          )
+        }
+      />
+    );
+  };
+
   let body: React.ReactNode;
   if (training.isPending || profiles.isPending || !session.isFetched) {
     body = <Skeleton className="h-40 w-full" />;
   } else if (training.error && !data) {
-    body = <EmptyState {...messageDeRefus(training.error, REFUS)} />;
+    body = refusal(training.error, "inscrits", training.refetch);
   } else if (!data) {
     body = <EmptyState title="Séance introuvable" description="Cette séance n'existe pas, ou n'existe plus." />;
   } else if (profiles.error && !profiles.data) {
-    body = <EmptyState {...messageDeRefus(profiles.error, { sujet: "jeunes", action: "saisir un test" })} />;
+    body = refusal(profiles.error, "jeunes", profiles.refetch);
   } else if (!session.data) {
     body = (
       <EmptyState
@@ -156,9 +196,9 @@ export function GroupTimedTest({ sessionId }: { sessionId: number }) {
   } else {
     body = (
       <form onSubmit={save} className="space-y-4" noValidate>
-        <EventField value={event} onChange={setEvent} missing={eventMissing} />
+        <EventField value={event} onChange={setEvent} missing={eventMissing} readOnly={sending} />
         <p className="text-[var(--tcn-text-faint)] text-sm">
-          Secondes seules (42,3), ou minutes et secondes (7 et 42). Une ligne vide est ignorée.
+          Secondes seules (42,3), ou minutes et secondes (7 min 42 s). Une ligne vide est ignorée.
         </p>
         <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           {ids.map((id) => {
@@ -167,6 +207,8 @@ export function GroupTimedTest({ sessionId }: { sessionId: number }) {
             const field = (key: "minutes" | "seconds", label: string, unit: string, mode: "numeric" | "decimal") => (
               <span className="flex items-center gap-1">
                 <Input
+                  id={`${key}-${id}`}
+                  aria-describedby={row.unreadable || row.failure ? `error-${id}` : undefined}
                   className="tcn-cible-tactile w-20"
                   inputMode={mode}
                   autoComplete="off"
@@ -196,11 +238,15 @@ export function GroupTimedTest({ sessionId }: { sessionId: number }) {
                     <UnderstoodDuration tenths={parseDuration(typed(row))} />
                   </div>
                   {row.unreadable && (
-                    <p role="alert" className="text-destructive text-sm">
+                    <p id={`error-${id}`} role="alert" className="text-destructive text-sm">
                       Durée illisible. Exemples : 42,3 en secondes, ou 7 min 42 s.
                     </p>
                   )}
-                  {row.failure && <p className="text-destructive text-sm">{row.failure}</p>}
+                  {row.failure && !row.unreadable && (
+                    <p id={`error-${id}`} className="text-destructive text-sm">
+                      {row.failure}
+                    </p>
+                  )}
                   {row.saved && (
                     <p className="text-sm">
                       Enregistré : {row.saved.event}, {formatDuration(row.saved.duration_tenths)}
@@ -217,7 +263,8 @@ export function GroupTimedTest({ sessionId }: { sessionId: number }) {
             {failed
               .map((id) => {
                 const tenths = parseDuration(typed(rows[id]));
-                return tenths === null ? nameOf(id) : `${nameOf(id)} (${formatDuration(tenths)})`;
+                const duration = tenths === null ? "" : `${formatDuration(tenths)}, `;
+                return `${nameOf(id)} (${duration}${rows[id].failedEvent})`;
               })
               .join(", ")}
             . La saisie est conservée.

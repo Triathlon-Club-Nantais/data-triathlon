@@ -130,10 +130,12 @@ export function EventField({
   value,
   onChange,
   missing,
+  readOnly,
 }: {
   value: string;
   onChange: (value: string) => void;
   missing: boolean;
+  readOnly?: boolean;
 }) {
   const suggestions = useMeasurementEvents();
   return (
@@ -144,6 +146,7 @@ export function EventField({
         className="tcn-cible-tactile"
         required
         maxLength={100}
+        readOnly={readOnly}
         list="test-epreuves"
         aria-invalid={missing}
         aria-describedby={missing ? "test-epreuve-erreur" : undefined}
