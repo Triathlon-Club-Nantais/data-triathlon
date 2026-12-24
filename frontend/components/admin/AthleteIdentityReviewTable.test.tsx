@@ -9,9 +9,15 @@ import type { IdentityReviewCandidate, IdentityReviewList, Participation, Sessio
 
 const {
   listIdentityReview, getSession, ignoreIdentityPair, confirmIdentityClub, getAthlete, detachParticipations, push,
+  deleteParticipation, reassignParticipation, updateAthlete, getAthleteAdmin, searchAthletesAdmin,
   toastError, toastSuccess, dismissIdentityCase, getAthleteMergeImpact, mergeAthletes,
 } = vi.hoisted(() => ({
   dismissIdentityCase: vi.fn(),
+  deleteParticipation: vi.fn(),
+  reassignParticipation: vi.fn(),
+  updateAthlete: vi.fn(),
+  getAthleteAdmin: vi.fn(),
+  searchAthletesAdmin: vi.fn(),
   getAthleteMergeImpact: vi.fn(),
   mergeAthletes: vi.fn(),
   listIdentityReview: vi.fn(),
@@ -32,6 +38,7 @@ vi.mock("@/lib/api/client", async (importOriginal) => {
     apiClient: {
       listIdentityReview, getSession, ignoreIdentityPair, confirmIdentityClub, getAthlete, detachParticipations,
       dismissIdentityCase, getAthleteMergeImpact, mergeAthletes,
+      deleteParticipation, reassignParticipation, updateAthlete, getAthleteAdmin, searchAthletesAdmin,
     },
   };
 });
@@ -402,5 +409,73 @@ describe("AthleteIdentityReviewTable : gestes et aide par motif (#1241)", () => 
       "/athletes/10#variantes",
     );
     expect(within(card).getByRole("button", { name: /écarter/i })).toBeInTheDocument();
+  });
+});
+
+describe("AthleteIdentityReviewTable : focus and toast after a gesture on the records (#2048)", () => {
+  const list = () => screen.getByRole("group", { name: "Cas d'identité" });
+
+  it("keeps focus in the list once a detach removes the case, and names the record", async () => {
+    getSession.mockResolvedValue(session(ALL_POWERS));
+    listIdentityReview.mockResolvedValueOnce(MULTI).mockResolvedValue({ candidates: [] });
+    getAthlete.mockResolvedValue({ participations: [result(1, 37, "TCN"), result(2, 37, "Vendôme Triathlon")] });
+    detachParticipations.mockResolvedValue({ id: 99 });
+    afficher();
+
+    await userEvent.click(await screen.findByRole("button", { name: "Séparer des résultats de MARTIN Thomas" }));
+    await userEvent.click(await screen.findByRole("checkbox", { name: /Vendôme Triathlon/ }));
+    await userEvent.click(screen.getByRole("button", { name: "Séparer vers une nouvelle fiche" }));
+    await confirmerDansLeDialog("Séparer");
+
+    await vi.waitFor(() => expect(list()).toHaveFocus());
+    expect(toastSuccess).toHaveBeenCalledWith("1 résultat de MARTIN Thomas séparé vers une nouvelle fiche.");
+  });
+
+  it.each([
+    [
+      "Supprimer",
+      async () => {
+        await userEvent.click(within(await screen.findByRole("dialog")).getByRole("button", { name: "Supprimer" }));
+      },
+      /^Résultat « IRONMAN Tours, dossard 2348 » de MARTIN Thomas supprimé\.$/,
+    ],
+    [
+      "Rattacher",
+      async () => {
+        await userEvent.type(await screen.findByRole("searchbox", { name: "Rattacher à" }), "Durand");
+        await userEvent.click(await screen.findByRole("button", { name: /DURAND Paul/ }));
+      },
+      /^Résultat « IRONMAN Tours, dossard 2348 » de MARTIN Thomas rattaché à DURAND Paul\.$/,
+    ],
+  ])("keeps focus in the list after « %s » on a conflict line, and names the result", async (gesture, finish, message) => {
+    getSession.mockResolvedValue(session(ALL_POWERS));
+    listIdentityReview.mockResolvedValueOnce(CAS).mockResolvedValue({ candidates: [CAS.candidates[1]] });
+    deleteParticipation.mockResolvedValue(null);
+    reassignParticipation.mockResolvedValue(null);
+    searchAthletesAdmin.mockResolvedValue([{ id: 55, nom: "DURAND", prenom: "Paul", participations: 1 }]);
+    afficher();
+
+    await userEvent.click(await screen.findByRole("button", { name: new RegExp(`${gesture} le résultat .*dossard 2348`) }));
+    await finish();
+
+    await vi.waitFor(() => expect(list()).toHaveFocus());
+    expect(toastSuccess).toHaveBeenCalledWith(expect.stringMatching(message));
+  });
+
+  it("keeps focus in the list once a correction removes the case, and names the record", async () => {
+    getSession.mockResolvedValue(session(ALL_POWERS));
+    listIdentityReview.mockResolvedValueOnce(pair("swapped", "Nom et prénom inversés")).mockResolvedValue({ candidates: [] });
+    getAthleteAdmin.mockResolvedValue({ ...FICHE(10, "DUPONT", "Jean"), birth_date: null });
+    updateAthlete.mockResolvedValue({});
+    afficher();
+
+    await userEvent.click(await screen.findByRole("button", { name: "Corriger la fiche de Jean DUPONT" }));
+    const nom = await screen.findByRole("textbox", { name: "Nom" });
+    await userEvent.clear(nom);
+    await userEvent.type(nom, "DUPOND");
+    await userEvent.click(screen.getByRole("button", { name: "Enregistrer" }));
+
+    await vi.waitFor(() => expect(list()).toHaveFocus());
+    expect(toastSuccess).toHaveBeenCalledWith("Fiche de Jean DUPOND corrigée.");
   });
 });

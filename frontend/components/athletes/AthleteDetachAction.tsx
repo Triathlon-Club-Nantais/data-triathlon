@@ -34,6 +34,7 @@ export function AthleteDetachAction({
   label = "Séparer des résultats",
   ariaLabel = `Séparer des résultats de ${athleteName}`,
   openNewRecord = true,
+  namedToast = false,
 }: {
   athleteId: number;
   athleteName: string;
@@ -42,6 +43,8 @@ export function AthleteDetachAction({
   label?: string;
   ariaLabel?: string;
   openNewRecord?: boolean;
+  /** Sur une liste, le compte rendu nomme la fiche : plusieurs s'y corrigent. */
+  namedToast?: boolean;
 }) {
   const session = useHydratedSession();
   const pouvoirs = session.data?.permissions ?? [];
@@ -80,7 +83,9 @@ export function AthleteDetachAction({
   async function separer() {
     try {
       const nouvelle = await separation.mutateAsync({ athleteId, participationIds: [...coches] });
-      toast.success(`${libelle} ${plural(nombre, "séparé")} vers une nouvelle fiche.`);
+      toast.success(
+        `${libelle}${namedToast ? ` de ${athleteName}` : ""} ${plural(nombre, "séparé")} vers une nouvelle fiche.`,
+      );
       setConfirmation(false);
       fermer();
       router.refresh();

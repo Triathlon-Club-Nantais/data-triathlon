@@ -1,5 +1,5 @@
 "use client";
-import { useRef, useState, type RefObject } from "react";
+import { useEffect, useRef, useState, type RefObject } from "react";
 import Link from "next/link";
 import { toast } from "sonner";
 import { Card, CardContent } from "@/components/ui/card";
@@ -307,6 +307,14 @@ function IdentityCases({ file, onDecided }: { file: RefObject<HTMLDivElement | n
   const session = useSession();
   const pouvoirs = session.data?.permissions ?? [];
   const peutFusionner = pouvoirs.includes("athletes:write") && pouvoirs.includes("athletes:read");
+
+  // « Corriger », « Séparer », rattacher et supprimer referment leur fenêtre sur un
+  // bouton que la relecture de la liste retire ensuite : le focus perdu y revient là.
+  const previous = useRef(data);
+  useEffect(() => {
+    if (previous.current && previous.current !== data && document.activeElement === document.body) onDecided();
+    previous.current = data;
+  }, [data, onDecided]);
 
   if (isPending) return <Skeleton className="h-40 w-full" />;
   if (error) return <EmptyState {...messageDeRefus(error, REFUS)} />;

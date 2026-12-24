@@ -92,11 +92,14 @@ export function AthleteAdminPanel({
   athlete,
   primary = false,
   withMerge = true,
+  namedToast = false,
 }: {
   athlete: CoureurACorriger;
   primary?: boolean;
   /** Faux sur la revue d'identité (#1241), dont la carte offre déjà la fusion de la paire. */
   withMerge?: boolean;
+  /** Sur une liste, le compte rendu nomme la fiche : plusieurs s'y corrigent. */
+  namedToast?: boolean;
 }) {
   const session = useHydratedSession();
   const peutCorriger = session.data?.permissions.includes("athletes:write") ?? false;
@@ -179,7 +182,7 @@ export function AthleteAdminPanel({
 
     try {
       await correction.mutateAsync({ id: athlete.id, champs });
-      toast.success("Fiche corrigée.");
+      toast.success(namedToast ? `Fiche de ${prenom} ${nom} corrigée.` : "Fiche corrigée.");
       setOuverte(false);
       // Le nom en tête et les cinq indicateurs sont calculés côté serveur : une
       // mise à jour d'état local ne les recalculerait pas (FR-015).
