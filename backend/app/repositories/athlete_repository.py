@@ -1439,6 +1439,7 @@ def member_record_ids(
         counted = counted.join(Course, Course.id == Participation.course_id).where(
             Participation.is_relay.is_(False),
             Course.is_relay.is_(False),
+            ~Participation.teammate_links.any(),
             validated_clause(Participation.is_pending_validation),
         )
     licensed = select(ClubMember.athlete_id).where(

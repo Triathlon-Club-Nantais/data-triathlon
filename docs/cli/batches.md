@@ -93,7 +93,10 @@ les décomptes les incluent. Un relais (résultat ou épreuve marqués) ne nomme
 membres du club ; sans équipe composée, la même règle vaut pour la fiche porteuse.
 Membre : licence rattachée, ou résultat individuel validé compté pour le club
 (`member_record_ids(individual_only=True)`, le résultat du relais ne prouvant rien
-sur chaque équipier). Sans aucun membre, le podium reste affiché, sans nom. Un relais dont un nom est retiré et sans catégorie ne
+sur chaque équipier, ni aucun résultat à équipe composée). Une fiche dont le nom est un
+libellé d'équipe (séparateurs de `opposition_service.TEAMMATE_SEPARATOR`) n'est jamais
+citée, ligne marquée relais ou non. Sans aucun nom à citer, le podium reste affiché,
+sans nom. Un relais dont un nom est retiré et sans catégorie ne
 cite personne, l'âge des autres n'étant plus jugeable. Logique :
 `services/weekend_digest.py`.
 
