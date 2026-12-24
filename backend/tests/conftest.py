@@ -312,13 +312,6 @@ def db_session(request, _postgres_engine, _sqlite_engine):
 
 
 @pytest.fixture
-def db_session_fk(db_session):
-    """Alias de `db_session`, gardé pour le seul `test_opposition_service.py`, en
-    cours de modification ailleurs : à retirer avec sa fixture `db` (#1950)."""
-    return db_session
-
-
-@pytest.fixture
 def client(db_session):
     """TestClient avec `get_db` surchargé pour utiliser la base de test.
 

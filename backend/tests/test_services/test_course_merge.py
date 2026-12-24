@@ -117,9 +117,9 @@ def test_the_merge_flushes_but_never_commits(db_session):
     )
 
 
-def test_the_challenge_links_of_the_absorbed_course_move_to_the_kept_one(db_session_fk):
+def test_the_challenge_links_of_the_absorbed_course_move_to_the_kept_one(db_session):
     """#1979 : FK actives, sinon la cascade sur `challenge_courses` ne se voit pas."""
-    db = db_session_fk
+    db = db_session
     target, absorbed = _two_courses(db, results=1, marker="challenge")
     admin = user_repository.create(db, email="admin@exemple.fr")
     only_absorbed, both = (
