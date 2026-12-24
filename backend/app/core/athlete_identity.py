@@ -17,10 +17,15 @@ from app.core.text import strip_accents
 _LIGATURES = str.maketrans({"œ": "oe", "æ": "ae", "ø": "o", "ł": "l", "đ": "d"})
 
 
-#: Start of a record name that stands for no person: a masked result (with an empty
-#: first name) or a row published without a name (runnerbreizh, « ?DOSSARD #9998 »).
+#: Start of a record name that stands for no person. A masked result: last name,
+#: with an empty first name. A bib the source matched to nobody (« ?DOSSARD #9998 »,
+#: in any case): either name, depending on how the scraper split the label.
 ANONYMOUS_PREFIX = "Anonyme "
 UNMATCHED_PREFIX = "?DOSSARD"
+
+
+def is_unmatched_label(label: str) -> bool:
+    return label.strip().upper().startswith(UNMATCHED_PREFIX)
 
 
 def identity_key(text: str | None) -> str:

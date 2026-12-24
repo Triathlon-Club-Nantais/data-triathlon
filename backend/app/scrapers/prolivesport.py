@@ -37,6 +37,7 @@ from urllib.parse import parse_qs, quote, urlparse
 import httpx
 
 from app.core import http
+from app.core.athlete_identity import is_unmatched_label
 
 from .base import (
     STATUS_DNF,
@@ -486,7 +487,7 @@ _TECHNICAL_RACE = re.compile(r"SUPP\d*", re.IGNORECASE)
 
 
 def _is_unmatched_bib(athlete: dict) -> bool:
-    return (athlete.get("lastname") or "").strip().lower().startswith("?dossard")
+    return is_unmatched_label(athlete.get("lastname") or "")
 
 
 #: Distances sentinelles de la source (998, 999, 999.99 sur les courses `SUPP*`).
