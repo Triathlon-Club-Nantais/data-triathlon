@@ -499,4 +499,51 @@ describe("UserRolesTable", () => {
     expect(search).toHaveValue("");
     expect(screen.getByText("Zoé Durand")).toBeInTheDocument();
   });
+
+  it("turns each row into a card on a phone, with 44 px role removal (#2047)", async () => {
+    listAdminUsers.mockResolvedValue([CAMILLE]);
+    afficher();
+
+    const table = await screen.findByRole("table");
+    expect(table.className).toContain("max-sm:block");
+    expect(table).toHaveAttribute("role", "table");
+    const cross = await screen.findByRole("button", { name: /retirer le rôle administrateur de/i });
+    // A long role name must not squeeze the cross below 44 px.
+    expect(cross.className).toContain("max-sm:min-w-11");
+    // Name and account badge wrap on a phone only.
+    expect(screen.getByText(CAMILLE.display_name).parentElement?.parentElement?.className.split(" ")).not.toContain("flex-wrap");
+    // « Attribuer » leaves the width to the list, which shows the chosen role.
+    const assign = screen.getByRole("button", { name: /Attribuer le rôle choisi/ });
+    expect(assign.closest("td")?.className).toContain("max-sm:[&_button]:flex-none!");
+  });
+
+  it("names the role and account after a removal and keeps focus in the list (#2048)", async () => {
+    listAdminUsers.mockResolvedValueOnce([CAMILLE]).mockResolvedValue([{ ...CAMILLE, roles: [] }]);
+    revokeRole.mockResolvedValue(null);
+    afficher();
+
+    await userEvent.click(await screen.findByRole("button", { name: /retirer le rôle administrateur de/i }));
+    await confirmerDansLeDialog("Retirer le rôle");
+
+    await waitFor(() =>
+      expect(toast.success).toHaveBeenCalledWith("Rôle « Administrateur » retiré à Camille Durand."),
+    );
+    await waitFor(() => expect(screen.getByRole("group", { name: "Rôles des utilisateurs" })).toHaveFocus());
+  });
+
+  it("names the role and account after an assignment (#2048)", async () => {
+    listAdminUsers.mockResolvedValue([DOMINIQUE]);
+    grantRole.mockResolvedValue(null);
+    afficher();
+
+    await userEvent.selectOptions(
+      await screen.findByRole("combobox", { name: "Attribuer un rôle à Dominique Martin" }),
+      String(BENEVOLE.id),
+    );
+    await userEvent.click(screen.getByRole("button", { name: "Attribuer le rôle choisi à Dominique Martin" }));
+
+    await waitFor(() =>
+      expect(toast.success).toHaveBeenCalledWith("Rôle « Bénévole » attribué à Dominique Martin."),
+    );
+  });
 });

@@ -1,5 +1,6 @@
 import type { ComparisonRow, MedianRow, Participation } from "@/lib/types";
 import { splitColumnsFromKeys } from "@/lib/utils/splits";
+import { inkColor } from "@/lib/sport-colors";
 import { pctFr } from "@/lib/utils/format";
 import { secondsFromHms } from "@/lib/utils/time";
 import { Card } from "../Card";
@@ -78,63 +79,70 @@ export function ComparisonTable({
     .map(({ label }) => label);
 
   return (
-    <Card style={{ marginBottom: 24, overflowX: "auto" }}>
+    <Card style={{ marginBottom: 24 }}>
       <Eyebrow>Comparaison au classement</Eyebrow>
-      <table style={{ width: "100%", borderCollapse: "collapse", marginTop: 14, fontSize: 13 }}>
-        <thead>
-          <tr>
-            {/* Largeur fixe : sans elle, la colonne de référence absorbe tout
-                l'espace que les colonnes de pourcentage n'occupent pas. */}
-            <th style={{ ...headStyle, width: 72, textAlign: "left" }} title={TITRE_POSITION}>
-              Référence
-            </th>
-            {columns.map((column) => (
-              <th
-                key={column.key}
-                className={classeColonne(column.small)}
-                style={{ ...headStyle, color: column.small ? "var(--tcn-text-faint)" : column.color }}
-                title={titreSegment(column.label)}
-              >
-                {column.label}
-              </th>
-            ))}
-            <th style={headStyle} title={TITRE_TOTAL}>
-              Total
-            </th>
-          </tr>
-        </thead>
-        <tbody>
-          {lines.map(({ key, label, row, sampleSize, separator }) => (
-            <tr key={key}>
-              <th scope="row" style={{ ...cellStyle, ...separator, textAlign: "left", fontWeight: 700 }}>
-                {label}
-                {sampleSize != null && <div style={sampleSizeStyle}>{sampleSize} classés</div>}
+      <div
+        role="region"
+        aria-label="Comparaison au classement, défilement horizontal"
+        tabIndex={0}
+        style={{ overflowX: "auto", marginTop: 14 }}
+      >
+        <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 13 }}>
+          <thead>
+            <tr>
+              {/* Largeur fixe : sans elle, la colonne de référence absorbe tout
+                  l'espace que les colonnes de pourcentage n'occupent pas. */}
+              <th style={{ ...headStyle, width: 72, textAlign: "left" }} title={TITRE_POSITION}>
+                Référence
               </th>
               {columns.map((column) => (
-                <td
+                <th
                   key={column.key}
                   className={classeColonne(column.small)}
-                  style={{ ...cellStyle, ...separator, background: pctTint(row.percentages[column.key]) }}
+                  style={{ ...headStyle, color: column.small ? "var(--tcn-text-faint)" : inkColor(column.color) }}
+                  title={titreSegment(column.label)}
                 >
-                  {formatPercentage(row.percentages[column.key])}
-                  <DeltaSeconds mine={row.mine_seconds?.[column.key]} theirs={row.theirs_seconds?.[column.key]} />
-                </td>
+                  {column.label}
+                </th>
               ))}
-              <td
-                style={{
-                  ...cellStyle,
-                  ...separator,
-                  fontWeight: 700,
-                  background: pctTint(row.percentages[TOTAL_KEY]),
-                }}
-              >
-                {formatPercentage(row.percentages[TOTAL_KEY])}
-                <DeltaSeconds mine={row.mine_seconds?.[TOTAL_KEY]} theirs={row.theirs_seconds?.[TOTAL_KEY]} />
-              </td>
+              <th style={headStyle} title={TITRE_TOTAL}>
+                Total
+              </th>
             </tr>
-          ))}
-        </tbody>
-      </table>
+          </thead>
+          <tbody>
+            {lines.map(({ key, label, row, sampleSize, separator }) => (
+              <tr key={key}>
+                <th scope="row" style={{ ...cellStyle, ...separator, textAlign: "left", fontWeight: 700 }}>
+                  {label}
+                  {sampleSize != null && <div style={sampleSizeStyle}>{sampleSize} classés</div>}
+                </th>
+                {columns.map((column) => (
+                  <td
+                    key={column.key}
+                    className={classeColonne(column.small)}
+                    style={{ ...cellStyle, ...separator, background: pctTint(row.percentages[column.key]) }}
+                  >
+                    {formatPercentage(row.percentages[column.key])}
+                    <DeltaSeconds mine={row.mine_seconds?.[column.key]} theirs={row.theirs_seconds?.[column.key]} />
+                  </td>
+                ))}
+                <td
+                  style={{
+                    ...cellStyle,
+                    ...separator,
+                    fontWeight: 700,
+                    background: pctTint(row.percentages[TOTAL_KEY]),
+                  }}
+                >
+                  {formatPercentage(row.percentages[TOTAL_KEY])}
+                  <DeltaSeconds mine={row.mine_seconds?.[TOTAL_KEY]} theirs={row.theirs_seconds?.[TOTAL_KEY]} />
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
       {shortSegmentLabels.length > 0 && (
         <p style={{ marginTop: 10, fontSize: 13, color: "var(--tcn-text-faint)" }}>
           Les segments courts ({shortSegmentLabels.join(", ")}) sont indicatifs : sensibles au

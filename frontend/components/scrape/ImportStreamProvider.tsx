@@ -133,11 +133,14 @@ function annoncer(
     captureEvent("results_import_failed", { reason: motif });
     const attente = Math.max(0, (state.retryAfter ?? 0) - Math.floor((Date.now() - state.endedAt) / 1000));
     const echec = echecImport(state, attente)!;
-    if (motif === "plafond") {
+    if (motif === "plafond" || motif === "en_cours") {
       toast.warning(echec.titre, {
         ...persistant,
         description: echec.description,
-        action: { label: "Voir le décompte", onClick: () => aller("/ajouter") },
+        action:
+          motif === "plafond"
+            ? { label: "Voir le décompte", onClick: () => aller("/ajouter") }
+            : { label: "Relancer l'import", onClick: relancer },
       });
     } else {
       toast.error(echec.titre, {

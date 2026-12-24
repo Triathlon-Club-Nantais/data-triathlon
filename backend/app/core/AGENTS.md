@@ -105,7 +105,9 @@ qui peut changer un verdict recalcule (import, portée, réattachement,
 équipiers, fusion, suppression, validation, correction du club) ; une
 écriture de la portée le fait à partir des libellés **relus en base**, le
 registre n'étant rechargé qu'après le commit. `is_tcn` ne dit plus que
-« libellé de la portée » et ne compte rien.
+« libellé de la portée » et ne compte rien. Sous PostgreSQL, les recalculs passent un à un
+(`lock_repository.lock_club_verdict`) : la règle lit les résultats d'autres
+épreuves, deux imports concurrents laissaient un drapeau ou un compte faux.
 
 **Les défauts sont les valeurs d'avant la bascule**, et ce n'est pas un repli de
 confort : un registre vide rendrait zéro résultat du club, donc tous les

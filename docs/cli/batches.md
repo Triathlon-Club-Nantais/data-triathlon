@@ -83,8 +83,8 @@ après l'épreuve A peut être ré-attaché par l'épreuve B du même batch.
 ## `weekend-digest` (#1363)
 
 Message Slack du lundi pour le bureau : `--date AAAA-MM-JJ` (défaut : aujourd'hui,
-UTC) vise le samedi et le dimanche **précédant** cette date, donc un lancement un
-samedi ou un dimanche vise le week-end d'avant. Une ligne par épreuve ayant au
+UTC) couvre la **semaine du lundi au dimanche** qui précède celle de cette date :
+une relance le mardi vise la même semaine que le lundi. Une ligne par épreuve ayant au
 moins un TCN validé : nom (lié à `AUTH_REDIRECT_BASE_URL/courses/<id>`, sans lien
 si vide), nombre de TCN classés, podiums (rang 1 à 3 au général, par sexe M/F ou
 dans leur catégorie). Les noms cités excluent les fiches anonymisées par une
@@ -94,7 +94,13 @@ cite personne, l'âge des autres n'étant plus jugeable. Logique :
 `services/weekend_digest.py`.
 
 Sans `SLACK_DIGEST_WEBHOOK_URL` et sans `--dry-run`, un avertissement est journalisé
-et la commande sort en 0 sans ouvrir la base. Week-end vide : rien n'est posté, une
+et la commande sort en 0 sans ouvrir la base. Ni épreuve ni file à traiter : rien n'est posté, une
 ligne d'information, code 0. `--dry-run` affiche le message sur stdout sans le
 poster. Échec Slack (erreur HTTP, statut ≥ 400) : code 1, pour que le run planifié
 rougisse ; l'URL du webhook n'apparaît ni dans les messages ni dans les journaux (le logger `httpx` est relevé à WARNING avant l'envoi).
+
+Le message se termine par une ligne « À traiter » (#1952) : le nombre d'éléments de chaque
+file non vide du back-office, plus la validation des épreuves (`/benevoles`), avec un lien
+vers l'écran si `AUTH_REDIRECT_BASE_URL` est posé. Des nombres seulement, aucun nom. Les
+comptes sont ceux des pastilles (`services/admin_badge_counts.py`). La ligne part seule
+quand aucune épreuve n'est à citer ; ni épreuve ni file, rien n'est posté.

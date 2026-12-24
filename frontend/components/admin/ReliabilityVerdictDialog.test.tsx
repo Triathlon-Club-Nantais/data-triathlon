@@ -11,6 +11,9 @@ vi.mock("@/lib/api/client", async (importOriginal) => {
   return { ...original, apiClient: { setCourseReliability } };
 });
 
+const { toastSuccess } = vi.hoisted(() => ({ toastSuccess: vi.fn() }));
+vi.mock("sonner", () => ({ toast: { success: toastSuccess, error: vi.fn() } }));
+
 import { ReliabilityVerdictDialog } from "./ReliabilityVerdictDialog";
 
 const EPREUVE: CourseBrief = {
@@ -128,5 +131,18 @@ describe("ReliabilityVerdictDialog", () => {
     fireEvent.click(bouton);
 
     await waitFor(() => expect(setCourseReliability).toHaveBeenCalledTimes(1));
+  });
+
+  it.each([
+    ["fiable", /^marquer fiable$/i, "Épreuve « Triathlon de Vertou » marquée fiable."],
+    ["douteuse", /^marquer douteuse$/i, "Épreuve « Triathlon de Vertou » marquée douteuse."],
+    ["calcule", /revenir à l'avis calculé/i, "Avis calculé rétabli pour « Triathlon de Vertou »."],
+  ] as const)("names the course after the « %s » verdict (#2048)", async (verdict, button, message) => {
+    toastSuccess.mockClear();
+    rendre(verdict);
+
+    await userEvent.click(screen.getByRole("button", { name: button }));
+
+    await waitFor(() => expect(toastSuccess).toHaveBeenCalledWith(message));
   });
 });

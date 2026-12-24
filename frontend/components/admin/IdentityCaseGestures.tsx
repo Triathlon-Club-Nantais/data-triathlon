@@ -53,14 +53,16 @@ export function RecordGestures({ candidate }: { candidate: IdentityReviewCandida
     return (
       <div className="flex flex-wrap gap-2">
         {candidate.athletes.map((athlete) => (
-          <AthleteAdminPanel key={athlete.id} athlete={athlete} withMerge={false} />
+          <AthleteAdminPanel key={athlete.id} athlete={athlete} withMerge={false} namedToast />
         ))}
       </div>
     );
   }
   if (candidate.reason === "multi_club") {
     const [athlete] = candidate.athletes;
-    return <AthleteDetachAction athleteId={athlete.id} athleteName={nomDe(athlete)} openNewRecord={false} />;
+    return (
+      <AthleteDetachAction athleteId={athlete.id} athleteName={nomDe(athlete)} openNewRecord={false} namedToast />
+    );
   }
   return null;
 }
@@ -82,6 +84,7 @@ export function ResultGestures({
   return (
     <div className="flex flex-wrap items-center gap-2">
       <ParticipationAdminActions
+        namedToast
         resultat={{
           id: entry.participation_id,
           epreuve: title,
@@ -100,6 +103,7 @@ export function ResultGestures({
           label="Séparer"
           ariaLabel={`Séparer le résultat de « ${title} » vers une nouvelle fiche`}
           openNewRecord={false}
+          namedToast
         />
       )}
     </div>

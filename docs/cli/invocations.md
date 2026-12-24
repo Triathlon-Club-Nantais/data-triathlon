@@ -31,7 +31,7 @@ uv run python -m app.cli entra-deletions --since 2026-10-01   # oid Entra à eff
 uv run python -m app.cli sync-club-members --json   # licenciés FFTri de la saison en cours (#1202)
 uv run python -m app.cli import-member-emails --season 2026 --file export.xlsx --json   # adresses d'adhérents de l'export AssoConnect (#1334)
 uv run python -m app.cli purge-orphans               # athlètes sans résultat ni autre référence (#1271)
-uv run python -m app.cli weekend-digest --dry-run   # point du week-end écoulé pour Slack, affiché sans poster (#1363)
+uv run python -m app.cli weekend-digest --dry-run   # point de la semaine écoulée pour Slack, affiché sans poster (#1363)
 uv run python -m app.cli allow-email --email <adresse>              # autorise une adresse à se connecter (#170)
 uv run python -m app.cli grant-role --email <adresse> --role admin   # amorce le 1er administrateur (#115)
 uv run python -m app.cli revoke-sessions --all --yes                 # révocation d'urgence : ferme toutes les sessions (#169)

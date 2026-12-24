@@ -9,9 +9,17 @@ import type { IdentityReviewCandidate, IdentityReviewList, Participation, Sessio
 
 const {
   listIdentityReview, getSession, ignoreIdentityPair, confirmIdentityClub, getAthlete, detachParticipations, push,
-  toastError, toastSuccess, dismissIdentityCase,
+  deleteParticipation, reassignParticipation, updateAthlete, getAthleteAdmin, searchAthletesAdmin,
+  toastError, toastSuccess, dismissIdentityCase, getAthleteMergeImpact, mergeAthletes,
 } = vi.hoisted(() => ({
   dismissIdentityCase: vi.fn(),
+  deleteParticipation: vi.fn(),
+  reassignParticipation: vi.fn(),
+  updateAthlete: vi.fn(),
+  getAthleteAdmin: vi.fn(),
+  searchAthletesAdmin: vi.fn(),
+  getAthleteMergeImpact: vi.fn(),
+  mergeAthletes: vi.fn(),
   listIdentityReview: vi.fn(),
   getAthlete: vi.fn(),
   detachParticipations: vi.fn(),
@@ -29,7 +37,8 @@ vi.mock("@/lib/api/client", async (importOriginal) => {
     ...original,
     apiClient: {
       listIdentityReview, getSession, ignoreIdentityPair, confirmIdentityClub, getAthlete, detachParticipations,
-      dismissIdentityCase,
+      dismissIdentityCase, getAthleteMergeImpact, mergeAthletes,
+      deleteParticipation, reassignParticipation, updateAthlete, getAthleteAdmin, searchAthletesAdmin,
     },
   };
 });
@@ -157,7 +166,30 @@ describe("AthleteIdentityReviewTable", () => {
     await confirmerDansLeDialog("Écarter");
 
     expect(ignoreIdentityPair).toHaveBeenCalledWith(10, 11);
-    expect(toastSuccess).toHaveBeenCalled();
+    expect(toastSuccess).toHaveBeenCalledWith(
+      "Paire DUPONT Jean et JEAN Dupont écartée : elle ne reviendra plus dans cette liste.",
+    );
+    await vi.waitFor(() => expect(screen.getByRole("group", { name: "Cas d'identité" })).toHaveFocus());
+  });
+
+  it("keeps focus in the list after a merge (#2048)", async () => {
+    getSession.mockResolvedValue(session(["athletes:write", "athletes:read"]));
+    listIdentityReview.mockResolvedValue(CAS);
+    const side = (id: number) => ({ id, nom: "DUPONT", prenom: "Jean", birth_date: null });
+    getAthleteMergeImpact.mockResolvedValue({
+      kept: side(10), absorbed: side(11), blocking_label: null, alias_added: false,
+      moves: { participations: 1, teammates: 0, season_validations: 0, volunteer_actions: 0, users: 0 },
+    });
+    mergeAthletes.mockResolvedValue(null);
+    afficher();
+
+    const [, paire] = await screen.findAllByRole("article");
+    await userEvent.click(within(paire).getByRole("button", { name: /fusionner/i }));
+    await userEvent.click(await screen.findByRole("radio", { name: /garder dupont jean/i }));
+    await screen.findByRole("list", { name: "Ce que la fusion déplace" });
+    await confirmerDansLeDialog("Fusionner");
+
+    await vi.waitFor(() => expect(screen.getByRole("group", { name: "Cas d'identité" })).toHaveFocus());
   });
 
   it("écarter un cas à une fiche demande confirmation, dit que les résultats restent, puis l'envoie (#1252)", async () => {
@@ -173,7 +205,10 @@ describe("AthleteIdentityReviewTable", () => {
     await confirmerDansLeDialog("Écarter");
 
     expect(dismissIdentityCase).toHaveBeenCalledWith(7, "same_course_bibs");
-    expect(toastSuccess).toHaveBeenCalled();
+    expect(toastSuccess).toHaveBeenCalledWith(
+      "Cas de MARTIN Thomas écarté : il ne reviendra que si ses épreuves en conflit changent.",
+    );
+    await vi.waitFor(() => expect(screen.getByRole("group", { name: "Cas d'identité" })).toHaveFocus());
   });
 
   it("sans `athletes:read`, la fusion n'est pas offerte : la recherche de fiches lui manque", async () => {
@@ -211,7 +246,10 @@ describe("AthleteIdentityReviewTable", () => {
     await confirmerDansLeDialog("Confirmer");
 
     expect(confirmIdentityClub).toHaveBeenCalledWith(37, "vendometriathlon");
-    expect(toastSuccess).toHaveBeenCalled();
+    expect(toastSuccess).toHaveBeenCalledWith(
+      "Club « Vendôme Triathlon » confirmé pour MARTIN Thomas : il ne sera plus signalé.",
+    );
+    await vi.waitFor(() => expect(screen.getByRole("group", { name: "Cas d'identité" })).toHaveFocus());
   });
 
   it("un refus de l'API s'affiche en toast", async () => {
@@ -371,5 +409,73 @@ describe("AthleteIdentityReviewTable : gestes et aide par motif (#1241)", () => 
       "/athletes/10#variantes",
     );
     expect(within(card).getByRole("button", { name: /écarter/i })).toBeInTheDocument();
+  });
+});
+
+describe("AthleteIdentityReviewTable : focus and toast after a gesture on the records (#2048)", () => {
+  const list = () => screen.getByRole("group", { name: "Cas d'identité" });
+
+  it("keeps focus in the list once a detach removes the case, and names the record", async () => {
+    getSession.mockResolvedValue(session(ALL_POWERS));
+    listIdentityReview.mockResolvedValueOnce(MULTI).mockResolvedValue({ candidates: [] });
+    getAthlete.mockResolvedValue({ participations: [result(1, 37, "TCN"), result(2, 37, "Vendôme Triathlon")] });
+    detachParticipations.mockResolvedValue({ id: 99 });
+    afficher();
+
+    await userEvent.click(await screen.findByRole("button", { name: "Séparer des résultats de MARTIN Thomas" }));
+    await userEvent.click(await screen.findByRole("checkbox", { name: /Vendôme Triathlon/ }));
+    await userEvent.click(screen.getByRole("button", { name: "Séparer vers une nouvelle fiche" }));
+    await confirmerDansLeDialog("Séparer");
+
+    await vi.waitFor(() => expect(list()).toHaveFocus());
+    expect(toastSuccess).toHaveBeenCalledWith("1 résultat de MARTIN Thomas séparé vers une nouvelle fiche.");
+  });
+
+  it.each([
+    [
+      "Supprimer",
+      async () => {
+        await userEvent.click(within(await screen.findByRole("dialog")).getByRole("button", { name: "Supprimer" }));
+      },
+      /^Résultat « IRONMAN Tours, dossard 2348 » de MARTIN Thomas supprimé\.$/,
+    ],
+    [
+      "Rattacher",
+      async () => {
+        await userEvent.type(await screen.findByRole("searchbox", { name: "Rattacher à" }), "Durand");
+        await userEvent.click(await screen.findByRole("button", { name: /DURAND Paul/ }));
+      },
+      /^Résultat « IRONMAN Tours, dossard 2348 » de MARTIN Thomas rattaché à DURAND Paul\.$/,
+    ],
+  ])("keeps focus in the list after « %s » on a conflict line, and names the result", async (gesture, finish, message) => {
+    getSession.mockResolvedValue(session(ALL_POWERS));
+    listIdentityReview.mockResolvedValueOnce(CAS).mockResolvedValue({ candidates: [CAS.candidates[1]] });
+    deleteParticipation.mockResolvedValue(null);
+    reassignParticipation.mockResolvedValue(null);
+    searchAthletesAdmin.mockResolvedValue([{ id: 55, nom: "DURAND", prenom: "Paul", participations: 1 }]);
+    afficher();
+
+    await userEvent.click(await screen.findByRole("button", { name: new RegExp(`${gesture} le résultat .*dossard 2348`) }));
+    await finish();
+
+    await vi.waitFor(() => expect(list()).toHaveFocus());
+    expect(toastSuccess).toHaveBeenCalledWith(expect.stringMatching(message));
+  });
+
+  it("keeps focus in the list once a correction removes the case, and names the record", async () => {
+    getSession.mockResolvedValue(session(ALL_POWERS));
+    listIdentityReview.mockResolvedValueOnce(pair("swapped", "Nom et prénom inversés")).mockResolvedValue({ candidates: [] });
+    getAthleteAdmin.mockResolvedValue({ ...FICHE(10, "DUPONT", "Jean"), birth_date: null });
+    updateAthlete.mockResolvedValue({});
+    afficher();
+
+    await userEvent.click(await screen.findByRole("button", { name: "Corriger la fiche de Jean DUPONT" }));
+    const nom = await screen.findByRole("textbox", { name: "Nom" });
+    await userEvent.clear(nom);
+    await userEvent.type(nom, "DUPOND");
+    await userEvent.click(screen.getByRole("button", { name: "Enregistrer" }));
+
+    await vi.waitFor(() => expect(list()).toHaveFocus());
+    expect(toastSuccess).toHaveBeenCalledWith("Fiche de Jean DUPOND corrigée.");
   });
 });

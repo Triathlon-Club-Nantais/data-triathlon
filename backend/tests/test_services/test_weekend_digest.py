@@ -1,5 +1,5 @@
-"""Collecte et rendu du récap du week-end (#1363)."""
-from datetime import date
+"""Collecte et rendu du récap hebdomadaire (#1363)."""
+from datetime import date, timedelta
 
 import httpx
 import pytest
@@ -7,6 +7,7 @@ import pytest
 from app.core import http
 from app.core.season import season_of
 from app.models.club_member import ClubMember
+from app.models.organisation import Organisation
 from app.models.participation import Participation
 from app.repositories import (
     athlete_repository,
@@ -14,8 +15,9 @@ from app.repositories import (
     participation_repository,
     user_repository,
 )
-from app.services import opposition_service
+from app.services import admin_badge_counts, opposition_service
 from app.services.weekend_digest import (
+    _QUEUES,
     DigestCourse,
     DigestDeliveryError,
     DigestPodium,
@@ -23,10 +25,18 @@ from app.services.weekend_digest import (
     collect,
     render,
     send,
-    weekend_before,
+    week_before,
 )
 
 SAT, SUN = date(2026, 10, 17), date(2026, 10, 18)
+START, END = date(2026, 10, 12), date(2026, 10, 18)
+
+
+@pytest.fixture(autouse=True)
+def organisation(db_session):
+    """The member-requests queue needs the default organisation, seeded by a migration."""
+    db_session.add(Organisation(slug="tcn", name="TCN"))
+    db_session.flush()
 
 
 def _course(db_session, day=SAT, name="Tri de Nantes"):
@@ -42,14 +52,23 @@ def _result(db_session, course, prenom, nom, *, status="finisher", gender="M", p
     db_session.flush()
 
 
-def test_weekend_before_a_monday_is_the_weekend_just_ended():
-    assert weekend_before(date(2026, 10, 19)) == (SAT, SUN)
+@pytest.mark.parametrize("day", range(19, 26))
+def test_week_before_is_the_previous_monday_to_sunday_even_for_a_late_rerun(day):
+    assert week_before(date(2026, 10, day)) == (START, END)
 
 
-def test_weekend_before_a_sunday_or_saturday_is_the_previous_one():
-    previous = (date(2026, 10, 10), date(2026, 10, 11))
-    assert weekend_before(SUN) == previous
-    assert weekend_before(SAT) == previous
+def test_two_weekly_runs_never_overlap():
+    first_start, first_end = week_before(date(2026, 10, 19))
+    second_start, _ = week_before(date(2026, 10, 26))
+
+    assert second_start == date(2026, 10, 19) == first_end + timedelta(days=1)
+    assert (first_end - first_start).days == 6
+
+
+def test_a_weekday_race_is_listed(db_session):
+    _result(db_session, _course(db_session, date(2026, 10, 14), "Nocturne"), "Alice", "Martin")
+
+    assert [course.name for course in collect(db_session, START, END)] == ["Nocturne"]
 
 
 def test_collect_counts_classified_tcn_and_their_podiums(db_session):
@@ -58,7 +77,7 @@ def test_collect_counts_classified_tcn_and_their_podiums(db_session):
     _result(db_session, course, "Bea", "Durand", bib="2", rank_overall=10, rank_category=1)
     _result(db_session, course, "Carl", "Petit", bib="3", status="DNF")
 
-    assert collect(db_session, SAT, SUN) == [
+    assert collect(db_session, START, END) == [
         DigestCourse(course.id, "Tri de Nantes", 2, [
             DigestPodium("Bea Durand", 1, "category"),
             DigestPodium("Alice Martin", 2, "overall"),
@@ -72,18 +91,18 @@ def test_collect_lists_courses_in_chronological_order(db_session):
     _result(db_session, sunday_course, "Alice", "Martin")
     _result(db_session, saturday_course, "Bea", "Durand")
 
-    assert [c.name for c in collect(db_session, SAT, SUN)] == ["Zeta Tri", "Aquathlon"]
+    assert [c.name for c in collect(db_session, START, END)] == ["Zeta Tri", "Aquathlon"]
 
 
-def test_collect_ignores_courses_outside_the_weekend(db_session):
-    for day in (date(2026, 10, 16), date(2026, 10, 19)):
+def test_collect_ignores_courses_outside_the_week(db_session):
+    for day in (date(2026, 10, 11), date(2026, 10, 19)):
         _result(db_session, _course(db_session, day, f"C{day}"), "Alice", "Martin", rank_overall=1)
 
-    assert collect(db_session, SAT, SUN) == []
+    assert collect(db_session, START, END) == []
 
 
-def test_collect_returns_nothing_for_an_empty_weekend(db_session):
-    assert collect(db_session, SAT, SUN) == []
+def test_collect_returns_nothing_for_an_empty_week(db_session):
+    assert collect(db_session, START, END) == []
 
 
 def test_opposed_athletes_and_youths_are_never_named(db_session):
@@ -91,7 +110,7 @@ def test_opposed_athletes_and_youths_are_never_named(db_session):
     _result(db_session, course, "", "Anonyme 12-34", bib="1", rank_overall=1)
     _result(db_session, course, "Jules", "Jeune", bib="2", category="MIH", rank_overall=5, rank_category=1)
 
-    (digest,) = collect(db_session, SAT, SUN)
+    (digest,) = collect(db_session, START, END)
 
     assert digest.podiums == []
     assert digest.finishers == 2
@@ -100,7 +119,7 @@ def test_opposed_athletes_and_youths_are_never_named(db_session):
 def test_a_gender_podium_needs_a_known_gender(db_session):
     _result(db_session, _course(db_session), "Alex", "Inconnu", gender=None, rank_gender=1)
 
-    (digest,) = collect(db_session, SAT, SUN)
+    (digest,) = collect(db_session, START, END)
 
     assert digest.podiums == []
 
@@ -108,7 +127,7 @@ def test_a_gender_podium_needs_a_known_gender(db_session):
 def test_a_known_gender_gets_a_gender_podium(db_session):
     _result(db_session, _course(db_session), "Alice", "Martin", gender="F", rank_gender=1)
 
-    (digest,) = collect(db_session, SAT, SUN)
+    (digest,) = collect(db_session, START, END)
 
     assert digest.podiums == [DigestPodium("Alice Martin", 1, "gender")]
 
@@ -118,7 +137,7 @@ def test_equal_ranks_are_ordered_by_name(db_session):
     _result(db_session, course, "Zoe", "Zed", bib="1", rank_overall=1)
     _result(db_session, course, "Abel", "Aron", bib="2", rank_category=1)
 
-    (digest,) = collect(db_session, SAT, SUN)
+    (digest,) = collect(db_session, START, END)
 
     assert [podium.name for podium in digest.podiums] == ["Abel Aron", "Zoe Zed"]
 
@@ -127,8 +146,8 @@ def test_a_course_without_classified_tcn_is_still_listed(db_session):
     course = _course(db_session)
     _result(db_session, course, "Carl", "Petit", status="DNF")
 
-    (digest,) = collect(db_session, SAT, SUN)
-    text = render([digest], saturday=SAT, sunday=SUN, base_url="")
+    (digest,) = collect(db_session, START, END)
+    text = render([digest], start=START, end=END, base_url="")
 
     assert digest.finishers == 0
     assert "0 TCN classé" in text
@@ -137,34 +156,34 @@ def test_a_course_without_classified_tcn_is_still_listed(db_session):
 def test_pending_results_are_left_out(db_session):
     _result(db_session, _course(db_session), "Alice", "Martin", pending=True, rank_overall=1)
 
-    assert collect(db_session, SAT, SUN) == []
+    assert collect(db_session, START, END) == []
 
 
 def test_render_lists_each_course_with_its_link_and_podiums():
     text = render(
         [DigestCourse(12, "Tri & Co", 3, [DigestPodium("Alice Martin", 1, "overall")])],
-        saturday=SAT, sunday=SUN, base_url="https://tcn.example",
+        start=START, end=END, base_url="https://tcn.example",
     )
 
-    assert "17/10 et 18/10/2026" in text
+    assert "du 12/10 au 18/10/2026" in text
     assert "<https://tcn.example/courses/12|Tri &amp; Co>" in text
     assert "3 TCN classés" in text
     assert "🥇 Alice Martin (scratch)" in text
 
 
 def test_render_without_base_url_shows_the_name_without_link():
-    text = render([DigestCourse(12, "Tri & Co", 1, [])], saturday=SAT, sunday=SUN, base_url="")
+    text = render([DigestCourse(12, "Tri & Co", 1, [])], start=START, end=END, base_url="")
 
     assert "Tri &amp; Co" in text
     assert "<" not in text
     assert "1 TCN classé" in text and "classés" not in text
 
 
-def test_build_returns_none_for_an_empty_weekend(db_session):
+def test_build_returns_none_for_an_empty_week(db_session):
     assert build(db_session, date(2026, 10, 19), base_url="") is None
 
 
-def test_build_renders_the_weekend_before_the_given_day(db_session):
+def test_build_renders_the_week_before_the_given_day(db_session):
     _result(db_session, _course(db_session), "Jean", "Dupont")
 
     assert "Tri de Nantes" in build(db_session, date(2026, 10, 19), base_url="")
@@ -218,7 +237,7 @@ def test_a_relay_podium_names_the_whole_team(db_session):
     course = _course(db_session)
     _relay(db_session, course, [("Alice", "Martin"), ("Bea", "Durand"), ("Carl", "Petit")], rank_overall=2)
 
-    (digest,) = collect(db_session, SAT, SUN)
+    (digest,) = collect(db_session, START, END)
 
     assert digest.podiums == [DigestPodium("Alice Martin, Bea Durand, Carl Petit", 2, "overall")]
     assert digest.finishers == 1
@@ -230,7 +249,7 @@ def test_an_opposed_teammate_is_left_out_of_the_relay(db_session):
     _relay(db_session, course, [("", "Anonyme 56-78"), ("Bea", "Durand")], bib="2", category="SEH", rank_overall=2)
     _relay(db_session, course, [("", "Anonyme 90-12"), ("", "Anonyme 34-56")], bib="3", category="SEH", rank_overall=3)
 
-    (digest,) = collect(db_session, SAT, SUN)
+    (digest,) = collect(db_session, START, END)
 
     assert [podium.name for podium in digest.podiums] == ["Alice Martin", "Bea Durand"]
 
@@ -239,7 +258,7 @@ def test_a_youth_relay_is_never_named(db_session):
     course = _course(db_session)
     _relay(db_session, course, [("Jules", "Jeune"), ("Lou", "Petit")], category="MIH", rank_overall=1)
 
-    (digest,) = collect(db_session, SAT, SUN)
+    (digest,) = collect(db_session, START, END)
 
     assert digest.podiums == []
 
@@ -248,7 +267,7 @@ def test_a_relay_without_known_team_keeps_its_carrier(db_session):
     course = _course(db_session)
     _result(db_session, course, "Alice", "Martin", is_relay=True, rank_overall=1)
 
-    (digest,) = collect(db_session, SAT, SUN)
+    (digest,) = collect(db_session, START, END)
 
     assert [podium.name for podium in digest.podiums] == ["Alice Martin"]
 
@@ -267,7 +286,7 @@ def test_an_opposed_carrier_does_not_get_the_youth_teammate_named(db_session):
     actor = user_repository.create(db_session, email="arbitre@exemple.fr")
     opposition_service.apply(db_session, actor, nom="Adulte", prenom="Paul", requested_on=SAT, today=SAT)
 
-    (digest,) = collect(db_session, SAT, SUN)
+    (digest,) = collect(db_session, START, END)
 
     assert db_session.query(Participation).filter_by(course_id=course.id).one().category == ""
     assert digest.podiums == []
@@ -280,7 +299,7 @@ def test_a_teammate_born_a_youth_is_not_named(db_session, born, named):
     athlete_repository.get_or_create(db_session, nom="Petit", prenom="Lou").birth_date = date(born, 6, 1)
     db_session.flush()
 
-    (digest,) = collect(db_session, SAT, SUN)
+    (digest,) = collect(db_session, START, END)
 
     assert [podium.name for podium in digest.podiums] == [named]
 
@@ -290,6 +309,28 @@ def test_a_solo_athlete_born_a_youth_is_not_named(db_session):
     athlete_repository.get_or_create(db_session, nom="Petit", prenom="Lou").birth_date = date(2014, 6, 1)
     db_session.flush()
 
-    (digest,) = collect(db_session, SAT, SUN)
+    (digest,) = collect(db_session, START, END)
 
     assert digest.podiums == []
+
+
+def test_pending_queues_are_posted_even_without_any_race(db_session):
+    _result(db_session, _course(db_session, date(2026, 9, 5)), "Alice", "Martin", pending=True)
+
+    text = build(db_session, date(2026, 10, 19), base_url="https://tcn.example")
+
+    assert text == "*À traiter* : <https://tcn.example/benevoles|Validation des épreuves> (1)"
+
+
+def test_pending_queues_follow_the_board_without_naming_anyone(db_session):
+    _result(db_session, _course(db_session), "Jean", "Dupont")
+    _result(db_session, _course(db_session, date(2026, 9, 5), "Ancienne"), "Alice", "Martin", pending=True)
+
+    board, queues = build(db_session, date(2026, 10, 19), base_url="").split("\n\n")
+
+    assert "Tri de Nantes" in board
+    assert queues == "*À traiter* : Validation des épreuves (1)"
+
+
+def test_every_badge_queue_has_a_label_and_a_screen(db_session):
+    assert set(_QUEUES) == set(admin_badge_counts.all_counts(db_session))

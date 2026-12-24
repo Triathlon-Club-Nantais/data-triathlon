@@ -16,9 +16,9 @@ describe("LigneCarte", () => {
   it("rend un bouton nommé quand la carte agit au lieu de naviguer", async () => {
     const onSelect = vi.fn();
     render(
-      <LigneCarte onSelect={onSelect} ariaLabel="Déplier Coupe de Bretagne" ouvert={false} titre="Coupe de Bretagne" />,
+      <LigneCarte onSelect={onSelect} ouvert={false} titre="Coupe de Bretagne" />,
     );
-    const bouton = screen.getByRole("button", { name: "Déplier Coupe de Bretagne" });
+    const bouton = screen.getByRole("button", { name: "Coupe de Bretagne" });
     expect(bouton).toHaveAttribute("aria-expanded", "false");
     await userEvent.click(bouton);
     expect(onSelect).toHaveBeenCalledTimes(1);
@@ -115,10 +115,5 @@ describe("LigneCarte", () => {
   it.skip("le type refuse une carte sans zone cliquable", () => {
     // @ts-expect-error — ni `href` ni `onSelect` : union Navigation | Action non satisfaite.
     return <LigneCarte titre="x" />;
-  });
-
-  it.skip("le type refuse onSelect sans ariaLabel", () => {
-    // @ts-expect-error — `ariaLabel` est requis avec `onSelect` : le bouton perdrait son nom accessible.
-    return <LigneCarte onSelect={() => {}} titre="x" />;
   });
 });

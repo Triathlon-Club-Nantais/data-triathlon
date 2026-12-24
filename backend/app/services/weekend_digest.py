@@ -1,4 +1,4 @@
-"""Récap Slack des résultats TCN d'un week-end (#1363)."""
+"""Récap Slack hebdomadaire des résultats TCN (#1363, #1892)."""
 from collections import defaultdict
 from dataclasses import dataclass
 from datetime import date, timedelta
@@ -11,11 +11,25 @@ from app.core.gender import is_gender_podium
 from app.core.youth import is_youth, is_youth_birth_year
 from app.repositories import course_repository, participation_repository
 from app.scrapers.base import STATUS_FINISHER
+from app.services import admin_badge_counts
 from app.services.club_service import best_rank
 from app.services.opposition_service import is_anonymous
 
 _MEDALS = {1: "🥇", 2: "🥈", 3: "🥉"}
 _SCOPE_LABELS = {"overall": "scratch", "gender": "classement par sexe", "category": "catégorie"}
+#: Clé de `admin_badge_counts` : libellé et écran, comme dans `nav.config.ts`.
+_QUEUES = {
+    "providers": ("Fournisseurs en attente", "/admin/fournisseurs"),
+    "duplicates": ("Doublons suspects", "/admin/doublons"),
+    "identities": ("Identités des athlètes", "/admin/identites"),
+    "quality": ("Revalidation qualité", "/admin/quality"),
+    "feedback": ("Retours utilisateurs", "/admin/retours-utilisateurs"),
+    "member_requests": ("Demandes d'adhésion", "/admin/adresses-adherents"),
+    "claims": ("Rattachements de fiche", "/admin/rattachements"),
+    "members": ("Licenciés du club", "/admin/membres"),
+    "volunteer": ("Crédits bénévoles", "/encadrement/benevolat"),
+    "validation": ("Validation des épreuves", "/benevoles"),
+}
 
 
 @dataclass(frozen=True)
@@ -33,15 +47,15 @@ class DigestCourse:
     podiums: list[DigestPodium]
 
 
-def weekend_before(day: date) -> tuple[date, date]:
-    """Samedi et dimanche du week-end qui précède `day` (un samedi ou un dimanche vise le précédent)."""
-    sunday = day - timedelta(days=(day.weekday() + 1) % 7 or 7)
-    return sunday - timedelta(days=1), sunday
+def week_before(day: date) -> tuple[date, date]:
+    """La semaine du lundi au dimanche qui précède celle de `day` : une relance tardive du lundi vise la même."""
+    monday = day - timedelta(days=day.weekday())
+    return monday - timedelta(days=7), monday - timedelta(days=1)
 
 
-def collect(db: Session, saturday: date, sunday: date) -> list[DigestCourse]:
+def collect(db: Session, start: date, end: date) -> list[DigestCourse]:
     courses = course_repository.list_all(
-        db, club_only=True, date_from=saturday, date_to=sunday, page_size=500, hide_pending_only=True
+        db, club_only=True, date_from=start, date_to=end, page_size=500, hide_pending_only=True
     )
     rows_by_course = defaultdict(list)
     rows = participation_repository.weekend_digest_rows(db, [course.id for course in courses])
@@ -90,8 +104,8 @@ def _escape(text: str) -> str:
     return text.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
 
 
-def render(courses: list[DigestCourse], *, saturday: date, sunday: date, base_url: str) -> str:
-    lines = [f"*Résultats TCN du week-end des {saturday:%d/%m} et {sunday:%d/%m/%Y}*"]
+def render(courses: list[DigestCourse], *, start: date, end: date, base_url: str) -> str:
+    lines = [f"*Résultats TCN du {start:%d/%m} au {end:%d/%m/%Y}*"]
     for course in courses:
         name = _escape(course.name)
         title = f"<{base_url}/courses/{course.course_id}|{name}>" if base_url else name
@@ -104,14 +118,26 @@ def render(courses: list[DigestCourse], *, saturday: date, sunday: date, base_ur
     return "\n".join(lines)
 
 
+def render_queues(counts: dict[str, int], *, base_url: str) -> str | None:
+    """La ligne « À traiter » : les files non vides, en nombres seulement."""
+    queues = [
+        f"{f'<{base_url}{path}|{label}>' if base_url else label} ({counts[key]})"
+        for key, (label, path) in _QUEUES.items()
+        if counts.get(key)
+    ]
+    return f"*À traiter* : {' · '.join(queues)}" if queues else None
+
+
 class DigestDeliveryError(Exception):
     """Le message nomme la cause, jamais l'URL du webhook (c'est un secret)."""
 
 
 def build(db: Session, day: date, *, base_url: str) -> str | None:
-    saturday, sunday = weekend_before(day)
-    courses = collect(db, saturday, sunday)
-    return render(courses, saturday=saturday, sunday=sunday, base_url=base_url) if courses else None
+    start, end = week_before(day)
+    courses = collect(db, start, end)
+    board = render(courses, start=start, end=end, base_url=base_url) if courses else None
+    queues = render_queues(admin_badge_counts.all_counts(db), base_url=base_url)
+    return "\n\n".join(part for part in (board, queues) if part) or None
 
 
 def send(text: str, webhook_url: str, *, transport: httpx.BaseTransport | None = None) -> None:

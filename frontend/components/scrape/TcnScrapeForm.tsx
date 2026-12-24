@@ -187,7 +187,7 @@ export function TcnScrapeForm() {
     captureEvent("results_import_failed", { reason: motifEchec });
   }, [motifEchec, importStream.state]);
 
-  // Les deux autres causes ne se taisent pas pour autant : le toast reste, la
+  // Les autres causes ne se taisent pas pour autant : le toast reste, la
   // télémétrie aussi, seuls le signalement et la saisie manuelle sautent.
   useEffect(() => {
     const soumise = soumiseRef.current;
@@ -517,6 +517,17 @@ export function TcnScrapeForm() {
             >
               L&apos;import n&apos;a pas pu aboutir — connexion interrompue ou service momentanément indisponible.
               L&apos;adresse que vous avez collée n&apos;est pas en cause.
+            </Alert>
+          </div>
+        )}
+        {motifEchec === "en_cours" && (
+          <div style={{ marginTop: 14 }}>
+            <Alert
+              status="warning"
+              title="Import déjà en cours"
+              action={<Button variant="secondary" size="sm" onClick={submit}>Réessayer</Button>}
+            >
+              {error}
             </Alert>
           </div>
         )}

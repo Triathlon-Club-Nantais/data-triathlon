@@ -771,8 +771,8 @@ production sur Azure PostgreSQL Flexible Server (voir `docs/infra-azure.md`).
 | `AZURE_SUBSCRIPTION_ID` | environment `batch-production` | Souscription contenant le serveur PG |
 | `AZURE_RESOURCE_GROUP` | environment `batch-production` | RG du serveur PG (`TCN_Data_BDD`) |
 | `AZURE_POSTGRES_SERVER` | environment `batch-production` | Nom du serveur (`tcndatabdd`) |
-| `SLACK_DIGEST_WEBHOOK_URL` | environment `batch-production` | Webhook Slack du bureau pour le point du week-end (#1363), distinct de `SLACK_OPS_WEBHOOK_URL` (ops, secret de dépôt) |
-| `AUTH_REDIRECT_BASE_URL` | environment `batch-production` | URL publique du site, pour lier les épreuves du point du week-end (sans lien si vide) et purger le cache des épreuves en fin de batch (sautée si vide ; à poser aussi sur `batch-preview` pour la preview) |
+| `SLACK_DIGEST_WEBHOOK_URL` | environment `batch-production` | Webhook Slack du bureau pour le point hebdomadaire (#1363), distinct de `SLACK_OPS_WEBHOOK_URL` (ops, secret de dépôt) |
+| `AUTH_REDIRECT_BASE_URL` | environment `batch-production` | URL publique du site, pour lier les épreuves du point hebdomadaire (sans lien si vide) et purger le cache des épreuves en fin de batch (sautée si vide ; à poser aussi sur `batch-preview` pour la preview) |
 
 C'est l'environment, et lui seul, qui décide de la base écrite : rien dans le
 script du workflow ne la nomme. La cible est choisie par l'entrée `target`, avec
@@ -987,9 +987,9 @@ schedule:
 
 Une occurrence planifiée ne lance **que** quatre étapes, en production : la purge
 de rétention (#1158), la relecture des licenciés (#1202), le balayage des
-athlètes orphelins (`purge-orphans`, #1271), puis le point du week-end
+athlètes orphelins (`purge-orphans`, #1271), puis le point de la semaine
 (`weekend-digest`, #1363, étape « Post weekend digest »). Ce dernier poste sur
-le webhook Slack du bureau les podiums des membres du club du week-end écoulé,
+le webhook Slack du bureau les podiums des membres du club de la semaine écoulée et le nombre d'éléments à traiter par file (#1952),
 ne dépend d'aucune étape précédente, et un échec Slack rougit le run (donc
 `notify-failure`). À 3 h UTC, seules les épreuves déjà importées sont citées.
 Elle ne lance

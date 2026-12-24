@@ -501,6 +501,17 @@ describe("EventList — regroupement par compétition parente (#463)", () => {
     expect(grille.queryByRole("link", { name: /Fille/ })).toBeNull();
   });
 
+  it("lets the visible text name the phone card of a competition (#2045)", () => {
+    setGroupe();
+    renderList();
+
+    const card = screen
+      .getAllByRole("button", { name: new RegExp(PREFIXE) })
+      .find((button) => !button.closest("tr"))!;
+    expect(card).not.toHaveAttribute("aria-label");
+    expect(card).toHaveAccessibleName(/13.*2026.*2 épreuves.*200 résultats.*3 membres TCN/);
+  });
+
   it("additionne résultats et TCN des épreuves chargées sur la ligne de compétition", () => {
     setGroupe();
     renderList();
