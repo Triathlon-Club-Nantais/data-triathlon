@@ -8,7 +8,7 @@ durées de segment, rangées dans `segments` (chemin générique) avec les libel
 de la source : les `id` de points ne sont pas sémantiques (`12|2` vaut « T2 »
 sur une épreuve, « VELO » sur une autre) et 55 des 99 courses du panel sortent
 du motif triathlon. Ces libellés sont rendus **verbatim** par le front, via le
-chemin générique de `lib/utils/splits.ts` (`splitColumns` / `splitSegments`) : à
+chemin générique de `lib/utils/splits.ts` (`splitColumnsFromKeys` / `splitSegments`) : à
 défaut de clé canonique, les colonnes viennent des libellés publiés — sans lui, les
 splits d'ok-time, RaceResult et Chronoplace étaient stockés mais invisibles.
 Statuts : **DNS, puis DSQ, puis DNF** (la source cumule des drapeaux
