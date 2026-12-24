@@ -758,7 +758,8 @@ def _attach_teammates(teams: list[ScrapedResult], members: list[ScrapedResult]) 
             by_ident.setdefault(ident[:-1], []).append(m)
     for team in teams:
         name = " ".join(filter(None, [team.athlete_name, team.athlete_firstname]))
-        teammates = by_club.get(_team_key(name)) or by_ident.get(team.raw_data.get("d", ""), [])
+        by_name = by_club.get(_team_key(name))
+        teammates = by_name or by_ident.get(team.raw_data.get("d", ""), [])
         # Un équipier jeune laisse sa catégorie à l'équipe : le filtre de l'import
         # (#881) ne juge que la catégorie de la ligne.
         team.category = next(
@@ -771,14 +772,14 @@ def _attach_teammates(teams: list[ScrapedResult], members: list[ScrapedResult]) 
         # Un équipier de plusieurs relais figure une fois par relais dans le jumeau
         # (#1283) : il ne compte qu'une fois, à sa première place, sous la clé
         # d'identité de l'import (FR-010).
-        distinct: dict[tuple[str | None, str | None], tuple[str, str]] = {}
+        distinct: dict[tuple[str | None, str | None], ScrapedResult] = {}
         for m in teammates:
-            distinct.setdefault(
-                athlete_identity_keys(m.athlete_name, m.athlete_firstname),
-                (m.athlete_name, m.athlete_firstname),
-            )
+            distinct.setdefault(athlete_identity_keys(m.athlete_name, m.athlete_firstname), m)
         if MIN_RELAY_TEAMMATES <= len(distinct) <= MAX_RELAY_TEAMMATES:
-            team.teammates = tuple(distinct.values())
+            team.teammates = tuple((m.athlete_name, m.athlete_firstname) for m in distinct.values())
+            # Matched by club, that club is the team name: it says nothing of each member.
+            if not by_name:
+                team.teammate_clubs = tuple(m.club for m in distinct.values())
 
 
 def scrape_event_all(url: str) -> list[ScrapedResult]:

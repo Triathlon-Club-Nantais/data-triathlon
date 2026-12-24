@@ -73,3 +73,29 @@ du compte `--by-email`. Elle applique le test de l'import : nom passant
 `heat_is_challenge`, et au moins 90 % des athlètes présents sur au moins deux
 autres épreuves du même jour. La logique vit dans
 `services/challenge_requalification.py`. À lancer une fois après le déploiement.
+
+## `anonymize-youth` (#1906)
+
+Reprise des manches jeunes déjà importées : les jeunes des autres clubs perdent
+nom, club, catégorie, équipe et ligne brute, rang et temps restent, et les fiches
+devenues orphelines sont supprimées (`delete_orphans_among`), avec leurs
+variantes et clubs confirmés ; une fiche qu'un compte, une demande, un
+licencié, un bénévolat, une validation de saison ou une ligne Challenge désigne
+reste, et le rapport la compte. **Sans `--yes`, simulation** : tout est calculé
+puis annulé, seuls des nombres s'affichent. **Avec `--yes`, irréversible** :
+seule une sauvegarde rendrait un nom. Sans réseau, rejouable sans effet. Le
+rapport signale (`ALERTE`, `short_lists` en JSON) les saisons lues dont la liste
+des licenciés compte moins de 50 noms : la compléter avant, un jeune du club
+sans libellé clair et absent de la liste est anonymisé. Une saison sans aucune
+liste, ou une épreuve sans date, est jugée sur toutes les saisons. Une saisie
+manuelle « TCN » en attente ou validée n'est pas touchée. Logique : `services/youth_anonymity.py`.
+
+Avant une exécution en production, dans cet ordre :
+
+1. **Listes des licenciés sans alerte.** `--yes` écrit même quand le rapport
+   affiche `ALERTE` : c'est à l'opérateur de s'arrêter.
+2. **Contrôle à la main des licenciés rattachés** dont la fiche porte des lignes
+   jeunes sous un autre club : un club que la fiche ne connaît que par ces
+   lignes ne la garde pas nommée.
+3. **Sauvegarde** de la base, seul retour possible.
+4. **Simulation relue** (sans `--yes`), sur la base telle qu'elle sera reprise.

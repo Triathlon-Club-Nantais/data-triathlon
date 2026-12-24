@@ -265,6 +265,22 @@ describe("Politique de confidentialité (#333)", () => {
     );
   });
 
+  it("dit que les jeunes des autres clubs sont anonymisés (#1906)", () => {
+    const texte = rendre();
+    expect(texte).toMatch(/les jeunes des autres clubs sont anonymisés : leur rang, leurs temps/);
+    expect(texte).toMatch(/Sans dossard, leur résultat n.est pas enregistré du tout/);
+    expect(texte).toMatch(/publié sous le nom du club, sigle « TCN » compris/);
+    expect(texte).toMatch(/catégorie espoir, senior ou master/);
+    expect(texte).toMatch(/un administrateur a attribué le résultat à sa fiche/);
+    expect(texte).toMatch(/si un autre club est publié pour lui, ce club figure déjà sur sa fiche/);
+    expect(texte).toMatch(/saisi à la main sous le sigle « TCN » et n.a pas été refusé/);
+    expect(texte).toMatch(/si l.épreuve n.a pas de date/);
+    expect(texte).not.toMatch(/jeunes[^.]*ne sont pas importé/);
+    expect(texte).toMatch(/dès l.import, avec les exceptions détaillées plus haut/);
+    expect(texte).toMatch(/l.homonyme d.un licencié publié sans club/);
+    expect(texte).toMatch(/tant que cette saisie attend sa\s+validation/);
+  });
+
   it("date la politique du jour de sa dernière modification", () => {
     expect(PRIVACY_POLICY.updatedAt).toBe("2026-12-24");
   });

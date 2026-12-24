@@ -237,6 +237,26 @@ def manual_work_clauses() -> dict:
     }
 
 
+def is_human_attributed(db: Session, participation_id: int) -> bool:
+    """Fiche choisie par un admin, ou relais composé par lui (#1906)."""
+    clauses = manual_work_clauses()
+    return db.scalar(
+        select(Participation.id).where(
+            Participation.id == participation_id,
+            or_(clauses["locked_results"], clauses["composed_relays"]),
+        )
+    ) is not None
+
+
+def is_manual_entry(db: Session, participation_id: int) -> bool:
+    """Saisie manuelle en attente ou validée, jamais refusée."""
+    return db.scalar(
+        select(Participation.id).where(
+            Participation.id == participation_id, manual_work_clauses()["manual_entries"]
+        )
+    ) is not None
+
+
 def count_manual_work(db: Session, *, course_id: int | None = None) -> dict[str, int]:
     """Lignes de chaque sorte, d'une épreuve ou de toute la base."""
     query = select(*(func.count().filter(clause).label(kind) for kind, clause in manual_work_clauses().items()))
@@ -829,6 +849,16 @@ def categories_and_clubs_for_course(db: Session, course_id: int) -> list[tuple[s
         .filter(Participation.course_id == course_id)
         .all()
     ]
+
+
+def course_category_rows(db: Session) -> list[tuple]:
+    """Distinct `(course_id, category, course name, event date)` of every stored result."""
+    return (
+        db.query(Participation.course_id, Participation.category, Course.name, Course.event_date)
+        .join(Course, Participation.course_id == Course.id)
+        .distinct()
+        .all()
+    )
 
 
 def list_for_course(db: Session, course_id: int) -> list[Participation]:

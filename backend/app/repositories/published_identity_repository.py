@@ -23,6 +23,13 @@ def list_for_course(db: Session, course_id: int) -> list[CoursePublishedIdentity
     return list(db.scalars(query.order_by(CoursePublishedIdentity.id)))
 
 
+def names_by_course(db: Session) -> dict[int, list[str]]:
+    names: dict[int, list[str]] = {}
+    for course_id, name in db.execute(select(CoursePublishedIdentity.course_id, CoursePublishedIdentity.name)):
+        names.setdefault(course_id, []).append(name)
+    return names
+
+
 def course_ids_with_identity(db: Session, course_ids: list[int]) -> set[int]:
     if not course_ids:
         return set()

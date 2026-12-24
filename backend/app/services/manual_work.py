@@ -9,6 +9,7 @@ from sqlalchemy.orm import Session
 from app.models.athlete import Athlete
 from app.models.participation import Participation
 from app.repositories import athlete_repository, participation_repository, result_claim_repository
+from app.services import youth_anonymity
 
 
 def count(db: Session, *, course_id: int | None = None) -> dict[str, int]:
@@ -18,19 +19,32 @@ def count(db: Session, *, course_id: int | None = None) -> dict[str, int]:
     }
 
 
-def _person(athlete: Athlete) -> dict:
+def _person(athlete: Athlete, *, named: bool = True) -> dict:
     """La fiche peut être purgée par le geste : le nom reste, dans la forme que masque une opposition."""
+    if not named:
+        return {"athlete_id": athlete.id, "nom": youth_anonymity.MASKED, "prenom": ""}
     return {"athlete_id": athlete.id, "nom": athlete.nom, "prenom": athlete.prenom}
 
 
-def _result(participation: Participation) -> dict:
+def _named(judge: youth_anonymity.ClubYouth, participation: Participation) -> dict[int, bool]:
+    """Fiche par fiche : le journal ne nomme pas un jeune d'un autre club (#1906)."""
+    course = participation.course
+    if not judge.is_youth_row(course, participation.category):
+        return {}
+    return judge.stored(course, participation, club=participation.club)
+
+
+def _result(judge: youth_anonymity.ClubYouth, participation: Participation) -> dict:
     return {
         "participation_id": participation.id,
         "bib_number": participation.bib_number,
         # Sans dossard, le temps et le rang sont ce qui permet de retrouver la ligne.
         "total_time": participation.total_time,
         "rank_overall": participation.rank_overall,
-        **_person(participation.athlete),
+        **_person(
+            participation.athlete,
+            named=_named(judge, participation).get(participation.athlete_id, True),
+        ),
     }
 
 
@@ -41,23 +55,24 @@ def describe(db: Session, *, course_id: int) -> dict[str, list[dict]]:
     claimants = athlete_repository.get_many(
         db, [claim.user.athlete_id for claim in claims if claim.user.athlete_id is not None]
     )
+    judge = youth_anonymity.ClubYouth(db)
     lost = {
         "manual_entries": [
             {
-                **_result(row),
+                **_result(judge, row),
                 "status": row.status,
                 "was_pending_validation": row.is_pending_validation,
             }
             for row in rows["manual_entries"]
         ],
-        "locked_results": [_result(row) for row in rows["locked_results"]],
+        "locked_results": [_result(judge, row) for row in rows["locked_results"]],
         "composed_relays": [
-            {**_result(row), "teammates": [_person(teammate) for teammate in row.teammates]}
+            {**_result(judge, row), "teammates": [_person(teammate) for teammate in row.teammates]}
             for row in rows["composed_relays"]
         ],
         "pending_claims": [
             {
-                **_result(claim.participation),
+                **_result(judge, claim.participation),
                 "claimed_by": _person(claimants[claim.user.athlete_id]) if claim.user.athlete_id in claimants else None,
             }
             for claim in claims

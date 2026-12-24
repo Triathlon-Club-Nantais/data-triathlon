@@ -28,6 +28,7 @@ from sqlalchemy.sql.elements import ColumnElement
 from app.core.club import ClubLabels, _normalize_sql
 from app.core.season import season_of_sql
 from app.core.validation import validated_clause
+from app.models.athlete import Athlete
 from app.models.club_member import LINKED, ClubMember
 from app.models.course import Course
 from app.models.participation import Participation, ParticipationTeammate
@@ -94,6 +95,25 @@ def _attached_to_club(labels: ClubLabels) -> ColumnElement[bool]:
         .exists()
     )
     return or_(clear_result, linked_member(Participation.athlete_id))
+
+
+def attached_athlete_ids(db: Session, athlete_ids: Collection[int], labels: ClubLabels) -> set[int]:
+    """Condition 3 lue par fiche : celles que le club reconnaît par ailleurs (#1906)."""
+    if not athlete_ids:
+        return set()
+    clear_result = (
+        select(literal(1))
+        .where(
+            Participation.athlete_id == Athlete.id,
+            validated_clause(Participation.is_pending_validation),
+            _clear_label(Participation.club, labels),
+        )
+        .correlate(Athlete)
+        .exists()
+    )
+    return set(db.scalars(
+        select(Athlete.id).where(Athlete.id.in_(athlete_ids), or_(clear_result, linked_member(Athlete.id)))
+    ))
 
 
 def _rule(labels: ClubLabels) -> ColumnElement[bool]:

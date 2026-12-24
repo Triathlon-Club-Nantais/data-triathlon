@@ -67,7 +67,7 @@ def test_le_rescrape_detache_les_lignes_de_la_fiche_vide_heritee(db_session):
     import_persistence.persist_results(db_session, URL, [_ligne("1")])
 
     participation = db_session.query(Participation).one()
-    assert participation.athlete.nom == f"Anonyme {course.id}-1"
+    assert participation.athlete.nom == f"Anonyme {course.id}-d1"
 
 
 

@@ -1,7 +1,7 @@
 """Droit d'opposition d'un athlète (#334).
 
 Appliquer une opposition anonymise chaque résultat de la personne (motif
-« Anonyme {épreuve}-{dossard} », celui des noms masqués à l'import), retire sa
+« Anonyme {épreuve}-d{dossard} », celui des noms masqués à l'import), retire sa
 fiche et ce qui la référence, et consigne le geste sans le nom. Les rangs,
 valeurs publiées par la source, ne bougent pas. L'empreinte gardée en base fait
 arriver anonymes les résultats importés ensuite (`import_service`).
@@ -69,7 +69,8 @@ class OppositionPreview:
 
 
 def anonymous_name(course_id: int, bib_number: str | None, participation_id: int) -> str:
-    return f"Anonyme {course_id}-{bib_number or f'p{participation_id}'}"
+    # « d » survit à `identity_key`, qui efface le tiret : « 1-23 » et « 12-3 » restent distincts.
+    return f"Anonyme {course_id}-{f'd{bib_number}' if bib_number else f'p{participation_id}'}"
 
 
 def is_opposed(db: Session, nom: str, prenom: str) -> bool:
@@ -289,7 +290,7 @@ def _anonymise(db: Session, athlete: Athlete) -> int:
     for link in links:
         participation = link.participation
         base = anonymous_name(participation.course_id, participation.bib_number, participation.id)
-        anonymous = athlete_repository.get_or_create(db, nom=f"{base}-{link.position}", prenom="")
+        anonymous = athlete_repository.get_or_create(db, nom=f"{base}-e{link.position}", prenom="")
         participation_repository.replace_teammate(
             db, participation_id=participation.id, old_athlete_id=athlete.id, new_athlete_id=anonymous.id
         )
@@ -298,8 +299,9 @@ def _anonymise(db: Session, athlete: Athlete) -> int:
         participation.team_name = ""
         participation.source_identity_key = None
     for row in challenge_rows:
+        line = f"d{row.bib_number}" if row.bib_number else f"p{row.id}"
         anonymous = athlete_repository.get_or_create(
-            db, nom=f"Anonyme challenge {row.challenge_id}-{row.bib_number or f'p{row.id}'}",
+            db, nom=f"Anonyme challenge {row.challenge_id}-{line}",
             prenom="", gender=athlete.gender or "",
         )
         row.athlete_id = anonymous.id

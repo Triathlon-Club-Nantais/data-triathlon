@@ -86,7 +86,7 @@ def test_apply_anonymises_the_rows_and_keeps_everyone_elses_rank(db, course, adm
 
     assert creee and opposition.anonymised_count == 1
     db.refresh(sienne)
-    assert sienne.athlete.nom == f"Anonyme {course.id}-120"
+    assert sienne.athlete.nom == f"Anonyme {course.id}-d120"
     assert sienne.athlete.prenom == ""
     assert (sienne.club, sienne.category, sienne.raw_data) == ("", "", {})
     assert (sienne.bib_number, sienne.rank_overall, sienne.total_time, sienne.status) == (
@@ -121,7 +121,7 @@ def test_apply_replaces_the_person_by_an_anonymous_teammate(db, course, admin):
     opposition, _ = opposition_service.apply(db, admin, athlete_id=jean.id, requested_on=TODAY, today=TODAY)
 
     equipe = [db.get(Athlete, i) for i in participation_repository.teammate_athlete_ids(db, relais.id)]
-    assert [(a.nom, a.prenom) for a in equipe] == [("MARTIN", "Alix"), (f"Anonyme {course.id}-50-1", "")]
+    assert [(a.nom, a.prenom) for a in equipe] == [("MARTIN", "Alix"), (f"Anonyme {course.id}-d50-e1", "")]
     assert opposition.anonymised_count == 1
     db.refresh(relais)
     assert not (relais.raw_data or relais.team_name)
@@ -134,7 +134,7 @@ def test_apply_anonymises_an_unsplit_team_record_that_names_the_person(db, cours
     opposition, _ = opposition_service.apply(db, admin, nom="Dupont", prenom="Jean", requested_on=TODAY, today=TODAY)
 
     db.refresh(relais)
-    assert relais.athlete.nom == f"Anonyme {course.id}-30"
+    assert relais.athlete.nom == f"Anonyme {course.id}-d30"
     assert opposition.anonymised_count == 1
     assert db.get(Athlete, equipe.id) is None
 
