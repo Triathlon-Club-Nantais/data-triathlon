@@ -4,6 +4,7 @@ import { currentSeason } from "@/lib/utils/season";
 
 const listEvents = vi.fn();
 const listSeasons = vi.fn();
+const eventList = vi.fn();
 
 vi.mock("@/lib/api/server", () => ({
   apiServer: {
@@ -28,7 +29,10 @@ vi.mock("@/components/results/ResultsFilters", () => ({
 }));
 
 vi.mock("@/components/results/EventList", () => ({
-  EventList: () => <div data-testid="event-list-stub" />,
+  EventList: (props: unknown) => {
+    eventList(props);
+    return <div data-testid="event-list-stub" />;
+  },
 }));
 
 import ResultatsPage from "./page";
@@ -51,7 +55,7 @@ describe("ResultatsPage", () => {
   });
 
   it("récupère la page 1 avec la fenêtre de revalidation courte (#623)", async () => {
-    const jsx = await ResultatsPage({ searchParams: Promise.resolve({}) });
+    const jsx = await ResultatsPage({ searchParams: Promise.resolve({ sort: "name" }) });
     render(jsx);
 
     expect(listEvents).toHaveBeenCalledWith(expect.anything(), { revalidateSeconds: 30 });
@@ -84,21 +88,43 @@ describe("ResultatsPage", () => {
     expect(coverageCall?.[0]).toMatchObject({ seasons: [2023, 2024] });
   });
 
-  it("applique la saison à la liste et aux compteurs, pas seulement à la couverture (#924)", async () => {
-    const parDefaut = await ResultatsPage({ searchParams: Promise.resolve({}) });
-    render(parDefaut);
-    const appels = () => listEvents.mock.calls as [{ page_size?: number; seasons?: number[] }][];
-    expect(appels().find(([f]) => f.page_size === EVENTS_PAGE_SIZE)?.[0]).toMatchObject({
-      seasons: [currentSeason()],
-    });
+  it.each([
+    [{}, [currentSeason()]],
+    [{ seasons: "2023,2024" }, [2023, 2024]],
+  ])("applique la saison à la liste filtrée et à ses compteurs (#924) : %o", async (searchParams, seasons) => {
+    render(await ResultatsPage({ searchParams: Promise.resolve({ ...searchParams, sort: "name" }) }));
 
-    listEvents.mockClear();
-    const explicite = await ResultatsPage({ searchParams: Promise.resolve({ seasons: "2023,2024" }) });
-    render(explicite);
-    expect(appels().find(([f]) => f.page_size === EVENTS_PAGE_SIZE)?.[0]).toMatchObject({
-      seasons: [2023, 2024],
-    });
+    const calls = listEvents.mock.calls as [{ page_size?: number; seasons?: number[] }][];
+    expect(calls.find(([f]) => f.page_size === EVENTS_PAGE_SIZE)?.[0]).toMatchObject({ seasons });
   });
+
+  it("asks only once for the default list and takes its first page from the coverage events (#2010)", async () => {
+    const epreuves = Array.from({ length: 250 }, (_, i) => ({ id: i + 1 }));
+    listEvents.mockImplementation(async ({ page, page_size }: { page: number; page_size: number }) => ({
+      items: epreuves.slice((page - 1) * page_size, page * page_size),
+      total_events: 250,
+      total_participations: 9000,
+    }));
+
+    render(await ResultatsPage({ searchParams: Promise.resolve({}) }));
+
+    expect(listEvents.mock.calls.map(([f]) => [f.page, f.page_size])).toEqual([[1, 200], [2, 200]]);
+    expect(eventList.mock.calls[0][0].initial).toEqual({
+      items: epreuves.slice(0, EVENTS_PAGE_SIZE),
+      total_events: 250,
+      total_participations: 9000,
+    });
+    expect(screen.getByText("250 épreuves · 9 000 résultats")).toBeInTheDocument();
+  });
+
+  it.each([{ name: "a" }, { event_type: "triathlon-m" }, { event_name: "a" }, { date_from: "2026-01-01" }, { date_to: "2026-01-01" }, { sort: "name" }])(
+    "keeps its own first page call with %o",
+    async (searchParams) => {
+      render(await ResultatsPage({ searchParams: Promise.resolve(searchParams) }));
+
+      expect(listEvents.mock.calls.map(([f]) => f.page_size).sort()).toEqual([200, EVENTS_PAGE_SIZE].sort());
+    },
+  );
 
   it("un ?sort= inconnu dans l'URL ne remonte pas tel quel à l'API (#711)", async () => {
     const jsx = await ResultatsPage({ searchParams: Promise.resolve({ sort: "banana" }) });

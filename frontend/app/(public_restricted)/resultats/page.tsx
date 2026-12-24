@@ -13,7 +13,7 @@ import { EVENTS_PAGE_SIZE } from "@/lib/queries/events";
 import { monthlyCoverage } from "@/lib/utils/coverage";
 import { formatCount, plural } from "@/lib/utils/format";
 import { currentSeason, parseSeasonsParam } from "@/lib/utils/season";
-import type { EventOut, ParticipationFilters } from "@/lib/types";
+import type { EventOut, EventPage, ParticipationFilters } from "@/lib/types";
 
 export const metadata: Metadata = { title: "Résultats" };
 
@@ -31,22 +31,22 @@ const COVERAGE_PAGE_SIZE = 200;
 async function fetchAllEventsForCoverage(
   scope: ParticipationFilters["scope"],
   seasons: number[],
-): Promise<EventOut[]> {
+): Promise<EventPage> {
   const items: EventOut[] = [];
   let page = 1;
-  for (;;) {
+  let batch: EventPage;
+  do {
     // Même fenêtre que les appels voisins : la couverture ne dépend que de
     // `scope` et `seasons`, la clé de cache est donc partagée entre les
     // frappes de la recherche live (#1027).
-    const batch = await apiServer.listEvents(
+    batch = await apiServer.listEvents(
       { scope, seasons, page, page_size: COVERAGE_PAGE_SIZE },
       { revalidateSeconds: SHORT_REVALIDATE_SECONDS },
     );
     items.push(...batch.items);
-    if (items.length >= batch.total_events || batch.items.length === 0) break;
     page += 1;
-  }
-  return items;
+  } while (items.length < batch.total_events && batch.items.length > 0);
+  return { ...batch, items };
 }
 
 export default async function ResultatsPage({
@@ -74,17 +74,23 @@ export default async function ResultatsPage({
     seasons: selectedSeasons,
   };
 
+  // Sans filtre ni tri, la page 1 est le début de la frise : pas de second appel (#2010).
+  const isDefaultList = ![filters.name, filters.event_type, filters.event_name, filters.date_from, filters.date_to, filters.sort].some(Boolean);
+  const coveragePromise = fetchAllEventsForCoverage(filters.scope, selectedSeasons);
+
   // Page 1 récupérée côté serveur : compteurs honnêtes + données initiales (pas de flash).
-  const [firstPage, coverageEvents, seasons] = await Promise.all([
-    apiServer.listEvents(
-      { ...filters, page: 1, page_size: EVENTS_PAGE_SIZE },
-      { revalidateSeconds: SHORT_REVALIDATE_SECONDS },
-    ),
-    fetchAllEventsForCoverage(filters.scope, selectedSeasons),
+  const [firstPage, allEvents, seasons] = await Promise.all([
+    isDefaultList
+      ? coveragePromise.then((all) => ({ ...all, items: all.items.slice(0, EVENTS_PAGE_SIZE) }))
+      : apiServer.listEvents(
+          { ...filters, page: 1, page_size: EVENTS_PAGE_SIZE },
+          { revalidateSeconds: SHORT_REVALIDATE_SECONDS },
+        ),
+    coveragePromise,
     apiServer.listSeasons({ scope: filters.scope }, { revalidateSeconds: SHORT_REVALIDATE_SECONDS }),
   ]);
   const { total_events, total_participations } = firstPage;
-  const coverage = monthlyCoverage(coverageEvents);
+  const coverage = monthlyCoverage(allEvents.items);
 
   return (
     <PageShell>
