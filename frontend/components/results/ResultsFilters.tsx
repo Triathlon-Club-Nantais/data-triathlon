@@ -156,16 +156,7 @@ export function ResultsFilters() {
     setDateTo(params.get("date_to") ?? "");
   }, [urlCourante]);
 
-  function reset() {
-    setName("");
-    setEventName("");
-    setEventType("");
-    setDateFrom("");
-    setDateTo("");
-    push({});
-  }
-
-  // Réinitialisation **partielle** : seuls les quatre champs repliés dans le
+  // Réinitialisation **partielle** : seuls les quatre champs du
   // volet, l'athlète restant hors de son périmètre (#M2 revue finale).
   function resetVolet() {
     setEventName("");
@@ -185,6 +176,11 @@ export function ResultsFilters() {
     setEventType(sp.get("event_type") ?? "");
     setDateFrom(sp.get("date_from") ?? "");
     setDateTo(sp.get("date_to") ?? "");
+  }
+
+  function applyAndClose() {
+    apply();
+    setVolet(false);
   }
 
   // Filtres actifs (depuis l'URL) → chips.
@@ -230,42 +226,16 @@ export function ResultsFilters() {
               className="w-full sm:w-48"
             />
           </Field>
-          <div className="hidden sm:contents">
-            <ChampsReplies
-              suffixe="inline"
-              eventName={eventName}
-              setEventName={setEventName}
-              eventType={eventType}
-              setEventType={setEventType}
-              dateFrom={dateFrom}
-              setDateFrom={setDateFrom}
-              dateTo={dateTo}
-              setDateTo={setDateTo}
-              onValider={apply}
-            />
-          </div>
-          <div className="flex gap-2">
-            <Button
-              variant="outline"
-              className="tcn-cible-tactile sm:hidden"
-              aria-expanded={volet}
-              aria-haspopup="dialog"
-              onClick={() => setVolet(true)}
-            >
-              <SlidersHorizontal className="size-4" />
-              {nbReplies > 0 ? `Filtres (${nbReplies})` : "Filtres"}
-            </Button>
-            {/* « Filtrer » ne sert plus sous `sm` : le champ athlète y filtre en
-                direct (#383) et le volet porte le même verbe (#485). */}
-            <Button className="hidden sm:inline-flex" onClick={() => apply()}>
-              Filtrer
-            </Button>
-            {active.length > 0 && (
-              <Button variant="ghost" className="hidden sm:inline-flex" onClick={reset}>
-                Réinitialiser
-              </Button>
-            )}
-          </div>
+          <Button
+            variant="outline"
+            className="tcn-cible-tactile"
+            aria-expanded={volet}
+            aria-haspopup="dialog"
+            onClick={() => setVolet(true)}
+          >
+            <SlidersHorizontal className="size-4" />
+            {nbReplies > 0 ? `Filtres (${nbReplies})` : "Filtres"}
+          </Button>
         </div>
 
         {/* Rangée réservée **inconditionnellement**, sur le patron
@@ -340,35 +310,66 @@ export function ResultsFilters() {
               </SheetClose>
             </div>
             <div className="flex flex-col gap-3">
-              <ChampsReplies
-                suffixe="volet"
-                eventName={eventName}
-                setEventName={setEventName}
-                eventType={eventType}
-                setEventType={setEventType}
-                dateFrom={dateFrom}
-                setDateFrom={setDateFrom}
-                dateTo={dateTo}
-                setDateTo={setDateTo}
-                onValider={() => {
-                  apply();
-                  setVolet(false);
-                }}
-              />
+              <Field id="filtre-epreuve" label="Épreuve">
+                <Input
+                  id="filtre-epreuve"
+                  value={eventName}
+                  onChange={(e) => setEventName(e.target.value)}
+                  onKeyDown={(e) => e.key === "Enter" && applyAndClose()}
+                  placeholder="Rechercher une épreuve"
+                  className="w-full"
+                />
+              </Field>
+              <Field id="filtre-discipline" label="Discipline">
+                <Select
+                  value={eventType || ALL}
+                  onValueChange={(v) => setEventType(v === ALL ? "" : (v as string))}
+                >
+                  <SelectTrigger
+                    id="filtre-discipline"
+                    aria-labelledby="filtre-discipline-label"
+                    className="tcn-cible-tactile h-9 w-full"
+                  >
+                    <SelectValue placeholder="Toutes les disciplines">
+                      {(v) => (!v || v === ALL ? "Toutes les disciplines" : eventTypeLabel(v as string))}
+                    </SelectValue>
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value={ALL}>Toutes les disciplines</SelectItem>
+                    {EVENT_TYPE_OPTIONS.map((o) => (
+                      <SelectItem key={o.value} value={o.value}>
+                        {o.label}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </Field>
+              <Field id="filtre-date-du" label="Du">
+                <Input
+                  id="filtre-date-du"
+                  type="date"
+                  value={dateFrom}
+                  onChange={(e) => setDateFrom(e.target.value)}
+                  className="w-full"
+                />
+              </Field>
+              <Field id="filtre-date-au" label="Au">
+                <Input
+                  id="filtre-date-au"
+                  type="date"
+                  value={dateTo}
+                  onChange={(e) => setDateTo(e.target.value)}
+                  className="w-full"
+                />
+              </Field>
             </div>
             <div className="mt-auto flex gap-2">
               {/* Application à la validation, jamais à la frappe, pour la
                   discipline et les dates (#387) : c'est la seule promesse du
-                  volet. « Épreuve » garde sa recherche live (#383), comme hors
-                  du volet — l'`onKeyDown` Entrée reste un raccourci vers la
+                  volet. « Épreuve » garde sa recherche live (#383), comme
+                  « Athlète » hors du volet : l'`onKeyDown` Entrée reste un raccourci vers la
                   même validation, pas un second régime. */}
-              <Button
-                className="flex-1"
-                onClick={() => {
-                  apply();
-                  setVolet(false);
-                }}
-              >
+              <Button className="flex-1" onClick={applyAndClose}>
                 Filtrer
               </Button>
               <Button
@@ -385,96 +386,6 @@ export function ResultsFilters() {
         </Sheet>
       </CardContent>
     </Card>
-  );
-}
-
-/**
- * Les quatre filtres repliables, rendus **deux fois** : inline au-dessus de
- * `sm`, dans le volet en dessous. Le suffixe garde les identifiants uniques ;
- * l'état vit chez le parent, les deux rendus affichent donc la même saisie.
- *
- * C'est ce qui évite un `useMediaQuery` : un hook média rendrait la disposition
- * dépendante de l'hydratation, avec le flash que cela implique sur les filtres,
- * première chose vue de l'écran.
- */
-function ChampsReplies({
-  suffixe,
-  eventName,
-  setEventName,
-  eventType,
-  setEventType,
-  dateFrom,
-  setDateFrom,
-  dateTo,
-  setDateTo,
-  onValider,
-}: {
-  suffixe: string;
-  eventName: string;
-  setEventName: (v: string) => void;
-  eventType: string;
-  setEventType: (v: string) => void;
-  dateFrom: string;
-  setDateFrom: (v: string) => void;
-  dateTo: string;
-  setDateTo: (v: string) => void;
-  onValider: () => void;
-}) {
-  return (
-    <>
-      <Field id={`filtre-epreuve-${suffixe}`} label="Épreuve">
-        <Input
-          id={`filtre-epreuve-${suffixe}`}
-          value={eventName}
-          onChange={(e) => setEventName(e.target.value)}
-          onKeyDown={(e) => e.key === "Enter" && onValider()}
-          placeholder="Rechercher une épreuve"
-          className="w-full sm:w-48"
-        />
-      </Field>
-      <Field id={`filtre-discipline-${suffixe}`} label="Discipline">
-        <Select
-          value={eventType || ALL}
-          onValueChange={(v) => setEventType(v === ALL ? "" : (v as string))}
-        >
-          <SelectTrigger
-            id={`filtre-discipline-${suffixe}`}
-            aria-labelledby={`filtre-discipline-${suffixe}-label`}
-            className="tcn-cible-tactile h-9 w-full sm:w-48"
-          >
-            <SelectValue placeholder="Toutes les disciplines">
-              {(v) => (!v || v === ALL ? "Toutes les disciplines" : eventTypeLabel(v as string))}
-            </SelectValue>
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value={ALL}>Toutes les disciplines</SelectItem>
-            {EVENT_TYPE_OPTIONS.map((o) => (
-              <SelectItem key={o.value} value={o.value}>
-                {o.label}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
-      </Field>
-      <Field id={`filtre-date-du-${suffixe}`} label="Du">
-        <Input
-          id={`filtre-date-du-${suffixe}`}
-          type="date"
-          value={dateFrom}
-          onChange={(e) => setDateFrom(e.target.value)}
-          className="w-full sm:w-40"
-        />
-      </Field>
-      <Field id={`filtre-date-au-${suffixe}`} label="Au">
-        <Input
-          id={`filtre-date-au-${suffixe}`}
-          type="date"
-          value={dateTo}
-          onChange={(e) => setDateTo(e.target.value)}
-          className="w-full sm:w-40"
-        />
-      </Field>
-    </>
   );
 }
 
