@@ -28,6 +28,11 @@ vi.mock("@/lib/api/client", () => ({
   },
 }));
 
+// Recherche client (#1959), éprouvée dans son propre test.
+vi.mock("@/components/participations/DuelPicker", () => ({
+  DuelPicker: ({ children }: { children?: React.ReactNode }) => <div data-testid="duel">{children}</div>,
+}));
+
 // Le vrai `notFound()` interrompt le rendu en levant : un mock qui se contente
 // d'enregistrer l'appel laisserait le composant continuer sur des données
 // absentes et testerait un chemin qui n'existe pas en production.
@@ -376,5 +381,85 @@ describe("ParticipationDetailPage — édition précédente (#1956)", () => {
     await renderPage(current);
     expect(bloc()).not.toBeInTheDocument();
     expect(screen.getByRole("heading", { level: 1 })).toBeInTheDocument();
+  });
+});
+
+describe("ParticipationDetailPage — comparaison à un arrivant (#1959)", () => {
+  const base = participation();
+  const course = { ...base.course, has_reliable_splits: true };
+  const current = participation({ course });
+  const other = participation({
+    id: 43,
+    athlete: { ...ATHLETE, id: 8, nom: "Durand", prenom: "Camille" },
+    rank_overall: 55,
+    total_time: "02:01:00",
+    splits: { swim: "00:24:00", bike: "01:00:00" },
+    course,
+  });
+
+  async function renderDuel(row: Participation | Error, vs: string | string[] = "43") {
+    getParticipation.mockImplementation((id: number) => {
+      if (id === 42) return Promise.resolve(current);
+      return row instanceof Error ? Promise.reject(row) : Promise.resolve(row);
+    });
+    const ui = await ParticipationDetailPage({
+      params: Promise.resolve({ id: "3", participationId: "42" }),
+      searchParams: Promise.resolve({ vs }),
+    });
+    return render(ui);
+  }
+
+  it("ajoute les écarts par segment de l'athlète choisi", async () => {
+    await renderDuel(other);
+    const texte = screen.getByTestId("duel").textContent;
+    for (const attendu of ["Jean DUPONT", "Camille Durand", "55e", "−1 min 8 s", "+1 min 7 s", "+1 min 31 s"]) {
+      expect(texte).toContain(attendu);
+    }
+    // Pas de course à pied chez l'autre : le segment sort.
+    expect(texte).not.toContain("Course");
+  });
+
+  it.each([
+    ["autre épreuve", participation({ id: 43, course: { ...course, id: 9 } })],
+    ["non vérifié", { ...other, is_pending_validation: true }],
+    ["refusé", { ...other, is_rejected: true }],
+    ["relais", { ...other, is_relay: true }],
+    ["abandon", { ...other, status: "DNF" }],
+    ["personne opposée ou masquée", { ...other, athlete: { ...ATHLETE, nom: "Anonyme 3-d12", prenom: "" } }],
+    ["introuvable", new Error("404")],
+  ])("ignore sans erreur un choix invalide : %s", async (_cas, row) => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    await renderDuel(row);
+    expect(screen.getByTestId("duel")).toBeEmptyDOMElement();
+  });
+
+  it.each(["abc", "0", "42", "99999999999", ["43", "44"]])("ignore l'identifiant %s sans le lire", async (vs) => {
+    await renderDuel(other, vs);
+    expect(getParticipation).toHaveBeenCalledTimes(1);
+    expect(screen.getByTestId("duel")).toBeEmptyDOMElement();
+  });
+
+  it("respecte l'athlète choisi qui masque la comparaison", async () => {
+    getAthlete.mockImplementation((id: number) => Promise.resolve(fiche([], id === 8 ? ["comparison"] : [])));
+    await renderDuel(other);
+    expect(screen.getByTestId("duel")).toHaveTextContent("n'est pas disponible");
+    expect(screen.getByTestId("duel")).not.toHaveTextContent("Durand");
+  });
+
+  it.each([
+    ["DNF", { status: "DNF" }],
+    ["DNS", { status: "DNS" }],
+    ["DSQ", { status: "DSQ" }],
+    ["relais", { is_relay: true }],
+    ["en attente", { is_pending_validation: true }],
+  ])("ne propose rien pour un résultat %s", async (_cas, over) => {
+    await renderPage(participation(over));
+    expect(screen.queryByTestId("duel")).not.toBeInTheDocument();
+  });
+
+  it("ne propose rien quand l'athlète masque la comparaison", async () => {
+    getAthlete.mockResolvedValue(fiche([], ["comparison"]));
+    await renderPage(current);
+    expect(screen.queryByTestId("duel")).not.toBeInTheDocument();
   });
 });

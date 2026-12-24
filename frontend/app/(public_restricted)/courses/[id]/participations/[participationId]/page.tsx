@@ -20,6 +20,9 @@ import { BackLink } from "@/components/layout/BackLink";
 import { nomEquipe } from "@/components/results/EquipeRelais";
 import { PreviousEdition } from "@/components/tcn/participation-detail/PreviousEdition";
 import { previousEdition } from "@/lib/utils/previous-edition";
+import { GapTable } from "@/components/tcn/participation-detail/GapTable";
+import { DuelPicker } from "@/components/participations/DuelPicker";
+import { canBeCompared, isNameless } from "@/lib/utils/duel";
 import type { AthleteDetail, Participation } from "@/lib/types";
 import { ResultCardDownload } from "@/components/participations/ResultCardDownload";
 import { ResultClaimAction } from "@/components/participations/ResultClaimAction";
@@ -43,8 +46,10 @@ export const metadata: Metadata = { title: "Résultat individuel" };
  */
 export default async function ParticipationDetailPage({
   params,
+  searchParams,
 }: {
   params: Promise<{ id: string; participationId: string }>;
+  searchParams?: Promise<{ vs?: string | string[] }>;
 }) {
   const { id, participationId } = await params;
   const courseId = idDeRoute(id);
@@ -67,13 +72,13 @@ export default async function ParticipationDetailPage({
   const athleteId = participation.athlete.id;
   // La fiche publique porte les mêmes lectures filtrées que partout ailleurs ; sa panne
   // ne masque pas le résultat.
-  const athlete = await apiServer.getAthlete(athleteId).catch((erreur: unknown) => {
-    if (!(erreur instanceof ApiError && erreur.status === 404)) {
-      console.error("Athlete record unavailable", erreur);
-    }
-    return null;
-  });
+  const athlete = await readAthlete(athleteId);
   const edition = athlete && editions(athlete, participation);
+  // Sans la fiche, le réglage « masquer la comparaison » est inconnu : rien n'est proposé.
+  const duel =
+    athlete && !athlete.public_page.hidden.includes("comparison") && canBeCompared(participation)
+      ? await chosenOpponent((await searchParams)?.vs, participation)
+      : undefined;
   const returns = <ReturnLinks courseId={id} athleteId={athleteId} />;
 
   const { stats, course } = participation;
@@ -138,6 +143,24 @@ export default async function ParticipationDetailPage({
 
         {edition && <PreviousEdition current={edition.current} previous={edition.previous} />}
 
+        {duel !== undefined && (
+          <DuelPicker courseId={courseId} participationId={participation.id} selected={duel?.opponent?.id}>
+            {duel && !duel.opponent && (
+              <p style={{ margin: "12px 0 0", fontSize: 13, color: "var(--tcn-text-muted)" }}>
+                La comparaison avec cet athlète n&apos;est pas disponible.
+              </p>
+            )}
+            {duel?.opponent && (
+              <GapTable
+                mine={participation}
+                other={duel.opponent}
+                headings={[personName(participation), personName(duel.opponent)]}
+                ranks={[rankLabel(participation), rankLabel(duel.opponent)]}
+              />
+            )}
+          </DuelPicker>
+        )}
+
         {summary?.histogram && (
           <Card padding={28} style={{ marginTop: 18 }}>
             <h2 style={{ fontFamily: "var(--tcn-font-display)", fontSize: 22, fontWeight: 400, color: "var(--tcn-ink)", margin: 0, marginBottom: 4 }}>Distribution des temps des arrivants</h2>
@@ -176,6 +199,38 @@ export default async function ParticipationDetailPage({
       </div>
     </PageShell>
   );
+}
+
+const personName = ({ athlete }: Participation) => [athlete.prenom, athlete.nom].filter(Boolean).join(" ");
+const rankLabel = ({ rank_overall }: Participation) => (rank_overall == null ? "—" : ordinalFr(rank_overall));
+
+/** La fiche publique, ou `null` : sa panne ne masque pas le résultat. */
+function readAthlete(id: number) {
+  return apiServer.getAthlete(id).catch((erreur: unknown) => {
+    if (!(erreur instanceof ApiError && erreur.status === 404)) {
+      console.error("Athlete record unavailable", erreur);
+    }
+    return null;
+  });
+}
+
+/**
+ * L'arrivant désigné par `?vs=` (#1959) : `null` sans choix valable, ignoré sans
+ * erreur ; `{ opponent: null }` quand sa fiche masque la comparaison.
+ */
+async function chosenOpponent(vs: string | string[] | undefined, mine: Participation) {
+  // Neuf chiffres au plus : sous la borne `integer` de l'API.
+  if (typeof vs !== "string" || !/^[1-9]\d{0,8}$/.test(vs) || Number(vs) === mine.id) return null;
+  const other = await apiServer.getParticipation(Number(vs)).catch((erreur: unknown) => {
+    if (!(erreur instanceof ApiError && erreur.status === 404)) {
+      console.error("Compared participation unavailable", erreur);
+    }
+    return null;
+  });
+  // Un bénévole lit aussi les saisies en attente : `canBeCompared` les écarte.
+  if (!other || other.course.id !== mine.course.id || !canBeCompared(other) || isNameless(other)) return null;
+  const record = await readAthlete(other.athlete.id);
+  return { opponent: record && !record.public_page.hidden.includes("comparison") ? other : null };
 }
 
 /**
