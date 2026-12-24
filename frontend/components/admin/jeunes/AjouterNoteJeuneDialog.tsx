@@ -97,7 +97,7 @@ export function AjouterNoteJeuneDialog({
             placeholder="Ce qui vaut la peine d'être noté après cette séance."
           />
           {douteux !== undefined && !envoi && <UnconfirmedSend />}
-          <Button type="submit" size="sm" disabled={envoi || !draft.trim()}>
+          <Button type="submit" size="sm" className="max-sm:min-h-11" disabled={envoi || !draft.trim()}>
             Enregistrer
           </Button>
         </form>
