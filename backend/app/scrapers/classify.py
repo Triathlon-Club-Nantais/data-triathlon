@@ -2,8 +2,7 @@
 Classifieur unique de disciplines — **seule source de vérité**.
 
 Remplace les `_detect_event_type` jadis dupliqués dans chaque scraper. Les
-scrapers délèguent ici ; la migration de re-classement réutilise les mêmes
-fonctions. Voir la note `registry.py` sur la factorisation.
+scrapers délèguent ici. Voir la note `registry.py` sur la factorisation.
 
 Forme canonique d'un `event_type` : minuscules, tirets, sport en base +
 suffixe de taille optionnel. Le kilométrage exact n'entre jamais dans le slug
@@ -11,16 +10,7 @@ suffixe de taille optionnel. Le kilométrage exact n'entre jamais dans le slug
 """
 import re
 
-# Bases de sport « nues » (sans taille). Sert au re-classement à savoir si une
-# valeur peut être raffinée. `trail` est volontairement nu (distance via km).
-BARE_TYPES = frozenset({
-    "triathlon", "duathlon", "swimrun", "cyclisme", "course-a-pied", "trail",
-    "natation",
-})
-
-# Tous les slugs canoniques produits par le classifieur. Sert à garantir
-# l'idempotence stricte de `normalize_event_type` (un slug déjà propre est
-# renvoyé tel quel, sans risque de re-classement erroné).
+# Tous les slugs canoniques produits par le classifieur.
 CANONICAL_TYPES = frozenset({
     "triathlon", "triathlon-xs", "triathlon-s", "triathlon-m", "triathlon-l",
     "triathlon-xl",
@@ -245,18 +235,6 @@ def is_fallback_type(event_type: str, name: str, *, has_swim_and_bike: bool) -> 
     return is_triathlon and not names_a_sport(name) and not has_swim_and_bike
 
 
-def normalize_event_type(value: str) -> str:
-    """Canonicalise une valeur existante (`Triathlon M` → `triathlon-m`).
-
-    Idempotent : un slug déjà canonique est renvoyé tel quel (court-circuit),
-    ce qui couvre aussi les slugs nus comme `course-a-pied`.
-    """
-    v = _norm(value)
-    if v in CANONICAL_TYPES:
-        return v
-    return classify_event_type(value)
-
-
 def refine_from_splits(event_type: str, *, has_swim: bool, has_bike: bool) -> str:
     """Corrige `event_type` d'après les splits effectivement scrapés (#679).
 
@@ -270,7 +248,7 @@ def refine_from_splits(event_type: str, *, has_swim: bool, has_bike: bool) -> st
     `classify_event_type` — voir `_with_size`). Volontairement strict :
     seul le slug nu est concerné, jamais ses suffixes de distance
     (`course-a-pied-5k`…), dont le nom est un signal sans ambiguïté contrairement
-    à « foulées ». Ne généralise pas non plus à tout `BARE_TYPES` : le mode de
+    à « foulées ». Ne généralise pas non plus à tous les slugs nus : le mode de
     défaillance visé (nom qui pointe vers course-a-pied alors que les splits
     disent triathlon) n'a, à ce jour, été observé que sur ce sport.
     """

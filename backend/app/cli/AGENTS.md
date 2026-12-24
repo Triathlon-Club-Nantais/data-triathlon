@@ -11,7 +11,7 @@ page de la ligne concernée **avant** de toucher à ce qu'elle nomme.
 | Lancer ou ajouter une commande (liste des invocations) | `docs/cli/invocations.md` |
 | `services/batch.py`, parallélisme, ciblage par URL, bilans, `--dry-run`, `weekend-digest` | `docs/cli/batches.md` |
 | `grant-role`, `allow-email`, `set-site-code`, `revoke-sessions` | `docs/cli/comptes-et-acces.md` |
-| `reconcile-athletes`, `purge-*`, `backfill-genders`, `requalify-challenges` | `docs/cli/reprises.md` |
+| `reconcile-athletes`, `purge-*`, `backfill-genders`, `requalify-challenges`, `anonymize-youth` | `docs/cli/reprises.md` |
 
 **Toute invocation exige une base joignable, `--help` compris** (#95) :
 `__main__.py` remplit le registre de la portée des compteurs avant `app()`, et

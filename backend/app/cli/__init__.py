@@ -18,6 +18,7 @@ import typer
 from sqlalchemy.exc import SQLAlchemyError
 
 from app.cli.commands.allow_email import allow_email
+from app.cli.commands.anonymize_youth import anonymize_youth
 from app.cli.commands.backfill_genders import backfill_genders
 from app.cli.commands.club_labels import club_labels
 from app.cli.commands.delete_account import delete_account
@@ -44,6 +45,7 @@ logger = logging.getLogger(__name__)
 
 app = typer.Typer(help="Outillage d'import de masse et de rescrape.")
 app.command("allow-email")(allow_email)
+app.command("anonymize-youth")(anonymize_youth)
 app.command("backfill-genders")(backfill_genders)
 app.command("club-labels")(club_labels)
 app.command("delete-account")(delete_account)

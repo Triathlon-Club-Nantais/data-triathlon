@@ -705,6 +705,36 @@ def _has_teammates(participation_id):
     return exists().where(teammate.participation_id == participation_id)
 
 
+def release_emptied(db: Session, athlete_ids: list[int]) -> list[int]:
+    """Parmi `athlete_ids`, les fiches qu'aucun résultat ne porte plus. Rend leurs ids.
+
+    Celles que rien du club ne désigne (compte, demande, licencié, bénévolat,
+    validation de saison, ligne Challenge) perdent leurs variantes et clubs
+    confirmés, qui ne doivent pas retenir un nom anonymisé (#1906).
+    """
+    if not athlete_ids:
+        return []
+    emptied = list(db.scalars(
+        select(Athlete.id).where(
+            Athlete.id.in_(athlete_ids),
+            ~exists().where(Participation.athlete_id == Athlete.id),
+            ~exists().where(ParticipationTeammate.athlete_id == Athlete.id),
+        )
+    ))
+    released = list(db.scalars(
+        select(Athlete.id).where(
+            Athlete.id.in_(emptied),
+            ~referenced_outside_results(Athlete.id),
+            ~exists().where(AthleteClaim.athlete_id == Athlete.id),
+            ~exists().where(ClubMember.athlete_id == Athlete.id),
+        )
+    ))
+    if released:
+        db.execute(sql_delete(AthleteAlias).where(AthleteAlias.athlete_id.in_(released)))
+        db.execute(sql_delete(AthleteKnownClub).where(AthleteKnownClub.athlete_id.in_(released)))
+    return emptied
+
+
 def delete_orphans_among(db: Session, athlete_ids: list[int] | None = None) -> list[int]:
     """Supprime les athlètes sans participation, **parmi** `athlete_ids`. Rend les ids supprimés.
 
@@ -1400,7 +1430,9 @@ def member_record_ids(db: Session, athlete_ids: Collection[int] | None = None) -
     return set(db.scalars(counted.distinct())) | set(db.scalars(licensed.distinct()))
 
 
-def club_labels_by_athlete(db: Session, athlete_ids: Collection[int] | None = None) -> dict[int, dict[str, int]]:
+def club_labels_by_athlete(
+    db: Session, athlete_ids: Collection[int] | None = None, *, exclude_participation_id: int | None = None
+) -> dict[int, dict[str, int]]:
     """Libellé de club → nombre de résultats individuels validés, par fiche (#1209).
 
     `None` borne la lecture aux fiches qui portent au moins deux libellés
@@ -1422,6 +1454,8 @@ def club_labels_by_athlete(db: Session, athlete_ids: Collection[int] | None = No
         if not ids:
             return {}
         query = query.where(Participation.athlete_id.in_(ids))
+        if exclude_participation_id is not None:
+            query = query.where(Participation.id != exclude_participation_id)
     else:
         several = (
             select(Participation.athlete_id)

@@ -1,6 +1,6 @@
 "use client";
 import { useSearchParams } from "next/navigation";
-import { Suspense, useEffect, useId } from "react";
+import { Fragment, Suspense, useEffect, useId } from "react";
 import { captureEvent, withPostHog } from "@/lib/posthog";
 import { Alert, Button, Card, Eyebrow } from "@/components/tcn";
 import { messageDeRefus } from "@/lib/api/refus";
@@ -26,6 +26,7 @@ function Connexion() {
   const erreur = useSearchParams().get("error");
   const idAdherent = useId();
   const idAdmin = useId();
+  const idParcours = useId();
   // posthog-js chargé dès l'affichage (#1394) : chargé au clic, `login_initiated` partirait après
   // la navigation du lien, donc jamais.
   useEffect(() => withPostHog(() => {}), []);
@@ -102,7 +103,19 @@ function Connexion() {
         {adherents.length > 0 && (
           <section aria-labelledby={idAdherent} className="flex flex-col gap-2.5">
             {adherents.map((methode) => (
-              <LienFournisseur key={methode.slug} methode={methode} variant="primary" />
+              <Fragment key={methode.slug}>
+                <LienFournisseur
+                  methode={methode}
+                  variant="primary"
+                  describedBy={methode.slug === "entra" ? idParcours : undefined}
+                />
+                {methode.slug === "entra" && (
+                  <p id={idParcours} className="text-sm text-[var(--tcn-text-muted)]">
+                    Une page Microsoft va s&apos;ouvrir : continuez avec Google, ou avec un code
+                    envoyé à votre adresse e-mail.
+                  </p>
+                )}
+              </Fragment>
             ))}
           </section>
         )}
@@ -133,13 +146,16 @@ function Connexion() {
 function LienFournisseur({
   methode,
   variant,
+  describedBy,
 }: {
   methode: AuthMethod;
   variant: "primary" | "secondary";
+  describedBy?: string;
 }) {
   return (
     <a
       href={`/api/v1/auth/${methode.slug}/authorize`}
+      aria-describedby={describedBy}
       onClick={() =>
         // La navigation vers /authorize démarre dès ce clic : sendBeacon
         // survit au unload, send_instantly saute la file batchée qui,

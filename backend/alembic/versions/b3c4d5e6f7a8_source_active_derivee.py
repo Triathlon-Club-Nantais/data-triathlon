@@ -37,7 +37,7 @@ __all__ = ["revision", "down_revision", "branch_labels", "depends_on", "upgrade"
 #: Tables décrites en Core, réduites aux colonnes que la **remontée** touche.
 #: Pas d'entité ORM : `Course` ne porte plus ces deux attributs comme colonnes,
 #: et charger le modèle ferait porter à cette révision les colonnes ajoutées par
-#: les suivantes (le piège documenté sur `services/reclassify`).
+#: les suivantes.
 COURSES = sa.table(
     "courses",
     sa.column("id", sa.Integer),

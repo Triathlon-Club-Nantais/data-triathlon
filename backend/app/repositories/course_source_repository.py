@@ -190,7 +190,7 @@ def move_to(db: Session, *, source: CourseSource, course: Course) -> CourseSourc
     `absorbed.sources` — sans quoi le `delete-orphan` de la collection la
     supprimerait au `db.delete(absorbed)` qui suit, et l'URL serait perdue par le
     geste même qui devait la sauver (`docs/models/sources-epreuve.md` : repointer *avant* le
-    delete, comme `services/reclassify` pour les participations).
+    delete).
 
     **Passive sans condition, et pas « active si la cible n'en a pas ».** Une
     passive n'est jamais scrapée (#282) : c'est précisément ce qui rend la fusion

@@ -138,7 +138,8 @@ page de la ligne concernée **avant** de toucher à ce qu'elle nomme.
   accolées : tout filtre d'opposition compare `core/identity.identity_hashes`,
   jamais `identity_hash` seul. `_Persister` charge
   les empreintes une fois par import et rend anonyme (« Anonyme
-  {épreuve}-{dossard} ») toute ligne qui correspond. La clé ignore la date de
+  {épreuve}-d{dossard} », le « d » gardant deux dossards distincts sous
+  `identity_key`) toute ligne qui correspond. La clé ignore la date de
   naissance, que les imports n'ont jamais, donc les homonymes sont couverts.
   **Un relais qui nomme la personne arrive anonyme en entier**, jamais découpé :
   son libellé (`team_name`, ligne brute, fiche d'équipe d'un découpage refusé)

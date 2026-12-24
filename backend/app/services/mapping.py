@@ -12,11 +12,13 @@ from datetime import date
 
 from sqlalchemy.orm import Session
 
+from app.core.club import canonical_club_key
 from app.core.gender import normalize_gender
 from app.models.athlete import Athlete
 from app.models.course import Course
 from app.models.course_source import CourseSource
 from app.repositories import (
+    athlete_known_club_repository,
     athlete_repository,
     course_repository,
     course_source_repository,
@@ -352,4 +354,19 @@ def participation_fields(
         "team_name": scraped.team_name or None,
         "evidence_url": scraped.evidence_url or None,
         "is_pending_validation": scraped.is_pending_validation,
+    }
+
+
+def club_keys(
+    db: Session, athlete_ids: set[int], aliases: dict[str, str], *, exclude_participation_id: int | None = None
+) -> dict[int, set[str]]:
+    """Clubs d'une fiche : ceux de ses résultats et ceux qu'un admin a confirmés."""
+    labels = athlete_repository.club_labels_by_athlete(
+        db, athlete_ids, exclude_participation_id=exclude_participation_id
+    )
+    known = athlete_known_club_repository.keys_by_athlete(db, athlete_ids)
+    return {
+        athlete_id: {canonical_club_key(label, aliases) for label in labels.get(athlete_id, {})}
+        | known.get(athlete_id, set())
+        for athlete_id in athlete_ids
     }

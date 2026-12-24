@@ -88,6 +88,10 @@ class ScrapedResult:
     #: Rangs des lignes jeunes du même heat écartées à l'import (#881) : posés par
     #: l'import (#1222) pour que leurs places libres ne passent pas pour des trous.
     excluded_ranks: frozenset[int] = frozenset()
+    #: Set by `services/youth_anonymity.mask` on another club youth (#1906).
+    youth_masked: bool = False
+    #: Club of each teammate, when the source publishes one per member (same order).
+    teammate_clubs: tuple[str, ...] | None = None
     raw_data: dict[str, Any] = field(default_factory=dict)
 
 

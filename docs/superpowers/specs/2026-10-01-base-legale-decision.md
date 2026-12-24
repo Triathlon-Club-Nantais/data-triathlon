@@ -31,7 +31,7 @@ atteints par le lien d'une épreuve collé par un membre ou par un fichier de
 liens importé par un administrateur (`admin_batches`, `sheet_source` : le
 fichier ne porte que des liens, jamais de résultats), et la saisie manuelle,
 ouverte sans compte et masquée de tout agrégat tant qu'un bénévole ne l'a pas
-validée. La saisie manuelle ne passe pas par le filtre des jeunes (#881).
+validée. Elle refuse un résultat jeune publié hors du club (#1280).
 
 Trois garde-fous déjà en place pèsent dans la balance :
 
@@ -41,8 +41,9 @@ Trois garde-fous déjà en place pèsent dans la balance :
 - **Non-indexation** : le front renvoie `X-Robots-Tag: noindex, nofollow` sur
   toutes ses routes (#860). Le constat DP-1 de l'audit OWASP (API servant des
   noms sans session) est caduc depuis #509.
-- **Mineurs** : les épreuves et catégories jusqu'à Minime inclus ne sont pas
-  importées (#881, `core/youth.py`).
+- **Mineurs** : une épreuve ou une catégorie jusqu'à Minime inclus n'est
+  importée que si un jeune du club y figure (#881, #1221), et les jeunes des
+  autres clubs y sont anonymisés (#1906, avenant du 2026-12-23).
 
 ## Décision : intérêt légitime (article 6.1.f du RGPD)
 
@@ -61,7 +62,7 @@ adhérent n'a pas de sens.
   fins identiques (faire connaître le classement) ;
 - la réutilisation reste interne au club : accès par code, non-indexation,
   aucun usage commercial, aucune cession ;
-- les mineurs de moins de 15 ans environ sont exclus ;
+- des mineurs de moins de 15 ans environ, seuls ceux du club sont nommés ;
 - la CNIL admet la publication de résultats sportifs sous réserve d'information
   des personnes et d'un droit d'opposition effectif
   ([FAQ sport amateur](https://www.cnil.fr/fr/sport-amateur-hors-contrat/questions-reponses)).
@@ -107,7 +108,8 @@ l'encadrement.
 
 ## Données déjà en base
 
-Conservées telles quelles : aucune anonymisation rétroactive. Elles ont été
+Conservées telles quelles, sans anonymisation rétroactive, sauf les jeunes des
+autres clubs (avenant du 2026-12-23). Elles ont été
 collectées dans les mêmes conditions que celles qui suivront, et la politique
 publiée vaut information pour elles aussi. Les oppositions reçues s'y
 appliquent dès #334.
@@ -336,6 +338,87 @@ base supprimerait des comptes vivants.
 **Base légale.** Inchangée : intérêt légitime. La durée de 5 ans couvre
 largement une interruption d'adhésion de quelques saisons sans faire perdre
 son compte à un adhérent qui revient.
+
+## Avenant du 2026-12-23 : jeunes des autres clubs (#1906)
+
+Règle précisée le 2026-12-24.
+
+**Constat.** Depuis #1221, une manche jeunes où figure un jeune du club était
+importée entière : les jeunes des autres clubs y arrivaient nommés.
+
+**Import de la manche.** Elle est importée si un de ses jeunes porte un libellé
+du club, le sigle « TCN » compris, qui désigne aussi d'autres clubs. Ce sigle
+déclenche l'import sans suffire à nommer qui que ce soit.
+
+**Qui est jeune.** Catégorie ou nom d'épreuve jusqu'à Minime inclus. Pour
+l'anonymisation seulement, une catégorie espoir, senior ou master l'emporte sur
+le nom de l'épreuve, et « MIX » (équipe mixte) n'est pas « MI ». Le filtre
+d'import, lui, est inchangé.
+
+**Règle.** Leur rang, leurs temps, leur dossard et leur sexe restent, sous une
+fiche « Anonyme <épreuve>-d<dossard> ». Ni nom, ni prénom, ni date de naissance,
+ni club, ni catégorie, ni nom d'équipe, ni ligne brute ne sont stockés ni
+journalisés. Sans dossard, la ligne n'est pas enregistrée.
+
+**Jeune du club**, donc nommé, si l'une de ces conditions est vraie (la même
+décision sert à l'import, à la relecture et à la reprise) :
+
+1. un administrateur a attribué le résultat à sa fiche ou composé son relais,
+   ou le résultat a été saisi à la main sous un libellé du club (« TCN »
+   compris), en attente ou validé, jamais refusé ;
+2. son libellé est un libellé du club non ambigu ;
+3. sa fiche est rattachée à un licencié de la saison de l'épreuve ; publié sous
+   un autre club, seulement si ce club est déjà connu de la fiche (autre
+   résultat individuel validé, ou club confirmé, comme à l'import #1209) ;
+4. son libellé est ambigu (« TCN ») et sa fiche est rattachée au club par un
+   autre résultat validé sous un libellé non ambigu, ou par une licence ;
+5. il figure sur la liste des licenciés de la saison et aucun autre club n'est
+   publié pour lui (libellé vide, ville ou sigle ambigu).
+
+Les conditions 3 et 4 sont celles du compteur du club (#1206). Une saison sans
+aucune liste, ou une épreuve sans date, est jugée sur les listes de toutes les
+saisons. Une manche est jeune si son nom enregistré **ou** un nom publié par la
+source le dit. Un relais se juge
+équipier par équipier ; quand la source publie un club par équipier, celui de
+l'un ne s'étend pas à l'autre. Sans dossard, un relais ne garde que ses jeunes
+du club. Une ligne déjà anonyme n'est renommée que sur l'une de ces preuves.
+
+**Saisie manuelle.** Sur le dossard d'une saisie « TCN », la relecture n'écrit
+rien, sauf dans deux cas. Saisie en attente : un résultat dont toutes les
+personnes portent un libellé non ambigu du club la remplace (la fiche choisie ou
+le relais composé par un administrateur restent protégés). Saisie ni en attente
+ni validée par un bénévole (confirmée auparavant par la source) : la même
+personne sous un tel libellé la met à jour. Une saisie validée n'est jamais
+modifiée.
+
+**Stock.** La commande `anonymize-youth` simule par défaut (`--yes` pour
+écrire) et signale les saisons dont la liste de licenciés compte moins de 50
+noms. Elle applique la même règle aux résultats déjà enregistrés, et supprime les fiches devenues sans résultat, avec leurs
+variantes de nom et clubs confirmés. Une fiche qu'un compte, une demande de
+rattachement, un licencié, un bénévolat ou une validation de saison désigne est
+conservée avec son nom, sans résultat ; le rapport les compte. La commande est
+irréversible et se lance à la main ; la relecture d'une épreuve applique aussi
+la règle à ses lignes. Les nouvelles entrées du journal d'administration ne
+nomment pas un jeune d'un autre club ; les entrées passées ne sont pas réécrites
+(12 mois de conservation).
+
+**Limites.** Le dossard reste : il permet de retrouver la personne sur le site
+du chronométreur, qui publie déjà son nom. Un duo déjà enregistré sous un
+libellé du club ne dit plus le club de chacun : seule sa relecture anonymise le
+partenaire sans club, et la reprise peut anonymiser un équipier que seul son
+propre libellé désignait, que la relecture renomme. Le nom publié d'une manche
+n'est gardé que pour une épreuve qu'un administrateur a corrigée : ailleurs, la
+reprise juge sur le nom enregistré et la catégorie, et seule la relecture
+rattrape un nom jeune. Une ligne sans dossard masquée à l'import n'existe pas en
+base : si la source cesse de la dire jeune, elle est enregistrée nommée. Un
+Challenge jeunes lu pour la première fois sans ses manches dans le même lot
+n'est pas reconnu (les noms anonymisés ne se rapprochent plus) et devient une
+épreuve à part : import de sa seule manche, Challenge publié après les manches
+puis événement réimporté moins de 30 jours après (les manches en cache ne sont
+pas relues), ou manches publiées sous une autre URL. Relire tout l'événement en
+un lot (`rescrape-db --url <url de l'événement>`) enregistre le Challenge et
+retire cette épreuve. `requalify-challenges` ne la reconnaît pas (noms
+anonymisés). Un Challenge déjà enregistré est conservé tel quel.
 
 ## Hors de cette décision, signalé
 

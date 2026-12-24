@@ -709,6 +709,7 @@ def _merge_duo_teams(results: list[ScrapedResult], race_title: str) -> list[Scra
             )
             team.athlete_firstname = ""
             team.teammates = tuple((name, firstname) for name, firstname, _ in members)
+            team.teammate_clubs = tuple(r.club for r in rows)
             # Genre et catégorie d'une équipe mixte n'appartiennent à aucun équipier.
             for attr in ("gender", "category", "club"):
                 values = {getattr(r, attr) for r in rows} - {""}

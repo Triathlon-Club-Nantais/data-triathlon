@@ -55,8 +55,30 @@ export const PRIVACY_POLICY: LegalDocument = {
             </li>
           </List>
           <p>
-            Les épreuves et catégories jeunes, jusqu&apos;à minime inclus, ne sont pas importées depuis les
-            chronométreurs.
+            <strong>Les résultats des jeunes.</strong> Une épreuve ou une catégorie jeune (jusqu&apos;à minime inclus)
+            n&apos;est importée depuis les chronométreurs que si l&apos;un de ses jeunes y est publié sous le nom du
+            club, sigle « TCN » compris. Elle est alors importée en entier, et les jeunes des autres clubs sont
+            anonymisés : leur rang, leurs temps, leur dossard et leur sexe restent, sous un nom de la forme
+            « Anonyme » suivi d&apos;un numéro. Leur nom, leur prénom, leur date de naissance, leur club, leur
+            catégorie, le nom de leur équipe et la ligne publiée par le chronométreur ne sont pas enregistrés. Sans
+            dossard, leur résultat n&apos;est pas enregistré du tout. Une ligne publiée avec une catégorie espoir,
+            senior ou master n&apos;est pas traitée comme celle d&apos;un jeune.
+          </p>
+          <p>
+            Un jeune reste nommé dans les cas suivants : le chronométreur publie pour lui le nom du club, sans
+            ambiguïté avec un autre ; sa fiche est rattachée à un licencié du club pour la saison de l&apos;épreuve
+            et, si un autre club est publié pour lui, ce club figure déjà sur sa fiche ; il figure sur la liste des
+            licenciés de cette saison et aucun autre club n&apos;est publié pour lui ; il est publié sous le sigle
+            « TCN » et sa fiche est déjà rattachée au club (autre résultat validé sous son nom complet, ou
+            licence) ; un administrateur a attribué le résultat à sa fiche ou composé son relais ; le résultat a
+            été saisi à la main sous le sigle « TCN » et n&apos;a pas été refusé (tant que cette saisie attend sa
+            validation, un résultat officiel publié sur le même dossard sous le nom du club, sans ambiguïté, la
+            remplace). Si aucune liste n&apos;existe
+            pour la saison de l&apos;épreuve, ou si l&apos;épreuve n&apos;a pas de date, les listes de toutes les
+            saisons servent. Dans un relais, seuls les équipiers qui remplissent l&apos;une de ces conditions
+            restent nommés. Un jeune enregistré avant cette règle est anonymisé quand l&apos;épreuve est relue, ou
+            lors d&apos;une reprise lancée par le club ; une fiche ainsi vidée est supprimée, sauf si un compte,
+            une demande de rattachement ou une autre donnée du club la désigne encore.
           </p>
           <p>
             <strong>La liste des licenciés du club.</strong> Nom, prénom, sexe et numéro de licence des adhérents
@@ -102,7 +124,7 @@ export const PRIVACY_POLICY: LegalDocument = {
           </p>
           <p>
             <strong>La mesure d&apos;audience.</strong> Par défaut, le site compte les pages consultées, quelques
-            actions choisies (filtres, imports d&apos;épreuves, connexion) et les erreurs rencontrées,{" "}
+            actions choisies (filtres, imports d&apos;épreuves, connexion, code d&apos;accès) et les erreurs rencontrées,{" "}
             <strong>sans cookie</strong> et sans vous suivre d&apos;un jour à l&apos;autre : le prestataire de
             mesure ne reçoit qu&apos;un identifiant calculé à partir de votre adresse IP et de votre navigateur,
             renouvelé chaque jour. Si vous acceptez la mesure détaillée, il reçoit aussi vos interactions avec les
@@ -141,7 +163,10 @@ export const PRIVACY_POLICY: LegalDocument = {
             <li>
               le site est réservé aux adhérents, par un code d&apos;accès, et il est exclu des moteurs de recherche ;
             </li>
-            <li>les résultats des jeunes ne sont pas importés depuis les chronométreurs ;</li>
+            <li>
+              les jeunes des autres clubs sont anonymisés dès l&apos;import, avec les exceptions détaillées plus haut
+              (« Les résultats des jeunes »), par exemple l&apos;homonyme d&apos;un licencié publié sans club ;
+            </li>
             <li>aucune donnée n&apos;est vendue, cédée ni utilisée à des fins commerciales.</li>
           </List>
           <p>
