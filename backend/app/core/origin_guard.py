@@ -21,7 +21,8 @@ from urllib.parse import urlsplit
 from starlette.types import ASGIApp, Receive, Scope, Send
 
 _WRITE_METHODS = frozenset({"POST", "PUT", "PATCH", "DELETE"})
-_LOGGED_READ = re.compile(r"/admin/profiles/\d+/export/?$")
+# Tout segment : le routeur lit aussi `+7` ou `7.0` comme l'identifiant 7.
+_LOGGED_READ = re.compile(r"/admin/profiles/[^/]+/export/?$")
 _ALLOWED_FETCH_SITES = frozenset({"same-origin", "none"})
 _BODY = json.dumps(
     {"detail": "Requête refusée : son origine n'est pas l'interface du site."}

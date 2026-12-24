@@ -587,9 +587,11 @@ def test_an_export_that_is_refused_or_finds_nothing_is_not_logged(client, db_ses
     assert _youth_log(db_session) == []
 
 
+@pytest.mark.parametrize("form", ["{}", "+{}", "{}.0", "%20{}"])
 @pytest.mark.parametrize("site, status", [("cross-site", 403), ("same-site", 403), ("same-origin", 200), ("none", 200)])
-def test_the_export_is_guarded_like_a_write_since_it_logs(client, db_session, profile, site, status):
-    response = client.get(f"{BASE}/{profile['id']}/export", headers={"Sec-Fetch-Site": site})
+def test_the_export_is_guarded_like_a_write_since_it_logs(client, db_session, profile, site, status, form):
+    path = f"{BASE}/{form.format(profile['id'])}/export"
+    response = client.get(path, headers={"Sec-Fetch-Site": site})
 
     assert response.status_code == status
     assert len(_youth_log(db_session)) == (status == 200)
