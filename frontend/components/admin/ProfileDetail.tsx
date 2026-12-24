@@ -9,10 +9,11 @@ import { Textarea } from "@/components/ui/textarea";
 import { Skeleton } from "@/components/ui/skeleton";
 import { EmptyState } from "@/components/ui/empty-state";
 import {
-  useAddProfileLogEntry,
   useAddTrainingGroupMember,
+  mayHaveBeenWritten,
   useProfile,
   useRemoveTrainingGroupMember,
+  useSendLogEntry,
   useTrainingGroups,
   useUpdateProfile,
 } from "@/lib/queries/admin/youth";
@@ -25,6 +26,7 @@ import { useDangerConfirm } from "@/components/admin/DangerConfirm";
 import { calculerAge } from "@/lib/utils/age";
 import { profilePurgeDate } from "@/lib/utils/season";
 import { ProfileMeasurements } from "@/components/admin/jeunes/ProfileMeasurements";
+import { UnconfirmedSend } from "@/components/admin/jeunes/UnconfirmedSend";
 import { EmergencyContact } from "@/components/admin/jeunes/EmergencyContact";
 import { PresenceDuProfil } from "@/components/admin/jeunes/PresenceDuProfil";
 
@@ -40,7 +42,9 @@ export function ProfileDetail({ profileId }: { profileId: number }) {
   const { data, isPending, error } = useProfile(profileId);
   const session = useSession();
   const modifier = useUpdateProfile();
-  const ajouterEntree = useAddProfileLogEntry();
+  const sendEntry = useSendLogEntry();
+  const [sending, setSending] = useState(false);
+  const [doubtful, setDoubtful] = useState<string>();
   const confirmer = useDangerConfirm();
   const [edition, setEdition] = useState(false);
   const [prenom, setPrenom] = useState("");
@@ -121,13 +125,19 @@ export function ProfileDetail({ profileId }: { profileId: number }) {
 
   async function ajouter(evenement: React.SyntheticEvent) {
     evenement.preventDefault();
-    if (!nouvelleEntree.trim()) return;
+    const text = nouvelleEntree.trim();
+    if (sending || !text) return;
+    setSending(true);
     try {
-      await ajouterEntree.mutateAsync({ id: profileId, text: nouvelleEntree.trim() });
+      const alreadyWritten = await sendEntry(profileId, text, doubtful);
+      setDoubtful(undefined);
       setNouvelleEntree("");
-      toast.success("Entrée ajoutée au journal.");
+      toast.success(alreadyWritten ? "Cette note était déjà dans le journal de bord." : "Entrée ajoutée au journal.");
     } catch (e) {
+      if (mayHaveBeenWritten(e)) setDoubtful(text);
       toast.error((e as Error).message);
+    } finally {
+      setSending(false);
     }
   }
 
@@ -271,7 +281,8 @@ export function ProfileDetail({ profileId }: { profileId: number }) {
               onChange={(e) => setNouvelleEntree(e.target.value)}
               placeholder="Ce qui vaut la peine d'être noté après une séance."
             />
-            <Button type="submit" size="sm" disabled={ajouterEntree.isPending}>
+            {doubtful !== undefined && !sending && <UnconfirmedSend />}
+            <Button type="submit" size="sm" className="max-sm:min-h-11" disabled={sending}>
               Ajouter au journal
             </Button>
           </form>

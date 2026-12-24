@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { apiClient } from "@/lib/api/client";
+import { ApiError, apiClient } from "@/lib/api/client";
 import { rendreNullSi404 } from "@/lib/api/null-si-404";
 import { queryKeys } from "../keys";
 import { localToday } from "@/lib/utils/date";
@@ -331,6 +331,30 @@ export function useAddProfileLogEntry() {
       qc.invalidateQueries({ queryKey: queryKeys.profile(id) });
     },
   });
+}
+
+/** Seul un 4xx prouve que rien n'a été écrit. */
+export function mayHaveBeenWritten(error: unknown) {
+  return !(error instanceof ApiError && error.status >= 400 && error.status < 500);
+}
+
+/**
+ * Envoi au journal qui relit avant de renvoyer un texte resté sans réponse sûre (#2062) :
+ * sans cela, une réponse perdue donne une entrée en double. Rend vrai s'il était déjà écrit.
+ */
+export function useSendLogEntry() {
+  const add = useAddProfileLogEntry();
+  const client = useQueryClient();
+  return async (profileId: number, text: string, doubtful?: string) => {
+    const written =
+      doubtful === text &&
+      !!(await apiClient.getProfile(profileId)).log_entries?.some(
+        (entry) => entry.text === text && entry.entry_date === localToday(),
+      );
+    if (written) client.invalidateQueries({ queryKey: queryKeys.profile(profileId) });
+    else await add.mutateAsync({ id: profileId, text });
+    return written;
+  };
 }
 
 export function useAddProfileMeasurement() {
