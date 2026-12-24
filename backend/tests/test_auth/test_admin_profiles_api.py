@@ -9,6 +9,11 @@ from unittest.mock import ANY
 import pytest
 
 from app.core.permissions import P
+from app.models.admin_action_log import AdminActionLog
+from app.models.profile_log_entry import ProfileLogEntry
+from app.models.profile_measurement import ProfileMeasurement
+from app.models.training_group import TrainingGroupMember
+from app.models.training_participant import TrainingParticipant
 from app.repositories import training_session_repository
 from app.services import profile_service
 from app.services.fftri_category import fftri_category
@@ -144,6 +149,8 @@ WRITES = [
     ("POST", f"{BASE}/1/log-entries", {"text": "x"}),
     ("POST", f"{BASE}/1/measurements", {"measured_on": "2026-10-03", "event": "x", "duration_tenths": 1}),
     ("DELETE", f"{BASE}/1/measurements/1", None),
+    ("DELETE", f"{BASE}/1/log-entries/1", None),
+    ("DELETE", f"{BASE}/1", None),
 ]
 
 
@@ -451,3 +458,69 @@ def test_measurement_events_are_suggested(client, profile):
     client.post(f"{BASE}/{other['id']}/measurements", json=MEASUREMENT | {"event": "1000 m"})
 
     assert client.get(f"{BASE}/measurement-events").json() == ["1000 m", "50 m nage"]
+
+
+# --- #1966, suppression d'une entrée et d'un profil ---------------------------
+
+
+def _log_entry(client, profile_id, text):
+    body = client.post(f"{BASE}/{profile_id}/log-entries", json={"text": text}).json()
+    return next(e["id"] for e in body["log_entries"] if e["text"] == text)
+
+
+def _youth_log(db_session):
+    return db_session.query(AdminActionLog).filter_by(entity_type="youth_profile").all()
+
+
+def test_deleting_a_log_entry_keeps_the_others_and_is_logged_without_content(client, db_session, profile):
+    wrong = _log_entry(client, profile["id"], "Versée au mauvais jeune")
+    _log_entry(client, profile["id"], "À garder")
+
+    response = client.delete(f"{BASE}/{profile['id']}/log-entries/{wrong}")
+
+    assert response.status_code == 204
+    entries = client.get(f"{BASE}/{profile['id']}").json()["log_entries"]
+    assert [e["text"] for e in entries] == ["À garder"]
+    [line] = _youth_log(db_session)
+    assert (line.action, line.entity_id, line.payload) == (
+        "youth_profile.log_entry_delete",
+        profile["id"],
+        {"log_entry_id": wrong},
+    )
+
+
+def test_a_log_entry_of_another_profile_is_not_deleted(client, db_session, profile):
+    other = client.post(BASE, json={"first_name": "Zoé", "last_name": "Roux"}).json()
+    entry = _log_entry(client, other["id"], "La sienne")
+
+    assert client.delete(f"{BASE}/{profile['id']}/log-entries/{entry}").status_code == 404
+    assert client.delete(f"{BASE}/{profile['id']}/log-entries/9999").status_code == 404
+    assert len(client.get(f"{BASE}/{other['id']}").json()["log_entries"]) == 1
+    assert _youth_log(db_session) == []
+
+
+def test_deleting_a_profile_erases_every_row_that_carries_it(client, db_session, profile):
+    other = client.post(BASE, json={"first_name": "Zoé", "last_name": "Roux"}).json()
+    group = client.post("/api/v1/admin/training-groups", json={"name": "Groupe test"}).json()
+    session = client.post(SESSIONS, json={"date": "2026-10-03"}).json()
+    for youth in (profile, other):
+        _log_entry(client, youth["id"], "Note")
+        client.post(f"{BASE}/{youth['id']}/measurements", json=MEASUREMENT)
+        client.post(f"/api/v1/admin/training-groups/{group['id']}/members", json={"profile_id": youth["id"]})
+        client.post(f"{SESSIONS}/{session['id']}/participants", json={"profile_id": youth["id"]})
+
+    response = client.delete(f"{BASE}/{profile['id']}")
+
+    assert response.status_code == 204
+    assert client.get(f"{BASE}/{profile['id']}").status_code == 404
+    for model in (ProfileLogEntry, ProfileMeasurement, TrainingGroupMember, TrainingParticipant):
+        assert [row.profile_id for row in db_session.query(model)] == [other["id"]], model.__name__
+    assert client.get(f"{SESSIONS}/{session['id']}").status_code == 200
+    [line] = _youth_log(db_session)
+    assert (line.action, line.entity_id, line.payload) == ("youth_profile.delete", profile["id"], None)
+
+
+def test_deleting_an_unknown_profile_returns_404(client, ouvrir_session):
+    ouvrir_session(P.YOUTH_WRITE)
+
+    assert client.delete(f"{BASE}/9999").status_code == 404

@@ -98,6 +98,18 @@ def add_log_entry(
     return entry
 
 
+def get_log_entry(db: Session, profile_id: int, entry_id: int) -> ProfileLogEntry | None:
+    """None si l'id existe sous un autre profil."""
+    return db.scalar(
+        select(ProfileLogEntry).where(ProfileLogEntry.id == entry_id, ProfileLogEntry.profile_id == profile_id)
+    )
+
+
+def delete_log_entry(db: Session, entry: ProfileLogEntry) -> None:
+    db.delete(entry)
+    db.flush()
+
+
 def list_measurements(db: Session, profile_id: int) -> list[ProfileMeasurement]:
     """Les tests d'un profil, groupés par épreuve puis du plus ancien au plus récent."""
     return list(

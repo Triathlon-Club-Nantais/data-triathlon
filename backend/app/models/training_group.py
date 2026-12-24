@@ -37,8 +37,8 @@ class TrainingGroup(Base):
 
 class TrainingGroupMember(Base):
     """`UNIQUE(training_group_id, profile_id)` rend l'ajout idempotent sous
-    concurrence, patron `uq_training_participant`. La purge de rétention retire
-    les appartenances d'un profil avant lui (pas d'`ondelete` dans ce dépôt)."""
+    concurrence, patron `uq_training_participant`. `profile_service.erase_profile`
+    retire les appartenances d'un profil avant lui (pas d'`ondelete` dans ce dépôt)."""
 
     __tablename__ = "training_group_members"
     __table_args__ = (UniqueConstraint("training_group_id", "profile_id", name="uq_training_group_member"),)

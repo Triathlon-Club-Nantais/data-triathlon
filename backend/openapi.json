@@ -15181,6 +15181,41 @@
       }
     },
     "/api/v1/admin/profiles/{profile_id}": {
+      "delete": {
+        "operationId": "delete_profile_api_v1_admin_profiles__profile_id__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "profile_id",
+            "required": true,
+            "schema": {
+              "maximum": 2147483647,
+              "minimum": 1,
+              "title": "Profile Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Delete Profile",
+        "tags": [
+          "admin"
+        ]
+      },
       "get": {
         "operationId": "get_profile_api_v1_admin_profiles__profile_id__get",
         "parameters": [
@@ -15326,6 +15361,54 @@
           }
         },
         "summary": "Add Log Entry",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/api/v1/admin/profiles/{profile_id}/log-entries/{entry_id}": {
+      "delete": {
+        "operationId": "delete_log_entry_api_v1_admin_profiles__profile_id__log_entries__entry_id__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "profile_id",
+            "required": true,
+            "schema": {
+              "maximum": 2147483647,
+              "minimum": 1,
+              "title": "Profile Id",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "path",
+            "name": "entry_id",
+            "required": true,
+            "schema": {
+              "maximum": 2147483647,
+              "minimum": 1,
+              "title": "Entry Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Delete Log Entry",
         "tags": [
           "admin"
         ]

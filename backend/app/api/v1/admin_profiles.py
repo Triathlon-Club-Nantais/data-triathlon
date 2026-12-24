@@ -1,6 +1,6 @@
 """Router d'administration des profils individuels (#867, epic #863).
 
-Huit ressources, chacune gardée individuellement par `jeunes:read` ou
+Des ressources gardées individuellement par `jeunes:read` ou
 `jeunes:write` (FR-007 de spec.md) — jamais par préfixe, patron
 `admin_groups.py`. Le schéma est générique (research.md D1), la restriction
 « jeunes uniquement » pour cette itération vit **entièrement** ici, dans la
@@ -119,6 +119,31 @@ def update_profile(
     view = _detail_for(db, actor, profile)
     db.commit()
     return view
+
+
+@router.delete("/admin/profiles/{profile_id}", status_code=204)
+def delete_profile(
+    profile_id: DbId,
+    db: Session = Depends(get_db),
+    actor: User = Depends(require_permission(P.YOUTH_WRITE)),
+):
+    profile = profile_service.get_profile_or_404(db, profile_id)
+    profile_service.delete_profile(db, actor, profile)
+    db.commit()
+    return Response(status_code=204)
+
+
+@router.delete("/admin/profiles/{profile_id}/log-entries/{entry_id}", status_code=204)
+def delete_log_entry(
+    profile_id: DbId,
+    entry_id: DbId,
+    db: Session = Depends(get_db),
+    actor: User = Depends(require_permission(P.YOUTH_WRITE)),
+):
+    profile = profile_service.get_profile_or_404(db, profile_id)
+    profile_service.delete_log_entry(db, actor, profile, entry_id)
+    db.commit()
+    return Response(status_code=204)
 
 
 @router.post(

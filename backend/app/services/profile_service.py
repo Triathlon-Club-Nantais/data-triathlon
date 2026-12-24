@@ -22,7 +22,7 @@ from app.repositories import (
     training_group_repository,
     training_session_repository,
 )
-from app.services import training_session_service
+from app.services import audit, training_session_service
 from app.services.fftri_category import fftri_category, fftri_season_to_date
 
 #: Sentinelle de `update_profile` : le champ n'a pas été fourni, distinct d'un `None` qui efface.
@@ -236,6 +236,35 @@ def add_log_entry(
         "Profile log entry added: actor=%s profile=%s", actor.id, profile.id
     )
     return profile
+
+
+def delete_log_entry(db: Session, actor: User, profile: PersonalProfile, entry_id: int) -> None:
+    entry = profile_repository.get_log_entry(db, profile.id, entry_id)
+    if entry is None:
+        raise NotFoundError("Cette entrée n'existe pas.")
+    profile_repository.delete_log_entry(db, entry)
+    audit.record(
+        db,
+        actor.id,
+        action="youth_profile.log_entry_delete",
+        entity_type="youth_profile",
+        entity_id=profile.id,
+        payload={"log_entry_id": entry_id},
+    )
+
+
+def erase_profile(db: Session, profile: PersonalProfile) -> None:
+    """Efface un profil et tout ce qui le porte. Seule implémentation, partagée par la
+    suppression à la demande (#1966) et la purge de rétention (#1158)."""
+    training_session_repository.delete_participations_of_profile(db, profile.id)
+    training_group_repository.delete_memberships_of_profile(db, profile.id)
+    profile_repository.delete(db, profile)
+
+
+def delete_profile(db: Session, actor: User, profile: PersonalProfile) -> None:
+    # Ni nom ni contenu dans la trace : elle survit à l'effacement.
+    audit.record(db, actor.id, action="youth_profile.delete", entity_type="youth_profile", entity_id=profile.id)
+    erase_profile(db, profile)
 
 
 def add_measurement(

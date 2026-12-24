@@ -239,7 +239,7 @@ def remove_participant(db: Session, *, training_session_id: int, profile_id: int
 
 
 def delete_participations_of_profile(db: Session, profile_id: int) -> int:
-    """Retire toutes les présences d'un profil purgé (#1158)."""
+    """Retire toutes les présences d'un profil effacé (#1158, #1966)."""
     return db.execute(delete(TrainingParticipant).where(TrainingParticipant.profile_id == profile_id)).rowcount
 
 

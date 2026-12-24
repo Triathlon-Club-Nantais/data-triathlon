@@ -333,6 +333,45 @@ export function useAddProfileLogEntry() {
   });
 }
 
+export function useDeleteProfileLogEntry() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, entryId }: { id: number; entryId: number }) =>
+      apiClient.deleteProfileLogEntry(id, entryId),
+    onSuccess: (_donnees, { id }) => {
+      qc.invalidateQueries({ queryKey: queryKeys.profile(id) });
+    },
+  });
+}
+
+/** Le détail du profil effacé n'est pas périmé ici : la fiche encore montée le
+ * redemanderait. `DeleteProfile` le retire du cache en se démontant. */
+export function useDeleteProfile() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (id: number) => apiClient.deleteProfile(id),
+    onSuccess: (_donnees, id) => {
+      // La note d'appel en cours de saisie sur ce jeune (`AppelPresence`) part avec lui.
+      qc.setQueryData<Record<number, unknown>>(queryKeys.appelLocal("notes"), (notes) => {
+        if (!notes) return notes;
+        const reste = { ...notes };
+        delete reste[id];
+        return reste;
+      });
+      for (const queryKey of [
+        queryKeys.profiles(),
+        queryKeys.measurementEvents(),
+        queryKeys.trainingGroups(),
+        ["admin-training-group"],
+        queryKeys.trainingSessions(),
+        ["admin-training-session"],
+      ]) {
+        qc.invalidateQueries({ queryKey });
+      }
+    },
+  });
+}
+
 /** Seul un 4xx prouve que rien n'a été écrit. */
 export function mayHaveBeenWritten(error: unknown) {
   return !(error instanceof ApiError && error.status >= 400 && error.status < 500);

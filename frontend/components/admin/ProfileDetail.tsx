@@ -26,6 +26,8 @@ import { useDangerConfirm } from "@/components/admin/DangerConfirm";
 import { calculerAge } from "@/lib/utils/age";
 import { profilePurgeDate } from "@/lib/utils/season";
 import { ProfileMeasurements } from "@/components/admin/jeunes/ProfileMeasurements";
+import { DeleteLogEntry } from "@/components/admin/jeunes/DeleteLogEntry";
+import { DeleteProfile } from "@/components/admin/jeunes/DeleteProfile";
 import { UnconfirmedSend } from "@/components/admin/jeunes/UnconfirmedSend";
 import { EmergencyContact } from "@/components/admin/jeunes/EmergencyContact";
 import { PresenceDuProfil } from "@/components/admin/jeunes/PresenceDuProfil";
@@ -270,7 +272,9 @@ export function ProfileDetail({ profileId }: { profileId: number }) {
       <GroupesDuProfil profileId={profileId} groupes={data.groups} peutEcrire={peutEcrire} />
 
       <Card className="space-y-3 p-4">
-        <div className="text-lg font-bold">Journal de bord</div>
+        <div id="jeune-journal" tabIndex={-1} className="text-lg font-bold">
+          Journal de bord
+        </div>
 
         {peutEcrire && (
           <form onSubmit={ajouter} className="space-y-2">
@@ -297,11 +301,23 @@ export function ProfileDetail({ profileId }: { profileId: number }) {
           <ul className="space-y-3">
             {(data.log_entries ?? []).map((entree) => (
               <li key={entree.id} className="border-t pt-3 first:border-t-0 first:pt-0">
-                <div className="text-[var(--tcn-text-faint)] text-xs">
-                  {formatDate(entree.entry_date)}
-                  {entree.created_by_name ? ` — ${entree.created_by_name}` : ""}
+                <div className="flex items-center justify-between gap-2">
+                  <div className="text-[var(--tcn-text-faint)] text-xs">
+                    {formatDate(entree.entry_date)}
+                    {entree.created_by_name ? ` — ${entree.created_by_name}` : ""}
+                  </div>
+                  {peutEcrire && (
+                    <DeleteLogEntry
+                      profileId={profileId}
+                      entryId={entree.id}
+                      entryDate={entree.entry_date}
+                      entryText={entree.text}
+                    />
+                  )}
                 </div>
-                <div className="whitespace-pre-wrap text-sm">{entree.text}</div>
+                <div id={`jeune-entree-${entree.id}`} className="whitespace-pre-wrap text-sm">
+                  {entree.text}
+                </div>
               </li>
             ))}
           </ul>
@@ -315,6 +331,8 @@ export function ProfileDetail({ profileId }: { profileId: number }) {
           peutEcrire={peutEcrire}
         />
       )}
+
+      {peutEcrire && <DeleteProfile profileId={profileId} name={`${data.first_name} ${data.last_name}`} />}
     </div>
   );
 }
