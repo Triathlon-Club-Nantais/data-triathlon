@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { splitColumns, splitColumnsFromKeys, splitSegments } from "./splits";
+import { splitColumnsFromKeys, splitSegments } from "./splits";
 
 describe("splitSegments", () => {
   it("triathlon : natation, T1, vélo, T2, course", () => {
@@ -96,28 +96,6 @@ describe("splitSegments — splits étiquetés par la source", () => {
   it("laisse la main au schéma du sport dès qu'une de ses clés répond", () => {
     const segs = splitSegments("triathlon-m", { swim: "00:20:00", run: "00:35:00" });
     expect(segs.map((s) => s.label)).toEqual(["Natation", "Course"]);
-  });
-});
-
-describe("splitColumns", () => {
-  it("union des segments vus chez au moins un participant, dans l'ordre de la source", () => {
-    const cols = splitColumns("triathlon-l", [
-      { NATATION: "00:23:56" },
-      { NATATION: "00:25:00", VELO: "01:56:14" },
-      null,
-    ]);
-
-    expect(cols.map((c) => c.key)).toEqual(["NATATION", "VELO"]);
-  });
-
-  it("retombe sur le schéma du sport pour des splits canoniques", () => {
-    const cols = splitColumns("triathlon-m", [{ swim: "00:20:00", bike: "01:00:00" }]);
-
-    expect(cols.map((c) => c.label)).toEqual(["Natation", "Vélo"]);
-  });
-
-  it("n'ouvre aucune colonne sans splits", () => {
-    expect(splitColumns("triathlon-m", [null, undefined, {}])).toEqual([]);
   });
 });
 

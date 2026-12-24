@@ -108,34 +108,9 @@ export function splitSegments(
 }
 
 /**
- * Colonnes de splits d'une course : les segments renseignés chez **au moins un**
- * participant. Se base sur l'ensemble complet des participations pour que les
- * colonnes restent stables quand un filtre d'affichage change.
- *
- * Même correctif d'ordre et de repli que `splitSegments` (#563) : une clé du
- * schéma **et** une clé positionnelle hors schéma (bike-run, swimrun) peuvent
- * cohabiter, et le résultat garde l'ordre de première apparition à travers
- * `splitsList` plutôt qu'un bloc schéma-puis-extra — cf. le commentaire de
- * `splitSegments` pour la justification (bike-run : segment1 en tête).
- */
-export function splitColumns(
-  eventType: string,
-  splitsList: (Splits | null | undefined)[],
-): SchemaEntry[] {
-  const schema = new Map(splitSchema(eventType).map((s) => [s.key, s]));
-  const vues = new Map<string, SchemaEntry>();
-  for (const splits of splitsList) {
-    for (const [key, time] of Object.entries(splits ?? {})) {
-      if (time && !vues.has(key)) vues.set(key, schema.get(key) ?? sourceEntry(key));
-    }
-  }
-  return [...vues.values()];
-}
-
-/**
  * Colonnes de splits à partir des seules **clés** publiées par l'épreuve.
  *
- * Même règle que `splitColumns`, mais alimentée par la synthèse d'épreuve
+ * Même règle que `splitSegments`, mais alimentée par la synthèse d'épreuve
  * plutôt que par les participations affichées (#163) : avec vingt lignes sous
  * la main, déduire les colonnes des lignes les ferait changer d'une page à
  * l'autre. Les clés arrivent dans l'ordre de la course, fixé par le backend
