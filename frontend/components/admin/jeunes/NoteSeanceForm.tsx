@@ -1,10 +1,12 @@
 "use client";
-import { useState } from "react";
+import { useEffect } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { useUpdateTrainingSession } from "@/lib/queries/admin/youth";
+import { queryKeys } from "@/lib/queries/keys";
+import { useMemoire } from "@/lib/queries/useMemoire";
 
 /**
  * La note de séance (#869, US3) — texte libre rattaché à l'entraînement
@@ -28,8 +30,11 @@ export function NoteSeanceForm({
 }) {
   // Seule la saisie vit ici : un champ laissé tel quel suit la note du serveur,
   // qu'un autre encadrant a pu écrire entre-temps.
-  const [draft, setDraft] = useState<string | null>(null);
-  if (draft === note) setDraft(null);
+  // En mémoire comme les brouillons des notes de jeunes : la saisie survit à une visite de profil.
+  const [draft, ecrireDraft] = useMemoire<string | null>(queryKeys.appelLocal("note-seance", sessionId), null);
+  useEffect(() => {
+    if (draft === note) ecrireDraft(() => null);
+  });
   const valeur = draft ?? note;
   const modifier = useUpdateTrainingSession();
 
@@ -64,7 +69,7 @@ export function NoteSeanceForm({
       <Textarea
         id="appel-note-seance"
         value={valeur}
-        onChange={(e) => setDraft(e.target.value)}
+        onChange={(e) => ecrireDraft(() => e.target.value)}
         placeholder="Observations sur la séance, incidents à signaler…"
         aria-describedby="appel-note-seance-aide"
       />

@@ -1073,6 +1073,24 @@ describe("AppelPresence", () => {
     expect(screen.getByRole("checkbox", { name: "Alix Martin" })).toBeChecked();
   });
 
+  it("keeps the unsaved session note when the screen is left and reopened (#2050)", async () => {
+    getTrainingSession.mockResolvedValue(DETAIL_UN_PARTICIPANT);
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const first = afficher(client);
+    await userEvent.type(await screen.findByLabelText("Note de séance"), "Bassin partagé");
+    first.unmount();
+
+    const second = afficher(client);
+    expect(await screen.findByLabelText("Note de séance")).toHaveValue("Bassin partagé");
+    second.unmount();
+
+    // Ce que fait `AppelMemorySync` à la fin de session ou au changement de compte.
+    client.removeQueries({ queryKey: ["appel-local"] });
+    afficher(client);
+    expect(await screen.findByLabelText("Note de séance")).toHaveValue("");
+    expect(updateTrainingSession).not.toHaveBeenCalled();
+  });
+
   it("keeps the note drafts and the pending choice when the screen is left and reopened", async () => {
     let resolve!: () => void;
     getTrainingSession.mockResolvedValue(DETAIL_UN_PARTICIPANT);
