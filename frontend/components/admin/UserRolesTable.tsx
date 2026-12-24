@@ -19,6 +19,7 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { useAdminUsers, useGrantRole, useRevokeRole } from "@/lib/queries/admin";
 import { useSession } from "@/lib/queries/auth";
 import { useRolesAttribuables } from "@/lib/roles";
+import { QUEUE_CARDS } from "@/components/admin/queue-cards";
 import { AddFromList } from "@/components/admin/AddFromList";
 import { useDangerConfirm } from "@/components/admin/DangerConfirm";
 import { messageDeRefus } from "@/lib/api/refus";
@@ -126,19 +127,19 @@ export function UserRolesTable() {
         {terme && ` sur ${data.length}`}
       </p>
       <Card className="p-0">
-        <Table>
-          <TableHeader>
-            <TableRow>
-              <TableHead>Utilisateur</TableHead>
-              <TableHead>Rôles</TableHead>
-              {peutAttribuer && <TableHead>Attribuer</TableHead>}
-              <TableHead>Inscrit le</TableHead>
+        <Table role="table" className={QUEUE_CARDS}>
+          <TableHeader role="rowgroup">
+            <TableRow role="row">
+              <TableHead role="columnheader">Utilisateur</TableHead>
+              <TableHead role="columnheader">Rôles</TableHead>
+              {peutAttribuer && <TableHead role="columnheader">Attribuer</TableHead>}
+              <TableHead role="columnheader">Inscrit le</TableHead>
             </TableRow>
           </TableHeader>
-          <TableBody>
+          <TableBody role="rowgroup">
             {visibles.length === 0 && (
-              <TableRow>
-                <TableCell colSpan={peutAttribuer ? 4 : 3} className="text-[var(--tcn-text-faint)]">
+              <TableRow role="row">
+                <TableCell role="cell" colSpan={peutAttribuer ? 4 : 3} className="text-[var(--tcn-text-faint)]">
                   <div className="flex flex-wrap items-center gap-2">
                     <span>Aucun utilisateur ne correspond à cette recherche.</span>
                     <Button size="sm" variant="outline" className="tcn-cible-tactile" onClick={() => setRecherche("")}>
@@ -153,9 +154,9 @@ export function UserRolesTable() {
                 (role) => !utilisateur.roles.some((porte) => porte.id === role.id),
               );
               return (
-                <TableRow key={utilisateur.id}>
-                  <TableCell>
-                    <div className="flex items-center gap-2">
+                <TableRow role="row" key={utilisateur.id}>
+                  <TableCell role="cell">
+                    <div className="flex flex-wrap items-center gap-2">
                       <div>
                         <div className="font-medium">{utilisateur.display_name}</div>
                         <div className="text-[var(--tcn-text-faint)] text-xs">
@@ -172,7 +173,8 @@ export function UserRolesTable() {
                       )}
                     </div>
                   </TableCell>
-                  <TableCell>
+                  <TableCell role="cell">
+                    <span className="text-[var(--tcn-text-faint)] block text-xs sm:hidden">Rôles</span>
                     {utilisateur.roles.length === 0 ? (
                       <span className="text-[var(--tcn-text-faint)]">—</span>
                     ) : (
@@ -181,7 +183,12 @@ export function UserRolesTable() {
                           // `h-7` (28 px) : le badge grandit avec la croix — sans
                           // quoi `overflow-hidden` (badge, `h-5` par défaut) la
                           // retaillerait à sa taille d'origine, 16 px (#479).
-                          <Badge key={role.id} variant="secondary" className="h-7 gap-1 pr-1">
+                          <Badge
+                            key={role.id}
+                            variant="secondary"
+                            // Au téléphone, la croix prend 44 px et le libellé passe à la ligne.
+                            className="h-7 gap-1 pr-1 max-sm:h-auto max-sm:min-h-11 max-sm:max-w-full max-sm:shrink max-sm:pr-0 max-sm:whitespace-normal"
+                          >
                             {role.name}
                             {peutAttribuer && (
                               <Button
@@ -194,7 +201,7 @@ export function UserRolesTable() {
                                 // badges par ligne. En rouge permanent, plus
                                 // rien ne ressort du tableau ; là, le rouge
                                 // arrive au moment où l'on vise.
-                                className="rounded-full p-0 text-xs hover:bg-destructive/10 hover:text-destructive focus-visible:bg-destructive/10 focus-visible:text-destructive"
+                                className="rounded-full p-0 text-xs max-sm:w-11 hover:bg-destructive/10 hover:text-destructive focus-visible:bg-destructive/10 focus-visible:text-destructive"
                                 aria-label={`Retirer le rôle ${role.name} de ${utilisateur.display_name}`}
                                 onClick={() => oter(utilisateur, role)}
                               >
@@ -207,7 +214,7 @@ export function UserRolesTable() {
                     )}
                   </TableCell>
                   {peutAttribuer && (
-                    <TableCell>
+                    <TableCell role="cell">
                       {utilisateur.is_system_account ? (
                         // Le serveur refuse tout rôle à ce compte (#1112) : le
                         // dire avant le clic plutôt que de proposer un geste en 409.
@@ -232,7 +239,10 @@ export function UserRolesTable() {
                       )}
                     </TableCell>
                   )}
-                  <TableCell>{formatDate(utilisateur.created_at)}</TableCell>
+                  <TableCell role="cell">
+                    <span className="sm:hidden">Inscrit le </span>
+                    {formatDate(utilisateur.created_at)}
+                  </TableCell>
                 </TableRow>
               );
             })}

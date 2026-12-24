@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { EmptyState } from "@/components/ui/empty-state";
+import { QUEUE_CARDS } from "@/components/admin/queue-cards";
 import { nomComplet } from "@/components/layout/AthletePicker";
 import { useAthleteLinks, useDetachAthleteLink } from "@/lib/queries/admin";
 import { messageDeRefus } from "@/lib/api/refus";
@@ -36,29 +37,31 @@ export function AthleteLinksTable() {
   return (
     <>
       <Card className="p-0">
-        <Table>
-          <TableHeader>
-            <TableRow>
-              <TableHead>Compte</TableHead>
-              <TableHead>Fiche</TableHead>
-              <TableHead>Adhésion par la licence</TableHead>
-              <TableHead></TableHead>
+        <Table role="table" className={QUEUE_CARDS}>
+          <TableHeader role="rowgroup">
+            <TableRow role="row">
+              <TableHead role="columnheader">Compte</TableHead>
+              <TableHead role="columnheader">Fiche</TableHead>
+              <TableHead role="columnheader">Adhésion par la licence</TableHead>
+              <TableHead role="columnheader">
+                <span className="sr-only">Actions</span>
+              </TableHead>
             </TableRow>
           </TableHeader>
-          <TableBody>
+          <TableBody role="rowgroup">
             {data.map((link) => (
-              <TableRow key={link.user.id}>
-                <TableCell>
+              <TableRow role="row" key={link.user.id}>
+                <TableCell role="cell">
                   {link.user.display_name && <div className="font-semibold">{link.user.display_name}</div>}
                   <div className="text-sm text-muted-foreground">{link.user.email}</div>
                 </TableCell>
-                <TableCell>
+                <TableCell role="cell">
                   <Link href={`/athletes/${link.athlete.id}`} className="underline underline-offset-2">
                     {nomComplet(link.athlete)}
                   </Link>
                 </TableCell>
-                <TableCell>{link.licensed_this_season ? "Licencié cette saison" : "Pas de licence cette saison"}</TableCell>
-                <TableCell>
+                <TableCell role="cell">{link.licensed_this_season ? "Licencié cette saison" : "Pas de licence cette saison"}</TableCell>
+                <TableCell role="cell">
                   <Button
                     size="sm"
                     variant="outline"

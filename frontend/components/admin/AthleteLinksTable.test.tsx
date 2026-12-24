@@ -68,4 +68,15 @@ describe("AthleteLinksTable (#1633)", () => {
 
     expect(await screen.findByText(/aucun compte rattaché/i)).toBeInTheDocument();
   });
+
+  it("turns each row into a card on a phone, keeping the table roles (#2047)", async () => {
+    getAthleteLinks.mockResolvedValue([ANCIEN]);
+    afficher();
+
+    const table = await screen.findByRole("table");
+    expect(table.className).toContain("max-sm:block");
+    expect(table).toHaveAttribute("role", "table");
+    expect(within(table).getAllByRole("columnheader")).toHaveLength(4);
+    expect(within(table).getAllByRole("cell")).toHaveLength(4);
+  });
 });
