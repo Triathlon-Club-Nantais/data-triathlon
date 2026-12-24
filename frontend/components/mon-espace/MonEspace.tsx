@@ -34,12 +34,11 @@ export function MonEspaceLayout({ centre, droite }: { centre: ReactNode; droite:
   );
 }
 
-/** Sélection sans épreuve : le dire, avec la sortie vers la dernière saison remplie dès que la carrière est lue. */
-function SaisonVide({ athleteId, seasons, federalOnly }: { athleteId: number; seasons: number[]; federalOnly: boolean }) {
+/** Sélection sans épreuve : le dire, avec la sortie vers la dernière saison remplie. */
+function SaisonVide({ carriere, seasons, federalOnly }: { carriere: Participation[]; seasons: number[]; federalOnly: boolean }) {
   const pathname = usePathname();
   const params = new URLSearchParams(useSearchParams().toString());
-  const carriere = useCarriere(athleteId, federalOnly);
-  const remplies = (carriere.data?.participations ?? []).flatMap((p) => (p.course.event_date ? [seasonOf(p.course.event_date)] : []));
+  const remplies = carriere.flatMap((p) => (p.course.event_date ? [seasonOf(p.course.event_date)] : []));
   const derniere = remplies.length > 0 ? Math.max(...remplies) : null;
   params.set("seasons", String(derniere));
   return (
@@ -55,7 +54,7 @@ function SaisonVide({ athleteId, seasons, federalOnly }: { athleteId: number; se
       </p>
       <div className="flex flex-wrap items-center gap-x-4">
         {federalOnly && <IncludeOtherDisciplinesLink />}
-        {carriere.data?.participations.length === 0 && <AddEventLink />}
+        {carriere.length === 0 && <AddEventLink />}
       </div>
     </div>
   );
@@ -81,23 +80,24 @@ export function MonEspace({ seasons, federalOnly }: { seasons: number[]; federal
     return session.error ? <p role="alert">{session.error.message}</p> : <SqueletteMonEspace />;
   }
   if (athlete === null) return <InvitationMonEspace session={session.data} />;
-  if (carriere.error) {
-    const { description } = messageDeRefus(carriere.error, REFUS);
-    return <p role="alert">{description}</p>;
+  // Une relance en échec garde les données déjà lues : l'écran d'erreur ne vaut que sans elles.
+  if (!carriere.data || !selection) {
+    return carriere.error ? <p role="alert">{messageDeRefus(carriere.error, REFUS).description}</p> : <SqueletteMonEspace />;
   }
-  if (!carriere.data || !selection) return <SqueletteMonEspace />;
+  const toutes = carriere.data.participations;
 
   return (
     <MonEspaceLayout
       centre={
         <>
-          {selection.length === 0 && <SaisonVide athleteId={athlete.id} seasons={seasons} federalOnly={federalOnly} />}
+          {selection.length === 0 && <SaisonVide carriere={toutes} seasons={seasons} federalOnly={federalOnly} />}
           <ObjectifMajeur />
           <MesChiffres courant={chiffresSaison(selection)} precedent={precedent ? chiffresSaison(precedent) : null} />
           <OngletsMonEspace
             athleteId={athlete.id}
             athleteName={`${athlete.prenom} ${athlete.nom}`}
             participations={selection}
+            carriere={toutes}
             challenges={carriere.data.challenges}
             federalOnly={federalOnly}
             precedent={precedent}
@@ -105,7 +105,7 @@ export function MonEspace({ seasons, federalOnly }: { seasons: number[]; federal
           />
         </>
       }
-      droite={<ColonneDroite athleteId={athlete.id} selection={selection} seasons={seasons} federalOnly={federalOnly} />}
+      droite={<ColonneDroite athleteId={athlete.id} carriere={toutes} selection={selection} seasons={seasons} federalOnly={federalOnly} />}
     />
   );
 }

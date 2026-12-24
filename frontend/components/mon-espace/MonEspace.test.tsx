@@ -208,6 +208,11 @@ describe("MonEspace access", () => {
 
     expect(screen.getByTestId("onglets")).toHaveTextContent("1");
     expect(getAthlete).toHaveBeenCalledTimes(1);
+
+    rerender(page(2023));
+
+    expect(screen.getByRole("link", { name: /^Voir la saison/ })).toBeInTheDocument();
+    expect(getAthlete).toHaveBeenCalledTimes(1);
   });
 
   it("does not offer another season when the selected one has races", async () => {

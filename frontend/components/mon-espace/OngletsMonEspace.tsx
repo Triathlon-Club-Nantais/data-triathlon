@@ -67,6 +67,7 @@ export function OngletsMonEspace({
   athleteId,
   athleteName,
   participations,
+  carriere,
   challenges,
   federalOnly,
   precedent,
@@ -78,6 +79,7 @@ export function OngletsMonEspace({
   athleteId: number;
   athleteName: string;
   participations: Participation[];
+  carriere: Participation[];
   challenges: AthleteChallenge[];
 }) {
   const pathname = usePathname();
@@ -112,7 +114,7 @@ export function OngletsMonEspace({
         <OngletProgression courant={participations} precedent={precedent} seasons={seasons} />
       </TabsContent>
       <TabsContent value="records">
-        <OngletRecords athleteId={athleteId} federalOnly={federalOnly} selection={participations} />
+        <OngletRecords selection={participations} carriere={carriere} />
       </TabsContent>
       <TabsContent value="disciplines">
         <OngletDisciplines participations={participations} federalOnly={federalOnly} seasons={seasons} />

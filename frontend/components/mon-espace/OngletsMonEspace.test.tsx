@@ -40,6 +40,7 @@ const arbre = () => (
       athleteName="Léa Martin"
       federalOnly
       participations={[{ id: 1 }, { id: 2 }] as unknown as Participation[]}
+      carriere={[]}
       challenges={[{ id: 9 }] as unknown as AthleteChallenge[]}
     />
   </QueryClientProvider>

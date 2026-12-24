@@ -1,13 +1,6 @@
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { render, screen } from "@testing-library/react";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 import type { Participation } from "@/lib/types";
-
-const { getAthlete } = vi.hoisted(() => ({ getAthlete: vi.fn() }));
-vi.mock("@/lib/api/client", async (importOriginal) => {
-  const original = await importOriginal<typeof import("@/lib/api/client")>();
-  return { ...original, apiClient: { ...original.apiClient, getAthlete } };
-});
 
 import { OngletRecords } from "./OngletRecords";
 
@@ -23,26 +16,16 @@ function resultat(extra: Partial<Participation> & { date?: string; type?: string
   } as Participation;
 }
 
-function afficher(selection: Participation[]) {
-  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  return render(
-    <QueryClientProvider client={client}>
-      <OngletRecords athleteId={42} federalOnly selection={selection} />
-    </QueryClientProvider>,
-  );
-}
-
-beforeEach(() => getAthlete.mockReset());
+const afficher = (selection: Participation[], carriere: Participation[]) =>
+  render(<OngletRecords selection={selection} carriere={carriere} />);
 
 describe("OngletRecords", () => {
   it("shows the best of the selection, its link, and a text badge for a beaten record", async () => {
     const ancien = resultat({ date: "2025-06-01", total_time: "2:10:00" });
     const battu = resultat();
-    getAthlete.mockResolvedValue({ participations: [ancien, battu] });
-    afficher([battu]);
+    afficher([battu], [ancien, battu]);
 
     expect(await screen.findByText("record perso")).toBeInTheDocument();
-    expect(getAthlete).toHaveBeenCalledWith(42, { federal_only: true });
     expect(screen.getByRole("link", { name: /Epreuve/ })).toHaveAttribute("href", `/courses/${battu.course.id}/participations/${battu.id}`);
   });
 
@@ -50,16 +33,14 @@ describe("OngletRecords", () => {
     const premier = resultat({ type: "triathlon-s", km: 25 });
     const record = resultat({ date: "2024-06-01", total_time: "1:50:00" });
     const lent = resultat();
-    getAthlete.mockResolvedValue({ participations: [record, lent, premier] });
-    afficher([lent, premier]);
+    afficher([lent, premier], [record, lent, premier]);
 
     expect(await screen.findByText("1re fois")).toBeInTheDocument();
     expect(screen.getByText(/Record : 1:50:00/)).toBeInTheDocument();
   });
 
   it("shows an empty state without a comparable time", async () => {
-    getAthlete.mockResolvedValue({ participations: [] });
-    afficher([]);
+    afficher([], []);
 
     expect(await screen.findByText("Aucun record sur cette sélection")).toBeInTheDocument();
   });
