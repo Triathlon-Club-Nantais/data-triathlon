@@ -592,4 +592,36 @@ describe("QualityQueueTable", () => {
     await waitFor(() => expect(listCourses.mock.calls.length).toBeGreaterThan(1));
     await waitFor(() => expect(getCourseSources.mock.calls.length).toBeGreaterThan(1));
   });
+
+  it("shows only the name filter on a phone, the others behind a button (#2046)", async () => {
+    rendre();
+
+    const more = await screen.findByRole("button", { name: "Plus de filtres" });
+    expect(more.className).toContain("sm:hidden");
+    expect(more).toHaveAttribute("aria-expanded", "false");
+    for (const id of ["filtre-id-repliable", "filtres-secondaires"]) {
+      expect(document.getElementById(id)!.className).toContain("hidden");
+    }
+    await userEvent.click(more);
+    expect(more).toHaveAttribute("aria-expanded", "true");
+  });
+
+  it("opens the collapsed filters on arrival when one is active (#2046)", async () => {
+    rendre({ filtres: { id: "7", date_from: "2026-01-01" } });
+
+    const less = await screen.findByRole("button", { name: "Moins de filtres" });
+    expect(less).toHaveAttribute("aria-expanded", "true");
+    await userEvent.click(less);
+    expect(screen.getByRole("button", { name: "Plus de filtres (2 actifs)" })).toBeInTheDocument();
+  });
+
+  it("turns each row into a card on a phone, keeping the table roles (#2046)", async () => {
+    rendre();
+
+    const table = await screen.findByRole("table");
+    expect(table.className).toContain("max-sm:block");
+    expect(table).toHaveAttribute("role", "table");
+    expect(within(table).getAllByRole("columnheader")).toHaveLength(5);
+    expect(within(table).getAllByRole("cell")).toHaveLength(10);
+  });
 });
