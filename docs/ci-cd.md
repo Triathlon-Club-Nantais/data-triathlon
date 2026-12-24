@@ -118,6 +118,31 @@ en échec laisse l'ancien backend et l'ancien front en place. Une publication
 refusée par Vercel (quota, #1452) laisse encore le nouveau backend derrière
 l'ancien front : relancer le job.
 
+**Le site publié est contrôlé après la publication** (#1951), en preview comme
+en production, par `.github/scripts/smoke-site.sh` : l'accueil, `/resultats`,
+une épreuve, un athlète et `/login` doivent répondre 200 **et** porter un texte
+que ni le formulaire du code ni un rendu en échec n'ont. L'épreuve et l'athlète
+sont lus dans l'API à l'exécution. Les reprises durent 4 min au plus. Un échec
+rend le job rouge, sans rien retirer de ce qui est publié : voir « Retour
+arrière ». Les journaux ne nomment que le contrôle et le statut HTTP.
+
+Deux secrets d'**environment** (`preview` et `production`) le règlent :
+
+- `SITE_ACCESS_CODE` : le code d'accès du site de cet environnement. Absent,
+  seuls `/login` et le formulaire du code sur l'accueil sont contrôlés, avec un
+  avertissement. À reposer quand le code change dans `/admin/acces`, sans quoi
+  le déploiement suivant rougit.
+- `AUTH_REDIRECT_BASE_URL` : l'URL publique du site, comme pour les batches.
+  Absent, la production vise `https://data.triathlon-club-nantais.com` et la
+  preview n'est **pas contrôlée** (avertissement).
+
+```bash
+# gh demande la valeur : elle ne passe ni par la ligne de commande ni par l'historique du shell.
+gh secret set SITE_ACCESS_CODE --env preview
+gh secret set SITE_ACCESS_CODE --env production
+gh secret set AUTH_REDIRECT_BASE_URL --env preview
+```
+
 **Les déploiements de production passent un à un** (#1933), par le groupe fixe
 `deploy-production` avec
 [`queue: max`](https://docs.github.com/en/actions/how-tos/write-workflows/choose-when-workflows-run/control-workflow-concurrency) :
@@ -489,6 +514,8 @@ Un job ne voit que ceux de l'environment qu'il déclare, plus ceux du dépôt.
 | `VERCEL_TOKEN` | les deux environments | Token CLI Vercel |
 | `VERCEL_ORG_ID` | les deux environments | ID de l'organisation Vercel |
 | `VERCEL_PROJECT_ID` | les deux environments | ID du projet Vercel — **valeurs différentes** (cf. plus bas) |
+| `SITE_ACCESS_CODE` | les deux environments | Code d'accès du site, pour le contrôle après publication (#1951) |
+| `AUTH_REDIRECT_BASE_URL` | environment `preview` (facultatif sur `production`) | URL publique du site, même contrôle |
 
 `RENDER_API_KEY` se crée dans le dashboard Render → *Account Settings* → **API
 Keys** ; sa valeur n'est affichée qu'à la création. Elle est portée par le compte
