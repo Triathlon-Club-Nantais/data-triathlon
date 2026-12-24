@@ -499,4 +499,17 @@ describe("UserRolesTable", () => {
     expect(search).toHaveValue("");
     expect(screen.getByText("Zoé Durand")).toBeInTheDocument();
   });
+
+  it("turns each row into a card on a phone, with 44 px role removal (#2047)", async () => {
+    listAdminUsers.mockResolvedValue([CAMILLE]);
+    afficher();
+
+    const table = await screen.findByRole("table");
+    expect(table.className).toContain("max-sm:block");
+    expect(table).toHaveAttribute("role", "table");
+    expect((await screen.findByRole("button", { name: /retirer le rôle administrateur de/i })).className).toContain(
+      "max-sm:w-11",
+    );
+  });
+
 });
