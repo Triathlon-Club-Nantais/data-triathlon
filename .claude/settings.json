@@ -76,7 +76,6 @@
       "mcp__github__delete_file",
       "mcp__github__merge_pull_request",
       "mcp__github__create_pull_request",
-      "Bash(gh pr merge*)",
       "Edit(/.claude/settings.json)",
       "Edit(/.claude/settings.local.json)",
       "Edit(/.claude/hooks/**)"
