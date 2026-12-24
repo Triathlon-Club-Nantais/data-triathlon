@@ -139,14 +139,14 @@ class ClubYouth:
         wanted = canonical_club_key(club, self._club_aliases)
         return any(wanted in known for known in keys.values())
 
-    def _club_entry(self, row: Participation) -> bool:
+    def club_entry(self, row: Participation) -> bool:
         """Typed by hand under a TCN label, and not rejected."""
         return (
             self.labels.counts_by_label(row.club) or normalize_club(row.club) in self.labels.ambiguous
         ) and participation_repository.is_manual_entry(self.db, row.id)
 
     def _protected(self, row: Participation) -> bool:
-        return participation_repository.is_human_attributed(self.db, row.id) or self._club_entry(row)
+        return participation_repository.is_human_attributed(self.db, row.id) or self.club_entry(row)
 
     def _records(self, pairs) -> list[set[int]]:
         """The records a later resolution would reach for each published pair."""
@@ -212,7 +212,7 @@ class ClubYouth:
         keeps = self._verdicts(course.event_date, pairs, self._records(pairs), clubs, row_id)
         proven = tuple(pair if keep else None for pair, keep in zip(pairs, keeps, strict=True))
         kept_ids: frozenset[int] = frozenset()
-        if existing and self._club_entry(existing):
+        if existing and self.club_entry(existing):
             clear = all(map(self.labels.counts_by_label, clubs))
             # The official result of club members takes the place of a still pending entry.
             if clear and existing.is_pending_validation and not participation_repository.is_human_attributed(
@@ -314,6 +314,7 @@ def anonymise_row(
 
 
 def _purge(db: Session, replaced: list[int]) -> tuple[int, int]:
+    db.flush()  # sessions are `autoflush=False`: the queries below must see the new teammates
     emptied = athlete_repository.release_emptied(db, replaced)
     deleted = athlete_repository.delete_orphans_among(db, replaced)
     return len(deleted), len(emptied) - len(deleted)
@@ -412,17 +413,21 @@ def anonymise_stored(db: Session, *, dry_run: bool = False) -> YouthOutcome:
         if _youth_race([name, *published.get(course_id, ())], category, event_date)
     }
     courses = results = deleted = retained = 0
+    changed_courses, touched = [], []
     for course_id in sorted(candidates):
         course = course_repository.get(db, course_id)
         changed, orphans, kept, replaced = anonymise_course(
             db, course, participation_repository.list_for_course(db, course_id)
         )
         if changed:
-            tcn_count_repository.recompute_counts_for_tcn(db, course_ids=[course_id], athlete_ids=replaced)
+            changed_courses.append(course_id)
+            touched += replaced
         courses += bool(changed)
         results += changed
         deleted += orphans
         retained += kept
+    # Once, after the last row write: it takes the club lock an import waits for.
+    tcn_count_repository.recompute_counts_for_tcn(db, course_ids=changed_courses, athlete_ids=touched)
     short_lists = _short_lists(db, candidates.values())
     if dry_run:
         db.rollback()

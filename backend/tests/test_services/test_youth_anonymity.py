@@ -636,13 +636,13 @@ def test_a_published_youth_name_is_enough_without_a_stored_identity(db_session, 
     _assert_anonymous(db_session, _by_bib(db_session, "2"))
 
 
-def _manual_entry(db, state, club="TCN"):
+def _manual_entry(db, state, club="TCN", bib="2"):
     """A youth result typed by hand, then validated, rejected or left pending."""
     course = Course(name=YOUTH_HEAT, event_date=date(2026, 6, 1), event_type="triathlon-xs")
     db.add(course)
     db.flush()
     row = participation_repository.create(
-        db, athlete_id=_athlete(db, "SAISIE", "Sam").id, course_id=course.id, bib_number="2", club=club,
+        db, athlete_id=_athlete(db, "SAISIE", "Sam").id, course_id=course.id, bib_number=bib, club=club,
         category="PO", total_time="00:19:00", is_pending_validation=True,
     )
     if state == "validated":
@@ -870,3 +870,67 @@ def test_a_pending_manual_entry_stays_protected_without_clear_labels(db_session,
     row = _by_bib(db_session, "2")
     assert (row.athlete.nom, row.total_time, row.is_pending_validation) == ("SAISIE", "00:19:00", True)
     assert not row.teammate_links
+
+
+def test_a_replaced_entry_leaves_no_record_without_a_result(db_session):
+    _manual_entry(db_session, "pending")
+
+    _persist(db_session, _row("2", "AUTRE", "Bo", club=TCN))
+
+    assert _names(db_session) == ["AUTRE|Bo"]
+
+
+def test_a_renamed_first_teammate_leaves_no_anonymous_record(db_session):
+    db_session.autoflush = False  # as `SessionLocal`
+    _licensee(db_session, "Licencie", "Sam")
+    rows = [
+        _row("1", "NANTAIS", "Noa", club=TCN, is_relay=True),
+        _row("7", "NOUVEAU Nil / LICENCIE Sam", "", club="", is_relay=True),
+    ]
+    _persist(db_session, *rows)
+    _licensee(db_session, "Nouveau", "Nil")
+
+    _persist(db_session, *rows)
+
+    assert _teammate_names(db_session, "7") == ["NOUVEAU", "LICENCIE"]
+    assert not [name for name in _names(db_session) if name.startswith("Anonyme ")]
+
+
+def test_a_known_challenge_of_named_people_does_not_absorb_a_race_of_others(db_session):
+    def adults(prefix):
+        return [(str(i), f"{prefix}{letter}", "BLAIN TRI", "SEM") for i, letter in enumerate("ABCDE", start=1)]
+
+    _persist(db_session, *_challenge(adults("ADULTE")))
+    others = [r for r in _challenge(adults("AUTRE")) if r.event_name == "Challenge Poussins"]
+
+    _persist(db_session, *others)
+
+    race = db_session.query(Course).filter_by(name="Challenge Poussins").one()
+    assert len(race.participations) == 5
+
+
+@pytest.mark.parametrize(("state", "club", "expected"), [
+    ("validated", TCN, ("00:19:00", "TCN", False)),
+    ("pending", "TCN", ("00:19:00", "TCN", True)),
+    ("pending", TCN, ("00:20:00", TCN, False)),
+], ids=["validated", "pending-ambiguous", "pending-replaced"])
+def test_a_bibless_manual_entry_follows_the_same_rule(db_session, state, club, expected):
+    typed = _manual_entry(db_session, state, bib=None)
+    participation_repository.update(
+        db_session, typed, evidence_url="https://exemple.fr/preuve", splits={"swim": "00:05:00"}
+    )
+
+    for _ in range(2):
+        _persist(db_session, _row("", "SAISIE", "Sam", club=club))
+
+    row = db_session.query(Participation).one()
+    assert (row.total_time, row.club, row.is_pending_validation) == expected
+    assert bool(row.evidence_url and row.splits) == (expected[0] == "00:19:00")
+
+
+def test_a_second_bibless_namesake_still_gets_its_own_row(db_session):
+    _manual_entry(db_session, "validated", bib=None)
+
+    _persist(db_session, _row("", "SAISIE", "Sam", club=TCN), _row("", "SAISIE", "Sam", club=TCN))
+
+    assert sorted(p.total_time for p in db_session.query(Participation)) == ["00:19:00", "00:20:00"]

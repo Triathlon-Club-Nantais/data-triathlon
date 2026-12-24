@@ -20,7 +20,7 @@ from app.repositories import (
     user_repository,
 )
 from app.scrapers.base import ScrapedResult
-from app.services import admin_actions, import_persistence
+from app.services import admin_actions, import_persistence, youth_anonymity
 
 
 @pytest.fixture
@@ -224,6 +224,41 @@ def test_a_reimport_and_a_validation_of_the_same_runner_elsewhere_do_not_deadloc
     assert thread.is_alive()
     try:
         admin_actions.validate_participation(db_session, participation_id=result_id, user_id=user_id)
+        db_session.commit()
+    finally:
+        db_session.rollback()
+        thread.join(timeout=10)
+    assert not thread.is_alive()
+    assert not errors
+
+
+def test_the_youth_sweep_takes_the_club_lock_after_its_last_row_write(db_session, other_session):
+    """Un import qui tient une ligne de la seconde épreuve doit pouvoir prendre le verrou club."""
+    athlete_id = athlete_repository.get_or_create(db_session, nom="ETRANGER", prenom="Zoe").id
+    rows = [
+        participation_repository.create(
+            db_session, athlete_id=athlete_id, course_id=_course(db_session, f"Tri {heat} - Poussins").id,
+            bib_number="1", club="Autre club", category="PO",
+        )
+        for heat in "AB"
+    ]
+    db_session.commit()
+
+    participation_repository.update(db_session, rows[1], raw_data={"nom": "ETRANGER Zoe"})
+    errors = []
+
+    def run():
+        try:
+            youth_anonymity.anonymise_stored(other_session)
+        except Exception as exc:  # noqa: BLE001 — relayé au test
+            errors.append(exc)
+
+    thread = threading.Thread(target=run)
+    thread.start()
+    thread.join(timeout=1)
+    assert thread.is_alive()
+    try:
+        lock_repository.lock_club_verdict(db_session)
         db_session.commit()
     finally:
         db_session.rollback()

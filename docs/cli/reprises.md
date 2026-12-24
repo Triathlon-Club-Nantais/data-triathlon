@@ -95,7 +95,9 @@ Avant une exécution en production, dans cet ordre :
 1. **Listes des licenciés sans alerte.** `--yes` écrit même quand le rapport
    affiche `ALERTE` : c'est à l'opérateur de s'arrêter.
 2. **Contrôle à la main des licenciés rattachés** dont la fiche porte des lignes
-   jeunes sous un autre club : un club que la fiche ne connaît que par ces
-   lignes ne la garde pas nommée.
+   jeunes sous un autre club. Une seule ligne sous un club que la fiche ne
+   connaît pas par ailleurs est anonymisée, mais deux lignes sous le même autre
+   club se justifient l'une l'autre et restent nommées, même si ce sont celles
+   d'un homonyme : la reprise ne le voit pas, d'où le contrôle.
 3. **Sauvegarde** de la base, seul retour possible.
 4. **Simulation relue** (sans `--yes`), sur la base telle qu'elle sera reprise.
