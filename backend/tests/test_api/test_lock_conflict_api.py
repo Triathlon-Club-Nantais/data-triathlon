@@ -23,6 +23,7 @@ def test_a_lock_conflict_answers_409_and_asks_to_retry(error):
 
     assert response.status_code == 409
     assert "Réessayez" in response.json()["detail"]
+    assert response.json()["code"] == "lock_conflict"
 
 
 def test_another_database_failure_stays_a_500():

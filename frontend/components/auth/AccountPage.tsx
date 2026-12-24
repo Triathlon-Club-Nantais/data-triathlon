@@ -116,7 +116,9 @@ function Compte({
   }
 
   // Un 409 (homonyme, licencié au même nom rattaché ailleurs) se traite comme un aperçu qui renvoie au club.
-  const refusParLeClub = opposition.error instanceof ApiError && opposition.error.status === 409;
+  // `lock_conflict` est un 409 passager : son message s'affiche et le geste se réessaie.
+  const refusParLeClub =
+    opposition.error instanceof ApiError && opposition.error.status === 409 && opposition.error.code !== "lock_conflict";
   const versLeClub = apercu !== null && (apercu.athletes !== 1 || apercu.already_opposed || refusParLeClub);
   const erreurOpposition = apercuEchoue
     ? "Les résultats concernés n'ont pas pu être comptés. Fermez puis rouvrez pour réessayer."
