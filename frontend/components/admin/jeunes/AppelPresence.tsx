@@ -119,6 +119,8 @@ export function AppelPresence({ sessionId }: { sessionId: number }) {
         if (!perimee()) noterRatee(() => true);
         throw e;
       });
+      // Avant d'annuler : périmée, elle couperait la lecture relancée au changement de compte.
+      if (perimee()) return false;
       // Une lecture partie avant n'écrase pas celle-ci.
       await client.cancelQueries({ queryKey: cleSeance });
       // Une autre lecture est demandée entre-temps : celle-ci est périmée.

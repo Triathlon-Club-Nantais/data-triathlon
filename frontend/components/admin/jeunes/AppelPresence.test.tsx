@@ -913,6 +913,30 @@ describe("AppelPresence", () => {
       expect(panel).not.toHaveTextContent("ont été retrouvés");
     });
 
+    it("lets the new account's read finish when the previous account's read lands late", async () => {
+      const reads: PromiseWithResolvers<TrainingSessionDetail>[] = [];
+      getTrainingSession.mockResolvedValueOnce(alone).mockImplementation(() => {
+        reads.push(Promise.withResolvers<TrainingSessionDetail>());
+        return reads.at(-1)!.promise;
+      });
+      const client = coach();
+      afficher(client);
+      await shown();
+      await openTab(/appel de fin/i);
+      await waitFor(() => expect(reads).toHaveLength(1));
+
+      // Ce que fait `AppelMemorySync` au changement de compte.
+      act(() => {
+        client.removeQueries({ queryKey: ["appel-local"] });
+        void client.resetQueries({ queryKey: ["admin-training-session"] });
+      });
+      await waitFor(() => expect(reads).toHaveLength(2));
+      await act(async () => reads[0].resolve(alone));
+      await act(async () => reads[1].resolve(both));
+
+      expect(await screen.findByText("2 présents sur 2, 0 absent")).toBeInTheDocument();
+    });
+
     it("keeps a session note saved while the read after a check-in is in flight", async () => {
       const reads: ((s: TrainingSessionDetail) => void)[] = [];
       const noted = (note: string) => ({ ...session(youth(42, true)), note });
