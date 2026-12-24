@@ -316,6 +316,20 @@ def test_successive_clients_share_one_verifying_ssl_context():
     assert contexts[0].check_hostname
 
 
+def test_the_shared_ssl_context_cannot_be_changed_by_a_connection():
+    """httpcore sets the ALPN list before every connection, which is unsafe across threads."""
+    with http.client() as client:
+        context = client._transport._inner._pool._ssl_context
+    context.set_alpn_protocols(["h2"])
+
+    client_hello = ssl.MemoryBIO()
+    connection = context.wrap_bio(ssl.MemoryBIO(), client_hello, server_hostname="example.org")
+    with pytest.raises(ssl.SSLWantReadError):
+        connection.do_handshake()
+
+    assert b"\x00\x09\x08http/1.1" in client_hello.read()
+
+
 #: Fonctions et classes d'`httpx` qui **ouvrent** une connexion. Une annotation
 #: de paramètre (`client: httpx.Client`) n'en fait pas partie : ces fonctions
 #: reçoivent leur client, elles n'en construisent pas — et l'AST les distingue

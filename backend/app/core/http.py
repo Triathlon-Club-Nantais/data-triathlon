@@ -35,6 +35,10 @@ _DEFAULT_PORTS = {"http": 80, "https": 443}
 #: Partagé par tous les clients : charger les certificats coûte environ 10 ms de CPU,
 #: et certains scrapers ouvrent un client par participant (#2002).
 _SSL_CONTEXT = httpx.create_ssl_context()
+_SSL_CONTEXT.set_alpn_protocols(["http/1.1"])
+# httpcore rappelle cette méthode à chaque connexion : sur un contexte partagé entre
+# threads, OpenSSL peut alors lire une liste ALPN déjà libérée. Elle est donc figée.
+_SSL_CONTEXT.set_alpn_protocols = lambda _protocols: None
 
 
 def _is_internal(addr: str) -> bool:
