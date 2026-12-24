@@ -1,4 +1,5 @@
 import type { Gender } from "@/lib/scope";
+import { purgeCourseCache } from "@/lib/api/course-cache";
 import { toQuery } from "@/lib/api/query";
 import type {
   AdminActionLogPage,
@@ -251,6 +252,7 @@ async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
     ...options,
   });
   if (!res.ok) throw await erreurDeReponse(res);
+  if (options.method && options.method !== "GET") await purgeCourseCache();
   if (res.status === 204) return null as T;
   return res.json() as Promise<T>;
 }
@@ -267,6 +269,7 @@ async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
 async function upload<T>(path: string, form: FormData): Promise<T> {
   const res = await envoyer(`${BASE}${path}`, { method: "POST", body: form });
   if (!res.ok) throw await erreurDeReponse(res);
+  await purgeCourseCache();
   return res.json() as Promise<T>;
 }
 
