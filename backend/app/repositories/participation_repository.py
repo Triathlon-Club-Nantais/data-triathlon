@@ -6,7 +6,15 @@ from typing import Literal, NamedTuple
 from sqlalchemy import and_, case, exists, func, literal, literal_column, or_, select, union_all
 from sqlalchemy import update as sql_update
 from sqlalchemy.exc import IntegrityError
-from sqlalchemy.orm import Session, aliased, contains_eager, joinedload
+from sqlalchemy.orm import (
+    Session,
+    aliased,
+    contains_eager,
+    joinedload,
+    lazyload,
+    selectinload,
+    undefer,
+)
 
 from app.core import counter_scope
 
@@ -25,7 +33,7 @@ from app.models.athlete import Athlete
 from app.models.course import Course
 from app.models.participation import Participation, ParticipationTeammate
 from app.repositories import club_alias_repository, course_repository
-from app.repositories.athlete_repository import credits, escape_like, name_filter, unaccent_like
+from app.repositories.athlete_repository import escape_like, name_filter, unaccent_like
 from app.repositories.dialect import is_postgres
 from app.scrapers.base import STATUS_DNF, STATUS_DNS, STATUS_DSQ, STATUS_FINISHER
 from app.scrapers.classify import CANONICAL_TYPES
@@ -163,7 +171,7 @@ def exists_for_athlete_on_course(
 def has_identical_bibless_entry(db: Session, fields: dict) -> bool:
     """Cette saisie sans dossard est-elle déjà gardée, quel que soit son état (#1980) ?"""
     # shortcut: read-then-write, two simultaneous sends both pass; validation refuses the second.
-    rows = db.query(Participation).filter(
+    rows = db.query(Participation).options(undefer(Participation.raw_data)).filter(
         Participation.athlete_id == fields["athlete_id"],
         Participation.course_id == fields["course_id"],
         Participation.bib_number.is_(None),
@@ -824,9 +832,10 @@ def categories_and_clubs_for_course(db: Session, course_id: int) -> list[tuple[s
 
 
 def list_for_course(db: Session, course_id: int) -> list[Participation]:
+    """Les lignes qu'un import relit et compare, `raw_data` comprise."""
     return (
         db.query(Participation)
-        .options(joinedload(Participation.athlete))
+        .options(joinedload(Participation.athlete), undefer(Participation.raw_data))
         .filter(Participation.course_id == course_id)
         .order_by(Participation.rank_overall.is_(None), Participation.rank_overall)
         .all()
@@ -836,9 +845,12 @@ def list_for_course(db: Session, course_id: int) -> list[Participation]:
 def list_ranking_for_course(db: Session, course_id: int) -> list[Participation]:
     """Classement de référence des statistiques détaillées (#938) : sans les
     résultats en attente, qui n'en reçoivent pas non plus (#1281).
+
+    Les statistiques ne lisent pas les équipiers : pas de chargement par tranche (#2005).
     """
     return (
         db.query(Participation)
+        .options(lazyload(Participation.teammate_links))
         .filter(
             Participation.course_id == course_id,
             validated_clause(Participation.is_pending_validation),
@@ -1268,18 +1280,21 @@ def stats_totals(
 ) -> tuple[int, int, int]:
     """`(total, athlètes distincts, épreuves distinctes)` en une requête agrégée.
 
-    Les athlètes se comptent sur `credits()` : chaque équipier d'un relais
-    attribué (#894) en est un. D'où les `DISTINCT` sur les deux autres
-    comptes, la jointure dupliquant la ligne d'un relais par équipier.
+    Chaque équipier d'un relais attribué (#894) compte comme un athlète, d'où
+    les `DISTINCT` sur les deux autres comptes, la jointure dupliquant la ligne
+    par équipier. Même définition que `credits()`, sans la joindre : PostgreSQL
+    ne restreint pas cette union aux lignes filtrées et parcourt toute la table
+    (#1999).
     """
-    credit_rows = credits()
+    athlete_id = func.coalesce(ParticipationTeammate.athlete_id, Participation.athlete_id)
     q = (
         db.query(
             func.count(func.distinct(Participation.id)),
-            func.count(func.distinct(credit_rows.c.athlete_id)),
+            func.count(func.distinct(athlete_id)),
             func.count(func.distinct(Participation.course_id)),
         )
-        .join(credit_rows, credit_rows.c.participation_id == Participation.id)
+        .select_from(Participation)
+        .outerjoin(ParticipationTeammate, ParticipationTeammate.participation_id == Participation.id)
         .filter(validated_clause(Participation.is_pending_validation))
     )
     if seasons or federal_only or dates:
@@ -1583,15 +1598,17 @@ def club_best_time_rows(db: Session, *, season: int | None = None, federal_only:
 
 
 def club_split_rows(db: Session, *, event_type: str, federal_only: bool = False, seasons: list[int] | None = None):
-    """Participations du club avec splits, d'un format donné (#1699), pour la médiane des inters.
+    """`(id, course_id, total_time, splits, Course)` des résultats du club d'un format (#1699).
 
     Mêmes exclusions de ligne que `club_best_time_rows`. La fiabilité du fournisseur
-    (`Course.provider` n'a pas d'expression SQL) se juge côté service, sur l'entité.
+    (`Course.provider` n'a pas d'expression SQL) se juge côté service, sur l'épreuve.
     """
     q = (
-        db.query(Participation)
+        db.query(
+            Participation.id, Participation.course_id, Participation.total_time, Participation.splits, Course
+        )
         .join(Course, Participation.course_id == Course.id)
-        .options(contains_eager(Participation.course).selectinload(Course.sources))
+        .options(selectinload(Course.sources))
         .filter(validated_clause(Participation.is_pending_validation))
         .filter(Participation.counts_for_tcn.is_(True))
         .filter(Participation.is_relay.is_(False), func.coalesce(Course.is_relay, False).is_(False))

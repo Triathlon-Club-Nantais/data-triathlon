@@ -113,6 +113,8 @@ page de la ligne concernée **avant** de toucher à ce qu'elle nomme.
     matérialise en entier (#1392). Troisième lecteur sur cette forme :
     `club_member_repository.licensee_activity`, corrélée à chaque licencié
     (#1473).
+    Les totaux (`stats_totals`) joignent la liaison en `LEFT JOIN` et comptent
+    `coalesce(équipier, porteur)` (#1999).
   - **L'import ne touche jamais un relais attribué** : `_Persister` le met à
     jour en valeurs sans résoudre l'identité de l'équipe (avec dossard), et
     l'apparie par `team_name` normalisé (`_team_key`, sans dossard) — sinon le

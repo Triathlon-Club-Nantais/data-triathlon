@@ -20,6 +20,15 @@ export function motifEchec(state: Pick<ImportState, "phase" | "errorStatus">): M
   return "lecture";
 }
 
+/** Seul un fournisseur ou une forme d'adresse inconnus se signalent (#1869) :
+ *  des résultats indisponibles chez un fournisseur pris en charge, non. */
+export function aSignaler(state: Pick<ImportState, "phase" | "errorStatus" | "errorKind">): boolean {
+  return (
+    motifEchec(state) === "lecture" &&
+    (state.errorKind === "unsupported_provider" || state.errorKind === "unsupported_url")
+  );
+}
+
 /** Un import qui ramène des séries en échec n'est pas un import réussi (#491, ACT-3). */
 export function estPartiel(state: Pick<ImportState, "phase" | "failures">): boolean {
   return state.phase === "done" && state.failures.length > 0;

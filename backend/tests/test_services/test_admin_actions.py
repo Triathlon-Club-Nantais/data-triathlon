@@ -2928,3 +2928,17 @@ def test_switch_names_the_failed_heats_when_the_event_is_not_reached(
     assert events[-1]["phase"] == "error"
     assert "xs-relais (503)" in events[-1]["message"]
     assert "Rapprochez" not in events[-1]["message"]
+
+
+def test_switch_reports_failed_heats_on_a_partial_success(db_session, auteur, monkeypatch):
+    course, passive = _epreuve_deux_sources(db_session)
+    db_session.commit()
+    _scrape_with_failed_heat(monkeypatch, [_resultat_bascule(course, passive, "1", "A")])
+
+    events = list(course_rescrape_service.iter_switch_course_source(
+        db_session, course_id=course.id, source_id=passive.id,
+        user_id=auteur.id, settings=_settings(),
+    ))
+
+    assert events[-1]["phase"] == "done", events[-1]
+    assert events[-1]["failures"] == [{"heat_slug": "xs-relais", "reason": "503"}]

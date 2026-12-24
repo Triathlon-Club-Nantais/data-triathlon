@@ -152,7 +152,7 @@ Premier jet d'instrumentation — la liste des événements métier à suivre re
 | `login_initiated` | `app/login/page.tsx` | `provider` |
 | `results_import_started` | `components/scrape/TcnScrapeForm.tsx` | `provider` |
 | `results_import_failed` | idem, et `ImportStreamProvider.tsx` écran démonté | `reason` |
-| `results_import_completed` | idem | `imported_count`, `skipped_count`, `course_count` |
+| `results_import_completed` | `ImportStreamProvider.tsx` | `imported_count`, `skipped_count`, `course_count`, `cached` |
 | `manual_result_submitted` | `components/scrape/ManualResultForm.tsx` | `event_type` |
 | `season_changed` | `components/dashboard/SeasonSelector.tsx` | `season_count`, `seasons` |
 | `results_filter_applied` | `components/results/ResultsFilters.tsx` | `filter_count`, `has_*_filter` |
@@ -195,6 +195,10 @@ flux SSE lit l'accord dans la requête et le transmet à son thread. Un refus du
 plafond de débit (429) n'émet rien. Côté front,
 `results_import_failed` part une seule fois par import, écran monté ou non
 (`ImportStreamProvider.test.tsx`).
+`results_import_completed` part de même une seule fois pour tout import abouti,
+doublon ou ignoré compris (#1868) : `cached` y signale le doublon tel que l'écran
+le dit (`estDoublon`, cache du serveur ou participants tous déjà en base), alors
+que celui d'`event_scraped` ne signale que le cache.
 
 `feedback_submitted` et `user_logged_out` partaient aussi du front : chaque
 envoi et chaque déconnexion comptaient double. Seul l'émetteur serveur reste
