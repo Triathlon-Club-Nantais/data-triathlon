@@ -74,6 +74,8 @@ export interface BestRanking {
   /** Classés de la course, `null` quand le meilleur rang n'a pas de ratio exploitable. */
   total: number | null;
   percent: number | null;
+  /** Le résultat qui porte ce classement. */
+  participation: Participation;
 }
 
 /**
@@ -84,9 +86,14 @@ export interface BestRanking {
  */
 export function bestRanking(parts: Participation[]): BestRanking | null {
   const ratio = bestRatio(parts);
-  if (ratio) return { rank: ratio.ratio.rank, total: ratio.ratio.total, percent: ratio.ratio.percent };
-  const ranks = parts.map((p) => p.rank_overall).filter((r): r is number => r != null && r >= 1);
-  return ranks.length ? { rank: Math.min(...ranks), total: null, percent: null } : null;
+  if (ratio) {
+    const { rank, total, percent } = ratio.ratio;
+    return { rank, total, percent, participation: ratio.participation };
+  }
+  const [first] = parts
+    .filter((p) => p.rank_overall != null && p.rank_overall >= 1)
+    .sort((a, b) => a.rank_overall! - b.rank_overall!);
+  return first ? { rank: first.rank_overall!, total: null, percent: null, participation: first } : null;
 }
 
 export interface ProgressionPoint {
