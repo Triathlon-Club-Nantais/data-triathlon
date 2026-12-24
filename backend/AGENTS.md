@@ -55,11 +55,12 @@ l'arborescence, et chaque dossier qui a ses propres pièges porte son
 - `app/services/` — logique métier. **Un service n'importe aucun symbole
   `_privé` d'un autre service** (#937, tenu par `tests/test_service_boundaries.py`) :
   ce qui sert ailleurs devient public. Modules : `mapping`, `cache` (TTL), `scrape_service`,
-  l'import en trois modules (#1186) : `import_service` (orchestration, transaction,
+  l'import (#1186, #1946) : `import_service` (orchestration, transaction,
   verrou d'URL), `import_dispatch` (validation d'URL, dispatch vers le fournisseur,
   cache TTL ; `registry_scrape_event_all`, le point de substitution des tests, y est
   lu) et `import_persistence` (`persist_steps`, seul point d'entrée de l'écriture,
-  et les passes de lot), `course_rescrape_service` (re-scrape admin et bascule de
+  avec `import_fields` pour la fusion des champs et les clés d'identité, et
+  `import_passes` pour les passes de lot), `course_rescrape_service` (re-scrape admin et bascule de
   source, #118, #285), `scrape_marker` (#2000 : une épreuve n'est scrapée qu'une
   fois à la fois **dans le process**, au formulaire de recherche et au fragment près, `heat=` compris chez Klikego hors
   import d'un seul heat ; la route

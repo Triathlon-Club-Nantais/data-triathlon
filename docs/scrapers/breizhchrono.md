@@ -37,7 +37,7 @@ des rangs comme clubs, sans erreur. `decode_data_block` lève désormais
 
 Les épreuves importées pendant la fenêtre restent fausses, et un rescrape forcé
 ne suffit pas : quand la source ne publie pas de club, le vide n'écrase pas
-l'ancienne valeur (`import_persistence._merge_fields`), et le nombre reste sur la
+l'ancienne valeur (`import_fields.merge_fields`), et le nombre reste sur la
 participation et sur la fiche athlète. Vider d'abord ces clubs numériques puis
 rescraper de force, ou supprimer l'épreuve puis la réimporter.
 

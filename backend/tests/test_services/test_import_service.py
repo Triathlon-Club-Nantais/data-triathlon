@@ -38,6 +38,7 @@ from app.services import (
     course_rescrape_service,
     deadlock,
     import_dispatch,
+    import_fields,
     import_persistence,
     import_service,
     quality,
@@ -1158,18 +1159,18 @@ def test_reimport_ligne_identique_compte_en_skipped(db_session, patch_scraper):
 
 def test_is_empty_distingue_false_et_zero_des_valeurs_vides():
     """`False` et `0` ne sont pas « vides » : ils peuvent corriger une valeur en base."""
-    assert import_persistence._is_empty(None) is True
-    assert import_persistence._is_empty("") is True
-    assert import_persistence._is_empty({}) is True
-    assert import_persistence._is_empty(False) is False
-    assert import_persistence._is_empty(0) is False
+    assert import_fields._is_empty(None) is True
+    assert import_fields._is_empty("") is True
+    assert import_fields._is_empty({}) is True
+    assert import_fields._is_empty(False) is False
+    assert import_fields._is_empty(0) is False
 
 
 def test_merge_fields_ecrit_false_sur_true_et_ignore_vide_et_cles():
     """Champ non vide et différent → retenu ; `is_relay=False` corrige un `True` ;
     valeur vide ignorée ; clé d'appariement jamais réécrite."""
     existing = SimpleNamespace(is_relay=True, total_time="01:00:00", bib_number="1")
-    changes = import_persistence._merge_fields(
+    changes = import_fields.merge_fields(
         existing, {"is_relay": False, "total_time": "", "bib_number": "9"}
     )
     assert changes == {"is_relay": False}
@@ -2537,7 +2538,7 @@ def test_import_never_splits_outside_relays(db_session, patch_scraper, monkeypat
     def forbidden(_published):
         raise AssertionError("split_relay_teammates appelée hors relais")
 
-    monkeypatch.setattr(import_persistence, "split_relay_teammates", forbidden)
+    monkeypatch.setattr(import_fields, "split_relay_teammates", forbidden)
     patch_scraper([
         _result("1", "CHAIGNEAU BENJAMIN", "/ LENOIR-LEDOUX CHRISTELLE ."),
         _result("2", "LES PATATALO", "Gaelle et Laure"),
@@ -2569,7 +2570,7 @@ def test_import_keeps_hyphenated_teammate_names(db_session, patch_scraper):
 def _import_before_895(db_session, patch_scraper, monkeypatch, results):
     """État d'une épreuve importée avant #895 : relais portés par leur fiche d'équipe."""
     with monkeypatch.context() as patch:
-        patch.setattr(import_persistence, "split_relay_teammates", lambda _published: None)
+        patch.setattr(import_fields, "split_relay_teammates", lambda _published: None)
         patch_scraper(results)
         import_service.import_event(db_session, URL, _settings())
     db_session.commit()
