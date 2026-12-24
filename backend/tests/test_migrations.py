@@ -8,7 +8,8 @@ déploiement) sans qu'aucun test ne s'en aperçoive.
 """
 import json
 import logging
-from datetime import datetime
+import os
+from datetime import date, datetime
 from pathlib import Path
 
 import pytest
@@ -16,17 +17,38 @@ import sqlalchemy as sa
 from alembic import command
 from alembic.config import Config
 
-from app.core.config import get_settings
+from app.core.config import Settings, get_settings
 
 BACKEND_ROOT = Path(__file__).resolve().parents[1]
 
 pytestmark = pytest.mark.migrations
 
 
+#: PostgreSQL du job CI `backend-postgres` (#1949). Absente, tout tourne sur SQLite.
+_POSTGRES_URL = os.environ.get("TEST_MIGRATIONS_POSTGRES_URL")
+
+
+def _fresh_postgres_database(name: str) -> str:
+    """(Re)crée la base `name` sur le serveur visé : aucune autre n'est touchée."""
+    server = sa.make_url(Settings(database_url=_POSTGRES_URL).database_url)
+    engine = sa.create_engine(server, isolation_level="AUTOCOMMIT")
+    try:
+        with engine.connect() as connection:
+            connection.exec_driver_sql(f"DROP DATABASE IF EXISTS {name} WITH (FORCE)")
+            connection.exec_driver_sql(f"CREATE DATABASE {name}")
+    finally:
+        engine.dispose()
+    return server.set(database=name).render_as_string(hide_password=False)
+
+
 @pytest.fixture
-def sqlite_url(tmp_path, monkeypatch):
-    """URL SQLite jetable, vue par `alembic/env.py` via `get_settings()`."""
-    url = f"sqlite:///{tmp_path / 'migration.db'}"
+def db_url(tmp_path, monkeypatch):
+    """URL d'une base jetable, vue par `alembic/env.py` via `get_settings()`."""
+    url = (
+        _fresh_postgres_database("migrations_scratch")
+        if _POSTGRES_URL
+        else f"sqlite:///{tmp_path / 'migration.db'}"
+    )
     monkeypatch.setenv("DATABASE_URL", url)
     get_settings.cache_clear()
     yield url
@@ -47,14 +69,18 @@ def base_migree(tmp_path_factory):
     vérifier de plus, la montée étant identique à chaque fois (#508).
 
     Celui qui aurait besoin d'écrire, de semer à une révision intermédiaire ou de
-    descendre reprend `sqlite_url`, qui rend une base neuve par test.
+    descendre reprend `db_url`, qui rend une base neuve par test.
 
     `DATABASE_URL` n'est posée que le temps de la montée : `alembic/env.py` la lit
     via `get_settings()`, mais les inspections passent ensuite par l'URL explicite.
     La laisser en place à portée module la ferait fuir vers les autres tests
     exécutés par le même worker xdist.
     """
-    url = f"sqlite:///{tmp_path_factory.mktemp('migrations') / 'migration.db'}"
+    url = (
+        _fresh_postgres_database("migrations_head")
+        if _POSTGRES_URL
+        else f"sqlite:///{tmp_path_factory.mktemp('migrations') / 'migration.db'}"
+    )
     with pytest.MonkeyPatch.context() as mp:
         mp.setenv("DATABASE_URL", url)
         get_settings.cache_clear()
@@ -101,7 +127,7 @@ def test_upgrade_head_creates_the_group_tables(base_migree):
     }
 
 
-def test_upgrade_ne_desactive_pas_les_loggers_existants(sqlite_url):
+def test_upgrade_ne_desactive_pas_les_loggers_existants(db_url):
     """`alembic/env.py` ne doit pas éteindre les loggers déjà enregistrés.
 
     `fileConfig()` désactive par défaut tout logger absent de `alembic.ini`
@@ -140,7 +166,7 @@ def test_users_ne_porte_aucune_colonne_de_role(base_migree):
     assert not {nom for nom in _columns(base_migree, "users") if "role" in nom}
 
 
-def test_downgrade_puis_upgrade_des_tables_d_authentification(sqlite_url):
+def test_downgrade_puis_upgrade_des_tables_d_authentification(db_url):
     """Cycle complet : les contraintes nommées rendent la descente déterministe.
 
     La cible de descente est **nommée** et non relative (`-1`) : la prochaine
@@ -151,13 +177,13 @@ def test_downgrade_puis_upgrade_des_tables_d_authentification(sqlite_url):
     command.upgrade(cfg, "head")
 
     command.downgrade(cfg, "c3d4e5f6a7b8")  # révision précédant le socle d'auth
-    assert not {"users", "identities", "user_sessions"} & _tables(sqlite_url)
+    assert not {"users", "identities", "user_sessions"} & _tables(db_url)
 
     command.upgrade(cfg, "head")
-    assert {"users", "identities", "user_sessions"} <= _tables(sqlite_url)
+    assert {"users", "identities", "user_sessions"} <= _tables(db_url)
 
 
-def test_downgrade_puis_upgrade_de_l_indice_de_fiabilite(sqlite_url):
+def test_downgrade_puis_upgrade_de_l_indice_de_fiabilite(db_url):
     cfg = _alembic_config()
     command.upgrade(cfg, "head")
 
@@ -166,16 +192,17 @@ def test_downgrade_puis_upgrade_de_l_indice_de_fiabilite(sqlite_url):
     # fait) — l'assertion se serait alors mise à éprouver autre chose.
     command.downgrade(cfg, "b2c3d4e5f6a7")
     assert not {"is_reliable", "is_reliable_computed", "quality_issues"} & _columns(
-        sqlite_url, "courses"
+        db_url, "courses"
     )
 
     command.upgrade(cfg, "head")
     assert {"is_reliable_computed", "reliability_override", "quality_issues"} <= _columns(
-        sqlite_url, "courses"
+        db_url, "courses"
     )
 
 
-def test_downgrade_puis_upgrade_de_club_locked(sqlite_url):
+@pytest.mark.migration_data
+def test_downgrade_puis_upgrade_de_club_locked(db_url):
     """#439 — sans ce test, le `downgrade` de la révision ne serait jamais exécuté.
 
     Ce fichier ne couvre l'aller-retour que **révision par révision** : seul
@@ -187,15 +214,15 @@ def test_downgrade_puis_upgrade_de_club_locked(sqlite_url):
     # Cible nommée, comme pour l'indice de fiabilité : `-1` désignerait autre
     # chose dès qu'une migration s'ajoute au-dessus.
     command.downgrade(cfg, "d25f17b925d4")
-    assert "club_locked" not in _columns(sqlite_url, "athletes")
+    assert "club_locked" not in _columns(db_url, "athletes")
 
     command.upgrade(cfg, "head")
-    assert "club_locked" in _columns(sqlite_url, "athletes")
+    assert "club_locked" in _columns(db_url, "athletes")
 
     # C'est la **base** qui remplit la colonne, pas Python : une fiche insérée en
     # SQL brut — ce que sont les lignes déjà en production au moment de la
     # migration — doit en ressortir non verrouillée.
-    engine = sa.create_engine(sqlite_url)
+    engine = sa.create_engine(db_url)
     try:
         with engine.begin() as connexion:
             connexion.execute(
@@ -219,15 +246,25 @@ def test_les_tables_du_rbac_sont_creees(base_migree):
     } <= _tables(base_migree)
 
 
+def _json(value):
+    """Une colonne JSON se lit en texte sous SQLite, déjà décodée sous PostgreSQL."""
+    return json.loads(value) if isinstance(value, str) else value
+
+
 def _lignes(url: str, requete: str) -> list[tuple]:
     engine = sa.create_engine(url)
     try:
         with engine.connect() as connexion:
-            return [tuple(ligne) for ligne in connexion.execute(sa.text(requete))]
+            # PostgreSQL rend des `date`/`datetime` là où SQLite rend le texte stocké.
+            return [
+                tuple(str(v) if isinstance(v, date) else v for v in ligne)
+                for ligne in connexion.execute(sa.text(requete))
+            ]
     finally:
         engine.dispose()
 
 
+@pytest.mark.migration_data
 def test_la_migration_seme_exactement_trois_roles_systeme(base_migree):
     """FR-041 — et ce semis ne se rejoue **jamais**.
 
@@ -246,6 +283,7 @@ def test_la_migration_seme_exactement_trois_roles_systeme(base_migree):
     assert all(ligne[3] is None for ligne in roles), "un rôle semé n'est pas global"
 
 
+@pytest.mark.migration_data
 def test_admin_est_le_seul_superutilisateur_et_ne_porte_aucun_code(base_migree):
     """`is_superuser` franchit tout pouvoir, **y compris ceux pas encore écrits**.
 
@@ -263,6 +301,7 @@ def test_admin_est_le_seul_superutilisateur_et_ne_porte_aucun_code(base_migree):
     assert codes_admin == []
 
 
+@pytest.mark.migration_data
 def test_moderator_porte_ses_deux_codes_couples(base_migree):
     """Instruire un signalement sans pouvoir lire la liste n'a pas de sens.
 
@@ -279,6 +318,7 @@ def test_moderator_porte_ses_deux_codes_couples(base_migree):
     assert codes == [("pending_providers:handle",), ("pending_providers:read",)]
 
 
+@pytest.mark.migration_data
 def test_validator_porte_le_seul_pouvoir_de_qualite(base_migree):
     codes = _lignes(
         base_migree,
@@ -289,12 +329,14 @@ def test_validator_porte_le_seul_pouvoir_de_qualite(base_migree):
     assert codes == [("quality:override",)]
 
 
+@pytest.mark.migration_data
 def test_l_organisation_du_club_est_semee(base_migree):
     """`user_roles.organisation_id` est non nul : sans elle, aucune attribution."""
     assert _lignes(base_migree, "SELECT slug FROM organisations") == [("tcn",)]
 
 
-def test_le_renommage_de_is_reliable_conserve_les_donnees(sqlite_url):
+@pytest.mark.migration_data
+def test_le_renommage_de_is_reliable_conserve_les_donnees(db_url):
     """`alter_column`, pas `drop`/`add` — le verdict calculé survit à la montée.
 
     C'est le seul point de cette révision qui porte des données en place, et
@@ -303,14 +345,14 @@ def test_le_renommage_de_is_reliable_conserve_les_donnees(sqlite_url):
     cfg = _alembic_config()
     command.upgrade(cfg, "d5e6f7a8b9c0")  # révision précédant le RBAC
 
-    engine = sa.create_engine(sqlite_url)
+    engine = sa.create_engine(db_url)
     try:
         with engine.begin() as connexion:
             connexion.execute(
                 sa.text(
                     "INSERT INTO courses (name, source_url, provider, event_type,"
                     " is_relay, is_reliable, scraped_at, created_at)"
-                    " VALUES ('Épreuve', '', '', '', 0, 1, '2026-01-01', '2026-01-01')"
+                    " VALUES ('Épreuve', '', '', '', FALSE, TRUE, '2026-01-01', '2026-01-01')"
                 )
             )
     finally:
@@ -318,24 +360,24 @@ def test_le_renommage_de_is_reliable_conserve_les_donnees(sqlite_url):
 
     command.upgrade(cfg, "head")
 
-    assert _lignes(sqlite_url, "SELECT is_reliable_computed, reliability_override FROM courses") == [
+    assert _lignes(db_url, "SELECT is_reliable_computed, reliability_override FROM courses") == [
         (1, None)
     ]
 
 
-def test_downgrade_puis_upgrade_du_rbac(sqlite_url):
+def test_downgrade_puis_upgrade_du_rbac(db_url):
     cfg = _alembic_config()
     command.upgrade(cfg, "head")
 
     command.downgrade(cfg, "d5e6f7a8b9c0")
     assert not {"organisations", "roles", "role_permissions", "user_roles"} & _tables(
-        sqlite_url
+        db_url
     )
-    assert "is_reliable" in _columns(sqlite_url, "courses")
+    assert "is_reliable" in _columns(db_url, "courses")
 
     command.upgrade(cfg, "head")
     assert {"organisations", "roles", "role_permissions", "user_roles"} <= _tables(
-        sqlite_url
+        db_url
     )
 
 
@@ -346,7 +388,8 @@ def test_la_table_des_adresses_autorisees_est_creee(base_migree):
     assert "allowed_emails" in _tables(base_migree)
 
 
-def test_la_reprise_importe_les_adresses_de_l_environnement(sqlite_url, monkeypatch):
+@pytest.mark.migration_data
+def test_la_reprise_importe_les_adresses_de_l_environnement(db_url, monkeypatch):
     """FR-013 : la production ne doit pas se retrouver liste vide au déploiement.
 
     Le `startCommand` de Render exécute `alembic upgrade head` avant `uvicorn` :
@@ -362,22 +405,23 @@ def test_la_reprise_importe_les_adresses_de_l_environnement(sqlite_url, monkeypa
 
     command.upgrade(_alembic_config(), "head")
 
-    assert _lignes(sqlite_url, "SELECT email FROM allowed_emails ORDER BY email") == [
+    assert _lignes(db_url, "SELECT email FROM allowed_emails ORDER BY email") == [
         ("a@exemple.fr",),
         ("b@exemple.fr",),
     ]
 
 
-def test_la_reprise_n_ecrit_rien_sans_variable(sqlite_url, monkeypatch):
+@pytest.mark.migration_data
+def test_la_reprise_n_ecrit_rien_sans_variable(db_url, monkeypatch):
     """Base neuve : la variable est absente, et c'est le cas nominal."""
     monkeypatch.delenv("AUTH_ALLOWED_EMAILS", raising=False)
 
     command.upgrade(_alembic_config(), "head")
 
-    assert _lignes(sqlite_url, "SELECT email FROM allowed_emails") == []
+    assert _lignes(db_url, "SELECT email FROM allowed_emails") == []
 
 
-def test_downgrade_puis_upgrade_des_adresses_autorisees(sqlite_url, monkeypatch):
+def test_downgrade_puis_upgrade_des_adresses_autorisees(db_url, monkeypatch):
     monkeypatch.delenv("AUTH_ALLOWED_EMAILS", raising=False)
     cfg = _alembic_config()
     command.upgrade(cfg, "head")
@@ -387,11 +431,11 @@ def test_downgrade_puis_upgrade_des_adresses_autorisees(sqlite_url, monkeypatch)
     # se serait décalé à la première migration insérée entre-temps, et
     # descendrait alors autre chose sans que l'assertion cesse de passer.
     command.downgrade(cfg, "7f53922f6c73")
-    assert "allowed_emails" not in _tables(sqlite_url)
-    assert "groups" in _tables(sqlite_url), "la descente ne doit pas emporter #197"
+    assert "allowed_emails" not in _tables(db_url)
+    assert "groups" in _tables(db_url), "la descente ne doit pas emporter #197"
 
     command.upgrade(cfg, "head")
-    assert "allowed_emails" in _tables(sqlite_url)
+    assert "allowed_emails" in _tables(db_url)
 
 
 # --- Sources d'une épreuve (#278) -------------------------------------------
@@ -403,11 +447,11 @@ _BEFORE_COURSE_SOURCES = "bf114c4206a4"
 _SEED_COURSES = (
     "INSERT INTO courses (name, source_url, provider, event_type, is_relay,"
     " scraped_at, created_at) VALUES"
-    " ('Mesquer', 'https://klikego.test/mesquer', 'klikego', 'triathlon-s', 0,"
+    " ('Mesquer', 'https://klikego.test/mesquer', 'klikego', 'triathlon-s', FALSE,"
     "  '2026-01-01', '2026-01-01'),"
-    " ('Mesquer', 'https://klikego.test/mesquer', 'klikego', 'swimrun-m', 0,"
+    " ('Mesquer', 'https://klikego.test/mesquer', 'klikego', 'swimrun-m', FALSE,"
     "  '2026-01-01', '2026-01-01'),"
-    " ('Saisie manuelle', '', '', 'triathlon-m', 0, '2026-01-01', '2026-01-01')"
+    " ('Saisie manuelle', '', '', 'triathlon-m', FALSE, '2026-01-01', '2026-01-01')"
 )
 
 
@@ -433,7 +477,8 @@ def test_upgrade_head_creates_the_course_sources_table(base_migree):
     }
 
 
-def test_the_data_migration_gives_each_imported_course_one_active_source(sqlite_url):
+@pytest.mark.migration_data
+def test_the_data_migration_gives_each_imported_course_one_active_source(db_url):
     """AC2 — et deux épreuves partageant une URL (heats) en reçoivent chacune une.
 
     C'est ce qu'un `UNIQUE(url)` aurait interdit : les deux lignes ci-dessous
@@ -441,12 +486,12 @@ def test_the_data_migration_gives_each_imported_course_one_active_source(sqlite_
     """
     cfg = _alembic_config()
     command.upgrade(cfg, _BEFORE_COURSE_SOURCES)
-    _seed_courses(sqlite_url)
+    _seed_courses(db_url)
 
     command.upgrade(cfg, "head")
 
     assert _lignes(
-        sqlite_url,
+        db_url,
         "SELECT courses.event_type, course_sources.url, course_sources.provider,"
         " course_sources.is_active FROM course_sources"
         " JOIN courses ON courses.id = course_sources.course_id"
@@ -457,16 +502,17 @@ def test_the_data_migration_gives_each_imported_course_one_active_source(sqlite_
     ]
 
 
-def test_a_course_without_source_url_gets_no_source(sqlite_url):
+@pytest.mark.migration_data
+def test_a_course_without_source_url_gets_no_source(db_url):
     """Une saisie manuelle n'a pas de source — état légitime, pas un trou."""
     cfg = _alembic_config()
     command.upgrade(cfg, _BEFORE_COURSE_SOURCES)
-    _seed_courses(sqlite_url)
+    _seed_courses(db_url)
 
     command.upgrade(cfg, "head")
 
     orphelines = _lignes(
-        sqlite_url,
+        db_url,
         "SELECT name FROM courses WHERE id NOT IN (SELECT course_id FROM course_sources)",
     )
     assert orphelines == [("Saisie manuelle",)]
@@ -486,7 +532,8 @@ def test_upgrade_head_adds_manual_result_validation_columns(base_migree):
     assert "format_label" in _columns(base_migree, "courses")
 
 
-def test_les_participations_existantes_ne_deviennent_pas_pendantes(sqlite_url):
+@pytest.mark.migration_data
+def test_les_participations_existantes_ne_deviennent_pas_pendantes(db_url):
     """`server_default="false"` : aucun backfill, aucune ligne marquée à tort.
 
     Lu via l'ORM et non par `sa.text()` brut : `server_default='false'` produit
@@ -497,7 +544,7 @@ def test_les_participations_existantes_ne_deviennent_pas_pendantes(sqlite_url):
     cfg = _alembic_config()
     command.upgrade(cfg, _BEFORE_MANUAL_VALIDATION)
 
-    engine = sa.create_engine(sqlite_url)
+    engine = sa.create_engine(db_url)
     try:
         with engine.begin() as connexion:
             connexion.execute(
@@ -509,14 +556,14 @@ def test_les_participations_existantes_ne_deviennent_pas_pendantes(sqlite_url):
             connexion.execute(
                 sa.text(
                     "INSERT INTO courses (name, event_type, is_relay, scraped_at,"
-                    " created_at) VALUES ('Tri', 'triathlon-m', 0, '2026-01-01',"
+                    " created_at) VALUES ('Tri', 'triathlon-m', FALSE, '2026-01-01',"
                     " '2026-01-01')"
                 )
             )
             connexion.execute(
                 sa.text(
                     "INSERT INTO participations (athlete_id, course_id, status,"
-                    " is_relay, created_at) VALUES (1, 1, 'finisher', 0, '2026-01-01')"
+                    " is_relay, created_at) VALUES (1, 1, 'finisher', FALSE, '2026-01-01')"
                 )
             )
     finally:
@@ -528,7 +575,7 @@ def test_les_participations_existantes_ne_deviennent_pas_pendantes(sqlite_url):
 
     from app.models.participation import Participation
 
-    engine = sa.create_engine(sqlite_url)
+    engine = sa.create_engine(db_url)
     try:
         session = sessionmaker(bind=engine)()
         participation = session.query(Participation).one()
@@ -538,21 +585,21 @@ def test_les_participations_existantes_ne_deviennent_pas_pendantes(sqlite_url):
         engine.dispose()
 
 
-def test_downgrade_puis_upgrade_de_la_validation_manuelle(sqlite_url):
+def test_downgrade_puis_upgrade_de_la_validation_manuelle(db_url):
     cfg = _alembic_config()
     command.upgrade(cfg, "head")
 
     command.downgrade(cfg, _BEFORE_MANUAL_VALIDATION)
     assert not {"is_pending_validation", "team_name", "evidence_url"} & _columns(
-        sqlite_url, "participations"
+        db_url, "participations"
     )
-    assert "format_label" not in _columns(sqlite_url, "courses")
+    assert "format_label" not in _columns(db_url, "courses")
 
     command.upgrade(cfg, "head")
     assert {"is_pending_validation", "team_name", "evidence_url"} <= _columns(
-        sqlite_url, "participations"
+        db_url, "participations"
     )
-    assert "format_label" in _columns(sqlite_url, "courses")
+    assert "format_label" in _columns(db_url, "courses")
 
 
 _BEFORE_BENEVOLE_SEED = "05094fea3bc2"
@@ -567,22 +614,24 @@ def _user_emails(url: str) -> set[str]:
         engine.dispose()
 
 
-def test_downgrade_puis_upgrade_du_semis_benevoles(sqlite_url):
+@pytest.mark.migration_data
+def test_downgrade_puis_upgrade_du_semis_benevoles(db_url):
     """Le compte système « Bénévoles (accès partagé) » (#271) : une ligne, pas un schéma."""
     from app.models.user import SYSTEM_USER_EMAIL
 
     cfg = _alembic_config()
     command.upgrade(cfg, "head")
-    assert SYSTEM_USER_EMAIL in _user_emails(sqlite_url)
+    assert SYSTEM_USER_EMAIL in _user_emails(db_url)
 
     command.downgrade(cfg, _BEFORE_BENEVOLE_SEED)
-    assert SYSTEM_USER_EMAIL not in _user_emails(sqlite_url)
+    assert SYSTEM_USER_EMAIL not in _user_emails(db_url)
 
     command.upgrade(cfg, "head")
-    assert SYSTEM_USER_EMAIL in _user_emails(sqlite_url)
+    assert SYSTEM_USER_EMAIL in _user_emails(db_url)
 
 
-def test_downgrade_then_upgrade_of_the_course_sources_table(sqlite_url):
+@pytest.mark.migration_data
+def test_downgrade_then_upgrade_of_the_course_sources_table(db_url):
     """AC1 — la descente ne perd rien : `courses.source_url` reste la source de vérité.
 
     C'est ce qui rend la remontée reconstituante à l'identique, et c'est pour
@@ -590,15 +639,15 @@ def test_downgrade_then_upgrade_of_the_course_sources_table(sqlite_url):
     """
     cfg = _alembic_config()
     command.upgrade(cfg, _BEFORE_COURSE_SOURCES)
-    _seed_courses(sqlite_url)
+    _seed_courses(db_url)
     command.upgrade(cfg, "head")
 
     command.downgrade(cfg, _BEFORE_COURSE_SOURCES)
-    assert "course_sources" not in _tables(sqlite_url)
-    assert _lignes(sqlite_url, "SELECT count(*) FROM courses") == [(3,)]
+    assert "course_sources" not in _tables(db_url)
+    assert _lignes(db_url, "SELECT count(*) FROM courses") == [(3,)]
 
     command.upgrade(cfg, "head")
-    assert _lignes(sqlite_url, "SELECT count(*) FROM course_sources WHERE is_active") == [
+    assert _lignes(db_url, "SELECT count(*) FROM course_sources WHERE is_active") == [
         (2,)
     ]
 
@@ -623,15 +672,15 @@ def test_scraped_at_devient_nullable(base_migree):
     assert _nullable(base_migree, "courses", "scraped_at") is True
 
 
-def test_downgrade_puis_upgrade_de_la_nullabilite_de_scraped_at(sqlite_url):
+def test_downgrade_puis_upgrade_de_la_nullabilite_de_scraped_at(db_url):
     cfg = _alembic_config()
     command.upgrade(cfg, "head")
 
     command.downgrade(cfg, _BEFORE_SCRAPED_AT_NULLABLE)
-    assert _nullable(sqlite_url, "courses", "scraped_at") is False
+    assert _nullable(db_url, "courses", "scraped_at") is False
 
     command.upgrade(cfg, "head")
-    assert _nullable(sqlite_url, "courses", "scraped_at") is True
+    assert _nullable(db_url, "courses", "scraped_at") is True
 
 
 # --- Géocodage persisté des épreuves (#579) ---------------------------------
@@ -641,20 +690,21 @@ def test_upgrade_head_adds_course_geocoding_columns(base_migree):
     assert {"latitude", "longitude", "geocoded_at"} <= _columns(base_migree, "courses")
 
 
-def test_downgrade_puis_upgrade_du_geocodage(sqlite_url):
+def test_downgrade_puis_upgrade_du_geocodage(db_url):
     cfg = _alembic_config()
     command.upgrade(cfg, "head")
 
     # Cible nommée : `-1` se décalerait à la première migration insérée
     # entre-temps — même précaution que les autres tests de ce fichier.
     command.downgrade(cfg, "50b1c877b851")
-    assert not {"latitude", "longitude", "geocoded_at"} & _columns(sqlite_url, "courses")
+    assert not {"latitude", "longitude", "geocoded_at"} & _columns(db_url, "courses")
 
     command.upgrade(cfg, "head")
-    assert {"latitude", "longitude", "geocoded_at"} <= _columns(sqlite_url, "courses")
+    assert {"latitude", "longitude", "geocoded_at"} <= _columns(db_url, "courses")
 
 
-def test_la_migration_ne_remplit_rien(sqlite_url):
+@pytest.mark.migration_data
+def test_la_migration_ne_remplit_rien(db_url):
     """Colonnes vides sur l'existant : le remplissage est le rôle de `geocode-courses`.
 
     Une épreuve insérée en SQL brut avant la migration — ce que sont les
@@ -664,13 +714,13 @@ def test_la_migration_ne_remplit_rien(sqlite_url):
     cfg = _alembic_config()
     command.upgrade(cfg, "50b1c877b851")
 
-    engine = sa.create_engine(sqlite_url)
+    engine = sa.create_engine(db_url)
     try:
         with engine.begin() as connexion:
             connexion.execute(
                 sa.text(
                     "INSERT INTO courses (name, event_type, is_relay, scraped_at,"
-                    " created_at) VALUES ('Épreuve', 'triathlon-m', 0, '2026-01-01',"
+                    " created_at) VALUES ('Épreuve', 'triathlon-m', FALSE, '2026-01-01',"
                     " '2026-01-01')"
                 )
             )
@@ -680,7 +730,7 @@ def test_la_migration_ne_remplit_rien(sqlite_url):
     command.upgrade(cfg, "head")
 
     assert _lignes(
-        sqlite_url, "SELECT latitude, longitude, geocoded_at FROM courses"
+        db_url, "SELECT latitude, longitude, geocoded_at FROM courses"
     ) == [(None, None, None)]
 
 
@@ -693,6 +743,7 @@ def test_la_table_de_portee_des_compteurs_est_creee(base_migree):
     assert "counter_scope_entries" in _tables(base_migree)
 
 
+@pytest.mark.migration_data
 def test_l_amorcage_vaut_exactement_les_defauts_du_registre(base_migree):
     """Le garde-fou contre la divergence entre migration et code.
 
@@ -721,7 +772,8 @@ def test_l_amorcage_vaut_exactement_les_defauts_du_registre(base_migree):
     )
 
 
-def test_downgrade_puis_upgrade_de_la_portee_des_compteurs(sqlite_url):
+@pytest.mark.migration_data
+def test_downgrade_puis_upgrade_de_la_portee_des_compteurs(db_url):
     cfg = _alembic_config()
     command.upgrade(cfg, "head")
 
@@ -729,31 +781,33 @@ def test_downgrade_puis_upgrade_de_la_portee_des_compteurs(sqlite_url):
     # un `-1` se décalerait à la première migration insérée entre-temps, et
     # rougirait sans que le coupable soit lisible.
     command.downgrade(cfg, _BEFORE_COUNTER_SCOPE)
-    assert "counter_scope_entries" not in _tables(sqlite_url)
+    assert "counter_scope_entries" not in _tables(db_url)
 
     command.upgrade(cfg, "head")
-    assert _lignes(sqlite_url, "SELECT COUNT(*) FROM counter_scope_entries") == [(13,)]
+    assert _lignes(db_url, "SELECT COUNT(*) FROM counter_scope_entries") == [(13,)]
 
 
-def test_natation_seed_downgrade_removes_only_its_row(sqlite_url):
+@pytest.mark.migration_data
+def test_natation_seed_downgrade_removes_only_its_row(db_url):
     cfg = _alembic_config()
     command.upgrade(cfg, "head")
     sql = "SELECT value FROM counter_scope_entries WHERE kind = 'non_federal_discipline'"
-    assert ("natation",) in _lignes(sqlite_url, sql)
+    assert ("natation",) in _lignes(db_url, sql)
 
     command.downgrade(cfg, "c84cbf6533c4")
-    restantes = {valeur for (valeur,) in _lignes(sqlite_url, sql)}
+    restantes = {valeur for (valeur,) in _lignes(db_url, sql)}
     assert "natation" not in restantes
     assert {"trail", "cyclisme", "course-a-pied-marathon"} <= restantes
 
     command.upgrade(cfg, "head")
-    assert ("natation",) in _lignes(sqlite_url, sql)
+    assert ("natation",) in _lignes(db_url, sql)
 
 
-def test_natation_seed_is_idempotent_when_the_row_already_exists(sqlite_url):
+@pytest.mark.migration_data
+def test_natation_seed_is_idempotent_when_the_row_already_exists(db_url):
     cfg = _alembic_config()
     command.upgrade(cfg, "c84cbf6533c4")
-    engine = sa.create_engine(sqlite_url)
+    engine = sa.create_engine(db_url)
     with engine.begin() as connexion:
         connexion.execute(sa.text(
             "INSERT INTO counter_scope_entries (kind, value, created_at) "
@@ -763,7 +817,7 @@ def test_natation_seed_is_idempotent_when_the_row_already_exists(sqlite_url):
 
     command.upgrade(cfg, "b1743c5d9e2f")
     assert _lignes(
-        sqlite_url,
+        db_url,
         "SELECT COUNT(*) FROM counter_scope_entries WHERE value = 'natation'",
     ) == [(1,)]
 
@@ -772,17 +826,17 @@ def test_upgrade_head_adds_participation_validation_timestamp_columns(base_migre
     assert {"validated_at", "rejected_at"} <= _columns(base_migree, "participations")
 
 
-def test_downgrade_puis_upgrade_des_timestamps_de_validation(sqlite_url):
+def test_downgrade_puis_upgrade_des_timestamps_de_validation(db_url):
     cfg = _alembic_config()
     command.upgrade(cfg, "head")
 
     # Cible nommée : `-1` se décalerait à la première migration insérée
     # entre-temps — même précaution que les autres tests de ce fichier.
     command.downgrade(cfg, "05de2237111f")
-    assert not {"validated_at", "rejected_at"} & _columns(sqlite_url, "participations")
+    assert not {"validated_at", "rejected_at"} & _columns(db_url, "participations")
 
     command.upgrade(cfg, "head")
-    assert {"validated_at", "rejected_at"} <= _columns(sqlite_url, "participations")
+    assert {"validated_at", "rejected_at"} <= _columns(db_url, "participations")
 
 
 def _index_names(url: str, table: str) -> set[str]:
@@ -793,7 +847,8 @@ def _index_names(url: str, table: str) -> set[str]:
         engine.dispose()
 
 
-def test_course_names_are_cleaned_unless_the_clean_name_collides(sqlite_url):
+@pytest.mark.migration_data
+def test_course_names_are_cleaned_unless_the_clean_name_collides(db_url):
     """Scrapers and manual entry now clean names: stale rows would duplicate (#1088)."""
     cfg = _alembic_config()
     command.upgrade(cfg, "9f2e3d4c5b6a")
@@ -809,14 +864,14 @@ def test_course_names_are_cleaned_unless_the_clean_name_collides(sqlite_url):
         ("Tri - {fr:Sprint}", "2026-07-01"),
         ("Tri Vide - {FR:|EN:}", "2026-07-02"),
     ]
-    engine = sa.create_engine(sqlite_url)
+    engine = sa.create_engine(db_url)
     try:
         with engine.begin() as connexion:
             for nom, jour in noms:
                 connexion.execute(
                     sa.text(
                         "INSERT INTO courses (name, event_date, event_type, is_relay, scraped_at,"
-                        " created_at) VALUES (:nom, :jour, 'triathlon-m', 0, '2026-01-01',"
+                        " created_at) VALUES (:nom, :jour, 'triathlon-m', FALSE, '2026-01-01',"
                         " '2026-01-01')"
                     ),
                     {"nom": nom, "jour": jour},
@@ -826,7 +881,7 @@ def test_course_names_are_cleaned_unless_the_clean_name_collides(sqlite_url):
 
     command.upgrade(cfg, "head")
 
-    assert sorted(n for (n,) in _lignes(sqlite_url, "SELECT name FROM courses")) == sorted([
+    assert sorted(n for (n,) in _lignes(db_url, "SELECT name FROM courses")) == sorted([
         "Embrunman - Quart",
         "TRIATHLON DES SABLES D'OLONNE - SPRINT",
         "Swimrun Dinard",
@@ -838,29 +893,29 @@ def test_course_names_are_cleaned_unless_the_clean_name_collides(sqlite_url):
     ])
 
 
-def test_user_sessions_token_hash_keeps_only_its_unique_index(sqlite_url):
+def test_user_sessions_token_hash_keeps_only_its_unique_index(db_url):
     """The unique constraint already indexes the column (#1061)."""
     cfg = _alembic_config()
     command.upgrade(cfg, "head")
-    assert "ix_user_sessions_token_hash" not in _index_names(sqlite_url, "user_sessions")
+    assert "ix_user_sessions_token_hash" not in _index_names(db_url, "user_sessions")
 
     command.downgrade(cfg, "8e1d2c3b4a5f")
-    assert "ix_user_sessions_token_hash" in _index_names(sqlite_url, "user_sessions")
+    assert "ix_user_sessions_token_hash" in _index_names(db_url, "user_sessions")
 
     command.upgrade(cfg, "head")
-    assert "ix_user_sessions_token_hash" not in _index_names(sqlite_url, "user_sessions")
+    assert "ix_user_sessions_token_hash" not in _index_names(db_url, "user_sessions")
 
 
-def test_downgrade_then_upgrade_of_the_course_source_url_index(sqlite_url):
+def test_downgrade_then_upgrade_of_the_course_source_url_index(db_url):
     cfg = _alembic_config()
     command.upgrade(cfg, "head")
-    assert "ix_course_sources_url_active" in _index_names(sqlite_url, "course_sources")
+    assert "ix_course_sources_url_active" in _index_names(db_url, "course_sources")
 
     command.downgrade(cfg, "c10f3d7ae85e")
-    assert "ix_course_sources_url_active" not in _index_names(sqlite_url, "course_sources")
+    assert "ix_course_sources_url_active" not in _index_names(db_url, "course_sources")
 
     command.upgrade(cfg, "head")
-    assert "ix_course_sources_url_active" in _index_names(sqlite_url, "course_sources")
+    assert "ix_course_sources_url_active" in _index_names(db_url, "course_sources")
 
 
 def test_volunteer_declarations_downgrade_renders_valid_postgresql_types(monkeypatch):
@@ -902,7 +957,7 @@ def test_course_model_declares_the_postgresql_trigram_index():
         engine.dispose()
 
 
-def test_alembic_check_finds_no_drift_on_sqlite(sqlite_url):
+def test_alembic_check_finds_no_drift_on_sqlite(db_url):
     """#1023 : l'index trigram, propre à PostgreSQL, ne doit pas apparaître comme à créer."""
     command.upgrade(_alembic_config(), "head")
     command.check(_alembic_config())
@@ -919,26 +974,27 @@ def _insert_athletes(url: str, identities: list[tuple[str, str]]) -> None:
             connexion.execute(
                 sa.text(
                     "INSERT INTO athletes (nom, prenom, gender, club_locked, created_at)"
-                    " VALUES (:nom, :prenom, '', 0, '2026-01-01')"
+                    " VALUES (:nom, :prenom, '', FALSE, '2026-01-01')"
                 ),
                 {"nom": nom, "prenom": prenom},
             )
     engine.dispose()
 
 
-def test_the_identity_key_migration_backfills_keys_and_ranks_duplicates(sqlite_url):
+@pytest.mark.migration_data
+def test_the_identity_key_migration_backfills_keys_and_ranks_duplicates(db_url):
     """#907 : les doublons existants reçoivent un rang au lieu de faire échouer
     la contrainte, sinon le déploiement Render (migrations au démarrage) casserait."""
     cfg = _alembic_config()
     command.upgrade(cfg, _BEFORE_IDENTITY_KEY)
-    _insert_athletes(sqlite_url, [
+    _insert_athletes(db_url, [
         ("LETORT", "Leo"), ("LETORT", "Léo"), ("?", ""), ("DUPONT JEAN", ""), ("CIC 7", ""), ("", "Jean Dupont")
     ])
 
     command.upgrade(cfg, "head")
 
     assert _lignes(
-        sqlite_url,
+        db_url,
         "SELECT last_name_key, first_name_key, homonym_rank FROM athletes ORDER BY id",
     ) == [
         ("letort", "leo", 0), ("letort", "leo", 1), (None, None, 0), ("dupontjean", "", 0), ("cic7", "", 0),
@@ -946,10 +1002,10 @@ def test_the_identity_key_migration_backfills_keys_and_ranks_duplicates(sqlite_u
     ]
 
 
-def test_the_identity_constraint_rejects_a_second_principal_record(sqlite_url):
+def test_the_identity_constraint_rejects_a_second_principal_record(db_url):
     command.upgrade(_alembic_config(), "head")
-    _insert_athletes(sqlite_url, [("LETORT", "Leo")])
-    engine = sa.create_engine(sqlite_url)
+    _insert_athletes(db_url, [("LETORT", "Leo")])
+    engine = sa.create_engine(db_url)
     try:
         with engine.begin() as connexion:
             connexion.execute(sa.text("UPDATE athletes SET last_name_key = 'letort', first_name_key = 'leo'"))
@@ -958,7 +1014,7 @@ def test_the_identity_constraint_rejects_a_second_principal_record(sqlite_url):
                 sa.text(
                     "INSERT INTO athletes (nom, prenom, gender, club_locked, created_at,"
                     " last_name_key, first_name_key, homonym_rank)"
-                    " VALUES ('LETORT', 'Léo', '', 0, '2026-01-01', 'letort', 'leo', 0)"
+                    " VALUES ('LETORT', 'Léo', '', FALSE, '2026-01-01', 'letort', 'leo', 0)"
                 )
             )
     finally:
@@ -995,12 +1051,13 @@ def test_the_frozen_migration_rule_matches_the_application_key():
         assert migration._identity_key(raw) == identity_key(raw)
 
 
-def test_downgrade_of_the_identity_key_names_the_duplicates(sqlite_url):
+@pytest.mark.migration_data
+def test_downgrade_of_the_identity_key_names_the_duplicates(db_url):
     """L'ancienne contrainte `(nom, prenom, birth_date)` ne heurte que deux fiches
     datées identiques : des NULL ne se comparent pas."""
     cfg = _alembic_config()
     command.upgrade(cfg, "head")
-    _insert_athletes_after_keys(sqlite_url, [
+    _insert_athletes_after_keys(db_url, [
         ("LETORT", "Léo", "letort", "leo", 0), ("LETORT", "Léo", "letort", "leo", 1)
     ])
 
@@ -1011,19 +1068,20 @@ def test_downgrade_of_the_identity_key_names_the_duplicates(sqlite_url):
 _BEFORE_SOURCE_IDENTITY = "b7e41c9d2a58"
 
 
-def test_the_source_identity_migration_backfills_each_participation(sqlite_url):
+@pytest.mark.migration_data
+def test_the_source_identity_migration_backfills_each_participation(db_url):
     """#896 : chaque résultat retient l'identité de la ligne source, ici celle de sa fiche."""
     cfg = _alembic_config()
     command.upgrade(cfg, _BEFORE_SOURCE_IDENTITY)
-    _insert_athletes(sqlite_url, [("LE GLOANIC", "Léo"), ("?", "")])
-    engine = sa.create_engine(sqlite_url)
+    _insert_athletes(db_url, [("LE GLOANIC", "Léo"), ("?", "")])
+    engine = sa.create_engine(db_url)
     with engine.begin() as connexion:
         connexion.execute(sa.text(
             "UPDATE athletes SET last_name_key = 'legloanic', first_name_key = 'leo' WHERE nom = 'LE GLOANIC'"
         ))
         connexion.execute(sa.text(
             "INSERT INTO courses (name, event_date, event_type, is_relay, created_at)"
-            " VALUES ('Tri', '2026-05-16', 'triathlon-m', 0, '2026-01-01')"
+            " VALUES ('Tri', '2026-05-16', 'triathlon-m', FALSE, '2026-01-01')"
         ))
         for athlete_id, bib in [(1, "1"), (2, "2")]:
             connexion.execute(
@@ -1038,18 +1096,18 @@ def test_the_source_identity_migration_backfills_each_participation(sqlite_url):
     command.upgrade(cfg, "head")
 
     assert _lignes(
-        sqlite_url, "SELECT source_identity_key, athlete_locked FROM participations ORDER BY id"
+        db_url, "SELECT source_identity_key, athlete_locked FROM participations ORDER BY id"
     ) == [("legloanic|leo", 0), (None, 0)]
 
 
 _BEFORE_ALIASES = "c3a9d1e7f520"
 
 
-def test_the_alias_table_keeps_one_owner_per_spelling(sqlite_url):
+def test_the_alias_table_keeps_one_owner_per_spelling(db_url):
     """#908 : une variante n'appartient qu'à une fiche."""
     command.upgrade(_alembic_config(), "head")
-    _insert_athletes(sqlite_url, [("DUPONT", "Jean"), ("MARTIN", "Paul")])
-    engine = sa.create_engine(sqlite_url)
+    _insert_athletes(db_url, [("DUPONT", "Jean"), ("MARTIN", "Paul")])
+    engine = sa.create_engine(db_url)
     try:
         insert = sa.text(
             "INSERT INTO athlete_aliases (last_name_key, first_name_key, athlete_id, created_at)"
@@ -1066,10 +1124,10 @@ def test_the_alias_table_keeps_one_owner_per_spelling(sqlite_url):
 _BEFORE_IGNORED_PAIRS = "d8b2f4a6c1e3"
 
 
-def test_downgrade_then_upgrade_of_the_ignored_athlete_pairs(sqlite_url):
+def test_downgrade_then_upgrade_of_the_ignored_athlete_pairs(db_url):
     cfg = _alembic_config()
     command.upgrade(cfg, "head")
-    engine = sa.create_engine(sqlite_url)
+    engine = sa.create_engine(db_url)
     try:
         uniques = {u["name"]: u["column_names"] for u in sa.inspect(engine).get_unique_constraints("ignored_athlete_pairs")}
     finally:
@@ -1079,11 +1137,11 @@ def test_downgrade_then_upgrade_of_the_ignored_athlete_pairs(sqlite_url):
     command.upgrade(cfg, "head")
 
 
-def test_downgrade_then_upgrade_of_the_alias_table(sqlite_url):
+def test_downgrade_then_upgrade_of_the_alias_table(db_url):
     cfg = _alembic_config()
     command.upgrade(cfg, "head")
     command.downgrade(cfg, _BEFORE_ALIASES)
-    engine = sa.create_engine(sqlite_url)
+    engine = sa.create_engine(db_url)
     try:
         assert "athlete_aliases" not in sa.inspect(engine).get_table_names()
     finally:
@@ -1091,22 +1149,22 @@ def test_downgrade_then_upgrade_of_the_alias_table(sqlite_url):
     command.upgrade(cfg, "head")
 
 
-def test_downgrade_then_upgrade_of_the_source_identity(sqlite_url):
+def test_downgrade_then_upgrade_of_the_source_identity(db_url):
     cfg = _alembic_config()
     command.upgrade(cfg, "head")
     command.downgrade(cfg, _BEFORE_SOURCE_IDENTITY)
-    assert "source_identity_key" not in _columns(sqlite_url, "participations")
+    assert "source_identity_key" not in _columns(db_url, "participations")
     command.upgrade(cfg, "head")
-    assert {"source_identity_key", "athlete_locked"} <= _columns(sqlite_url, "participations")
+    assert {"source_identity_key", "athlete_locked"} <= _columns(db_url, "participations")
 
 
-def test_downgrade_then_upgrade_of_the_identity_key(sqlite_url):
+def test_downgrade_then_upgrade_of_the_identity_key(db_url):
     cfg = _alembic_config()
     command.upgrade(cfg, "head")
     command.downgrade(cfg, _BEFORE_IDENTITY_KEY)
-    assert "last_name_key" not in _columns(sqlite_url, "athletes")
+    assert "last_name_key" not in _columns(db_url, "athletes")
     command.upgrade(cfg, "head")
-    assert {"last_name_key", "first_name_key", "homonym_rank"} <= _columns(sqlite_url, "athletes")
+    assert {"last_name_key", "first_name_key", "homonym_rank"} <= _columns(db_url, "athletes")
 
 
 def _insert_athletes_after_keys(url: str, rows: list[tuple[str, str, str, str, int]]) -> None:
@@ -1117,7 +1175,7 @@ def _insert_athletes_after_keys(url: str, rows: list[tuple[str, str, str, str, i
                 sa.text(
                     "INSERT INTO athletes (nom, prenom, gender, club_locked, created_at, birth_date,"
                     " last_name_key, first_name_key, homonym_rank)"
-                    " VALUES (:nom, :prenom, '', 0, '2026-01-01', '1990-01-01', :last_key, :first_key, :rank)"
+                    " VALUES (:nom, :prenom, '', FALSE, '2026-01-01', '1990-01-01', :last_key, :first_key, :rank)"
                 ),
                 {"nom": nom, "prenom": prenom, "last_key": last_key, "first_key": first_key, "rank": rank},
             )
@@ -1127,17 +1185,18 @@ def _insert_athletes_after_keys(url: str, rows: list[tuple[str, str, str, str, i
 _BEFORE_GENDER_NORMALIZATION = "7dfd2effc405"
 
 
-def test_the_data_migration_normalizes_athlete_gender(sqlite_url):
+@pytest.mark.migration_data
+def test_the_data_migration_normalizes_athlete_gender(db_url):
     """#936 : `H`, `Homme`, `F ()`, `W` deviennent `M`/`F`, le reste devient vide."""
     cfg = _alembic_config()
     command.upgrade(cfg, _BEFORE_GENDER_NORMALIZATION)
-    engine = sa.create_engine(sqlite_url)
+    engine = sa.create_engine(db_url)
     with engine.begin() as connexion:
         for index, genre in enumerate(["M", "H", "Homme", "F", "F ()", "W", "X", "", "1"]):
             connexion.execute(
                 sa.text(
                     "INSERT INTO athletes (nom, prenom, gender, club_locked, created_at)"
-                    " VALUES (:nom, 'P', :genre, 0, '2026-01-01')"
+                    " VALUES (:nom, 'P', :genre, FALSE, '2026-01-01')"
                 ),
                 {"nom": f"N{index}", "genre": genre},
             )
@@ -1145,7 +1204,7 @@ def test_the_data_migration_normalizes_athlete_gender(sqlite_url):
 
     command.upgrade(cfg, "head")
 
-    assert _lignes(sqlite_url, "SELECT gender FROM athletes ORDER BY id") == [
+    assert _lignes(db_url, "SELECT gender FROM athletes ORDER BY id") == [
         ("M",), ("M",), ("M",), ("F",), ("F",), ("F",), ("",), ("",), ("",),
     ]
 
@@ -1235,15 +1294,16 @@ def _seed_club_history(url: str) -> None:
         engine.dispose()
 
 
-def test_the_data_migration_sets_the_current_club_from_the_latest_dated_race(sqlite_url):
+@pytest.mark.migration_data
+def test_the_data_migration_sets_the_current_club_from_the_latest_dated_race(db_url):
     """#965 : le club actuel de l'existant suit l'épreuve datée la plus récente."""
     cfg = _alembic_config()
     command.upgrade(cfg, _BEFORE_CURRENT_CLUB_BACKFILL)
-    _seed_club_history(sqlite_url)
+    _seed_club_history(db_url)
 
     command.upgrade(cfg, "head")
 
-    assert dict(_lignes(sqlite_url, "SELECT nom, club FROM athletes")) == {
+    assert dict(_lignes(db_url, "SELECT nom, club FROM athletes")) == {
         "ORDRE": "TCN",
         "VERROU": "MANUEL",
         "ATTENTE": "Y",
@@ -1259,7 +1319,8 @@ def test_the_data_migration_sets_the_current_club_from_the_latest_dated_race(sql
 _BEFORE_ZERO_SPLITS_CLEANUP = "8a22b130deca"
 
 
-def test_the_data_migration_empties_splits_made_only_of_zero_segments(sqlite_url):
+@pytest.mark.migration_data
+def test_the_data_migration_empties_splits_made_only_of_zero_segments(db_url):
     """#971 : `00:00:00` est un point de passage non franchi. Un rescrape ne vide
     pas une ligne dont tous les segments sont écartés (« vide n'écrase pas »)."""
     cfg = _alembic_config()
@@ -1272,7 +1333,7 @@ def test_the_data_migration_empties_splits_made_only_of_zero_segments(sqlite_url
         {},
         None,
     ]
-    engine = sa.create_engine(sqlite_url)
+    engine = sa.create_engine(db_url)
     try:
         with engine.begin() as connexion:
             connexion.execute(
@@ -1304,8 +1365,7 @@ def test_the_data_migration_empties_splits_made_only_of_zero_segments(sqlite_url
     command.upgrade(cfg, "50f5db3c0a88")
 
     restants = [
-        None if valeur is None else json.loads(valeur)
-        for (valeur,) in _lignes(sqlite_url, "SELECT splits FROM participations ORDER BY id")
+        _json(valeur) for (valeur,) in _lignes(db_url, "SELECT splits FROM participations ORDER BY id")
     ]
     assert restants == [
         None,
@@ -1322,7 +1382,8 @@ def test_the_data_migration_empties_splits_made_only_of_zero_segments(sqlite_url
 _BEFORE_UNREADABLE_SPLITS_CLEANUP = "c1a11e9e1008"
 
 
-def test_the_data_migration_empties_splits_without_any_real_segment(sqlite_url):
+@pytest.mark.migration_data
+def test_the_data_migration_empties_splits_without_any_real_segment(db_url):
     """#1194 : la nationalité lue comme la natation (`{"swim": "FRA"}`) sur les
     aquathlons Sport Innovation de Carnac. L'import écarte « FRA » depuis #971,
     mais un rescrape qui n'écrit aucun segment ne vide pas la ligne."""
@@ -1336,7 +1397,7 @@ def test_the_data_migration_empties_splits_without_any_real_segment(sqlite_url):
         {},
         None,
     ]
-    engine = sa.create_engine(sqlite_url)
+    engine = sa.create_engine(db_url)
     try:
         with engine.begin() as connexion:
             connexion.execute(
@@ -1368,8 +1429,7 @@ def test_the_data_migration_empties_splits_without_any_real_segment(sqlite_url):
     command.upgrade(cfg, "head")
 
     restants = [
-        None if valeur is None else json.loads(valeur)
-        for (valeur,) in _lignes(sqlite_url, "SELECT splits FROM participations ORDER BY id")
+        _json(valeur) for (valeur,) in _lignes(db_url, "SELECT splits FROM participations ORDER BY id")
     ]
     assert restants == [
         None,
@@ -1386,7 +1446,8 @@ def test_the_data_migration_empties_splits_without_any_real_segment(sqlite_url):
 _BEFORE_TEAM_KEYS = "eead8cc8c19d"
 
 
-def test_the_data_migration_gives_team_labels_a_team_key(sqlite_url):
+@pytest.mark.migration_data
+def test_the_data_migration_gives_team_labels_a_team_key(db_url):
     """#1192 : « ARNAUD & VINCENT » portait la clé de la personne « ARNAUD Vincent ».
     Deux graphies d'une même équipe se départagent par leur rang d'homonyme."""
     cfg = _alembic_config()
@@ -1397,7 +1458,7 @@ def test_the_data_migration_gives_team_labels_a_team_key(sqlite_url):
         ("ARNAUD &", "VINCENT", "arnaud", "vincent", 2),
         ("BRETON", "Etienne", "breton", "etienne", 0),
     ]
-    engine = sa.create_engine(sqlite_url)
+    engine = sa.create_engine(db_url)
     try:
         with engine.begin() as connexion:
             for nom, prenom, cle_nom, cle_prenom, rang in fiches:
@@ -1433,7 +1494,7 @@ def test_the_data_migration_gives_team_labels_a_team_key(sqlite_url):
     command.upgrade(cfg, "head")
 
     assert _lignes(
-        sqlite_url,
+        db_url,
         "SELECT nom, prenom, last_name_key, first_name_key, homonym_rank FROM athletes ORDER BY id",
     ) == [
         ("ARNAUD", "Vincent", "arnaud", "vincent", 0),
@@ -1442,66 +1503,66 @@ def test_the_data_migration_gives_team_labels_a_team_key(sqlite_url):
         ("BRETON", "Etienne", "breton", "etienne", 0),
     ]
     assert _lignes(
-        sqlite_url, "SELECT athlete_id, source_identity_key FROM participations ORDER BY athlete_id"
+        db_url, "SELECT athlete_id, source_identity_key FROM participations ORDER BY athlete_id"
     ) == [(1, "arnaud|vincent"), (2, "arnaud&vincent|")]
 
 
 _BEFORE_COUNTS_FOR_TCN = "baef0d35bb4f"
 
 
-def test_counts_for_tcn_backfill_applies_the_rule(sqlite_url, monkeypatch):
+@pytest.mark.migration_data
+def test_counts_for_tcn_backfill_applies_the_rule(db_url, monkeypatch):
     """#1206: `tcn` becomes ambiguous; a bare `TCN` counts only when the athlete
     has another validated result under a clear label."""
-    monkeypatch.setenv("DATABASE_URL", sqlite_url)
+    monkeypatch.setenv("DATABASE_URL", db_url)
     get_settings.cache_clear()
     cfg = _alembic_config()
     command.upgrade(cfg, _BEFORE_COUNTS_FOR_TCN)
-    engine = sa.create_engine(sqlite_url)
+    engine = sa.create_engine(db_url)
     with engine.begin() as connexion:
         connexion.execute(sa.text(
             "INSERT INTO athletes (id, nom, prenom, gender, club_locked, created_at, homonym_rank)"
-            " VALUES (1, 'MARTIN', 'Anne', '', 0, '2026-01-01', 0),"
-            " (2, 'DURAND', 'Paul', '', 0, '2026-01-01', 0)"
+            " VALUES (1, 'MARTIN', 'Anne', '', FALSE, '2026-01-01', 0),"
+            " (2, 'DURAND', 'Paul', '', FALSE, '2026-01-01', 0)"
         ))
         connexion.execute(sa.text(
             "INSERT INTO courses (id, name, event_date, event_type, is_relay, ranked_by_laps,"
             " created_at, participation_count, tcn_count)"
-            " VALUES (1, 'A', '2026-05-01', 'triathlon-m', 0, 0, '2026-01-01', 0, 0),"
-            " (2, 'B', '2026-06-01', 'triathlon-m', 0, 0, '2026-01-01', 0, 0)"
+            " VALUES (1, 'A', '2026-05-01', 'triathlon-m', FALSE, FALSE, '2026-01-01', 0, 0),"
+            " (2, 'B', '2026-06-01', 'triathlon-m', FALSE, FALSE, '2026-01-01', 0, 0)"
         ))
         connexion.execute(sa.text(
             "INSERT INTO participations (id, athlete_id, course_id, club, bib_number, status,"
             " is_relay, is_pending_validation, is_rejected, athlete_locked, created_at) VALUES"
-            " (1, 1, 1, 'TCN', '1', 'finisher', 0, 0, 0, 0, '2026-01-01'),"
-            " (2, 1, 2, 'Triathlon Club Nantais', '1', 'finisher', 0, 0, 0, 0, '2026-01-01'),"
-            " (3, 2, 1, 'TCN', '2', 'finisher', 0, 0, 0, 0, '2026-01-01')"
+            " (1, 1, 1, 'TCN', '1', 'finisher', FALSE, FALSE, FALSE, FALSE, '2026-01-01'),"
+            " (2, 1, 2, 'Triathlon Club Nantais', '1', 'finisher', FALSE, FALSE, FALSE, FALSE, '2026-01-01'),"
+            " (3, 2, 1, 'TCN', '2', 'finisher', FALSE, FALSE, FALSE, FALSE, '2026-01-01')"
         ))
     engine.dispose()
 
     command.upgrade(cfg, "head")
     get_settings.cache_clear()
 
+    assert sorted(_lignes(
+        db_url, "SELECT value, ambiguous FROM counter_scope_entries WHERE kind = 'tcn_club_label'"
+    )) == [("tcn", 1), ("tri club nantais", 0), ("triathlon club nantais", 0)]
     assert _lignes(
-        sqlite_url, "SELECT value, ambiguous FROM counter_scope_entries"
-        " WHERE kind = 'tcn_club_label' ORDER BY value"
-    ) == [("tcn", 1), ("tri club nantais", 0), ("triathlon club nantais", 0)]
-    assert _lignes(
-        sqlite_url, "SELECT id, counts_for_tcn FROM participations ORDER BY id"
+        db_url, "SELECT id, counts_for_tcn FROM participations ORDER BY id"
     ) == [(1, 1), (2, 1), (3, 0)]
-    assert _lignes(sqlite_url, "SELECT id, tcn_count FROM courses ORDER BY id") == [(1, 1), (2, 1)]
+    assert _lignes(db_url, "SELECT id, tcn_count FROM courses ORDER BY id") == [(1, 1), (2, 1)]
 
 
-def test_downgrade_then_upgrade_of_counts_for_tcn(sqlite_url, monkeypatch):
-    monkeypatch.setenv("DATABASE_URL", sqlite_url)
+def test_downgrade_then_upgrade_of_counts_for_tcn(db_url, monkeypatch):
+    monkeypatch.setenv("DATABASE_URL", db_url)
     get_settings.cache_clear()
     cfg = _alembic_config()
     command.upgrade(cfg, "head")
     command.downgrade(cfg, _BEFORE_COUNTS_FOR_TCN)
-    assert "counts_for_tcn" not in _columns(sqlite_url, "participations")
-    assert "ambiguous" not in _columns(sqlite_url, "counter_scope_entries")
+    assert "counts_for_tcn" not in _columns(db_url, "participations")
+    assert "ambiguous" not in _columns(db_url, "counter_scope_entries")
     command.upgrade(cfg, "head")
     get_settings.cache_clear()
-    assert "counts_for_tcn" in _columns(sqlite_url, "participations")
+    assert "counts_for_tcn" in _columns(db_url, "participations")
 
 
 def test_club_members_table_is_created(base_migree):
@@ -1511,15 +1572,15 @@ def test_club_members_table_is_created(base_migree):
     }
 
 
-def test_downgrade_then_upgrade_of_club_members(sqlite_url, monkeypatch):
-    monkeypatch.setenv("DATABASE_URL", sqlite_url)
+def test_downgrade_then_upgrade_of_club_members(db_url, monkeypatch):
+    monkeypatch.setenv("DATABASE_URL", db_url)
     get_settings.cache_clear()
     cfg = _alembic_config()
     command.upgrade(cfg, "head")
     command.downgrade(cfg, "c4f1a7d2e9b3")
-    assert "club_members" not in _tables(sqlite_url)
+    assert "club_members" not in _tables(db_url)
     command.upgrade(cfg, "head")
-    assert "club_members" in _tables(sqlite_url)
+    assert "club_members" in _tables(db_url)
 
 
 def test_athlete_known_clubs_table_is_created(base_migree):
@@ -1528,48 +1589,53 @@ def test_athlete_known_clubs_table_is_created(base_migree):
     }
 
 
-def test_downgrade_then_upgrade_of_athlete_known_clubs(sqlite_url, monkeypatch):
-    monkeypatch.setenv("DATABASE_URL", sqlite_url)
+def test_downgrade_then_upgrade_of_athlete_known_clubs(db_url, monkeypatch):
+    monkeypatch.setenv("DATABASE_URL", db_url)
     get_settings.cache_clear()
     cfg = _alembic_config()
     command.upgrade(cfg, "head")
     command.downgrade(cfg, "d2b6e8a1c5f3")
-    assert "athlete_known_clubs" not in _tables(sqlite_url)
+    assert "athlete_known_clubs" not in _tables(db_url)
     command.upgrade(cfg, "head")
-    assert "athlete_known_clubs" in _tables(sqlite_url)
+    assert "athlete_known_clubs" in _tables(db_url)
 
 
-def test_last_seen_at_is_backfilled_from_sessions_then_created_at_and_not_null(sqlite_url):
+@pytest.mark.migration_data
+def test_last_seen_at_is_backfilled_from_sessions_then_created_at_and_not_null(db_url):
     """#1326: last activity starts at the latest session opening, else at account creation."""
     cfg = _alembic_config()
     command.upgrade(cfg, "cf8130e7fb21")
-    engine = sa.create_engine(sqlite_url)
+    engine = sa.create_engine(db_url)
     try:
         with engine.begin() as connexion:
             connexion.execute(sa.text(
                 "INSERT INTO users (email, display_name, is_active, created_at) "
-                "VALUES ('ancien@exemple.fr', '', 1, '2021-03-04 05:06:07'), "
-                "('connecte@exemple.fr', '', 1, '2021-03-04 05:06:07')"
+                "VALUES ('ancien@exemple.fr', '', TRUE, '2021-03-04 05:06:07'), "
+                "('connecte@exemple.fr', '', TRUE, '2021-03-04 05:06:07')"
             ))
-            connexion.execute(sa.text(
-                "INSERT INTO user_sessions (user_id, token_hash, expires_at, created_at) "
-                "SELECT users.id, opened.h, '2026-01-01 00:00:00', opened.c FROM users, "
-                "(SELECT 'a' AS h, '2025-06-01 10:00:00' AS c UNION SELECT 'b', '2025-07-02 11:00:00') AS opened "
-                "WHERE users.email = 'connecte@exemple.fr'"
-            ))
+            # Un `SELECT` par session : sous un `UNION`, PostgreSQL type les dates en texte.
+            for token, opened_at in (("a", "2025-06-01 10:00:00"), ("b", "2025-07-02 11:00:00")):
+                connexion.execute(
+                    sa.text(
+                        "INSERT INTO user_sessions (user_id, token_hash, expires_at, created_at) "
+                        "SELECT id, :token, '2026-01-01 00:00:00', :opened FROM users "
+                        "WHERE email = 'connecte@exemple.fr'"
+                    ),
+                    {"token": token, "opened": opened_at},
+                )
     finally:
         engine.dispose()
 
     command.upgrade(cfg, "head")
 
-    assert _lignes(sqlite_url, "SELECT last_seen_at FROM users WHERE email = 'ancien@exemple.fr'") == [
+    assert _lignes(db_url, "SELECT last_seen_at FROM users WHERE email = 'ancien@exemple.fr'") == [
         ("2021-03-04 05:06:07",)
     ]
     # The latest session opening is the best known activity.
-    assert _lignes(sqlite_url, "SELECT last_seen_at FROM users WHERE email = 'connecte@exemple.fr'") == [
+    assert _lignes(db_url, "SELECT last_seen_at FROM users WHERE email = 'connecte@exemple.fr'") == [
         ("2025-07-02 11:00:00",)
     ]
-    engine = sa.create_engine(sqlite_url)
+    engine = sa.create_engine(db_url)
     try:
         colonne = next(c for c in sa.inspect(engine).get_columns("users") if c["name"] == "last_seen_at")
     finally:
@@ -1577,7 +1643,7 @@ def test_last_seen_at_is_backfilled_from_sessions_then_created_at_and_not_null(s
     assert colonne["nullable"] is False
 
 
-def test_the_awaiting_validation_read_uses_its_partial_index(sqlite_url):
+def test_the_awaiting_validation_read_uses_its_partial_index(db_url):
     """Every course page reads the pending queue: no full scan of participations (#1390)."""
     from sqlalchemy.dialects import sqlite
 
@@ -1590,76 +1656,76 @@ def test_the_awaiting_validation_read_uses_its_partial_index(sqlite_url):
     cfg = _alembic_config()
     command.upgrade(cfg, "head")
 
-    plan = _lignes(sqlite_url, f"EXPLAIN QUERY PLAN SELECT id FROM participations WHERE {clause}")
+    plan = _lignes(db_url, f"EXPLAIN QUERY PLAN SELECT id FROM participations WHERE {clause}")
     assert any("ix_participations_awaiting_validation" in str(row) for row in plan), plan
 
     command.downgrade(cfg, "3c751af1cc83")
-    assert "ix_participations_awaiting_validation" not in _index_names(sqlite_url, "participations")
+    assert "ix_participations_awaiting_validation" not in _index_names(db_url, "participations")
     command.upgrade(cfg, "head")
-    assert "ix_participations_awaiting_validation" in _index_names(sqlite_url, "participations")
+    assert "ix_participations_awaiting_validation" in _index_names(db_url, "participations")
 
 
-def test_downgrade_puis_upgrade_de_la_meteo(sqlite_url):
+def test_downgrade_puis_upgrade_de_la_meteo(db_url):
     """#1370 : les quatre colonnes météo de `courses`."""
     weather = {"weather_temperature_c", "weather_wind_kmh",
                "weather_precipitation_mm", "weather_fetched_at"}
     cfg = _alembic_config()
     command.upgrade(cfg, "head")
-    assert weather <= _columns(sqlite_url, "courses")
+    assert weather <= _columns(db_url, "courses")
 
     command.downgrade(cfg, "f16822237c78")
-    assert not weather & _columns(sqlite_url, "courses")
+    assert not weather & _columns(db_url, "courses")
 
 
-def test_athlete_claims_table_up_and_down(sqlite_url):
+def test_athlete_claims_table_up_and_down(db_url):
     """#1325: one claim per account, pointing to an athlete."""
     cfg = _alembic_config()
     command.upgrade(cfg, "head")
-    assert _columns(sqlite_url, "athlete_claims") == {
+    assert _columns(db_url, "athlete_claims") == {
         "id", "user_id", "athlete_id", "status", "created_at", "decided_at",
     }
 
     command.downgrade(cfg, "a7d3c91e4b20")
-    assert "athlete_claims" not in _tables(sqlite_url)
+    assert "athlete_claims" not in _tables(db_url)
 
 
-def test_season_goals_table_up_and_down(sqlite_url):
+def test_season_goals_table_up_and_down(db_url):
     """#1373: private goals owned by the account."""
     cfg = _alembic_config()
     command.upgrade(cfg, "head")
-    assert _columns(sqlite_url, "season_goals") == {
+    assert _columns(db_url, "season_goals") == {
         "id", "user_id", "season", "kind", "event_type", "target", "created_at",
         "course_id", "race_name", "race_date", "major", "public",
     }
 
     command.downgrade(cfg, "2901789fc3c8")
-    assert "season_goals" not in _tables(sqlite_url)
+    assert "season_goals" not in _tables(db_url)
 
 
-def test_public_page_settings_table_up_and_down(sqlite_url):
+def test_public_page_settings_table_up_and_down(db_url):
     """#1692: public athlete page settings owned by the account."""
     cfg = _alembic_config()
     command.upgrade(cfg, "head")
-    assert _columns(sqlite_url, "public_page_settings") == {
+    assert _columns(db_url, "public_page_settings") == {
         "user_id", "hide_best_times", "hide_progression", "hide_comparison",
         "links", "pinned_participation_id", "updated_at",
     }
 
     command.downgrade(cfg, "c1744a8f3b6d")
-    assert "public_page_settings" not in _tables(sqlite_url)
-    assert "public" not in _columns(sqlite_url, "season_goals")
+    assert "public_page_settings" not in _tables(db_url)
+    assert "public" not in _columns(db_url, "season_goals")
 
 
-def test_result_claims_table_up_and_down(sqlite_url):
+def test_result_claims_table_up_and_down(db_url):
     """#1637: a member's claim on a result filed under another record."""
     cfg = _alembic_config()
     command.upgrade(cfg, "head")
-    assert _columns(sqlite_url, "result_claims") == {
+    assert _columns(db_url, "result_claims") == {
         "id", "user_id", "participation_id", "status", "created_at", "decided_at",
     }
 
     command.downgrade(cfg, "325c308cab2d")
-    assert "result_claims" not in _tables(sqlite_url)
+    assert "result_claims" not in _tables(db_url)
 
 
 CLUB_ROLES = {
@@ -1696,6 +1762,7 @@ def _compositions(url: str, slugs) -> dict[str, list[str]]:
     return compositions
 
 
+@pytest.mark.migration_data
 def test_club_roles_are_seeded_with_their_composition(base_migree):
     """#1654: four editable roles for the board, data volunteers, validation and coaches."""
     from app.core.permissions import ALL
@@ -1713,15 +1780,16 @@ def test_club_roles_are_seeded_with_their_composition(base_migree):
     assert not seeded & SUPERUSER_ONLY
 
 
-def test_club_roles_never_overwrite_a_role_made_by_hand(sqlite_url):
+@pytest.mark.migration_data
+def test_club_roles_never_overwrite_a_role_made_by_hand(db_url):
     """A `bureau` composed by the club before the migration keeps its composition."""
     cfg = _alembic_config()
     command.upgrade(cfg, "cd0a7061e41f")
-    engine = sa.create_engine(sqlite_url)
+    engine = sa.create_engine(db_url)
     with engine.begin() as connexion:
         connexion.execute(sa.text(
             "INSERT INTO roles (slug, name, description, is_system, is_superuser, created_at)"
-            " VALUES ('bureau', 'Bureau du club', '', 0, 0, '2026-10-01')"
+            " VALUES ('bureau', 'Bureau du club', '', FALSE, FALSE, '2026-10-01')"
         ))
         connexion.execute(sa.text(
             "INSERT INTO role_permissions (role_id, permission_code)"
@@ -1731,32 +1799,34 @@ def test_club_roles_never_overwrite_a_role_made_by_hand(sqlite_url):
 
     command.upgrade(cfg, "head")
 
-    assert _lignes(sqlite_url, "SELECT name FROM roles WHERE slug = 'bureau'") == [("Bureau du club",)]
-    assert _compositions(sqlite_url, ["bureau"]) == {"bureau": ["users:read"]}
-    assert _compositions(sqlite_url, ["data"]) == {"data": CLUB_ROLES["data"]}
+    assert _lignes(db_url, "SELECT name FROM roles WHERE slug = 'bureau'") == [("Bureau du club",)]
+    assert _compositions(db_url, ["bureau"]) == {"bureau": ["users:read"]}
+    assert _compositions(db_url, ["data"]) == {"data": CLUB_ROLES["data"]}
 
 
-def test_downgrade_puis_upgrade_des_roles_du_club(sqlite_url):
+@pytest.mark.migration_data
+def test_downgrade_puis_upgrade_des_roles_du_club(db_url):
     cfg = _alembic_config()
     command.upgrade(cfg, "head")
 
     command.downgrade(cfg, "cd0a7061e41f")
-    assert _lignes(sqlite_url, "SELECT slug FROM roles WHERE NOT is_system") == []
+    assert _lignes(db_url, "SELECT slug FROM roles WHERE NOT is_system") == []
 
     command.upgrade(cfg, "head")
-    assert _compositions(sqlite_url, CLUB_ROLES) == CLUB_ROLES
+    assert _compositions(db_url, CLUB_ROLES) == CLUB_ROLES
 
 
-def test_member_requests_table_up_and_down(sqlite_url):
+@pytest.mark.migration_data
+def test_member_requests_table_up_and_down(db_url):
     """#1785: join requests, and the review power for roles that manage member emails."""
     cfg = _alembic_config()
     command.upgrade(cfg, "a1745e7c0b2d")
-    engine = sa.create_engine(sqlite_url)
+    engine = sa.create_engine(db_url)
     try:
         with engine.begin() as connection:
             connection.execute(
                 sa.text(
-                    "INSERT INTO roles (slug, name, description, is_system, is_superuser, created_at) VALUES ('treso', 'Tresorerie', '', 0, 0, '2026-10-21')"
+                    "INSERT INTO roles (slug, name, description, is_system, is_superuser, created_at) VALUES ('treso', 'Tresorerie', '', FALSE, FALSE, '2026-10-21')"
                 )
             )
             role_id = connection.execute(
@@ -1772,7 +1842,7 @@ def test_member_requests_table_up_and_down(sqlite_url):
         engine.dispose()
 
     command.upgrade(cfg, "head")
-    assert _columns(sqlite_url, "member_requests") == {
+    assert _columns(db_url, "member_requests") == {
         "id",
         "user_id",
         "organisation_id",
@@ -1785,28 +1855,29 @@ def test_member_requests_table_up_and_down(sqlite_url):
         "decided_at",
     }
     held = _lignes(
-        sqlite_url,
+        db_url,
         "SELECT permission_code FROM role_permissions JOIN roles ON roles.id = role_permissions.role_id"
         " WHERE roles.slug = 'treso' ORDER BY permission_code",
     )
     assert held == [("member_emails:manage",), ("member_requests:review",)]
 
     command.downgrade(cfg, "a1745e7c0b2d")
-    assert "member_requests" not in _tables(sqlite_url)
+    assert "member_requests" not in _tables(db_url)
     assert (
         _lignes(
-            sqlite_url,
+            db_url,
             "SELECT 1 FROM role_permissions WHERE permission_code = 'member_requests:review'",
         )
         == []
     )
 
 
-def test_fallback_backfill_flags_only_uncorroborated_fallbacks(sqlite_url):
+@pytest.mark.migration_data
+def test_fallback_backfill_flags_only_uncorroborated_fallbacks(db_url):
     """#1744: only a neutral-named triathlon course without swim+bike splits is flagged."""
     cfg = _alembic_config()
     command.upgrade(cfg, "b1743c5d9e2f")
-    engine = sa.create_engine(sqlite_url)
+    engine = sa.create_engine(db_url)
     try:
         with engine.begin() as connection:
             for name, event_type, origin in [
@@ -1819,7 +1890,7 @@ def test_fallback_backfill_flags_only_uncorroborated_fallbacks(sqlite_url):
                 connection.execute(
                     sa.text(
                         "INSERT INTO courses (name, event_type, event_type_origin, is_relay, created_at)"
-                        " VALUES (:n, :t, :o, 0, '2026-10-21')"
+                        " VALUES (:n, :t, :o, FALSE, '2026-10-21')"
                     ),
                     {"n": name, "t": event_type, "o": origin},
                 )
@@ -1841,7 +1912,7 @@ def test_fallback_backfill_flags_only_uncorroborated_fallbacks(sqlite_url):
         engine.dispose()
 
     def origins() -> dict[str, str]:
-        return dict(_lignes(sqlite_url, "SELECT name, event_type_origin FROM courses"))
+        return dict(_lignes(db_url, "SELECT name, event_type_origin FROM courses"))
 
     command.upgrade(cfg, "c1744a8f3b6d")
     assert origins() == {
@@ -1858,7 +1929,8 @@ def test_fallback_backfill_flags_only_uncorroborated_fallbacks(sqlite_url):
     assert "fallback" not in origins().values()
 
 
-def test_published_identities_are_recovered_from_the_admin_log(sqlite_url):
+@pytest.mark.migration_data
+def test_published_identities_are_recovered_from_the_admin_log(db_url):
     """#1898 : reprise des corrections `course.update`, sans bloquer sur un journal
     illisible, une épreuve supprimée ou deux revendications de la même identité."""
     cfg = _alembic_config()
@@ -1867,7 +1939,7 @@ def test_published_identities_are_recovered_from_the_admin_log(sqlite_url):
     def identity(name, day="2026-05-10"):
         return {"name": name, "event_date": day, "event_type": "triathlon-s", "is_relay": False}
 
-    engine = sa.create_engine(sqlite_url)
+    engine = sa.create_engine(db_url)
     metadata = sa.MetaData()
     metadata.reflect(engine, only=["courses", "course_sources", "users", "admin_action_log"])
     courses, sources, users, log = (
@@ -1885,11 +1957,11 @@ def test_published_identities_are_recovered_from_the_admin_log(sqlite_url):
                 connection.execute(sa.text(
                     "INSERT INTO courses (id, name, event_date, event_type, is_relay, participation_count,"
                     " tcn_count, is_reliable_computed, ranked_by_laps, event_type_origin, created_at)"
-                    " VALUES (:id, :name, '2026-05-10', 'triathlon-s', 0, 0, 0, 1, 0, 'classified', '2026-01-01')"
+                    " VALUES (:id, :name, '2026-05-10', 'triathlon-s', FALSE, 0, 0, TRUE, FALSE, 'classified', '2026-01-01')"
                 ), {"id": course_id, "name": name})
                 connection.execute(sa.text(
                     "INSERT INTO course_sources (course_id, url, provider, is_active, created_at)"
-                    " VALUES (:id, :url, 'wiclax', 1, '2026-01-01')"
+                    " VALUES (:id, :url, 'wiclax', TRUE, '2026-01-01')"
                 ), {"id": course_id, "url": url})
             changes = [
                 (1, identity("X"), identity("Z")),
@@ -1911,10 +1983,11 @@ def test_published_identities_are_recovered_from_the_admin_log(sqlite_url):
         engine.dispose()
 
     command.upgrade(cfg, "head")
-    assert _lignes(
-        sqlite_url,
+    [(*identity_row, corrected_fields)] = _lignes(
+        db_url,
         "SELECT course_id, url, name, event_date, corrected_fields FROM course_published_identities",
-    ) == [(1, "u1", "X", "2026-05-10", '["name"]')]
+    )
+    assert (identity_row, _json(corrected_fields)) == ([1, "u1", "X", "2026-05-10"], ["name"])
 
     command.downgrade(cfg, "e1905a7d3f4b")
-    assert "course_published_identities" not in _tables(sqlite_url)
+    assert "course_published_identities" not in _tables(db_url)
