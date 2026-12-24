@@ -9,6 +9,20 @@ vi.mock("@/lib/api/client", () => ({
   apiClient: { getCourse: (...args: unknown[]) => getCourse(...args) },
 }));
 vi.mock("next/navigation", () => ({ usePathname: () => "/courses/3/participations/42" }));
+// jsdom ne navigue pas : le lien garde son `onClick`, sans changement d'adresse.
+vi.mock("next/link", () => ({
+  default: ({ children, href, onClick }: React.ComponentProps<"a">) => (
+    <a
+      href={String(href)}
+      onClick={(event) => {
+        event.preventDefault();
+        onClick?.(event);
+      }}
+    >
+      {children}
+    </a>
+  ),
+}));
 
 const row = (id: number, prenom: string, nom: string, over: object = {}) => ({
   id,
@@ -22,9 +36,17 @@ const row = (id: number, prenom: string, nom: string, over: object = {}) => ({
   ...over,
 });
 
-const picker = <DuelPicker courseId={3} participationId={42} />;
-const renderPicker = () =>
-  render(<QueryClientProvider client={new QueryClient()}>{picker}</QueryClientProvider>);
+type Props = Partial<React.ComponentProps<typeof DuelPicker>>;
+const renderPicker = (initial: Props = {}) => {
+  const client = new QueryClient();
+  const ui = (props: Props) => (
+    <QueryClientProvider client={client}>
+      <DuelPicker courseId={3} participationId={42} {...props} />
+    </QueryClientProvider>
+  );
+  const view = render(ui(initial));
+  return { ...view, update: (props: Props) => view.rerender(ui(props)) };
+};
 const search = () => userEvent.type(screen.getByRole("searchbox"), "dur");
 
 beforeEach(() => vi.clearAllMocks());
@@ -63,6 +85,42 @@ describe("DuelPicker (#1959)", () => {
     renderPicker();
     await search();
     await vi.waitFor(() => expect(getCourse).toHaveBeenCalled());
+    expect(screen.queryByText(/Aucun athlète/)).not.toBeInTheDocument();
+  });
+
+  it("annonce la recherche, le chargement puis le résultat dans une seule région", async () => {
+    getCourse.mockResolvedValue({ total: 1, participations: [row(1, "Camille", "Durand")] });
+    const { update } = renderPicker();
+    const region = screen.getByRole("status");
+    expect(region).toBeEmptyDOMElement();
+
+    await search();
+    await vi.waitFor(() => expect(region).toHaveTextContent("1 proposition(s)."));
+
+    await userEvent.click(screen.getByRole("link", { name: /Camille Durand/ }));
+    expect(region).toHaveTextContent("Chargement de la comparaison…");
+    expect(screen.getByRole("searchbox")).toHaveFocus();
+
+    update({ vs: "1", selected: 1, outcome: "Comparaison avec Camille Durand affichée." });
+    expect(screen.getByRole("status")).toBe(region);
+    expect(region).toHaveTextContent("Comparaison avec Camille Durand affichée.");
+
+    update({ vs: "2", outcome: "La comparaison avec cet athlète n'est pas disponible." });
+    expect(region).toHaveTextContent("n'est pas disponible");
+  });
+
+  it("rend le focus au champ quand la comparaison est retirée", async () => {
+    renderPicker({ vs: "1", selected: 1 });
+    await userEvent.click(screen.getByRole("link", { name: "Retirer la comparaison" }));
+    expect(screen.getByRole("searchbox")).toHaveFocus();
+  });
+
+  it("n'affirme pas l'absence quand la réponse est tronquée", async () => {
+    getCourse.mockResolvedValue({ total: 45, participations: [row(2, "", "Anonyme 3-d12")] });
+    renderPicker();
+    await search();
+
+    expect(await screen.findAllByText("Trop de réponses : précisez la recherche.")).not.toHaveLength(0);
     expect(screen.queryByText(/Aucun athlète/)).not.toBeInTheDocument();
   });
 });

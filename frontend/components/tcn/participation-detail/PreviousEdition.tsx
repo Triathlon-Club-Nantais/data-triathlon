@@ -34,7 +34,7 @@ export function PreviousEdition({
           <li>
             <Link
               href={`/courses/${previous.course.id}/participations/${previous.id}`}
-              className="underline underline-offset-2"
+              className="tcn-cible-tactile inline-flex items-center underline underline-offset-2"
             >
               {previous.course.name}, le {formatDate(previous.course.event_date)}
             </Link>

@@ -47,6 +47,7 @@ describe("MaFichePublique (#1692)", () => {
     expect(choix).toHaveValue("");
     expect(screen.getByRole("option", { name: "Aucun" })).toBeInTheDocument();
     expect(screen.getByText(/Masquer un bloc n'efface rien : vos résultats restent publics et permettent de le recalculer\./)).toBeInTheDocument();
+    expect(screen.getByText(/« Masquer ma progression » et « Masquer la comparaison » agissent aussi sur les pages de résultat/)).toBeInTheDocument();
     expect(screen.getByText(/Votre fiche reste trouvable comme adversaire dans la comparaison d'une autre fiche\./)).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Voir ma fiche" })).toHaveAttribute("href", "/athletes/42");
   });
