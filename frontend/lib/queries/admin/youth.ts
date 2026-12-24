@@ -401,7 +401,7 @@ export function useSendMeasurement() {
           doubts.find((doubt) => sameMeasurement(doubt, body) && isOnFile(doubt)) ?? doubts.find(isOnFile);
         if (found) {
           client.invalidateQueries({ queryKey: queryKeys.profile(profileId) });
-          return { onFile: found, doubts: doubts.filter((doubt) => doubt !== found) };
+          return { onFile: found, doubts: doubts.filter((doubt) => !sameMeasurement(doubt, found)) };
         }
       }
     } catch (error) {

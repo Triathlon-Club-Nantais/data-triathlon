@@ -380,4 +380,38 @@ describe("GroupTimedTest", () => {
 
     expect(screen.queryByText("Séance introuvable")).not.toBeInTheDocument();
   });
+
+  it("doute levé : un second passage au même temps part bien", async () => {
+    api.addProfileMeasurement.mockRejectedValueOnce(new TypeError("Failed to fetch"));
+    api.addProfileMeasurement.mockRejectedValueOnce(new TypeError("Failed to fetch"));
+    api.getProfile.mockResolvedValueOnce({ measurements: [] });
+    const user = show();
+    await fillEvent(user);
+    await user.type(seconds("Alix Martin"), "42");
+    await send(user);
+    await send(user);
+    await waitFor(() => expect(sentTo()).toEqual([1, 1]));
+    api.getProfile.mockResolvedValue({ measurements: [measurement(420)] });
+    await send(user);
+    await waitFor(() => expect(seconds("Alix Martin")).toHaveValue(""));
+
+    await user.type(seconds("Alix Martin"), "42");
+    await send(user);
+
+    await waitFor(() => expect(sentTo()).toEqual([1, 1, 1]));
+  });
+
+  it("séance supprimée pendant la saisie : les durées restent lisibles", async () => {
+    api.addProfileMeasurement.mockRejectedValue(new ApiError(422, "Refus."));
+    const user = show();
+    await fillEvent(user);
+    await user.type(seconds("Alix Martin"), "42");
+    api.getTrainingSession.mockRejectedValue(new ApiError(404, "Absente."));
+
+    await send(user);
+
+    expect(await screen.findByText(/Cette séance n'existe plus/)).toBeInTheDocument();
+    expect(seconds("Alix Martin")).toHaveValue("42");
+    expect(screen.getByText(/La saisie est conservée/)).toHaveTextContent("Alix Martin (42 s, 50 m)");
+  });
 });

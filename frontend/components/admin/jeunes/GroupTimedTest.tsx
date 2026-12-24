@@ -72,7 +72,11 @@ export function GroupTimedTest({ sessionId }: { sessionId: number }) {
   const update = (id: number, changes: Partial<Row>) =>
     setRows((current) => ({ ...current, [id]: { ...EMPTY, ...current[id], ...changes } }));
 
-  const data = training.data;
+  // Dernière séance lue : supprimée pendant la saisie, les durées doivent rester lisibles.
+  const [lastRead, setLastRead] = useState(training.data);
+  if (training.data && training.data !== lastRead) setLastRead(training.data);
+  const gone = training.data === null && Object.values(rows).some(isFilled);
+  const data = gone ? lastRead : training.data;
   const byId = new Map((profiles.data ?? []).map((profile) => [profile.id, profile]));
   const presence = new Map(data?.participants.map((p) => [p.profile_id, p.present]));
   const nameOf = (id: number) => {
@@ -196,6 +200,11 @@ export function GroupTimedTest({ sessionId }: { sessionId: number }) {
   } else {
     body = (
       <form onSubmit={save} className="space-y-4" noValidate>
+        {gone && (
+          <p role="alert" className="text-destructive text-sm font-medium">
+            Cette séance n&apos;existe plus : ces durées ne peuvent plus y être enregistrées. Notez les avant de quitter.
+          </p>
+        )}
         <EventField value={event} onChange={setEvent} missing={eventMissing} readOnly={sending} />
         <p className="text-[var(--tcn-text-faint)] text-sm">
           Secondes seules (42,3), ou minutes et secondes (7 min 42 s). Une ligne vide est ignorée.
