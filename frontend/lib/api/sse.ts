@@ -1,4 +1,5 @@
 import { ApiError, attenteRetryAfter, messageDErreur } from "@/lib/api/client";
+import { purgeCourseCache } from "@/lib/api/course-cache";
 import type {
   ImportProgressEvent,
   RescrapeProgressEvent,
@@ -8,28 +9,40 @@ import type {
 const BASE = "/api/v1";
 
 /** Lecteur SSE générique — patron partagé par l'import public et le re-scrape admin (#118). */
-async function* readEventStream<T>(res: Response): AsyncGenerator<T> {
+async function* readEventStream<T extends { phase: string }>(res: Response): AsyncGenerator<T> {
   if (!res.body) {
     throw new Error("Erreur lors du démarrage du flux");
   }
   const reader = res.body.getReader();
   const decoder = new TextDecoder();
   let buf = "";
-  while (true) {
-    const { done, value } = await reader.read();
-    if (done) break;
-    buf += decoder.decode(value, { stream: true });
-    const parts = buf.split("\n\n");
-    buf = parts.pop() ?? "";
-    for (const part of parts) {
-      if (part.startsWith("data: ")) {
+  let purged = false;
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      buf += decoder.decode(value, { stream: true });
+      const parts = buf.split("\n\n");
+      buf = parts.pop() ?? "";
+      for (const part of parts) {
+        if (!part.startsWith("data: ")) continue;
+        let event: T;
         try {
-          yield JSON.parse(part.slice(6)) as T;
+          event = JSON.parse(part.slice(6)) as T;
         } catch {
-          /* frame incomplète ou bruit : ignorer */
+          continue; /* frame incomplète ou bruit : ignorer */
         }
+        // Avant de rendre l'événement final : son lecteur rafraîchit la page.
+        if (event.phase === "done" || event.phase === "error") {
+          await purgeCourseCache();
+          purged = true;
+        }
+        yield event;
       }
     }
+  } finally {
+    // Flux coupé ou abandonné : une partie a pu être écrite.
+    if (!purged) await purgeCourseCache();
   }
 }
 

@@ -1,22 +1,22 @@
 "use client";
 
-import { useQuery } from "@tanstack/react-query";
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
 import type { ReactNode } from "react";
 import { AddEventLink } from "@/components/dashboard/SeasonEmptyState";
 import { IncludeOtherDisciplinesLink } from "@/components/layout/DisciplineToggle";
-import { apiClient } from "@/lib/api/client";
 import { messageDeRefus } from "@/lib/api/refus";
-import { chiffresSaison, fenetreSaisonPrecedente } from "@/lib/mon-espace";
+import { chiffresSaison, fenetreSaisonPrecedente, participationsDesSaisons } from "@/lib/mon-espace";
 import { useHydratedSession } from "@/lib/queries/auth";
-import { seasonAbsenceLabel, seasonOf, seasonPeriodLabel, serializeSeasons } from "@/lib/utils/season";
+import type { Participation } from "@/lib/types";
+import { seasonAbsenceLabel, seasonOf, seasonPeriodLabel } from "@/lib/utils/season";
 import { ColonneDroite } from "./ColonneDroite";
 import { InvitationMonEspace } from "./InvitationMonEspace";
 import { MesChiffres } from "./MesChiffres";
 import { ObjectifMajeur } from "./ObjectifMajeur";
 import { OngletsMonEspace } from "./OngletsMonEspace";
 import { SqueletteMonEspace } from "./SqueletteMonEspace";
+import { useCarriere } from "./useCarriere";
 
 const REFUS = { sujet: "résultats", action: "consulter vos résultats" };
 
@@ -34,17 +34,11 @@ export function MonEspaceLayout({ centre, droite }: { centre: ReactNode; droite:
   );
 }
 
-/** Sélection sans épreuve : le dire, avec la sortie vers la dernière saison remplie dès que la carrière est lue. */
-function SaisonVide({ athleteId, seasons, federalOnly }: { athleteId: number; seasons: number[]; federalOnly: boolean }) {
+/** Sélection sans épreuve : le dire, avec la sortie vers la dernière saison remplie. */
+function SaisonVide({ carriere, seasons, federalOnly }: { carriere: Participation[]; seasons: number[]; federalOnly: boolean }) {
   const pathname = usePathname();
   const params = new URLSearchParams(useSearchParams().toString());
-  // Même requête que la colonne de droite : le cache la partage.
-  const carriere = useQuery({
-    queryKey: ["mon-espace", "carriere", athleteId, federalOnly],
-    queryFn: () => apiClient.getAthlete(athleteId, { federal_only: federalOnly }),
-    retry: false,
-  });
-  const remplies = (carriere.data?.participations ?? []).flatMap((p) => (p.course.event_date ? [seasonOf(p.course.event_date)] : []));
+  const remplies = carriere.flatMap((p) => (p.course.event_date ? [seasonOf(p.course.event_date)] : []));
   const derniere = remplies.length > 0 ? Math.max(...remplies) : null;
   params.set("seasons", String(derniere));
   return (
@@ -60,7 +54,7 @@ function SaisonVide({ athleteId, seasons, federalOnly }: { athleteId: number; se
       </p>
       <div className="flex flex-wrap items-center gap-x-4">
         {federalOnly && <IncludeOtherDisciplinesLink />}
-        {carriere.data?.participations.length === 0 && <AddEventLink />}
+        {carriere.length === 0 && <AddEventLink />}
       </div>
     </div>
   );
@@ -70,57 +64,48 @@ function SaisonVide({ athleteId, seasons, federalOnly }: { athleteId: number; se
 export function MonEspace({ seasons, federalOnly }: { seasons: number[]; federalOnly: boolean }) {
   const session = useHydratedSession();
   const athlete = session.data?.athlete ?? null;
-  const filters = { federal_only: federalOnly };
-
-  const courant = useQuery({
-    queryKey: ["mon-espace", "chiffres", athlete?.id, serializeSeasons(seasons), federalOnly],
-    queryFn: () => apiClient.getAthlete(athlete!.id, { seasons: serializeSeasons(seasons), ...filters }),
-    enabled: athlete !== null,
-    retry: false,
-  });
+  const carriere = useCarriere(athlete?.id, federalOnly);
+  const selection = carriere.data && participationsDesSaisons(carriere.data.participations, seasons);
 
   // Écart seulement sur une saison : comparer à date égale n'a pas de sens sur plusieurs.
-  const saison = seasons.length === 1 ? seasons[0] : null;
-  const precedent = useQuery({
-    queryKey: ["mon-espace", "precedent", athlete?.id, saison, federalOnly],
-    queryFn: async () => {
-      const { start, end } = fenetreSaisonPrecedente(saison!, new Date());
-      const { participations } = await apiClient.getAthlete(athlete!.id, { seasons: String(saison! - 1), ...filters });
-      return participations.filter((p) => p.course.event_date !== null && p.course.event_date >= start && p.course.event_date <= end);
-    },
-    enabled: athlete !== null && saison !== null,
-    retry: false,
-  });
+  let precedent: Participation[] | null = null;
+  if (carriere.data && seasons.length === 1) {
+    const { start, end } = fenetreSaisonPrecedente(seasons[0], new Date());
+    precedent = carriere.data.participations.filter(
+      (p) => p.course.event_date !== null && p.course.event_date >= start && p.course.event_date <= end,
+    );
+  }
 
   if (session.data === undefined) {
     return session.error ? <p role="alert">{session.error.message}</p> : <SqueletteMonEspace />;
   }
   if (athlete === null) return <InvitationMonEspace session={session.data} />;
-  if (courant.error) {
-    const { description } = messageDeRefus(courant.error, REFUS);
-    return <p role="alert">{description}</p>;
+  // Une relance en échec garde les données déjà lues : l'écran d'erreur ne vaut que sans elles.
+  if (!carriere.data || !selection) {
+    return carriere.error ? <p role="alert">{messageDeRefus(carriere.error, REFUS).description}</p> : <SqueletteMonEspace />;
   }
-  if (courant.isPending) return <SqueletteMonEspace />;
+  const toutes = carriere.data.participations;
 
   return (
     <MonEspaceLayout
       centre={
         <>
-          {courant.data.participations.length === 0 && <SaisonVide athleteId={athlete.id} seasons={seasons} federalOnly={federalOnly} />}
+          {selection.length === 0 && <SaisonVide carriere={toutes} seasons={seasons} federalOnly={federalOnly} />}
           <ObjectifMajeur />
-          <MesChiffres courant={chiffresSaison(courant.data.participations)} precedent={precedent.data ? chiffresSaison(precedent.data) : null} />
+          <MesChiffres courant={chiffresSaison(selection)} precedent={precedent ? chiffresSaison(precedent) : null} />
           <OngletsMonEspace
             athleteId={athlete.id}
             athleteName={`${athlete.prenom} ${athlete.nom}`}
-            participations={courant.data.participations}
-            challenges={courant.data.challenges}
+            participations={selection}
+            carriere={toutes}
+            challenges={carriere.data.challenges}
             federalOnly={federalOnly}
-            precedent={precedent.data ?? null}
+            precedent={precedent}
             seasons={seasons}
           />
         </>
       }
-      droite={<ColonneDroite athleteId={athlete.id} selection={courant.data.participations} seasons={seasons} federalOnly={federalOnly} />}
+      droite={<ColonneDroite athleteId={athlete.id} carriere={toutes} selection={selection} seasons={seasons} federalOnly={federalOnly} />}
     />
   );
 }

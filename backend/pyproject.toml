@@ -73,7 +73,9 @@ addopts = "-n 4"
 faulthandler_timeout = 120
 markers = [
     "integration: tests nécessitant un accès réseau réel (pytest -m integration)",
+    "dangling_references: db_session sans clés étrangères, pour un test qui fabrique une référence pendante",
     "migrations: tests Alembic lents, désélectionnés sauf avec --migrations",
+    "migration_data: migration éprouvée avec des lignes, rejouée sur PostgreSQL en CI (#1949)",
     "own_database: db_session sur sa propre base SQLite plutôt que dans la transaction annulée du worker (le test compte les instructions SQL ou observe un commit d'une autre session)",
 ]
 
@@ -128,6 +130,7 @@ pytest_add_cli_args = [
     "--deselect", "tests/test_workflows.py",
     "--deselect", "tests/test_scraper_drift_workflow.py",
     "--deselect", "tests/test_license_metadata.py",
+    "--deselect", "tests/test_openapi_contract.py",
     "--deselect", "tests/test_scripts/test_dev_server.py::test_worktree_root_pointe_la_racine_du_depot",
     "--deselect", "tests/test_services/test_split_gap.py::test_the_thresholds_match_the_ones_the_screen_applies",
     "--deselect", "tests/test_auth/test_analytics_consent.py::test_the_frontend_writes_the_cookie_the_backend_reads",

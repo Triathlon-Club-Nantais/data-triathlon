@@ -12,7 +12,8 @@ import { useSiteAccessOpen } from "@/components/site-access/site-access-open";
  *  touché qu'un des deux (Render only, ou Vercel only) doit être visible.
  *
  *  - Front : `NEXT_PUBLIC_APP_VERSION`, embed au build. Instant.
- *  - Back : fetch `/api/v1/version` au montage (une seule requête par page).
+ *  - Back : fetch `/api/v1/version` au montage ; le navigateur garde la réponse
+ *    5 minutes (#2011), l'écart de version peut donc apparaître avec ce retard.
  *
  *  États rendus :
  *  - avant fetch : `v0.1.3` (juste la version front, sans « chargement… »

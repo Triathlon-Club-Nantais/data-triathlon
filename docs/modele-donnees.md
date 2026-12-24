@@ -218,8 +218,8 @@ Supprimer un `Athlete` ou une `Course` supprime ses `Participation` associées, 
 une `Course` emporte aussi ses `CourseSource` (`cascade="all, delete-orphan"`
 côté ORM). Seules `athlete_aliases` et `ignored_athlete_pairs` portent un
 `ON DELETE CASCADE` vers `athletes` (#908) : `core/database.py` n'émet aucun
-`PRAGMA foreign_keys=ON`, la contrainte est donc inerte en SQLite (dev et
-tests) et active en PostgreSQL. Les tests qui en dépendent passent par la
-fixture `db_session_fk`. Une fusion de fiches n'en dépend pas : elle reporte
+`PRAGMA foreign_keys=ON`, la contrainte est donc inerte en SQLite de dev et
+active en PostgreSQL. La suite pose ce PRAGMA sur ses sessions (#1950) ; le
+marqueur `dangling_references` le coupe. Une fusion de fiches n'en dépend pas : elle reporte
 variantes et paires écartées sur la fiche conservée avant de supprimer
 l'absorbée.

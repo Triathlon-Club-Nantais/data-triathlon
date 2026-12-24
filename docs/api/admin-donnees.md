@@ -239,7 +239,7 @@ Sept points à ne pas défaire :
 - **La cascade est ORM, pas DB.** `Course.participations` porte
   `cascade="all, delete-orphan"` ; aucun `ondelete` n'a été ajouté, et c'est
   délibéré — `database.py` n'émet pas `PRAGMA foreign_keys=ON`, la contrainte
-  serait inerte en SQLite (dev et tests) et active en PostgreSQL.
+  serait inerte en SQLite de dev et active en PostgreSQL.
 - **`birth_date` ne sort que par `athletes:read`.** C'est la seule donnée
   personnelle fermée du site, et l'unique raison d'être de ce pouvoir. Ajouter le
   champ à `AthleteBrief` (lecture publique) le viderait de son objet ; un test de

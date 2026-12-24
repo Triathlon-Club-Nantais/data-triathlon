@@ -55,6 +55,8 @@ jobs:
               - '.github/**'
             frontend:
               - 'frontend/**'
+              # Le client d'API du front est contrôlé contre ce fichier (#1948).
+              - 'backend/openapi.json'
               - '.github/**'
 
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
@@ -186,6 +188,16 @@ jobs:
         run: |
           psql -h localhost -U postgres -c "CREATE DATABASE triathlon_tests"
           uv run pytest tests/test_repositories tests/test_services/test_concurrent_imports_postgres.py tests/test_services/test_published_identity.py tests/test_core/test_logged_errors_carry_no_names.py -m "not integration" -n 0
+
+      # Les reprises de données, jouées avec des lignes (#1949). La fixture crée
+      # ses propres bases ; la durabilité ne sert à rien à une base jetable.
+      - name: Migrations de données sur PostgreSQL
+        env:
+          PGPASSWORD: postgres
+          TEST_MIGRATIONS_POSTGRES_URL: postgresql://postgres:postgres@localhost:5432/postgres
+        run: |
+          psql -h localhost -U postgres -c "ALTER SYSTEM SET fsync = off" -c "ALTER SYSTEM SET synchronous_commit = off" -c "ALTER SYSTEM SET full_page_writes = off" -c "SELECT pg_reload_conf()"
+          uv run pytest tests/test_migrations.py --migrations -m migration_data -n 0
 
   frontend:
     needs: changes

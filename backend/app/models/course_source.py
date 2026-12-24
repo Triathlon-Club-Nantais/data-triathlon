@@ -86,7 +86,7 @@ class CourseSource(Base):
     #:
     #: **Sans `ondelete`**, comme partout dans le dépôt : `core/database.py`
     #: n'émet aucun `PRAGMA foreign_keys=ON`, la contrainte serait inerte en
-    #: SQLite (dev et tests) et active en PostgreSQL.
+    #: SQLite de dev et active en PostgreSQL.
     created_by_user_id: Mapped[int | None] = mapped_column(
         ForeignKey("users.id"), nullable=True
     )

@@ -47,7 +47,7 @@ class User(Base):
     # par jour par `session.resolve`.
     last_seen_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow, nullable=False)
     # Sans `ondelete` : `database.py` n'émet aucun `PRAGMA foreign_keys=ON`, la
-    # contrainte serait inerte en SQLite (dev et tests) et active en PostgreSQL.
+    # contrainte serait inerte en SQLite de dev et active en PostgreSQL.
     #
     # **Colonne seule, sans `relationship`** : rien ici ne lit l'athlète
     # rattaché, et un attribut dont le seul comportement serait de lever

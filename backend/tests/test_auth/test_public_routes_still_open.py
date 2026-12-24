@@ -28,6 +28,7 @@ une liste manuelle vieillirait en silence, et c'est exactement la régression
 qu'on veut interdire.
 """
 import pytest
+from fastapi.routing import iter_route_contexts
 
 from app.main import app
 from tests.test_auth.conftest import chemin_concret, toutes_les_routes
@@ -134,6 +135,17 @@ def test_l_inventaire_des_routes_n_est_pas_vide():
     assert not set(_routes_publiques()) & set(_routes_gardees())
 
 
+def test_aucune_route_n_echappe_au_schema_openapi():
+    """`toutes_les_routes` lit le schéma : une route qui en sort échapperait à ce filet."""
+    documentation = {app.openapi_url, app.docs_url, app.redoc_url, app.swagger_ui_oauth2_redirect_url}
+    cachees = {
+        route.path
+        for route in iter_route_contexts(app.routes)
+        if getattr(route, "include_in_schema", True) is False
+    }
+    assert cachees - documentation == set()
+
+
 @pytest.mark.parametrize(
     ("methode", "chemin"),
     _routes_publiques(),
@@ -171,6 +183,40 @@ def test_une_ressource_protegee_refuse_l_anonyme(client, methode, chemin):
         f"{methode} {chemin} répond {reponse.status_code} sans session : "
         "posez-lui une garde de pouvoir, ou déclarez-la dans ADMIN_PUBLIQUES"
     )
+
+
+#: Les ressources gardées qui ne refusent **pas** une session sans pouvoir par un
+#: 403 : le statut attendu et sa raison, une par une.
+EXCEPTIONS_SANS_POUVOIR = {
+    # Les pastilles du rail (#1385) : aucun pouvoir exigé, chacune filtrée par le
+    # sien. Sans pouvoir, la réponse doit donc être vide.
+    ("GET", "/api/v1/admin/badge-counts"): 200,
+    # Mot de passe partagé des bénévoles (#271), sans identité individuelle : sans
+    # son cookie, un compte sans pouvoir est un visiteur comme un autre.
+    **dict.fromkeys(ROUTES_BENEVOLES_FERMEES, 401),
+}
+
+
+@pytest.mark.parametrize(
+    ("methode", "chemin"),
+    _routes_gardees(),
+    ids=lambda valeur: valeur.replace("/", "_") if isinstance(valeur, str) else valeur,
+)
+def test_une_ressource_protegee_refuse_une_session_sans_pouvoir(
+    client, ouvrir_session, methode, chemin
+):
+    """#1947 : une session ne suffit pas, chaque ressource gardée exige un pouvoir."""
+    ouvrir_session()
+    attendu = EXCEPTIONS_SANS_POUVOIR.get((methode, chemin), 403)
+
+    reponse = client.request(methode, chemin_concret(chemin), json=CORPS_VIDE)
+
+    assert reponse.status_code == attendu, (
+        f"{methode} {chemin} répond {reponse.status_code} à une session sans pouvoir : "
+        "posez-lui `require_permission`, ou nommez l'exception et sa raison"
+    )
+    if attendu == 200:
+        assert reponse.json() == {}
 
 
 def test_le_signalement_anonyme_reste_ouvert(client):

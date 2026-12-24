@@ -33,8 +33,8 @@ TODAY = date(2026, 10, 1)
 
 
 @pytest.fixture
-def db(db_session_fk):
-    return db_session_fk
+def db(db_session):
+    return db_session
 
 
 @pytest.fixture

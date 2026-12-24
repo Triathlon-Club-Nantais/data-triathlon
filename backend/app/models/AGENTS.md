@@ -44,9 +44,8 @@ page de la ligne concernée **avant** de toucher à ce qu'elle nomme.
   variantes et paires écartées, en cascade, plus bas). Une
   fiche sans résultat mais référencée par l'une d'elles n'est **pas
   orpheline** (`referenced_outside_results`, #901) : sans quoi PostgreSQL lève
-  une `ForeignKeyViolation` que SQLite, FK inertes, ne montre pas. Les tests
-  qui l'éprouvent passent par la fixture `db_session_fk`
-  (`PRAGMA foreign_keys=ON`).
+  une `ForeignKeyViolation` que la base de dev, FK inertes, ne montre pas. La
+  suite la voit : `db_session` pose `PRAGMA foreign_keys=ON` (#1950).
 - **Fiche conservée sans résultat** (`kept_without_results`, #1970) : en plus des
   références ci-dessus, une variante, une demande de rattachement, un club
   confirmé ou un licencié rattaché la retiennent. Suppression d'épreuve, purges,
@@ -78,8 +77,8 @@ page de la ligne concernée **avant** de toucher à ce qu'elle nomme.
   celle-ci explicitement) : la suppression d'une fiche
   les emporte en PostgreSQL (une purge d'orphelins ne supprime qu'une fiche sans
   variante, demande ni club confirmé, cf. plus haut), mais
-  **pas en SQLite**, où `database.py` n'émet aucun `PRAGMA foreign_keys=ON`.
-  Les tests qui en dépendent passent par `db_session_fk`.
+  **pas en SQLite de dev**, où `database.py` n'émet aucun
+  `PRAGMA foreign_keys=ON` (la suite, elle, le pose, #1950).
 
 - **Course** — `UNIQUE(name, event_date, event_type, is_relay)`
   (`uq_course_identity`) : le relais est un **heat distinct** du solo, sans quoi
@@ -125,7 +124,7 @@ page de la ligne concernée **avant** de toucher à ce qu'elle nomme.
     fois pour le club.
   - **Tout `DELETE` de masse sur `participations` efface d'abord la liaison**
     (`participation_repository.delete_teammates`) : son `ON DELETE CASCADE`
-    est inerte en SQLite (aucun `PRAGMA foreign_keys=ON`), et un id réutilisé
+    est inerte en SQLite de dev (aucun `PRAGMA foreign_keys=ON`), et un id réutilisé
     hériterait d'équipiers fantômes. Même raison, le `RESTRICT` vers
     `athletes.id` n'est vérifiable qu'en PostgreSQL : aucun test ne le couvre.
 
@@ -154,7 +153,7 @@ page de la ligne concernée **avant** de toucher à ce qu'elle nomme.
   `ignored_course_duplicate_repository.delete_for_course`/`.delete_all` avant de
   supprimer une épreuve — un futur point de suppression de `Course` (nouveau
   chemin de fusion, purge…) doit faire de même, sous peine de
-  `ForeignKeyViolation` en PostgreSQL, invisible en SQLite (`database.py`
+  `ForeignKeyViolation` en PostgreSQL, invisible en SQLite de dev (`database.py`
   n'émet aucun `PRAGMA foreign_keys=ON`).
 
 - **`Participation.team_name`**, **`.evidence_url`**, **`.is_pending_validation`**

@@ -194,7 +194,16 @@ def _postgres_engine():
     engine.dispose()
 
 
-def _sqlite_engine_with_schema(*, savepoints: bool, foreign_keys: bool = False):
+def enforce_foreign_keys(engine):
+    """SQLite ignore les clés étrangères sans ce PRAGMA, que PostgreSQL vérifie
+    toujours (#1950). À brancher avant la première connexion."""
+
+    @event.listens_for(engine, "connect")
+    def _pragma(dbapi_connection, _record):
+        dbapi_connection.execute("PRAGMA foreign_keys=ON")
+
+
+def _sqlite_engine_with_schema(*, savepoints: bool, foreign_keys: bool = True):
     """Moteur SQLite mémoire, schéma posé par `create_all`."""
     import app.models  # noqa: F401 (enregistre toutes les tables sur Base.metadata)
     from app.core.database import Base
@@ -205,6 +214,9 @@ def _sqlite_engine_with_schema(*, savepoints: bool, foreign_keys: bool = False):
         poolclass=StaticPool,
     )
 
+    if foreign_keys:
+        enforce_foreign_keys(engine)
+
     @event.listens_for(engine, "connect")
     def _connect(dbapi_connection, _record):
         if savepoints:
@@ -212,9 +224,6 @@ def _sqlite_engine_with_schema(*, savepoints: bool, foreign_keys: bool = False):
             # l'événement `begin`) : sans lui, le pilote émet ses propres
             # BEGIN/COMMIT et les SAVEPOINT ne tiennent pas.
             dbapi_connection.isolation_level = None
-        if foreign_keys:
-            # Avant toute transaction : SQLite ignore ce PRAGMA à l'intérieur d'une.
-            dbapi_connection.execute("PRAGMA foreign_keys=ON")
 
     if savepoints:
         @event.listens_for(engine, "begin")
@@ -229,13 +238,6 @@ def _sqlite_engine_with_schema(*, savepoints: bool, foreign_keys: bool = False):
 def _sqlite_engine():
     """Schéma posé une fois par worker xdist (#1706)."""
     engine = _sqlite_engine_with_schema(savepoints=True)
-    yield engine
-    engine.dispose()
-
-
-@pytest.fixture(scope="session")
-def _sqlite_engine_fk():
-    engine = _sqlite_engine_with_schema(savepoints=True, foreign_keys=True)
     yield engine
     engine.dispose()
 
@@ -268,9 +270,11 @@ def db_session(request, _postgres_engine, _sqlite_engine):
 
     SQLite en mémoire par défaut, partagée par le worker : le test tourne dans
     une transaction annulée à la fin, ses `commit()` deviennent des SAVEPOINT.
-    Un test qui observe ces frontières (il compte les instructions SQL, ou du
-    code commite par une session à part) porte le marqueur `own_database` et
-    reçoit sa propre base, comme avant #1706. Sous `TEST_POSTGRES_URL`, la base de la
+    Les clés étrangères sont vérifiées (#1950) ; le marqueur
+    `dangling_references` les coupe pour un test qui fabrique une référence
+    pendante. Un test qui observe les frontières de transaction (il compte les
+    instructions SQL, ou du code commite par une session à part) porte le marqueur
+    `own_database` et reçoit sa propre base, comme avant #1706. Sous `TEST_POSTGRES_URL`, la base de la
     session, vidée en fin de test et ses séquences remises à 1 : les tests de
     concurrence commitent depuis plusieurs connexions, un rollback englobant ne
     les isolerait pas. `DELETE` plutôt que `TRUNCATE`, quatre fois plus lent sur
@@ -292,8 +296,9 @@ def db_session(request, _postgres_engine, _sqlite_engine):
                 )
         return
 
-    if request.node.get_closest_marker("own_database"):
-        engine = _sqlite_engine_with_schema(savepoints=False)
+    dangling = request.node.get_closest_marker("dangling_references") is not None
+    if dangling or request.node.get_closest_marker("own_database"):
+        engine = _sqlite_engine_with_schema(savepoints=False, foreign_keys=not dangling)
         session = Session(bind=engine, autoflush=False)
         try:
             yield session
@@ -303,15 +308,6 @@ def db_session(request, _postgres_engine, _sqlite_engine):
         return
 
     with _rolled_back_session(_sqlite_engine) as session:
-        yield session
-
-
-@pytest.fixture
-def db_session_fk(_sqlite_engine_fk):
-    """Comme `db_session`, mais avec `PRAGMA foreign_keys=ON` : les FK s'y
-    vérifient comme en PostgreSQL, là où `database.py` les laisse inertes.
-    SQLite seul, et sans le marqueur `own_database`, qu'il ignore."""
-    with _rolled_back_session(_sqlite_engine_fk) as session:
         yield session
 
 

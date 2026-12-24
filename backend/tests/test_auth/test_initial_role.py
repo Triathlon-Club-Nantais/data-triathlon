@@ -233,10 +233,11 @@ def test_supprimer_un_role_pose_en_role_initial_rend_409(
     assert "adresse" in reponse.json()["detail"].lower()
 
 
+@pytest.mark.dangling_references
 def test_le_role_disparu_ne_bloque_pas_la_connexion(
     db_session, doublure, organisation, benevole
 ):
-    """La FK est inerte en SQLite : l'état est atteignable, et une connexion
+    """La FK est inerte sur la base de dev : l'état y est atteignable, et une connexion
     refusée pour cette raison serait indiagnosticable côté visiteur."""
     entree = allowed_email_repository.get_by_email(db_session, ADRESSE_AUTORISEE)
     allowed_email_repository.set_initial_role(db_session, entree, role_id=benevole.id)

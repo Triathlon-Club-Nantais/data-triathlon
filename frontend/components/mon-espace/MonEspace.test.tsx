@@ -109,18 +109,15 @@ describe("MonEspace access", () => {
   it("renders figures and both column slots for a linked member, comparing with the previous season to date", async () => {
     getSession.mockResolvedValue(session({ athlete: LEA }));
     vi.useFakeTimers({ toFake: ["Date"], now: new Date("2026-10-15T10:00:00Z") });
-    getAthlete.mockImplementation(async (_id: number, filters: { seasons: string }) =>
-      filters.seasons === "2025"
-        ? detail([resultat("2025-10-01"), resultat("2025-11-20")])
-        : detail([resultat("2026-09-20"), resultat("2026-10-01")]),
+    getAthlete.mockResolvedValue(
+      detail([resultat("2025-10-01"), resultat("2025-11-20"), resultat("2026-09-20"), resultat("2026-10-01")]),
     );
     afficher();
 
     expect(await screen.findByTestId("mon-espace-centre")).toBeInTheDocument();
     expect(screen.getByTestId("mon-espace-droite")).toContainElement(screen.getByTestId("colonne-droite"));
     expect(screen.getByTestId("onglets")).toHaveTextContent("2");
-    expect(getAthlete).toHaveBeenCalledWith(42, { seasons: "2026", federal_only: true });
-    expect(getAthlete).toHaveBeenCalledWith(42, { seasons: "2025", federal_only: true });
+    expect(getAthlete.mock.calls).toEqual([[42, { federal_only: true }]]);
     // The 2025-11-20 result is after the same date a year earlier and does not count: +1.
     await waitFor(() => expect(screen.getAllByTestId("ecart")[0]).toHaveTextContent("+1"));
     expect(screen.getByText("Épreuves").nextSibling).toHaveTextContent("2");
@@ -158,9 +155,7 @@ describe("MonEspace access", () => {
   it("leads out of an empty season to the latest one with a race, keeping the other filters", async () => {
     getSession.mockResolvedValue(session({ athlete: LEA }));
     vi.useFakeTimers({ toFake: ["Date"], now: new Date("2026-10-15T10:00:00Z") });
-    getAthlete.mockImplementation(async (_id: number, filters: { seasons?: string }) =>
-      detail(filters.seasons === undefined ? [resultat("2023-10-01"), resultat("2025-06-14"), resultat("2024-05-01")] : []),
-    );
+    getAthlete.mockResolvedValue(detail([resultat("2023-10-01"), resultat("2025-06-14"), resultat("2024-05-01")]));
     afficher();
 
     const lien = await screen.findByRole("link", { name: "Voir la saison 2024 — 2025" });
@@ -178,30 +173,46 @@ describe("MonEspace access", () => {
     expect(screen.getByText(/sans compter les autres disciplines/)).toBeInTheDocument();
   });
 
-  it("offers to add a race only once the career is read and empty", async () => {
+  it("offers to add a race to an athlete with an empty career", async () => {
     getSession.mockResolvedValue(session({ athlete: LEA }));
-    let lire: (d: AthleteDetail) => void = () => {};
-    getAthlete.mockImplementation((_id: number, filters: { seasons?: string }) =>
-      filters.seasons === undefined ? new Promise((resolve) => { lire = resolve; }) : Promise.resolve(detail([])),
-    );
+    getAthlete.mockResolvedValue(detail([]));
     afficher([2026], false);
 
     await screen.findByText("Pas d'épreuve cette saison.");
-    expect(screen.queryByRole("link", { name: /Ajouter une épreuve/ })).toBeNull();
     expect(screen.queryByRole("link", { name: "Inclure les autres disciplines" })).toBeNull();
-    lire(detail([]));
-    expect(await screen.findByRole("link", { name: /Ajouter une épreuve/ })).toHaveAttribute("href", "/ajouter");
+    expect(screen.getByRole("link", { name: /Ajouter une épreuve/ })).toHaveAttribute("href", "/ajouter");
   });
 
   it("does not offer to add a race to an athlete with a career", async () => {
     getSession.mockResolvedValue(session({ athlete: LEA }));
-    getAthlete.mockImplementation(async (_id: number, filters: { seasons?: string }) =>
-      detail(filters.seasons === undefined ? [resultat("2023-10-01")] : []),
-    );
+    getAthlete.mockResolvedValue(detail([resultat("2023-10-01")]));
     afficher();
 
     await screen.findByRole("link", { name: /^Voir la saison/ });
     expect(screen.queryByRole("link", { name: /Ajouter une épreuve/ })).toBeNull();
+  });
+
+  it("does not call the backend again when the season changes", async () => {
+    getSession.mockResolvedValue(session({ athlete: LEA }));
+    getAthlete.mockResolvedValue(detail([resultat("2025-10-01"), resultat("2026-10-01"), resultat("2026-10-02")]));
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const page = (saison: number) => (
+      <QueryClientProvider client={client}>
+        <MonEspace seasons={[saison]} federalOnly />
+      </QueryClientProvider>
+    );
+    const { rerender } = render(page(2026));
+    expect(await screen.findByTestId("onglets")).toHaveTextContent("2");
+
+    rerender(page(2025));
+
+    expect(screen.getByTestId("onglets")).toHaveTextContent("1");
+    expect(getAthlete).toHaveBeenCalledTimes(1);
+
+    rerender(page(2023));
+
+    expect(screen.getByRole("link", { name: /^Voir la saison/ })).toBeInTheDocument();
+    expect(getAthlete).toHaveBeenCalledTimes(1);
   });
 
   it("does not offer another season when the selected one has races", async () => {

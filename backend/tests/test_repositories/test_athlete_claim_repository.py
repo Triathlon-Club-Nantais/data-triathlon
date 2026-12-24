@@ -90,8 +90,9 @@ def test_a_first_claim_survives_a_concurrent_insert(db_session):
     assert db_session.query(AthleteClaim).count() == 1
 
 
+@pytest.mark.dangling_references
 def test_list_pending_skips_a_claim_whose_athlete_is_gone(db_session):
-    """SQLite applies no `ON DELETE CASCADE`: a dangling claim must not break the queue."""
+    """The dev SQLite base applies no `ON DELETE CASCADE`: a dangling claim must not break the queue."""
     if is_postgres(db_session):
         pytest.skip("PostgreSQL enforces the foreign key: no dangling claim can exist")
     user = _user(db_session)

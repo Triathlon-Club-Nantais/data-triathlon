@@ -9,19 +9,28 @@ import { motCompte, plural } from "@/lib/utils/format";
  * L'appel de fin (#869, US2) — reboucle sur les jeunes marqués présents à
  * l'appel de début pour vérifier qu'aucun n'est manquant.
  *
- * **Aucune écriture, aucun appel réseau** (FR-007, research.md D2) : la liste
- * de présents vient des `participants` déjà chargés par l'écran parent
- * (`AppelPresence`, via `GET /admin/training-sessions/{id}`), et l'état des
- * cases cochées ne vit que dans ce composant — il n'existe nulle part côté
- * serveur. Remonter ce composant (bascule d'onglet, réouverture de l'écran)
- * réinitialise l'appel de fin, ce qui **est** le comportement voulu.
+ * **Aucune écriture** (FR-007, research.md D2) : la liste de présents vient des
+ * `participants` de l'écran parent (`AppelPresence`, qui la relit à chaque
+ * passage sur cet onglet), et l'état des cases cochées ne vit que dans ce
+ * composant, il n'existe nulle part côté serveur. Remonter ce composant (bascule
+ * d'onglet, réouverture de l'écran) réinitialise l'appel de fin, ce qui **est**
+ * le comportement voulu ; une relecture pendant qu'il est affiché garde les coches.
  */
 export function AppelFin({
   participants,
   profils,
+  nonConfirmes = [],
+  aJour = true,
+  motif = "La liste n'est pas encore actualisée : rien n'est confirmé.",
 }: {
   participants: TrainingParticipant[];
   profils: Profile[];
+  /** Noms des jeunes dont le pointage n'est pas confirmé par le serveur. */
+  nonConfirmes?: string[];
+  /** Faux tant que la liste affichée n'est pas confirmée par une lecture récente. */
+  aJour?: boolean;
+  /** Pourquoi elle ne l'est pas, affiché quand `aJour` est faux. */
+  motif?: string;
 }) {
   const profilsParId = new Map(profils.map((profil) => [profil.id, profil]));
   const presents = participants.filter((participant) => participant.present === true);
@@ -39,7 +48,16 @@ export function AppelFin({
     });
   }
 
+  const alerte = [
+    nonConfirmes.length > 0 &&
+      `${plural(nonConfirmes.length, "Pointage")} non ${plural(nonConfirmes.length, "confirmé")} : ${nonConfirmes.join(", ")}.`,
+    !aJour && motif,
+  ]
+    .filter(Boolean)
+    .join(" ");
+
   if (presents.length === 0) {
+    if (alerte) return <p aria-live="polite" className="text-lg font-medium">{alerte}</p>;
     return (
       <EmptyState
         title="Rien à vérifier"
@@ -55,9 +73,10 @@ export function AppelFin({
   return (
     <div className="space-y-4">
       <p aria-live="polite" className="text-lg font-medium">
-        {manquants === 0
-          ? "Tous les jeunes présents à l'appel de début ont été retrouvés."
-          : `${motCompte(manquants, "jeune")} ${plural(manquants, "restant")} à vérifier.`}
+        {manquants > 0
+          ? `${motCompte(manquants, "jeune")} ${plural(manquants, "restant")} à vérifier.`
+          : !alerte && "Tous les jeunes présents à l'appel de début ont été retrouvés."}
+        {alerte && <span className="block">{alerte}</span>}
       </p>
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
         {presents.map((participant) => {

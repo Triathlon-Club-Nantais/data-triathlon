@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Participation } from "@/lib/types";
-import { chiffresSaison, ecart, fenetreSaisonPrecedente, formatTempsTotal, prochainPalier, recordsPersonnels } from "./mon-espace";
+import { chiffresSaison, ecart, fenetreSaisonPrecedente, formatTempsTotal, participationsDesSaisons, prochainPalier, recordsPersonnels } from "./mon-espace";
 
 let id = 0;
 function part(extra: Omit<Partial<Participation>, "course"> & { course?: Partial<Participation["course"]> } = {}): Participation {
@@ -46,6 +46,17 @@ describe("fenetreSaisonPrecedente", () => {
   });
   it("is bounded to the previous season for a closed season", () => {
     expect(fenetreSaisonPrecedente(2024, new Date("2026-10-15T10:00:00Z"))).toEqual({ start: "2023-09-01", end: "2024-08-31" });
+  });
+});
+
+describe("participationsDesSaisons", () => {
+  const le = (event_date: string | null) => part({ course: { event_date } });
+  const dates = (seasons: number[], lignes: Participation[]) => participationsDesSaisons(lignes, seasons).map((p) => p.course.event_date);
+
+  it("includes both season bounds and drops undated races, like the backend filter", () => {
+    const lignes = [le("2025-08-31"), le("2025-09-01"), le(null), le("2026-08-31"), le("2026-09-01")];
+    expect(dates([2025], lignes)).toEqual(["2025-09-01", "2026-08-31"]);
+    expect(dates([2026, 2024], lignes)).toEqual(["2025-08-31", "2026-09-01"]);
   });
 });
 

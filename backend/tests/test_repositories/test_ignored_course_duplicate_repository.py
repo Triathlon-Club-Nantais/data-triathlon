@@ -100,7 +100,7 @@ def test_all_pairs_est_vide_sans_ligne(db_session):
 # `ignored_course_duplicates` n'a ni cascade ORM ni `ondelete` vers
 # `courses.id` (patron de `course_sources.course_id`, cf. le docstring de
 # `course_repository.delete`) : sans ce nettoyage, une ligne survivrait à
-# l'épreuve qu'elle référence — invisible en SQLite, un `ForeignKeyViolation`
+# l'épreuve qu'elle référence — invisible en SQLite de dev, un `ForeignKeyViolation`
 # en PostgreSQL.
 
 
@@ -141,9 +141,7 @@ def test_delete_for_course_ne_touche_pas_les_paires_qui_ne_le_concernent_pas(db_
 
 
 def test_course_repository_delete_retire_les_paires_ignorees_de_l_epreuve(db_session):
-    """Comportemental et non structurel : SQLite n'impose aucune FK, donc seul
-    le comportement de `course_repository.delete` prouve que le nettoyage a
-    bien lieu, pas la contrainte."""
+    """Sans le nettoyage de `course_repository.delete`, la FK refuse la suppression."""
     auteur = _auteur(db_session)
     a, b = _course(db_session, "A", "https://x/a"), _course(db_session, "B", "https://x/b")
     ignored_course_duplicate_repository.create(

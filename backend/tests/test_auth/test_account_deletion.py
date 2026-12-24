@@ -1,6 +1,6 @@
 """Physical deletion of an account (#1326, US1).
 
-Runs on `db_session_fk` so that foreign keys are checked as in PostgreSQL.
+Runs on `db_session`, which checks foreign keys as PostgreSQL does.
 """
 import pytest
 
@@ -24,8 +24,8 @@ from app.services.auth.idp.base import ExternalIdentity
 
 
 @pytest.fixture
-def db(db_session_fk):
-    return db_session_fk
+def db(db_session):
+    return db_session
 
 
 @pytest.fixture

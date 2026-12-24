@@ -171,6 +171,16 @@ def test_the_members_sync_survives_a_failed_purge(workflow):
     assert "inputs.mode != 'urls'" in condition and "inputs.dry_run != true" in condition
 
 
+def test_the_front_course_cache_is_purged_after_any_real_run(workflow):
+    """#2009 : sans purge, la synthèse d'épreuve reste périmée après un batch."""
+    step = workflow["jobs"]["run"]["steps"][-1]
+    assert step["id"] == "front_cache"
+    assert step["if"] == "always() && inputs.dry_run != true"
+    assert step["continue-on-error"] is True
+    assert step["env"]["FRONT_URL"] == "${{ secrets.AUTH_REDIRECT_BASE_URL }}"
+    assert "/cache/courses" in step["run"]
+
+
 def test_job_cannot_hang_forever(workflow):
     """Sans borne, une exécution coincée gèle tout lancement six heures durant."""
     for job in _step_jobs(workflow):

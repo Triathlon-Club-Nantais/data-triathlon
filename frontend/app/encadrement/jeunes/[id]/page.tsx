@@ -13,15 +13,23 @@ export const metadata: Metadata = { title: "Profil" };
  */
 export default async function AdminJeunePage({
   params,
+  searchParams,
 }: {
   params: Promise<{ id: string }>;
+  searchParams: Promise<{ appel?: string | string[] }>;
 }) {
   const profileId = idDeRoute((await params).id);
+  // Posé par « Voir le profil » depuis un appel : le retour y ramène.
+  const { appel } = await searchParams;
+  const retour =
+    typeof appel === "string" && /^\d+$/.test(appel)
+      ? { backHref: `/encadrement/jeunes/appel/${appel}`, backLabel: "Retour à l'appel" }
+      : { backHref: "/encadrement/jeunes", backLabel: "Retour aux jeunes" };
 
   return (
     <PageShell>
       <div className="space-y-10">
-        <PageHeader title="Profil" backHref="/encadrement/jeunes" backLabel="Retour aux jeunes" />
+        <PageHeader title="Profil" {...retour} />
         <ProfileDetail profileId={profileId} />
       </div>
     </PageShell>

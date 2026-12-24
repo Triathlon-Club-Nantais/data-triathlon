@@ -100,7 +100,7 @@ def test_deleting_a_course_deletes_its_sources(db_session):
     """AC5 — cascade portée par l'ORM (`delete-orphan`), comme les participations.
 
     `core/database.py` n'émet aucun `PRAGMA foreign_keys=ON` : un `ondelete` en
-    base serait inerte en SQLite (dev et tests) et actif en PostgreSQL.
+    base serait inerte en SQLite de dev et actif en PostgreSQL.
     """
     course = _course(db_session, "Supprimee")
     _source(db_session, course, URL, is_active=True)

@@ -14,6 +14,7 @@ from sqlalchemy.orm import sessionmaker
 
 import app.models  # noqa: F401 (enregistre toutes les tables sur Base.metadata)
 from app.core.database import Base
+from tests.conftest import enforce_foreign_keys
 
 
 @pytest.fixture
@@ -39,6 +40,7 @@ def base_fichier(monkeypatch, tmp_path):
     # lui-même, ce que PostgreSQL ne fait pas.
     event.listen(engine, "connect", lambda connection, _: setattr(connection, "isolation_level", None))
     event.listen(engine, "begin", lambda connection: connection.exec_driver_sql("BEGIN"))
+    enforce_foreign_keys(engine)
     Base.metadata.create_all(engine)
     factory = sessionmaker(bind=engine)
 

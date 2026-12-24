@@ -142,7 +142,12 @@ export function AppNav({ initialExpanded = false }: { initialExpanded?: boolean 
   const sectionsEspace = toutesSections.filter((s) => s.space === espace);
   // Un espace refusé n'a aucune section visible : la navigation retombe sur
   // l'espace public plutôt que de laisser l'écran de refus sans issue.
-  const espaceAffiche: SpaceId = sectionsEspace.length > 0 || (espace === "admin" && session?.can_administer) ? espace : "public";
+  // Session encore en lecture : l'espace n'est pas refusé, il est inconnu. Les
+  // onglets publics y changeraient sous le doigt à l'arrivée de la session. Une
+  // session illisible, elle, garde la navigation publique pour issue.
+  const espaceInconnu = espace !== "public" && session === undefined && echecsSession === 0;
+  const espaceAffiche: SpaceId =
+    espaceInconnu || sectionsEspace.length > 0 || (espace === "admin" && session?.can_administer) ? espace : "public";
   const sections = sectionsEspace.length > 0 ? sectionsEspace : toutesSections.filter((s) => s.space === espaceAffiche);
 
   // Barre basse mobile (#482, NAV-4) : les onglets de l'espace courant,
@@ -153,7 +158,7 @@ export function AppNav({ initialExpanded = false }: { initialExpanded?: boolean 
   const countAdmin = totalATraiter(toutesSections.flatMap((s) => s.items));
   const ongletsEspace = sections.flatMap((s) => s.items).filter((i) => i.bottomBar);
   const barreItems: Destination[] =
-    espaceAffiche === "admin"
+    espaceAffiche === "admin" && !espaceInconnu
       ? [{ id: "sommaire", label: "Sommaire", href: "/admin", icon: Briefcase, badge: "backoffice", count: countAdmin }, ...ongletsEspace]
       : ongletsEspace;
   const dansLaBarre = new Set(barreItems.map((i) => i.id));
@@ -452,6 +457,8 @@ export function AppNav({ initialExpanded = false }: { initialExpanded?: boolean 
           borderTop: "1px solid var(--tcn-border-strong)",
         }}
       >
+        {/* Garde « Plus » à droite, là où les onglets attendus le laisseront. */}
+        {espaceInconnu && <span aria-hidden style={{ flex: 3 }} />}
         {barreItems.map((it) => {
           const Icon = it.icon;
           const actif = isActive(it.href);

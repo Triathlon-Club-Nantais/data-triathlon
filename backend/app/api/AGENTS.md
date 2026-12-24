@@ -19,6 +19,14 @@ page de la ligne concernée **avant** de toucher à ce qu'elle nomme.
 | Révocation, `admin_data.py`, doublons, journal, qualité | `docs/api/admin-donnees.md` |
 | Retours utilisateurs, statistiques d'une participation | `docs/api/feedback-stats.md` |
 
+## Contrat publié
+
+Une route, un paramètre ou un schéma modifié se régénère dans
+`backend/openapi.json` : `uv run python scripts/export_openapi.py`.
+`tests/test_openapi_contract.py` échoue sinon, et
+`frontend/lib/api/contract.test.ts` vérifie que chaque appel des clients d'API du
+front existe dans ce fichier (#1948).
+
 ## Portée club et disciplines
 
 Deux paramètres traversent l'API de lecture, sur le même patron que `seasons` :
