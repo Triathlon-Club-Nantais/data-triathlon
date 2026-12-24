@@ -213,7 +213,7 @@ export function GroupTimedTest({ sessionId }: { sessionId: number }) {
         </ul>
         {failed.length > 0 && !sending && (
           <p role="alert" className="text-destructive text-sm font-medium">
-            Non enregistré :{" "}
+            Non enregistré ou non confirmé :{" "}
             {failed
               .map((id) => {
                 const tenths = parseDuration(typed(rows[id]));

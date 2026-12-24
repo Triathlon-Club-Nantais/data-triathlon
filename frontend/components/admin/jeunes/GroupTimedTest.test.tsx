@@ -181,7 +181,7 @@ describe("GroupTimedTest", () => {
 
     await send(user);
 
-    expect(await screen.findByText(/Non enregistré : Zoé Roux \(45 s\)/)).toBeInTheDocument();
+    expect(await screen.findByText(/Non enregistré ou non confirmé : Zoé Roux \(45 s\)/)).toBeInTheDocument();
     expect(screen.getByText("Non enregistré. Refus du serveur.")).toBeInTheDocument();
     expect(seconds("Zoé Roux")).toHaveValue("45");
 
@@ -192,7 +192,7 @@ describe("GroupTimedTest", () => {
     expect(sentTo()).toEqual([1, 2, 2]);
     // Un refus prouve que rien n'est écrit : pas de relecture.
     expect(api.getProfile).not.toHaveBeenCalled();
-    expect(screen.queryByText(/Non enregistré/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/La saisie est conservée/)).not.toBeInTheDocument();
   });
 
   async function sendWithLostReply() {
@@ -262,7 +262,7 @@ describe("GroupTimedTest", () => {
 
     await send(user);
 
-    expect(await screen.findByText(/Non enregistré : Alix Martin \(42 s\)/)).toBeInTheDocument();
+    expect(await screen.findByText(/Non enregistré ou non confirmé : Alix Martin \(42 s\)/)).toBeInTheDocument();
   });
 
   it("retient la page tant qu'une durée n'est pas enregistrée", async () => {
