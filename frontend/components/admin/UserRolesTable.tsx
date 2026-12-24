@@ -166,7 +166,7 @@ export function UserRolesTable() {
                 return (
                   <TableRow role="row" key={utilisateur.id}>
                     <TableCell role="cell">
-                      <div className="flex flex-wrap items-center gap-2">
+                      <div className="flex items-center gap-2 max-sm:flex-wrap">
                         <div>
                           <div className="font-medium">{utilisateur.display_name}</div>
                           <div className="text-[var(--tcn-text-faint)] text-xs">
@@ -211,7 +211,7 @@ export function UserRolesTable() {
                                   // badges par ligne. En rouge permanent, plus
                                   // rien ne ressort du tableau ; là, le rouge
                                   // arrive au moment où l'on vise.
-                                  className="rounded-full p-0 text-xs max-sm:w-11 hover:bg-destructive/10 hover:text-destructive focus-visible:bg-destructive/10 focus-visible:text-destructive"
+                                  className="rounded-full p-0 text-xs max-sm:w-11 max-sm:min-w-11 hover:bg-destructive/10 hover:text-destructive focus-visible:bg-destructive/10 focus-visible:text-destructive"
                                   aria-label={`Retirer le rôle ${role.name} de ${utilisateur.display_name}`}
                                   onClick={() => oter(utilisateur, role)}
                                 >
@@ -224,7 +224,8 @@ export function UserRolesTable() {
                       )}
                     </TableCell>
                     {peutAttribuer && (
-                      <TableCell role="cell">
+                      // « Attribuer » garde sa largeur : la liste prend le reste et montre le rôle choisi.
+                      <TableCell role="cell" className="max-sm:[&_button]:flex-none!">
                         {utilisateur.is_system_account ? (
                           // Le serveur refuse tout rôle à ce compte (#1112) : le
                           // dire avant le clic plutôt que de proposer un geste en 409.
