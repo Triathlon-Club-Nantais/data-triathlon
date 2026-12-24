@@ -1,4 +1,4 @@
-"""Commande `weekend-digest` : poste sur Slack les résultats TCN de la semaine (#1363). Zéro logique métier.
+"""Commande `weekend-digest` : poste sur Slack les résultats TCN de la semaine (#1363) et les files à traiter (#1952). Zéro logique métier.
 
 Lancée par le seul passage planifié du lundi (`.github/workflows/batch.yml`).
 """
@@ -19,7 +19,7 @@ def weekend_digest(
     day: datetime | None = typer.Option(None, "--date", formats=["%Y-%m-%d"], help="Jour de lancement (défaut : aujourd'hui)."),
     dry_run: bool = typer.Option(False, "--dry-run", help="Affiche le message sans le poster."),
 ) -> None:
-    """Poste le récap des résultats TCN des sept derniers jours."""
+    """Poste le récap des résultats TCN des sept derniers jours et les files à traiter."""
     settings = get_settings()
     webhook_url = settings.slack_digest_webhook_url.get_secret_value()
     if not webhook_url and not dry_run:
@@ -30,7 +30,7 @@ def weekend_digest(
     with session_scope() as db:
         text = weekend_digest_service.build(db, launch_day, base_url=settings.auth_redirect_base_url)
     if text is None:
-        logger.info("Aucune épreuve TCN dans les sept jours précédant le %s, rien n'est envoyé.", launch_day)
+        logger.info("Ni épreuve TCN dans les sept jours précédant le %s ni file à traiter, rien n'est envoyé.", launch_day)
         return
     if dry_run:
         typer.echo(text)

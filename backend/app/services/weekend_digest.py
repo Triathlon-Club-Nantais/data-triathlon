@@ -11,11 +11,25 @@ from app.core.gender import is_gender_podium
 from app.core.youth import is_youth, is_youth_birth_year
 from app.repositories import course_repository, participation_repository
 from app.scrapers.base import STATUS_FINISHER
+from app.services import admin_badge_counts
 from app.services.club_service import best_rank
 from app.services.opposition_service import is_anonymous
 
 _MEDALS = {1: "🥇", 2: "🥈", 3: "🥉"}
 _SCOPE_LABELS = {"overall": "scratch", "gender": "classement par sexe", "category": "catégorie"}
+#: Clé de `admin_badge_counts` : libellé et écran, comme dans `nav.config.ts`.
+_QUEUES = {
+    "providers": ("Fournisseurs en attente", "/admin/fournisseurs"),
+    "duplicates": ("Doublons suspects", "/admin/doublons"),
+    "identities": ("Identités des athlètes", "/admin/identites"),
+    "quality": ("Revalidation qualité", "/admin/quality"),
+    "feedback": ("Retours utilisateurs", "/admin/retours-utilisateurs"),
+    "member_requests": ("Demandes d'adhésion", "/admin/adresses-adherents"),
+    "claims": ("Rattachements de fiche", "/admin/rattachements"),
+    "members": ("Licenciés du club", "/admin/membres"),
+    "volunteer": ("Crédits bénévoles", "/encadrement/benevolat"),
+    "validation": ("Validation des épreuves", "/benevoles"),
+}
 
 
 @dataclass(frozen=True)
@@ -103,6 +117,16 @@ def render(courses: list[DigestCourse], *, start: date, end: date, base_url: str
     return "\n".join(lines)
 
 
+def render_queues(counts: dict[str, int], *, base_url: str) -> str | None:
+    """La ligne « À traiter » : les files non vides, en nombres seulement."""
+    queues = [
+        f"{f'<{base_url}{path}|{label}>' if base_url else label} ({counts[key]})"
+        for key, (label, path) in _QUEUES.items()
+        if counts.get(key)
+    ]
+    return f"*À traiter* : {' · '.join(queues)}" if queues else None
+
+
 class DigestDeliveryError(Exception):
     """Le message nomme la cause, jamais l'URL du webhook (c'est un secret)."""
 
@@ -110,7 +134,9 @@ class DigestDeliveryError(Exception):
 def build(db: Session, day: date, *, base_url: str) -> str | None:
     start, end = week_before(day)
     courses = collect(db, start, end)
-    return render(courses, start=start, end=end, base_url=base_url) if courses else None
+    board = render(courses, start=start, end=end, base_url=base_url) if courses else None
+    queues = render_queues(admin_badge_counts.all_counts(db), base_url=base_url)
+    return "\n\n".join(part for part in (board, queues) if part) or None
 
 
 def send(text: str, webhook_url: str, *, transport: httpx.BaseTransport | None = None) -> None:

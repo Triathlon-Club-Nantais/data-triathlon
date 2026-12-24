@@ -11,7 +11,7 @@ from app.cli.commands import weekend_digest as cmd
 from app.core import http
 from app.core.config import Settings
 from app.services.weekend_digest import DigestDeliveryError
-from tests.test_services.test_weekend_digest import SAT, _course, _result
+from tests.test_services.test_weekend_digest import SAT, _course, _result, organisation  # noqa: F401
 
 runner = CliRunner()
 ARGS = ["weekend-digest", "--date", "2026-10-19"]

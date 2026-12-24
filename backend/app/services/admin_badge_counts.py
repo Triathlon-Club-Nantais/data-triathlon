@@ -55,3 +55,8 @@ def counts(db: Session, codes: frozenset[str], *, validation: bool) -> dict[str,
     if validation:
         out["validation"] = participation_repository.count_pending(db)
     return out
+
+
+def all_counts(db: Session) -> dict[str, int]:
+    """Toutes les files, sans session ni pouvoir : des nombres pour le récap du bureau (#1952)."""
+    return counts(db, frozenset(code for code, _ in _BADGES.values()), validation=True)

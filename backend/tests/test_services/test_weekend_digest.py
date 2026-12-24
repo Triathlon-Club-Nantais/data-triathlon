@@ -7,6 +7,7 @@ import pytest
 from app.core import http
 from app.core.season import season_of
 from app.models.club_member import ClubMember
+from app.models.organisation import Organisation
 from app.models.participation import Participation
 from app.repositories import (
     athlete_repository,
@@ -14,8 +15,9 @@ from app.repositories import (
     participation_repository,
     user_repository,
 )
-from app.services import opposition_service
+from app.services import admin_badge_counts, opposition_service
 from app.services.weekend_digest import (
+    _QUEUES,
     DigestCourse,
     DigestDeliveryError,
     DigestPodium,
@@ -28,6 +30,13 @@ from app.services.weekend_digest import (
 
 SAT, SUN = date(2026, 10, 17), date(2026, 10, 18)
 START, END = date(2026, 10, 12), date(2026, 10, 18)
+
+
+@pytest.fixture(autouse=True)
+def organisation(db_session):
+    """The member-requests queue needs the default organisation, seeded by a migration."""
+    db_session.add(Organisation(slug="tcn", name="TCN"))
+    db_session.flush()
 
 
 def _course(db_session, day=SAT, name="Tri de Nantes"):
@@ -302,3 +311,25 @@ def test_a_solo_athlete_born_a_youth_is_not_named(db_session):
     (digest,) = collect(db_session, START, END)
 
     assert digest.podiums == []
+
+
+def test_pending_queues_are_posted_even_without_any_race(db_session):
+    _result(db_session, _course(db_session, date(2026, 9, 5)), "Alice", "Martin", pending=True)
+
+    text = build(db_session, date(2026, 10, 19), base_url="https://tcn.example")
+
+    assert text == "*À traiter* : <https://tcn.example/benevoles|Validation des épreuves> (1)"
+
+
+def test_pending_queues_follow_the_board_without_naming_anyone(db_session):
+    _result(db_session, _course(db_session), "Jean", "Dupont")
+    _result(db_session, _course(db_session, date(2026, 9, 5), "Ancienne"), "Alice", "Martin", pending=True)
+
+    board, queues = build(db_session, date(2026, 10, 19), base_url="").split("\n\n")
+
+    assert "Tri de Nantes" in board
+    assert queues == "*À traiter* : Validation des épreuves (1)"
+
+
+def test_every_badge_queue_has_a_label_and_a_screen(db_session):
+    assert set(_QUEUES) == set(admin_badge_counts.all_counts(db_session))
