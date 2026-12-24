@@ -1422,8 +1422,11 @@ faut ensuite :
 La base restaurée contient de nouveau ce qui a été effacé après l'instant choisi,
 et son journal d'administration s'arrête à cet instant : la trace des effacements
 n'existe plus que dans la **base remplacée**. Ne pas la supprimer avant la fin.
-Les commandes se lancent depuis `backend/`, sur le code de la version en
-production, avec `DATABASE_URL` posé sur la base indiquée.
+Les commandes se lancent depuis `backend/`, avec `DATABASE_URL` posé sur la base
+indiquée, sur le code de la version **qui sera remise en ligne** : son schéma est
+celui de la base restaurée, ce qui n'est pas le cas de la version fautive après
+une migration. L'extrait ci-dessous ne tourne pas sur `v0.9.2` ou antérieure ;
+les effacements se rejouent alors à la main après la mise en ligne.
 
 1. **Figer la base remplacée** : suspendre le service (Actions → *render-sleep* →
    `suspend`, `production`) et désactiver *Batch* dans Actions, hors de la veille
@@ -1447,9 +1450,12 @@ production, avec `DATABASE_URL` posé sur la base indiquée.
    ```sql
    SELECT id, membership_ended_on FROM personal_profiles ORDER BY id;
    SELECT id, profile_id FROM profile_measurements ORDER BY id;
+   SELECT id, season FROM member_emails ORDER BY id;
    ```
 
    Une `membership_ended_on` saisie ou changée après l'instant se reporte aussi.
+   Les adresses d'adhérents absentes (un import en retire sans les nommer au
+   journal) vont dans `MEMBER_EMAILS`.
 3. **Relever les noms des personnes opposées**, avant de toucher aux comptes. Le
    journal n'en porte aucun : les prendre dans les demandes écrites reçues par le
    club. Un adhérent qui s'est opposé lui-même se retrouve sur la base restaurée,
@@ -1458,9 +1464,15 @@ production, avec `DATABASE_URL` posé sur la base indiquée.
    `entity_id` des `account.delete` :
 
    ```sql
-   SELECT u.id, a.nom, a.prenom FROM users u JOIN athletes a ON a.id = u.athlete_id
+   SELECT u.id, a.id AS athlete_id, a.nom, a.prenom
+   FROM users u JOIN athletes a ON a.id = u.athlete_id
    WHERE u.id IN (<user_id et entity_id relevés>);
    ```
+
+   Cette requête rend aussi des personnes qui ne se sont pas opposées. Une fiche
+   encore présente sur la base remplacée (`SELECT id FROM athletes WHERE id IN
+   (...)`) n'est pas opposée : l'écarter. Une fiche absente peut aussi venir d'une
+   fusion (`athlete.merge` au journal) : le vérifier, l'opposition est sans retour.
 
 4. **Rejouer sur la base restaurée, avant qu'elle serve**, en remplissant les
    listes (un identifiant absent est ignoré) :
@@ -1522,7 +1534,8 @@ production, avec `DATABASE_URL` posé sur la base indiquée.
 
    Puis `uv run python -m app.cli purge-retention` (purge les fins d'adhésion et
    les durées échues) et, s'il a tourné depuis l'instant,
-   `uv run python -m app.cli anonymize-youth` (`docs/cli/reprises.md`).
+   `uv run python -m app.cli anonymize-youth`, en simulation puis avec `--yes`
+   (`docs/cli/reprises.md`).
 5. **Sur la base remplacée**, `uv run python -m app.cli entra-deletions --since
    <date du dernier nettoyage de l'annuaire>` et traiter la liste : un compte créé
    puis supprimé après l'instant n'apparaît que là.
