@@ -10,7 +10,10 @@ from pathlib import Path
 import httpx
 import pytest
 
+from app.core.config import Settings
 from app.core.exceptions import ScraperError
+from app.models.course import Course
+from app.repositories import course_source_repository, user_repository
 from app.scrapers import breizhchrono
 from app.scrapers.breizhchrono import (
     _parse_bc_url,
@@ -19,6 +22,7 @@ from app.scrapers.breizhchrono import (
     _parse_live_url,
 )
 from app.scrapers.klikego_platform import course_name, parse_live_index, parse_page_date
+from app.services import admin_actions, course_rescrape_service, import_service
 
 _EMPTY_PAGE = (Path(__file__).parent / "fixtures" / "klikego_datablock_last_page.html").read_text()
 
@@ -1358,3 +1362,103 @@ def test_fetch_all_heats_compacts_label_spaces_like_the_single_heat_path():
     assert heats["swimrun-medium--zoggs-duo"] == breizhchrono._parse_heat_identity(
         _DINARD_HEAT_PAGE, _DINARD_ID, "swimrun-medium--zoggs-duo"
     )[1]
+
+
+# --------------------------------------------------------------------------- #
+# Re-scrape d'une épreuve qualifiée par son heat (nommée au fan-out, #2058)
+# --------------------------------------------------------------------------- #
+
+_DINARD_EVENT = "Triathlon SwimRun Dinard Côte d'Emeraude 2026"
+_DINARD_QUALIFIED = f"{_DINARD_EVENT} - Swimrun Court Duo"
+_DINARD_HEAT_URL = (
+    "https://resultats.breizhchrono.com/resultats-courses/"
+    f"{_DINARD_SLUG}-{_DINARD_ID}/swimrun-court-duo"
+)
+_SETTINGS = Settings(cache_ttl_in_progress_seconds=600, cache_ttl_finished_seconds=2592000)
+
+
+def _admin(db) -> int:
+    return user_repository.create(db, email="admin@exemple.fr", display_name="Admin").id
+
+
+def _import_dinard(monkeypatch, db, url: str) -> Course:
+    _scrape_dinard_heat(monkeypatch, url)  # installs the fake network
+    import_service.import_event(db, url, _SETTINGS)
+    return db.query(Course).one()
+
+
+def _names(db) -> list[str]:
+    return [course.name for course in db.query(Course)]
+
+
+def _rescrape(db, course, admin_id) -> dict:
+    return list(course_rescrape_service.iter_rescrape_course(
+        db, course_id=course.id, user_id=admin_id, settings=_SETTINGS,
+    ))[-1]
+
+
+@pytest.mark.parametrize(
+    ("first_url", "name"),
+    [
+        # `coureur.jsp` names the course as the event fan-out does.
+        (
+            f"https://resultats.breizhchrono.com/bc/resultats/coureur.jsp?ref={_DINARD_ID}"
+            "&heat=swimrun-court-duo&dossard=1",
+            _DINARD_QUALIFIED,
+        ),
+        (_DINARD_HEAT_URL, _DINARD_EVENT),
+    ],
+)
+def test_a_rescrape_keeps_the_course_name_qualified_or_not(monkeypatch, db_session, first_url, name):
+    course = _import_dinard(monkeypatch, db_session, first_url)
+
+    final = _rescrape(db_session, course, _admin(db_session))
+
+    assert final["phase"] == "done", final
+    assert _names(db_session) == [name]
+
+
+def _qualified_course(monkeypatch, db_session) -> Course:
+    return _import_dinard(
+        monkeypatch, db_session,
+        f"https://resultats.breizhchrono.com/resultats-courses/-{_DINARD_ID}/swimrun-court-duo",
+    )
+
+
+def test_importing_the_heat_url_of_a_qualified_course_reuses_it(monkeypatch, db_session):
+    _qualified_course(monkeypatch, db_session)
+
+    import_service.import_event(db_session, _DINARD_HEAT_URL, _SETTINGS, force=True)
+
+    assert _names(db_session) == [_DINARD_QUALIFIED]
+
+
+def test_a_rescrape_keeps_the_name_an_admin_gave_to_a_qualified_course(monkeypatch, db_session):
+    course = _qualified_course(monkeypatch, db_session)
+    admin_id = _admin(db_session)
+    admin_actions.update_course(
+        db_session, course_id=course.id, fields={"name": "Swimrun de Dinard"}, user_id=admin_id
+    )
+    db_session.commit()
+
+    final = _rescrape(db_session, course, admin_id)
+
+    assert final["phase"] == "done", final
+    assert _names(db_session) == ["Swimrun de Dinard"]
+
+
+def test_a_source_switch_to_a_heat_url_reaches_the_qualified_course(monkeypatch, db_session):
+    course = _qualified_course(monkeypatch, db_session)
+    course_source_repository.get_active(db_session, course.id).url = "https://example.test/old"
+    source = course_source_repository.attach(
+        db_session, course=course, url=_DINARD_HEAT_URL, provider="breizhchrono"
+    )
+    db_session.commit()
+
+    final = list(course_rescrape_service.iter_switch_course_source(
+        db_session, course_id=course.id, source_id=source.id,
+        user_id=_admin(db_session), settings=_SETTINGS,
+    ))[-1]
+
+    assert final["phase"] == "done", final
+    assert _names(db_session) == [_DINARD_QUALIFIED]

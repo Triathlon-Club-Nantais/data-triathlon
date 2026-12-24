@@ -69,6 +69,9 @@ class ScrapedResult:
     #: `(nom, date, type, relais)` publiés, retenus avant qu'une correction d'admin
     #: ou un rattrapage de lot ne les réécrive (`services/published_identity`, #1898).
     published_identity: tuple[str, date | None, str, bool] | None = None
+    #: `(nom, relais)` qualifiés par la manche, quand l'adresse lue ne dit pas lequel des
+    #: deux noms porte l'épreuve en base (`published_identity.name_heats`).
+    heat_qualified: tuple[str, bool] | None = None
     # "" = le scraper ne se prononce pas → l'infra retombe sur l'heuristique.
     # Un scraper qui sait (prolivesport) le renseigne explicitement.
     status: str = ""
