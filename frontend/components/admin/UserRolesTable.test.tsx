@@ -507,9 +507,14 @@ describe("UserRolesTable", () => {
     const table = await screen.findByRole("table");
     expect(table.className).toContain("max-sm:block");
     expect(table).toHaveAttribute("role", "table");
-    expect((await screen.findByRole("button", { name: /retirer le rôle administrateur de/i })).className).toContain(
-      "max-sm:w-11",
-    );
+    const cross = await screen.findByRole("button", { name: /retirer le rôle administrateur de/i });
+    // A long role name must not squeeze the cross below 44 px.
+    expect(cross.className).toContain("max-sm:min-w-11");
+    // Name and account badge wrap on a phone only.
+    expect(screen.getByText(CAMILLE.display_name).parentElement?.parentElement?.className.split(" ")).not.toContain("flex-wrap");
+    // « Attribuer » leaves the width to the list, which shows the chosen role.
+    const assign = screen.getByRole("button", { name: /Attribuer le rôle choisi/ });
+    expect(assign.closest("td")?.className).toContain("max-sm:[&_button]:flex-none!");
   });
 
   it("names the role and account after a removal and keeps focus in the list (#2048)", async () => {
