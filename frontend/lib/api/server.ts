@@ -1,6 +1,7 @@
 import type { Gender } from "@/lib/scope";
 import { cookies } from "next/headers";
 import { ApiError } from "@/lib/api/client";
+import { COURSE_CACHE_TAG } from "@/lib/api/course-cache";
 import { errorDetail, toQuery } from "@/lib/api/query";
 import { NAV_WIDTH_COOKIE } from "@/lib/nav-cookies";
 import type {
@@ -27,7 +28,7 @@ const API_URL = process.env.API_URL || "http://localhost:8001";
 const BASE = `${API_URL}/api/v1`;
 
 /** Fenêtre de revalidation optionnelle (#352) — `undefined` garde `no-store`. */
-export type FetchOpts = { revalidateSeconds?: number };
+export type FetchOpts = { revalidateSeconds?: number; tags?: string[] };
 
 /**
  * Fenêtre courte pour `/mon-espace` et `/club` (#352) — les deux pages dont le
@@ -42,6 +43,9 @@ export type FetchOpts = { revalidateSeconds?: number };
  * visiteur tolère.
  */
 export const SHORT_REVALIDATE_SECONDS = 30;
+
+/** Synthèse et sources ne changent pas d'une page de classement à l'autre (#2009). */
+const COURSE_CACHE: FetchOpts = { revalidateSeconds: SHORT_REVALIDATE_SECONDS, tags: [COURSE_CACHE_TAG] };
 
 /**
  * Construit l'en-tête `cookie` relayé au backend, **hors** `NAV_WIDTH_COOKIE`
@@ -141,7 +145,7 @@ async function serverFetch<T>(path: string, opts: FetchOpts = {}): Promise<T> {
   const jar = await cookies();
   const res = await fetch(`${BASE}${path}`, {
     ...(opts.revalidateSeconds !== undefined
-      ? { next: { revalidate: opts.revalidateSeconds } }
+      ? { next: { revalidate: opts.revalidateSeconds, tags: opts.tags } }
       : { cache: "no-store" }),
     headers: { cookie: siteAccessCookieHeader(jar) },
   });
@@ -259,11 +263,11 @@ export const apiServer = {
    * paramètre. C'est ce qui garantit que la recherche en cours ne la modifie
    * pas (#163).
    */
-  getCourseSummary: (id: number) => serverFetch<CourseSummary>(`/courses/${id}/summary`),
+  getCourseSummary: (id: number) => serverFetch<CourseSummary>(`/courses/${id}/summary`, COURSE_CACHE),
   getChallenge: (id: number, opts: { gender?: Gender } = {}) =>
     serverFetch<ChallengeDetail>(`/challenges/${id}${toQuery(opts)}`),
   /** Sources connues de l'épreuve, active en tête (#284) — lecture publique (D4). */
-  getCourseSources: (id: number) => serverFetch<CourseSource[]>(`/courses/${id}/sources`),
+  getCourseSources: (id: number) => serverFetch<CourseSource[]>(`/courses/${id}/sources`, COURSE_CACHE),
   listEvents: (filters: ParticipationFilters = {}, fetchOpts: FetchOpts = {}) =>
     serverFetch<EventPage>(
       `/courses/events${toQuery(filters as Record<string, unknown>)}`,

@@ -159,7 +159,8 @@ describe("Providers: mutations offline", () => {
 
     fireEvent.click(bouton);
     await waitFor(() => expect(screen.getByRole("alert")).toBeEmptyDOMElement());
-    expect(fetchMock.mock.calls.filter(([, init]) => init?.method && init.method !== "GET")).toHaveLength(2);
+    const writes = fetchMock.mock.calls.filter(([url, init]) => String(url).startsWith("/api/") && init?.method && init.method !== "GET");
+    expect(writes).toHaveLength(2);
   });
 });
 

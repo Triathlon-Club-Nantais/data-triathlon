@@ -42,6 +42,18 @@ squelette s'affiche avant elle : `RaceFinishers` défile alors au montage. Il
 retire aussi l'ancre de l'adresse au premier défilement : gardée, un retour
 arrière ramènerait au titre au lieu de la ligne quittée.
 
+## Synthèse et sources d'une épreuve : cache purgé à l'écriture (#2009)
+
+`getCourseSummary` et `getCourseSources` sont gardées `SHORT_REVALIDATE_SECONDS`
+sous le tag `course-data` ; le classement reste relu à chaque demande. Toute
+écriture faite par `apiClient` (hors GET) ou par un flux SSE de `lib/api/sse.ts`
+appelle `POST /cache/courses`, qui expire le tag (`{ expire: 0 }`) pour tous les
+visiteurs avant le `router.refresh()`. Un nouveau chemin d'écriture qui
+contourne ces deux modules doit appeler `purgeCourseCache()` lui-même. Une
+écriture qui ne passe pas par le navigateur (CLI, batch) n'est pas purgée : la
+fenêtre de 30 s s'applique, et la première visite après elle reçoit encore
+l'ancienne valeur pendant que Next la relit.
+
 ## `/club` et sa charge RSC (#487, #581)
 
 **`/club` n'envoie plus les participations dans la charge RSC** (#487 → #581) —
