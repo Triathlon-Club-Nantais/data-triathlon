@@ -84,7 +84,7 @@ class Course(Base):
     # Précision libre du format quand il n'entre dans aucune taille normalisée
     # (« Autre » du formulaire de saisie manuelle, #270). Le format normalisé,
     # lui, reste encodé dans `event_type` (`triathlon-m`) — la taxonomie y est
-    # fermée pour garantir l'idempotence du re-classement (classify.py).
+    # fermée (`CANONICAL_TYPES`, classify.py).
     format_label: Mapped[str | None] = mapped_column(String, nullable=True)
     distance_km: Mapped[float | None] = mapped_column(Float, nullable=True)
     is_relay: Mapped[bool] = mapped_column(Boolean, default=False)
