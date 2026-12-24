@@ -45,6 +45,11 @@ describe("editionKey", () => {
     ["Exempleville course n°1", "Exempleville course n°2"],
     ["Challenge Exempleville #1", "Challenge Exempleville #3"],
     ["Challenge Exempleville étape (1re)", "Challenge Exempleville étape (2e)"],
+    ["Challenge étape 1 édition 2025", "Challenge étape 2 édition 2025"],
+    ["Challenge course n°1 édition 2025", "Challenge course n°2 édition 2025"],
+    ["Challenge étape 2025 (1re)", "Challenge étape 2025 (2e)"],
+    ["1re épreuve du Challenge", "2e épreuve du Challenge"],
+    ["1er jour Challenge", "2e jour Challenge"],
   ])("ne confond pas « %s » et « %s »", (first, second) => {
     expect(key(first)).not.toBe(key(second));
   });

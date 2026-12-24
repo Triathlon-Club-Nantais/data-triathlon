@@ -11,7 +11,7 @@ const NUMBER = `(?:${ORDINAL}|\\d{1,3}|${ROMAN})`;
 const MONTH = "(?:janvier|fevrier|mars|avril|mai|juin|juillet|aout|septembre|octobre|novembre|decembre)";
 
 // Un ordinal suivi d'un de ces mots numérote une manche, pas une édition.
-const SERIES = "(?:manche|etape|course|round|tour|journee|acte)s?";
+const SERIES = "(?:manche|etape|course|round|tour|journee|acte|epreuve|jour)s?";
 
 /**
  * Nom d'épreuve sans son année ni son numéro d'édition, `null` s'il n'en reste rien.
@@ -25,12 +25,12 @@ export function editionKey(name: string, eventDate: string): string | null {
     .replace(/\s+/g, " ")
     .trim()
     .replace(new RegExp(`\\b${year}\\b(?! ?k?m\\b)`, "g"), " ")
-    .replace(new RegExp(`\\b${NUMBER} ?edition\\b`, "g"), " ")
+    .replace(new RegExp(`\\b(?:${ORDINAL}|${ROMAN}) ?edition\\b`, "g"), " ")
     .replace(new RegExp(`\\bedition ?(?:n° ?|# ?)?${NUMBER}\\b(?! ?k?m\\b)`, "g"), " ")
     .replace(/\bedition\b/g, " ")
     .trim()
     .replace(new RegExp(`^(?:(?:le|la|les) )?${ORDINAL}\\b(?! ?(?:${MONTH}|${SERIES})\\b)`), " ")
-    .replace(new RegExp(`(?<!\\b${SERIES} ?)(?: -|\\() ?${ORDINAL} ?\\)? *$`), " ");
+    .replace(new RegExp(`(?<!\\b${SERIES} *)(?: -|\\() ?${ORDINAL} ?\\)? *$`), " ");
   const key = stripped
     .replace(/[^a-z0-9.]+|(?<!\d)\.|\.(?!\d)/g, " ")
     .trim()

@@ -9,14 +9,15 @@ vi.mock("@/lib/api/client", () => ({
   apiClient: { getCourse: (...args: unknown[]) => getCourse(...args) },
 }));
 vi.mock("next/navigation", () => ({ usePathname: () => "/courses/3/participations/42" }));
-// jsdom ne navigue pas : le lien garde son `onClick`, sans changement d'adresse.
+// jsdom ne navigue pas. Comme Next, `onNavigate` ne part pas pour un clic modifié.
 vi.mock("next/link", () => ({
-  default: ({ children, href, onClick }: React.ComponentProps<"a">) => (
+  default: ({ children, href, onClick, onNavigate }: React.ComponentProps<"a"> & { onNavigate?: () => void }) => (
     <a
       href={String(href)}
       onClick={(event) => {
         event.preventDefault();
         onClick?.(event);
+        if (!event.ctrlKey) onNavigate?.();
       }}
     >
       {children}
@@ -107,6 +108,24 @@ describe("DuelPicker (#1959)", () => {
 
     update({ vs: "2", outcome: "La comparaison avec cet athlète n'est pas disponible." });
     expect(region).toHaveTextContent("n'est pas disponible");
+  });
+
+  it("n'annonce aucun chargement quand l'adresse ne va pas changer", async () => {
+    getCourse.mockResolvedValue({ total: 1, participations: [row(1, "Camille", "Durand")] });
+    const outcome = "La comparaison avec cet athlète n'est pas disponible.";
+    const { update } = renderPicker();
+    await search();
+    const lien = await screen.findByRole("link", { name: /Camille Durand/ });
+
+    const user = userEvent.setup();
+    await user.keyboard("{Control>}");
+    await user.click(lien);
+    await user.keyboard("{/Control}");
+    expect(screen.getByRole("status")).toHaveTextContent("1 proposition(s).");
+
+    update({ vs: "1", outcome });
+    await user.click(lien);
+    expect(screen.getByRole("status")).toHaveTextContent(outcome);
   });
 
   it("rend le focus au champ quand la comparaison est retirée", async () => {
