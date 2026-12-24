@@ -18,6 +18,9 @@ import { PageShell } from "@/components/layout/PageShell";
 import { PageHeader } from "@/components/layout/PageHeader";
 import { BackLink } from "@/components/layout/BackLink";
 import { nomEquipe } from "@/components/results/EquipeRelais";
+import { PreviousEdition } from "@/components/tcn/participation-detail/PreviousEdition";
+import { previousEdition } from "@/lib/utils/previous-edition";
+import type { AthleteDetail, Participation } from "@/lib/types";
 import { ResultCardDownload } from "@/components/participations/ResultCardDownload";
 import { ResultClaimAction } from "@/components/participations/ResultClaimAction";
 import { formatDate } from "@/lib/utils/date";
@@ -62,6 +65,15 @@ export default async function ParticipationDetailPage({
   if (!participation || participation.course.id !== courseId) notFound();
 
   const athleteId = participation.athlete.id;
+  // La fiche publique porte les mêmes lectures filtrées que partout ailleurs ; sa panne
+  // ne masque pas le résultat.
+  const athlete = await apiServer.getAthlete(athleteId).catch((erreur: unknown) => {
+    if (!(erreur instanceof ApiError && erreur.status === 404)) {
+      console.error("Athlete record unavailable", erreur);
+    }
+    return null;
+  });
+  const edition = athlete && editions(athlete, participation);
   const returns = <ReturnLinks courseId={id} athleteId={athleteId} />;
 
   const { stats, course } = participation;
@@ -124,6 +136,8 @@ export default async function ParticipationDetailPage({
           <UnavailableState isRelay={course.is_relay} validation={validation} />
         )}
 
+        {edition && <PreviousEdition current={edition.current} previous={edition.previous} />}
+
         {summary?.histogram && (
           <Card padding={28} style={{ marginTop: 18 }}>
             <h2 style={{ fontFamily: "var(--tcn-font-display)", fontSize: 22, fontWeight: 400, color: "var(--tcn-ink)", margin: 0, marginBottom: 4 }}>Distribution des temps des arrivants</h2>
@@ -162,6 +176,19 @@ export default async function ParticipationDetailPage({
       </div>
     </PageShell>
   );
+}
+
+/**
+ * Le résultat et celui de l'édition précédente, tels que la fiche les publie (#1956).
+ * Un athlète qui y masque sa progression ou la comparaison les masque ici aussi.
+ */
+function editions(athlete: AthleteDetail, participation: Participation) {
+  if (athlete.public_page.hidden.some((bloc) => bloc === "progression" || bloc === "comparison")) return null;
+  // La ligne de la fiche porte `course_finishers` ; les statistiques, l'ordre des segments.
+  const listed = athlete.participations.find((p) => p.id === participation.id);
+  const current = { ...participation, course_finishers: listed?.course_finishers };
+  const previous = previousEdition(current, athlete.participations);
+  return previous && { current, previous };
 }
 
 /**
