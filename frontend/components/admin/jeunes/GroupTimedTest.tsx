@@ -202,7 +202,7 @@ export function GroupTimedTest({ sessionId }: { sessionId: number }) {
       <form onSubmit={save} className="space-y-4" noValidate>
         {gone && (
           <p role="alert" className="text-destructive text-sm font-medium">
-            Cette séance n&apos;existe plus : ces durées ne peuvent plus y être enregistrées. Notez les avant de quitter.
+            Cette séance n&apos;existe plus : ces durées ne peuvent plus y être enregistrées. Notez-les avant de quitter.
           </p>
         )}
         <EventField value={event} onChange={setEvent} missing={eventMissing} readOnly={sending} />
