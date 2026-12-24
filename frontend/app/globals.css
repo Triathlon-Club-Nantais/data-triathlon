@@ -222,6 +222,7 @@
   --tcn-nav-rail:  76px;   /* navigation repliée — icônes seules */
   --tcn-nav-panel: 288px;  /* navigation dépliée — libellés */
   --tcn-nav-bottom: 64px;  /* barre basse mobile — les onglets de l'espace courant */
+  --tcn-consent-height: 0px;  /* posée par AnalyticsConsentBanner tant qu'il est affiché */
 
   /* ── Rayons ───────────────────────────────────────────────────── */
   --tcn-radius-sm:   6px;
@@ -299,6 +300,13 @@
   }
   html {
     @apply font-sans;
+    /* Le clavier ne s'arrête pas sous le bandeau de consentement (#1873, WCAG 2.4.11). */
+    scroll-padding-bottom: var(--tcn-consent-height, 0px);
+  }
+  @media (max-width: 767.98px) {
+    html {
+      scroll-padding-bottom: calc(var(--tcn-nav-bottom) + var(--tcn-consent-height, 0px));
+    }
   }
   /* Filet de #492 étendu à tout champ natif (#1093) : sous 16px, iOS Safari
      zoome à la mise au point. `!important` l'emporte sur les `fontSize` posés

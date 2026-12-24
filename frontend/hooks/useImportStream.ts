@@ -217,7 +217,9 @@ export function useImportStreamController() {
   return { state, url, singleHeat, start, cancel, reset };
 }
 
-export type ImportStream = ReturnType<typeof useImportStreamController> & {
+export type ImportStream = Omit<ReturnType<typeof useImportStreamController>, "start"> & {
+  /** `provider` : slug détecté par le formulaire, seule trace de l'adresse envoyée à la mesure. */
+  start: (url: string, singleHeat: boolean, provider: string | null) => void;
   /** Déclare un écran qui affiche l'import ; rend la fonction qui le retire.
    *  Sans écran attaché, la fin de l'import s'annonce par un toast global. */
   attach: () => () => void;

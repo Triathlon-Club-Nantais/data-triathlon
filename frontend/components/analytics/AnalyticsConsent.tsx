@@ -1,9 +1,29 @@
 "use client";
 import Link from "next/link";
+import { useCallback } from "react";
 import { Button } from "@/components/tcn/Button";
 import { useHydrated } from "@/hooks/useHydrated";
 import { saveConsent, useAnalyticsConsent } from "@/lib/analytics-consent";
 import { isPostHogEnabled } from "@/lib/posthog";
+
+/**
+ * Publie la hauteur du bandeau, marge de 16px comprise, dans `--tcn-consent-height` : le bas de page,
+ * le défilement au clavier et le bouton de signalement s'en écartent tant qu'il est affiché.
+ */
+function useReservedHeight() {
+  return useCallback((banner: HTMLElement | null) => {
+    if (!banner) return;
+    const root = document.documentElement.style;
+    const publish = () => root.setProperty("--tcn-consent-height", `${banner.offsetHeight + 16}px`);
+    publish();
+    const observer = new ResizeObserver(publish);
+    observer.observe(banner);
+    return () => {
+      observer.disconnect();
+      root.removeProperty("--tcn-consent-height");
+    };
+  }, []);
+}
 
 /**
  * Demande d'accord à la mesure d'audience détaillée (#1159). Refuser et accepter
@@ -13,19 +33,22 @@ import { isPostHogEnabled } from "@/lib/posthog";
 export function AnalyticsConsentBanner() {
   const consent = useAnalyticsConsent();
   const hydrated = useHydrated();
+  const reserve = useReservedHeight();
   if (!isPostHogEnabled() || !hydrated || consent !== "pending") return null;
 
   return (
     <section
       aria-label="Mesure d'audience"
-      // Dans le flux, au-dessus du contenu, et non flottant : il ne masque ni le contenu ni le bouton
-      // de signalement (WCAG 2.4.11), et le clavier l'atteint avant la page.
-      className="mx-4 mt-4 sm:mx-8 md:mx-10"
+      ref={reserve}
+      // Fixe et non dans le flux : apparu après l'hydratation, il poussait toute la page (#1873).
+      // Sa place avant `<main>` dans le DOM le garde premier au clavier.
+      className="fixed inset-x-2 bottom-[calc(var(--tcn-nav-bottom)+8px)] z-40 max-h-[50dvh] overflow-y-auto md:bottom-4 md:left-auto md:right-4 md:max-w-xl"
       style={{
         background: "var(--tcn-surface)",
         border: "1px solid var(--tcn-border)",
         borderRadius: "var(--tcn-radius-2xl)",
         padding: "var(--tcn-space-5)",
+        boxShadow: "var(--tcn-shadow-pop)",
       }}
     >
       <p className="text-sm text-foreground">

@@ -32,6 +32,19 @@ describe("AnalyticsConsentBanner (#1159)", () => {
     expect(screen.getByRole("link", { name: "En savoir plus" })).toHaveAttribute("href", "/confidentialite#cookies");
   });
 
+  it("flotte en bas d'écran, hors du flux, et réserve sa hauteur tant qu'il est affiché (#1873)", async () => {
+    const hauteur = vi.spyOn(HTMLElement.prototype, "offsetHeight", "get").mockReturnValue(200);
+    const reserve = () => document.documentElement.style.getPropertyValue("--tcn-consent-height");
+
+    render(<AnalyticsConsentBanner />);
+
+    expect(screen.getByRole("region", { name: "Mesure d'audience" })).toHaveClass("fixed");
+    expect(reserve()).toBe("216px");
+    await userEvent.click(screen.getByRole("button", { name: "Refuser" }));
+    expect(reserve()).toBe("");
+    hauteur.mockRestore();
+  });
+
   it("enregistre le refus et disparaît", async () => {
     render(<AnalyticsConsentBanner />);
     await userEvent.click(screen.getByRole("button", { name: "Refuser" }));
