@@ -2,7 +2,7 @@
 import { useMemo, useState } from "react";
 import Link from "next/link";
 import { MapContainer, TileLayer, CircleMarker, Popup } from "react-leaflet";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import "leaflet/dist/leaflet.css";
 import { Alert, Button, SegmentedControl } from "@/components/tcn";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -30,6 +30,7 @@ export function rayonCercle(count: number, maxCount: number): number {
 }
 
 export function MapView({ scope, seasons }: { scope?: string; seasons: number[] }) {
+  const queryClient = useQueryClient();
   const { data, error, isPending, refetch } = useQuery({
     queryKey: queryKeys.eventsGeo(scope, seasons),
     queryFn: () => apiClient.getEventsGeo({ scope, seasons }),
@@ -61,7 +62,15 @@ export function MapView({ scope, seasons }: { scope?: string; seasons: number[] 
         status="error"
         title={title}
         action={
-          <Button variant="secondary" size="sm" onClick={() => void refetch()}>
+          <Button
+            variant="secondary"
+            size="sm"
+            onClick={() => {
+              void refetch();
+              // Le sélecteur de saison est tombé avec la même panne.
+              void queryClient.refetchQueries({ queryKey: queryKeys.seasons(scope) });
+            }}
+          >
             Réessayer
           </Button>
         }
@@ -99,7 +108,8 @@ export function MapView({ scope, seasons }: { scope?: string; seasons: number[] 
           onChange={(v) => setTri(v as "defaut" | "distance")}
         />
       </div>
-      <div className="relative">
+      {/* `isolate` : les calques de Leaflet (z-index jusqu'à 1000) couvraient menus, recherche et en-tête. */}
+      <div className="relative isolate">
         {verrouillee && <VoileVerrou onActiver={() => setVerrouillee(false)} />}
         {/* Zoom fractionnaire : au cran entier inférieur, une carte cadrée sur la France montrait toute l'Europe. */}
         <MapContainer center={[47.2, -1.5]} zoom={7} zoomSnap={0.25} scrollWheelZoom={false} className="h-[320px] w-full rounded-md sm:h-[480px]">
