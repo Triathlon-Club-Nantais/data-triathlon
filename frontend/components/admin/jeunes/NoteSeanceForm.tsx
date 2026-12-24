@@ -95,7 +95,7 @@ export function NoteSeanceForm({
         Ne nommez aucun enfant ici : ce qui concerne un jeune se note dans le journal de son profil.
       </p>
       {draft !== null && draft !== note && <p className="text-sm">Note non enregistrée.</p>}
-      <Button type="submit" size="sm" disabled={modifier.isPending || rienAEnregistrer}>
+      <Button type="submit" className="max-sm:min-h-11" size="sm" disabled={modifier.isPending || rienAEnregistrer}>
         Enregistrer la note
       </Button>
     </form>

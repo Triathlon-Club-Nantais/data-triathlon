@@ -168,7 +168,7 @@ describe("BatchLauncher", () => {
     afficher();
 
     await waitFor(() =>
-      expect(screen.getByRole("button", { name: /lancer/i })).toBeDisabled(),
+      expect(screen.getByRole("button", { name: /lancer/i })).toHaveAttribute("aria-disabled", "true"),
     );
   });
 
@@ -206,7 +206,7 @@ describe("BatchLauncher", () => {
     expect(
       await screen.findByText(/Impossible de savoir si un batch tourne déjà/),
     ).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: /lancer/i })).toBeEnabled();
+    expect(screen.getByRole("button", { name: /lancer/i })).not.toHaveAttribute("aria-disabled", "true");
   });
 
   it("ne dit rien de tel quand la liste est lisible", async () => {
@@ -215,5 +215,42 @@ describe("BatchLauncher", () => {
     await screen.findByRole("button", { name: /lancer/i });
     await waitFor(() => expect(listBatchRuns).toHaveBeenCalled());
     expect(screen.queryByText(/Impossible de savoir/)).toBeNull();
+  });
+
+  it("keeps the focus on the button after a confirmed launch (#2074)", async () => {
+    listBatchRuns.mockResolvedValueOnce([]).mockResolvedValue([RUN({ state: "running", outcome: null })]);
+    const user = userEvent.setup();
+    afficher();
+
+    await lancerSansLimite(user);
+
+    await screen.findByText(/un batch est déjà en cours/i);
+    const button = screen.getByRole("button", { name: "Lancer la reprise" });
+    expect(button).toHaveFocus();
+    expect(button).toHaveAttribute("aria-disabled", "true");
+    // Inactif, il ne relance pas.
+    await user.keyboard("{Enter}");
+    expect(launchBatch).toHaveBeenCalledTimes(1);
+    expect(button).toHaveClass("max-sm:min-h-11");
+  });
+
+  it("lets the keyboard retry after a refused launch (#2074)", async () => {
+    let refuse = () => {};
+    launchBatch.mockReturnValueOnce(
+      new Promise((_resolve, reject) => { refuse = () => reject(new ApiError(409, "Un batch est déjà en cours.")); }),
+    );
+    const user = userEvent.setup();
+    afficher();
+
+    await user.click(await screen.findByLabelText(/simulation/i));
+    await user.click(screen.getByRole("button", { name: "Lancer la reprise" }));
+    // En attente, le bouton reste focalisable : un `disabled` natif perdrait le focus.
+    expect(await screen.findByRole("button", { name: "Lancement…" })).not.toHaveAttribute("disabled");
+    refuse();
+    await waitFor(() => expect(toast.error).toHaveBeenCalled());
+
+    expect(screen.getByRole("button", { name: "Lancer la reprise" })).toHaveFocus();
+    await user.keyboard("{Enter}");
+    await waitFor(() => expect(launchBatch).toHaveBeenCalledTimes(2));
   });
 });

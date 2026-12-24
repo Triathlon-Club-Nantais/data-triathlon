@@ -5,7 +5,6 @@ import { usePathname, useSearchParams } from "next/navigation";
 import { EventsTable } from "@/components/athletes/EventsTable";
 import { AthleteChallenges } from "@/components/challenges/AthleteChallenges";
 import { SeasonGoals } from "@/components/dashboard/SeasonGoals";
-import { IncludeOtherDisciplinesLink } from "@/components/layout/DisciplineToggle";
 import { Card } from "@/components/tcn";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -14,7 +13,6 @@ import { messageDeRefus } from "@/lib/api/refus";
 import { useMyVolunteerActions } from "@/lib/queries/auth";
 import type { AthleteChallenge, Participation } from "@/lib/types";
 import { formatDate } from "@/lib/utils/date";
-import { seasonPeriodLabel } from "@/lib/utils/season";
 import { OngletDisciplines } from "./OngletDisciplines";
 import { OngletProgression } from "./OngletProgression";
 import { OngletRecords } from "./OngletRecords";
@@ -120,13 +118,10 @@ export function OngletsMonEspace({
         <OngletDisciplines participations={participations} federalOnly={federalOnly} seasons={seasons} />
       </TabsContent>
       <TabsContent value="epreuves" className="space-y-6">
-        <EventsTable
-          participations={participations}
-          athleteId={athleteId}
-          athleteName={athleteName}
-          titreVide={`Aucune épreuve ${seasonPeriodLabel(seasons)}${federalOnly ? ", sans compter les autres disciplines" : ""}`}
-          actionVide={federalOnly && <IncludeOtherDisciplinesLink />}
-        />
+        {/* Une sélection vide est déjà annoncée au-dessus des onglets, avec ses sorties. */}
+        {participations.length > 0 && (
+          <EventsTable participations={participations} athleteId={athleteId} athleteName={athleteName} />
+        )}
         <AthleteChallenges challenges={challenges} />
       </TabsContent>
       <TabsContent value="benevolat">

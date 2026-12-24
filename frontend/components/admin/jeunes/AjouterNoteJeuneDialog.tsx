@@ -1,5 +1,5 @@
 "use client";
-import { useQueryClient } from "@tanstack/react-query";
+import { useState } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import {
@@ -11,15 +11,13 @@ import {
 } from "@/components/ui/dialog";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
-import { ApiError, apiClient } from "@/lib/api/client";
-import { useAddProfileLogEntry } from "@/lib/queries/admin/youth";
-import { queryKeys } from "@/lib/queries/keys";
-import { localToday } from "@/lib/utils/date";
+import { UnconfirmedSend } from "@/components/admin/jeunes/UnconfirmedSend";
+import { mayHaveBeenWritten, useSendLogEntry } from "@/lib/queries/admin/youth";
 
 /**
  * Note sur un jeune, pendant l'appel (#869, US3) — délègue **tel quel** au
  * journal de bord déjà posé par #867 (`POST /admin/profiles/{id}/log-entries`,
- * `useAddProfileLogEntry`) : aucun second mécanisme de notes, cf.
+ * `useSendLogEntry`) : aucun second mécanisme de notes, cf.
  * `research.md` D3 de la feature.
  */
 export function AjouterNoteJeuneDialog({
@@ -48,30 +46,29 @@ export function AjouterNoteJeuneDialog({
   open: boolean;
   onOpenChange: (ouvert: boolean) => void;
 }) {
-  const ajouter = useAddProfileLogEntry();
-  const client = useQueryClient();
+  const send = useSendLogEntry();
+  // Le champ suit un état local : le cache prévient React en différé, ce qui renverrait le curseur à la fin.
+  const [draft, setDraft] = useState(texte);
+  // La fin d'un envoi, même lancé avant la réouverture, reprend le texte de l'appelant.
+  const [sending, setSending] = useState(envoi);
+  if (sending !== envoi) {
+    setSending(envoi);
+    setDraft(texte);
+  }
 
   async function enregistrer(evenement: React.SyntheticEvent) {
     evenement.preventDefault();
-    if (envoi || !texte.trim()) return;
+    if (envoi || !draft.trim()) return;
     onEnvoi(true);
-    const note = texte.trim();
+    const note = draft.trim();
     try {
-      // Relu avant de renvoyer : sans cela, une réponse perdue donne une entrée en double.
-      const ecrite =
-        douteux === note &&
-        (await apiClient.getProfile(profileId)).log_entries?.some(
-          (entree) => entree.text === note && entree.entry_date === localToday(),
-        );
-      if (ecrite) client.invalidateQueries({ queryKey: queryKeys.profile(profileId) });
-      else await ajouter.mutateAsync({ id: profileId, text: note });
+      const ecrite = await send(profileId, note, douteux);
       toast.success(ecrite ? "Cette note était déjà dans le journal de bord." : "Note ajoutée au journal de bord.");
       onDoute(undefined);
       onTexteChange("");
       onOpenChange(false);
     } catch (e) {
-      // Seul un 4xx prouve que rien n'a été écrit.
-      if (!(e instanceof ApiError && e.status >= 400 && e.status < 500)) onDoute(note);
+      if (mayHaveBeenWritten(e)) onDoute(note);
       toast.error((e as Error).message);
     } finally {
       onEnvoi(false);
@@ -91,18 +88,16 @@ export function AjouterNoteJeuneDialog({
           <Label htmlFor="appel-note-jeune">Note</Label>
           <Textarea
             id="appel-note-jeune"
-            value={texte}
+            value={draft}
             readOnly={envoi}
-            onChange={(e) => onTexteChange(e.target.value)}
+            onChange={(e) => {
+              setDraft(e.target.value);
+              onTexteChange(e.target.value);
+            }}
             placeholder="Ce qui vaut la peine d'être noté après cette séance."
           />
-          {douteux !== undefined && !envoi && (
-            <p role="alert" className="text-sm">
-              Envoi non confirmé : la note est peut-être déjà au journal. Réessayez sans la modifier, le journal sera
-              vérifié avant l&apos;envoi.
-            </p>
-          )}
-          <Button type="submit" size="sm" disabled={envoi || !texte.trim()}>
+          {douteux !== undefined && !envoi && <UnconfirmedSend />}
+          <Button type="submit" size="sm" className="max-sm:min-h-11" disabled={envoi || !draft.trim()}>
             Enregistrer
           </Button>
         </form>

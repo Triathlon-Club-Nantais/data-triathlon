@@ -19,19 +19,23 @@ vi.mock("@/lib/api/client", async (importOriginal) => {
 import { toast } from "sonner";
 import { ApiError } from "@/lib/api/client";
 import { localToday } from "@/lib/utils/date";
+import { useMemoire } from "@/lib/queries/useMemoire";
 import { AjouterNoteJeuneDialog } from "./AjouterNoteJeuneDialog";
 
 function WithDraft({ onOpenChange }: { onOpenChange: (open: boolean) => void }) {
-  const [texte, setTexte] = useState("");
+  // Le même porteur que l'appel : le cache React Query prévient en différé.
+  const [texte, ecrire] = useMemoire<string>(["draft"], "");
+  const setTexte = (value: string) => ecrire(() => value);
   const [douteux, setDouteux] = useState<string>();
+  const [envoi, ecrireEnvoi] = useMemoire(["sending"], false);
   return (
     <AjouterNoteJeuneDialog
       profileId={42}
       jeuneNom="Alix Martin"
       texte={texte}
       onTexteChange={setTexte}
-      envoi={false}
-      onEnvoi={() => {}}
+      envoi={envoi}
+      onEnvoi={(value) => ecrireEnvoi(() => value)}
       douteux={douteux}
       onDoute={setDouteux}
       open
@@ -98,6 +102,36 @@ describe("AjouterNoteJeuneDialog", () => {
     afficher();
 
     expect(screen.getByRole("button", { name: /enregistrer/i })).toBeDisabled();
+  });
+
+  it("keeps the caret where the text is being corrected (#2087)", async () => {
+    afficher();
+    const field = screen.getByLabelText<HTMLTextAreaElement>("Note");
+    await userEvent.type(field, "Bassin partagé");
+
+    await userEvent.type(field, "nord ", { initialSelectionStart: 7, initialSelectionEnd: 7 });
+
+    expect(field).toHaveValue("Bassin nord partagé");
+  });
+
+  it("empties a reopened field once the earlier send succeeds (#2087)", async () => {
+    let succeed = () => {};
+    addProfileLogEntry.mockReturnValue(new Promise<void>((resolve) => { succeed = () => resolve(); }));
+    const client = new QueryClient();
+    const dialog = (key: number) => (
+      <QueryClientProvider client={client}>
+        <WithDraft key={key} onOpenChange={() => {}} />
+      </QueryClientProvider>
+    );
+    const view = render(dialog(1));
+    await userEvent.type(screen.getByLabelText("Note"), "Bonne séance");
+    await userEvent.click(screen.getByRole("button", { name: "Enregistrer" }));
+    view.rerender(dialog(2));
+    expect(screen.getByLabelText("Note")).toHaveValue("Bonne séance");
+
+    succeed();
+
+    await waitFor(() => expect(screen.getByLabelText("Note")).toHaveValue(""));
   });
 
   describe("after a lost answer (#2062)", () => {

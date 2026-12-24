@@ -180,16 +180,19 @@ describe("MonEspace access", () => {
 
     await screen.findByText("Pas d'épreuve cette saison.");
     expect(screen.queryByRole("link", { name: "Inclure les autres disciplines" })).toBeNull();
-    expect(screen.getByRole("link", { name: /Ajouter une épreuve/ })).toHaveAttribute("href", "/ajouter");
+    expect(screen.getByRole("link", { name: /Ajouter un résultat/ })).toHaveAttribute("href", "/ajouter");
   });
 
-  it("does not offer to add a race to an athlete with a career", async () => {
+  it("announces an empty season just above the tabs, with the way to add a result", async () => {
     getSession.mockResolvedValue(session({ athlete: LEA }));
     getAthlete.mockResolvedValue(detail([resultat("2023-10-01")]));
     afficher();
 
-    await screen.findByRole("link", { name: /^Voir la saison/ });
-    expect(screen.queryByRole("link", { name: /Ajouter une épreuve/ })).toBeNull();
+    const link = await screen.findByRole("link", { name: /Ajouter un résultat/ });
+    expect(link).toHaveAttribute("href", "/ajouter");
+    const notice = screen.getByText(/Pas d'épreuve/).parentElement!;
+    expect(notice).toContainElement(link);
+    expect(notice.nextElementSibling).toBe(screen.getByTestId("onglets"));
   });
 
   it("does not call the backend again when the season changes", async () => {

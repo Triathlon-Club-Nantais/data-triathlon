@@ -56,6 +56,8 @@ export function BatchLauncher() {
 
   const soumettre = async (evenement: React.FormEvent) => {
     evenement.preventDefault();
+    // Entrée dans un champ soumet encore le formulaire quand le bouton est inactif.
+    if (enCours || lancer.isPending) return;
     // Les champs vides ne partent pas : `older_than: 0` serait refusé par la
     // borne, et « Tous » n'est pas un fournisseur.
     const options: RescrapeLaunch = { mode: "rescrape", dry_run: dryRun };
@@ -152,7 +154,13 @@ export function BatchLauncher() {
         {/* `flex-wrap` : sous 400 px, la phrase se comprimait en colonne de six
             lignes à côté du bouton. Elle passe dessous. */}
         <div className="flex flex-wrap items-center gap-3">
-          <Button type="submit" disabled={enCours || lancer.isPending}>
+          {/* Inactif mais focalisable : sinon le focus retombe sur la page après le lancement (#2074). */}
+          <Button
+            type="submit"
+            disabled={enCours || lancer.isPending}
+            focusableWhenDisabled
+            className="max-sm:min-h-11 data-disabled:opacity-50"
+          >
             {lancer.isPending ? "Lancement…" : "Lancer la reprise"}
           </Button>
           {enCours && (
