@@ -26,7 +26,7 @@ def _event_key(url: str, single_heat: bool) -> tuple[str, str | None]:
     """Ni le fragment ni la recherche ne changent l'épreuve scrapée. Chez Klikego,
     `heat=` non plus, sauf import d'un seul heat (#156)."""
     parts = urlsplit(normalize_url(url))
-    klikego = (parts.hostname or "").endswith("klikego.com")
+    klikego = f".{parts.hostname}".endswith(".klikego.com")
     ignored = {"search"} | (_KLIKEGO_FORM | {"heat"} if klikego else set())
     pairs = parse_qsl(parts.query, keep_blank_values=True)
     heat = (dict(pairs).get("heat") or None) if klikego and single_heat else None
