@@ -1040,7 +1040,7 @@ describe("AppelPresence", () => {
     expect(await screen.findByText(/Le pointage est indisponible/)).toBeInTheDocument();
     expect(screen.getByText("Alix Martin")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "06 00 00 00 00" })).toBeInTheDocument();
-    await userEvent.click(screen.getByRole("button", { name: "Réessayer" }));
+    await userEvent.click(screen.getByRole("button", { name: "Réessayer de lire vos droits" }));
 
     expect(await screen.findByRole("button", { name: "Présent" })).toBeInTheDocument();
     expect(screen.queryByText(/Le pointage est indisponible/)).not.toBeInTheDocument();

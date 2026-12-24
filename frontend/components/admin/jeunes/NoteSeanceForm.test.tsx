@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { render, screen } from "@testing-library/react";
+import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, it, expect, vi, beforeEach } from "vitest";
 
@@ -113,5 +113,38 @@ describe("NoteSeanceForm", () => {
     const { container } = afficher({ peutEcrire: false, note: "" });
 
     expect(container).toBeEmptyDOMElement();
+  });
+
+  it("keeps the caret where the text is being corrected (#2050)", async () => {
+    afficher();
+    const field = screen.getByLabelText<HTMLTextAreaElement>(/note de séance/i);
+    await userEvent.type(field, "Bassin partagé");
+
+    await userEvent.type(field, "nord ", { initialSelectionStart: 7, initialSelectionEnd: 7 });
+
+    expect(field).toHaveValue("Bassin nord partagé");
+  });
+
+  it("says a kept draft is not saved, and forgets it once saved (#2050)", async () => {
+    updateTrainingSession.mockResolvedValue({});
+    const client = new QueryClient();
+    const form = (note: string) => (
+      <QueryClientProvider client={client}>
+        <NoteSeanceForm sessionId={1} note={note} peutEcrire />
+      </QueryClientProvider>
+    );
+    const first = render(form(""));
+    await userEvent.type(screen.getByLabelText(/note de séance/i), "Note de A");
+    first.unmount();
+    const second = render(form(""));
+    expect(screen.getByText("Note non enregistrée.")).toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole("button", { name: "Enregistrer la note" }));
+    await waitFor(() => expect(screen.queryByText("Note non enregistrée.")).not.toBeInTheDocument());
+    second.unmount();
+
+    // Un collègue a changé la note depuis : le brouillon enregistré ne la masque pas.
+    render(form("Note de B"));
+    expect(screen.getByLabelText(/note de séance/i)).toHaveValue("Note de B");
   });
 });

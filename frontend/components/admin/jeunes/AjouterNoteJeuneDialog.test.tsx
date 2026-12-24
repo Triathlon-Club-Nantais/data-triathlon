@@ -114,6 +114,12 @@ describe("AjouterNoteJeuneDialog", () => {
       return view;
     };
 
+    it("says the note may already be in the journal", async () => {
+      await lose();
+
+      expect(screen.getByRole("alert")).toHaveTextContent(/peut-être déjà au journal/);
+    });
+
     it("does not send again a note the server already has", async () => {
       const { onOpenChange } = await lose();
       getProfile.mockResolvedValue(journal("Bonne séance"));

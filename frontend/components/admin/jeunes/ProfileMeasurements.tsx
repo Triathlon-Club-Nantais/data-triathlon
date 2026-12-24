@@ -137,7 +137,7 @@ function FormulaireTest({ profileId }: { profileId: number }) {
   const seances = useTrainingSessionsOn(profileId, date);
   const dureeComprise = parseDuration(duree);
   // La durée seule : épreuve et date restent volontairement après un enregistrement.
-  useUnsavedGuard(duree.trim() !== "", "Le test saisi et non enregistré sera perdu.");
+  useUnsavedGuard(duree.trim() !== "", "La saisie non enregistrée sur cette fiche sera perdue.");
 
   async function enregistrer(evenement: React.SyntheticEvent) {
     evenement.preventDefault();

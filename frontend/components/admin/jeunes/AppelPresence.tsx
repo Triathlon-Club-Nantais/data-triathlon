@@ -274,6 +274,7 @@ export function AppelPresence({ sessionId }: { sessionId: number }) {
           <div role="alert" className="mb-4 flex flex-wrap items-center gap-2">
             <p className="text-sm">Le pointage est indisponible : vos droits n&apos;ont pas pu être lus.</p>
             <Button size="sm" variant="outline" className="tcn-cible-tactile" disabled={session.isFetching}
+              aria-label="Réessayer de lire vos droits"
               onClick={() => void session.refetch()}
             >
               Réessayer

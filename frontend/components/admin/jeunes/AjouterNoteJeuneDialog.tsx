@@ -96,6 +96,12 @@ export function AjouterNoteJeuneDialog({
             onChange={(e) => onTexteChange(e.target.value)}
             placeholder="Ce qui vaut la peine d'être noté après cette séance."
           />
+          {douteux !== undefined && !envoi && (
+            <p role="alert" className="text-sm">
+              Envoi non confirmé : la note est peut-être déjà au journal. Réessayez sans la modifier, le journal sera
+              vérifié avant l&apos;envoi.
+            </p>
+          )}
           <Button type="submit" size="sm" disabled={envoi || !texte.trim()}>
             Enregistrer
           </Button>
