@@ -4,8 +4,8 @@ Renvoyé depuis `backend/app/api/AGENTS.md`.
 
 | Fonction | Fichier | Alimente |
 | --- | --- | --- |
-| `_apply_filters` | `participation_repository.py` | `list_participations`, et via `_grouped_events_query` : `events_with_counts`/`events_page` |
-| `stats_totals`/`stats_by_type`/`stats_by_month_rows`/`stats_recent_rows`/`stats_rank_rows` | `participation_repository.py` | tableau de bord et page club via `stats_service.get_stats` — dont `rank_counters` (#376), calculé côté service ; remplacent `for_stats`, supprimée (#580). La liste de podiums de `/club`, elle, vient de `club_podiums` (#581) |
+| `_apply_filters` | `participation_repository.py` | `list_participations`, et via `_grouped_events_query` (`event_listing_repository.py`) : `events_with_counts`/`events_page` |
+| `stats_totals`/`stats_by_type`/`stats_by_month_rows`/`stats_recent_rows`/`stats_rank_rows` | `club_stats_repository.py` | tableau de bord et page club via `stats_service.get_stats` — dont `rank_counters` (#376), calculé côté service ; remplacent `for_stats`, supprimée (#580). La liste de podiums de `/club`, elle, vient de `club_podiums` (#581) |
 | `list_page_for_course` | `participation_repository.py` | classement paginé d'une épreuve |
 | `summary_rows_for_course` | `participation_repository.py` | synthèse d'épreuve |
 | `list_ranking_for_course` | `participation_repository.py` | `stats` de `GET /participations/{id}` (#938) ; une participation en attente n'en reçoit pas, `stats` vaut `null` (#1281) |
@@ -17,13 +17,13 @@ Renvoyé depuis `backend/app/api/AGENTS.md`.
 | `club_roster`/`club_rank` (même requête, partagée par `_club_roster_query`) | `athlete_repository.py` | `GET /club/summary` → roster (#581) ; `GET /club/roster/rank/{id}` → rang exact hors aperçu (#641) |
 | `club_composition` | `athlete_repository.py` | `GET /club/summary` → composition genre/catégorie (#642) |
 | `licensee_activity` | `club_member_repository.py` | `GET /club/summary` → `licensees` : licenciés de la saison en cours (`core/season`, bascule au 1er septembre) et ceux qui ont couru, relais compris (#1441, additif, `null` sans licencié) |
-| `club_podiums` | `participation_repository.py` | `GET /club/summary` → podiums et podiums par discipline (#581, #642) ; sous `?podiums=preview`, 6 par mode plus `podiums_totals` (ajout de #1354, défaut inchangé) ; `GET /club/podiums` → liste complète, chargée au dépliage |
-| `club_best_time_rows` | `participation_repository.py` | `GET /club/best-times?season=` (#1588, additif) : meilleur temps du club par format calibré (`-xs` à `-xl`) et par genre, mêmes exclusions que `best-times.ts` (relais, épreuve non fiable, non classé), le plus rapide choisi par `club_service.get_club_best_times` (`total_time` est une chaîne) ; `season` absent, toutes saisons |
-| `club_outing_rank_rows` | `participation_repository.py` | rang des membres du club sur une sortie (#1699) |
-| `club_split_rows` | `participation_repository.py` | médiane des splits du club par format (#1699) |
-| `teammate_rows` | `participation_repository.py` | `GET /auth/me/teammates` : coéquipiers de course les plus fréquents (#1701) |
+| `club_podiums` | `club_stats_repository.py` | `GET /club/summary` → podiums et podiums par discipline (#581, #642) ; sous `?podiums=preview`, 6 par mode plus `podiums_totals` (ajout de #1354, défaut inchangé) ; `GET /club/podiums` → liste complète, chargée au dépliage |
+| `club_best_time_rows` | `club_stats_repository.py` | `GET /club/best-times?season=` (#1588, additif) : meilleur temps du club par format calibré (`-xs` à `-xl`) et par genre, mêmes exclusions que `best-times.ts` (relais, épreuve non fiable, non classé), le plus rapide choisi par `club_service.get_club_best_times` (`total_time` est une chaîne) ; `season` absent, toutes saisons |
+| `club_outing_rank_rows` | `club_stats_repository.py` | rang des membres du club sur une sortie (#1699) |
+| `club_split_rows` | `club_stats_repository.py` | médiane des splits du club par format (#1699) |
+| `teammate_rows` | `club_stats_repository.py` | `GET /auth/me/teammates` : coéquipiers de course les plus fréquents (#1701) |
 | `search_team_results` | `participation_repository.py` | `GET /auth/me/team-results` : relais à rejoindre, trouvés par nom d'équipe (#1773) |
-| `course_split_gap_rows` | `participation_repository.py` | population de la médiane d'écart de splits d'une épreuve (#1699) : validée **sans clause de club, à dessein** (club ou non) |
+| `course_split_gap_rows` | `club_stats_repository.py` | population de la médiane d'écart de splits d'une épreuve (#1699) : validée **sans clause de club, à dessein** (club ou non) |
 
 **`search_by_relevance` compte par une sous-requête corrélée**, pas par une
 jointure : un athlète à zéro résultat validé reste trouvable (#562), et

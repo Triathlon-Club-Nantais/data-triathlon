@@ -16,7 +16,12 @@ from app.core.cached_value import CachedValue
 from app.core.gender import is_gender_podium
 from app.core.season import current_season
 from app.core.splits_reliability import is_stats_eligible
-from app.repositories import athlete_repository, club_member_repository, participation_repository
+from app.repositories import (
+    athlete_repository,
+    club_member_repository,
+    club_stats_repository,
+    participation_repository,
+)
 from app.schemas.club import (
     ClubBestTime,
     ClubComposition,
@@ -139,7 +144,7 @@ def get_club_podiums(
     db: Session, *, federal_only: bool = False, seasons: list[int] | None = None, gender: str | None = None
 ) -> ClubPodiums:
     """Les podiums complets des quatre modes, chargés au dépliage de la liste (#1354)."""
-    rows = participation_repository.club_podiums(db, federal_only=federal_only, seasons=seasons, gender=gender)
+    rows = club_stats_repository.club_podiums(db, federal_only=federal_only, seasons=seasons, gender=gender)
     return _bucket_podiums(rows, participation_repository.teammate_names(db, (row[0] for row in rows)))
 
 
@@ -157,7 +162,7 @@ def get_club_summary(
     `podiums_preview` ne garde que les `PODIUMS_PREVIEW` premiers de chaque
     mode : la liste complète pesait 215 ko de la charge de `/club` (#1354)."""
     roster_rows = athlete_repository.club_roster(db, federal_only=federal_only, seasons=seasons, gender=gender)
-    podium_rows = participation_repository.club_podiums(db, federal_only=federal_only, seasons=seasons, gender=gender)
+    podium_rows = club_stats_repository.club_podiums(db, federal_only=federal_only, seasons=seasons, gender=gender)
     composition_rows = athlete_repository.club_composition(db, federal_only=federal_only, seasons=seasons, gender=gender)
     roster = [
         ClubRosterEntry(
@@ -197,7 +202,7 @@ def get_club_best_times(
     """Meilleur temps du club par format calibré et par genre (#1588), toutes
     saisons sans `season`. À temps égal, la première épreuve courue garde la ligne."""
     best = {}
-    for row in participation_repository.club_best_time_rows(db, season=season, federal_only=federal_only):
+    for row in club_stats_repository.club_best_time_rows(db, season=season, federal_only=federal_only):
         seconds = to_seconds(row.total_time, strict=True)
         if not seconds:
             continue
@@ -208,7 +213,7 @@ def get_club_best_times(
 
     def position(row):
         discipline, size = row.event_type.rsplit("-", 1)
-        return discipline, participation_repository.SIZES.index(size), _GENDER_ORDER.index(row.gender)
+        return discipline, club_stats_repository.SIZES.index(size), _GENDER_ORDER.index(row.gender)
 
     return [
         ClubBestTime(
@@ -257,7 +262,7 @@ def _club_split_medians(
     """
     rows = [
         row
-        for row in participation_repository.club_split_rows(
+        for row in club_stats_repository.club_split_rows(
             db, event_type=event_type, federal_only=federal_only, seasons=seasons
         )
         if is_stats_eligible(row.Course)
@@ -266,7 +271,7 @@ def _club_split_medians(
         row.id: split_gap.gap(row.total_time, row.splits, event_type=event_type, is_relay=False) for row in rows
     }
     by_course = defaultdict(list)
-    for course_id, total_time, splits in participation_repository.course_split_gap_rows(
+    for course_id, total_time, splits in club_stats_repository.course_split_gap_rows(
         db, sorted({row.course_id for row in rows})
     ):
         by_course[course_id].append(split_gap.gap(total_time, splits, event_type=event_type, is_relay=False))

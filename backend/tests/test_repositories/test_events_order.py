@@ -16,7 +16,7 @@ import pytest
 from sqlalchemy import create_engine
 from sqlalchemy.orm import Session
 
-from app.repositories.participation_repository import _events_order
+from app.repositories.event_listing_repository import _events_order
 
 _SORTS = ["date_desc", "date_asc", "name", "imported_desc", "tcn_desc"]
 

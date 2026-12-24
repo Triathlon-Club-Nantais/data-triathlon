@@ -9,7 +9,7 @@ from sqlalchemy.orm import Session
 from app.core import http
 from app.core.gender import is_gender_podium
 from app.core.youth import is_youth, is_youth_birth_year
-from app.repositories import course_repository, participation_repository
+from app.repositories import club_stats_repository, course_repository, participation_repository
 from app.scrapers.base import STATUS_FINISHER
 from app.services import admin_badge_counts
 from app.services.club_service import best_rank
@@ -58,7 +58,7 @@ def collect(db: Session, start: date, end: date) -> list[DigestCourse]:
         db, club_only=True, date_from=start, date_to=end, page_size=500, hide_pending_only=True
     )
     rows_by_course = defaultdict(list)
-    rows = participation_repository.weekend_digest_rows(db, [course.id for course in courses])
+    rows = club_stats_repository.weekend_digest_rows(db, [course.id for course in courses])
     teams = participation_repository.teammate_identities(db, [row.id for row in rows])
     for row in rows:
         rows_by_course[row.course_id].append(row)

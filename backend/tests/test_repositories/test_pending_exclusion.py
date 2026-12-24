@@ -27,7 +27,13 @@ synthèse d'un club pour la page `/club` (SSR côté frontend).
 """
 from datetime import date
 
-from app.repositories import athlete_repository, course_repository, participation_repository
+from app.repositories import (
+    athlete_repository,
+    club_stats_repository,
+    course_repository,
+    event_listing_repository,
+    participation_repository,
+)
 
 
 def _duo(db_session, event_type="triathlon-m"):
@@ -74,14 +80,14 @@ def test_list_participations_exclut_une_pendante(db_session):
 
 def test_events_with_counts_ne_compte_pas_les_pendantes(db_session):
     course, _, _ = _duo(db_session)
-    row = next(r for r in participation_repository.events_with_counts(db_session) if r.course_id == course.id)
+    row = next(r for r in event_listing_repository.events_with_counts(db_session) if r.course_id == course.id)
     assert row.total == 1
     assert row.tcn_count == 1
 
 
 def test_events_page_ne_compte_pas_les_pendantes(db_session):
     _duo(db_session)
-    page = participation_repository.events_page(db_session)
+    page = event_listing_repository.events_page(db_session)
     assert page["total_participations"] == 1
 
 
@@ -90,31 +96,31 @@ def test_stats_totals_exclut_une_pendante(db_session):
     reprend l'exclusion à son compte plutôt que de la déléguer à une fonction
     commune, d'où un test par fonction plutôt qu'un seul pour `for_stats`."""
     _duo(db_session)
-    total, athletes, events = participation_repository.stats_totals(db_session)
+    total, athletes, events = club_stats_repository.stats_totals(db_session)
     assert (total, athletes, events) == (1, 1, 1)
 
 
 def test_stats_by_type_exclut_une_pendante(db_session):
     _duo(db_session)
-    rows = participation_repository.stats_by_type(db_session)
+    rows = club_stats_repository.stats_by_type(db_session)
     assert rows == [("triathlon-m", 1)]
 
 
 def test_stats_by_month_rows_exclut_une_pendante(db_session):
     _duo(db_session)
-    rows = participation_repository.stats_by_month_rows(db_session)
+    rows = club_stats_repository.stats_by_month_rows(db_session)
     assert [count for _event_date, count in rows] == [1]
 
 
 def test_stats_recent_rows_exclut_une_pendante(db_session):
     _, _, validee = _duo(db_session)
-    rows = participation_repository.stats_recent_rows(db_session)
+    rows = club_stats_repository.stats_recent_rows(db_session)
     assert [row[0] for row in rows] == [validee.id]
 
 
 def test_stats_rank_rows_exclut_une_pendante(db_session):
     _duo(db_session)
-    rows = participation_repository.stats_rank_rows(db_session)
+    rows = club_stats_repository.stats_rank_rows(db_session)
     assert [rank_overall for rank_overall, *_ in rows] == [2]  # rang de la validée
 
 
@@ -152,15 +158,15 @@ def test_une_participation_validee_apres_coup_entre_dans_les_cinq_sites(db_sessi
 
     assert len(participation_repository.list_participations(db_session, course_id=course.id)) == 2
 
-    row = next(r for r in participation_repository.events_with_counts(db_session) if r.course_id == course.id)
+    row = next(r for r in event_listing_repository.events_with_counts(db_session) if r.course_id == course.id)
     assert row.total == 2
 
-    page = participation_repository.events_page(db_session)
+    page = event_listing_repository.events_page(db_session)
     assert page["total_participations"] == 2
 
-    total_stats, _athletes, _events = participation_repository.stats_totals(db_session)
+    total_stats, _athletes, _events = club_stats_repository.stats_totals(db_session)
     assert total_stats == 2
-    assert len(participation_repository.stats_rank_rows(db_session)) == 2
+    assert len(club_stats_repository.stats_rank_rows(db_session)) == 2
 
     _, total = participation_repository.list_page_for_course(db_session, course.id)
     assert total == 2
@@ -267,7 +273,7 @@ def test_club_podiums_exclut_une_pendante(db_session):
     course, pendante, validee = _duo(db_session)
     # `_duo` pose rank_overall=1 (pendante) et rank_overall=2 (validée) : les
     # deux sont podium, seule la validée doit apparaître.
-    rows = participation_repository.club_podiums(db_session)
+    rows = club_stats_repository.club_podiums(db_session)
     assert [r[0] for r in rows] == [validee.id]
 
 
@@ -276,7 +282,7 @@ def test_club_best_time_rows_excludes_a_pending_result(db_session):
     validee.athlete.gender = "F"
     db_session.flush()
 
-    rows = participation_repository.club_best_time_rows(db_session)
+    rows = club_stats_repository.club_best_time_rows(db_session)
     assert [r.participation_id for r in rows] == [validee.id]
 
 

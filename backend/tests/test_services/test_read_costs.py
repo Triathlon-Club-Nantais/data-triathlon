@@ -9,6 +9,7 @@ from sqlalchemy import event
 from app.core.config import get_settings
 from app.repositories import (
     athlete_repository,
+    club_stats_repository,
     course_repository,
     participation_repository,
     tcn_count_repository,
@@ -122,7 +123,7 @@ def test_club_totals_do_not_build_the_credits_union(db_session, patch_scraper):
     db_session.commit()
 
     with _statements(db_session) as seen:
-        totals = participation_repository.stats_totals(db_session, club_only=True)
+        totals = club_stats_repository.stats_totals(db_session, club_only=True)
 
     # Trois résultats individuels, un relais à trois équipiers, un en attente.
     assert totals == (4, 6, 2)

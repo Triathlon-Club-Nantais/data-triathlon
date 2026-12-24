@@ -165,8 +165,9 @@ page de la ligne concernée **avant** de toucher à ce qu'elle nomme.
   abandon déclaré reste un abandon une fois validé. Exclusion des agrégats
   publics : `app/core/validation.py` (`validated_clause`, sur le
   patron de `club.py`/`discipline.py`), appliquée à 9 fonctions réparties sur
-  trois repositories (`participation_repository.py` : liste, épreuves,
-  stats, classement, synthèse, saisons distinctes ; `course_repository.py` :
+  cinq repositories (`participation_repository.py` : liste, classement,
+  synthèse, saisons distinctes ; `event_listing_repository.py` : épreuves ;
+  `club_stats_repository.py` : stats ; `course_repository.py` :
   catalogue en portée club ; `athlete_repository.py` : activité par saison,
   recherche de la palette ⌘K — détail dans `docs/api/resultats-en-attente.md`) et
   levée par `list_for_athlete(include_pending=True)` pour un bénévole seul,

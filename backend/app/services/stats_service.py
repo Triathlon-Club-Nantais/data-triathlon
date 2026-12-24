@@ -6,7 +6,13 @@ from sqlalchemy.orm import Session
 
 from app.core import season as season_module
 from app.core.club import TCN_CANONICAL_NAME, broad_club_key, normalize_club
-from app.repositories import club_alias_repository, course_repository, participation_repository
+from app.repositories import (
+    club_alias_repository,
+    club_stats_repository,
+    course_repository,
+    event_listing_repository,
+    participation_repository,
+)
 from app.scrapers.base import STATUS_FINISHER
 from app.scrapers.utils import to_seconds
 from app.services import split_gap
@@ -36,7 +42,7 @@ def _rank_counters(rows) -> dict:
     """Compteurs Victoires/Podiums/Top10 des 4 modes de rang du dashboard.
 
     Une passe sur des tuples `(rank_overall, rank_category, rank_gender,
-    gender)` — `participation_repository.stats_rank_rows`, réduite aux
+    gender)` — `club_stats_repository.stats_rank_rows`, réduite aux
     colonnes utiles, pas des `Participation` entières avec leur `course`/
     `athlete` joints (#580). Miroir du calcul auparavant fait côté client par
     `rankCounters` (`frontend/lib/utils/club-aggregate.ts`) : le comportement
@@ -79,7 +85,7 @@ def get_stats(
     réduits — au lieu d'hydrater puis trier en Python les dizaines de milliers
     de `Participation` que `for_stats` chargeait.
     """
-    total, athletes, events = participation_repository.stats_totals(
+    total, athletes, events = club_stats_repository.stats_totals(
         db, club_only=club_only, seasons=seasons, federal_only=federal_only, gender=gender
     )
     if not total:
@@ -88,16 +94,16 @@ def get_stats(
             "rank_counters": _rank_counters([]),
         }
 
-    by_type_rows = participation_repository.stats_by_type(
+    by_type_rows = club_stats_repository.stats_by_type(
         db, club_only=club_only, seasons=seasons, federal_only=federal_only, gender=gender
     )
-    by_month_rows = participation_repository.stats_by_month_rows(
+    by_month_rows = club_stats_repository.stats_by_month_rows(
         db, club_only=club_only, seasons=seasons, federal_only=federal_only, gender=gender
     )
-    recent_rows = participation_repository.stats_recent_rows(
+    recent_rows = club_stats_repository.stats_recent_rows(
         db, club_only=club_only, seasons=seasons, federal_only=federal_only, gender=gender, limit=20
     )
-    rank_rows = participation_repository.stats_rank_rows(
+    rank_rows = club_stats_repository.stats_rank_rows(
         db, club_only=club_only, seasons=seasons, federal_only=federal_only, gender=gender
     )
 
@@ -139,7 +145,7 @@ def get_last_outing(db: Session, *, federal_only: bool = False, seasons: list[in
     `_rank_counters`, pour ne jamais diverger du compteur « tous rangs » de /club.
     """
     seasons = seasons or [season_module.current_season()]
-    end = participation_repository.latest_club_event_date(db, seasons=seasons, federal_only=federal_only)
+    end = club_stats_repository.latest_club_event_date(db, seasons=seasons, federal_only=federal_only)
     if end is None:
         return None
     filters = {
@@ -148,10 +154,10 @@ def get_last_outing(db: Session, *, federal_only: bool = False, seasons: list[in
         "federal_only": federal_only,
         "dates": (end - timedelta(days=1), end),
     }
-    _total, athletes, events = participation_repository.stats_totals(db, **filters)
-    rows = participation_repository.stats_rank_rows(db, **filters)
+    _total, athletes, events = club_stats_repository.stats_totals(db, **filters)
+    rows = club_stats_repository.stats_rank_rows(db, **filters)
     by_course: dict[int, dict] = {}
-    for course_id, name, event_type, *ranks in participation_repository.club_outing_rank_rows(
+    for course_id, name, event_type, *ranks in club_stats_repository.club_outing_rank_rows(
         db, seasons=seasons, federal_only=federal_only, dates=filters["dates"]
     ):
         course = by_course.setdefault(
@@ -228,7 +234,7 @@ def _event_row(r) -> dict:
 
 def list_events(db: Session, **filters) -> dict:
     """Page d'épreuves (scroll infini) + compteurs globaux du filtre."""
-    page = participation_repository.events_page(db, **filters)
+    page = event_listing_repository.events_page(db, **filters)
     return {
         "items": [_event_row(r) for r in page["items"]],
         "total_events": page["total_events"],

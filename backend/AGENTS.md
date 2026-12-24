@@ -47,7 +47,11 @@ l'arborescence, et chaque dossier qui a ses propres pièges porte son
 - `app/models/` — SQLAlchemy **normalisé** ; l'inventaire tenu à jour vit dans
   `app/models/AGENTS.md`.
 - `app/schemas/` — DTO Pydantic v2 (entrée/sortie).
-- `app/repositories/` — `*_repository.py` : **seule couche qui construit des requêtes sur la Session** (les services peuvent commit/flush/rollback, jamais requêter).
+- `app/repositories/` — `*_repository.py` : **seule couche qui construit des requêtes sur la Session** (les services peuvent commit/flush/rollback, jamais requêter). Les lectures des
+  participations tiennent en trois modules : `participation_repository`,
+  `club_stats_repository` (lectures du club : stats, podiums, meilleurs temps,
+  coéquipiers) et `event_listing_repository` (agrégation des épreuves). Les deux
+  derniers importent les filtres communs du premier, jamais l'inverse.
 - `app/services/` — logique métier. **Un service n'importe aucun symbole
   `_privé` d'un autre service** (#937, tenu par `tests/test_service_boundaries.py`) :
   ce qui sert ailleurs devient public. Modules : `mapping`, `cache` (TTL), `scrape_service`,

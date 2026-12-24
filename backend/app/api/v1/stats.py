@@ -7,7 +7,7 @@ from sqlalchemy.orm import Session
 from app.core.club import is_club_scope
 from app.core.database import get_db
 from app.core.season import parse_seasons
-from app.repositories import course_repository, participation_repository
+from app.repositories import course_repository, event_listing_repository
 from app.schemas.season import SeasonOut
 from app.schemas.stats import GeoEvent, StatsOut
 from app.services import stats_service
@@ -68,7 +68,7 @@ def get_events_geo(
     simplement rendue sans marqueur, comme avant : le front l'écarte déjà
     (`if coord:`).
     """
-    rows = participation_repository.events_with_counts(
+    rows = event_listing_repository.events_with_counts(
         db, club_only=is_club_scope(scope), federal_only=federal_only
     )
     coords = course_repository.coordinates_by_id(db, [r.course_id for r in rows])
