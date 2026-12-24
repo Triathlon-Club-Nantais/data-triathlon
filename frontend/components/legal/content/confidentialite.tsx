@@ -10,7 +10,7 @@ export const PRIVACY_POLICY: LegalDocument = {
   title: "Politique de confidentialité",
   description:
     "Ce que le Triathlon Club Nantais fait des données de ce site, pourquoi, combien de temps, et comment faire valoir vos droits.",
-  updatedAt: "2026-12-23",
+  updatedAt: "2026-12-24",
   sections: [
     {
       id: "responsable",
@@ -102,7 +102,7 @@ export const PRIVACY_POLICY: LegalDocument = {
           </p>
           <p>
             <strong>La mesure d&apos;audience.</strong> Par défaut, le site compte les pages consultées, quelques
-            actions choisies (filtres, imports d&apos;épreuves, connexion) et les erreurs rencontrées,{" "}
+            actions choisies (filtres, imports d&apos;épreuves, connexion, code d&apos;accès) et les erreurs rencontrées,{" "}
             <strong>sans cookie</strong> et sans vous suivre d&apos;un jour à l&apos;autre : le prestataire de
             mesure ne reçoit qu&apos;un identifiant calculé à partir de votre adresse IP et de votre navigateur,
             renouvelé chaque jour. Si vous acceptez la mesure détaillée, il reçoit aussi vos interactions avec les
