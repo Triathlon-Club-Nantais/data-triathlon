@@ -978,6 +978,33 @@ describe("AppelPresence", () => {
     });
   });
 
+  it("says why the buttons are missing when the session cannot be read, and retries (#2061)", async () => {
+    getSession.mockRejectedValueOnce(new ApiError(503, "Indisponible"));
+    getTrainingSession.mockResolvedValue({
+      ...DETAIL_UN_PARTICIPANT,
+      participants: [{ ...DETAIL_UN_PARTICIPANT.participants[0], emergency_contact: "Mère 06 00 00 00 00" }],
+    });
+    afficher();
+
+    expect(await screen.findByText(/Le pointage est indisponible/)).toBeInTheDocument();
+    expect(screen.getByText("Alix Martin")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "06 00 00 00 00" })).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Réessayer" }));
+
+    expect(await screen.findByRole("button", { name: "Présent" })).toBeInTheDocument();
+    expect(screen.queryByText(/Le pointage est indisponible/)).not.toBeInTheDocument();
+  });
+
+  it("does not mention an unavailable roll call to a reader without jeunes:write (#2061)", async () => {
+    getSession.mockResolvedValue(LECTURE_SEULE);
+    getTrainingSession.mockResolvedValue(DETAIL_UN_PARTICIPANT);
+    afficher();
+
+    await screen.findByText("Alix Martin");
+
+    expect(screen.queryByText(/Le pointage est indisponible/)).not.toBeInTheDocument();
+  });
+
   it("keeps the final roll call ticks while an unreadable session is read again (#954)", async () => {
     getSession.mockRejectedValueOnce(new ApiError(503, "Indisponible")).mockReturnValue(new Promise(() => {}));
     getTrainingSession.mockResolvedValue({

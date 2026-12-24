@@ -258,6 +258,17 @@ export function AppelPresence({ sessionId }: { sessionId: number }) {
   } else {
     corps = (
       <>
+        {/* Session illisible : ce n'est pas une session sans pouvoirs, les boutons manquent sur une panne. */}
+        {session.data === undefined && (
+          <div role="alert" className="mb-4 flex flex-wrap items-center gap-2">
+            <p className="text-sm">Le pointage est indisponible : vos droits n&apos;ont pas pu être lus.</p>
+            <Button size="sm" variant="outline" className="tcn-cible-tactile" disabled={session.isFetching}
+              onClick={() => void session.refetch()}
+            >
+              Réessayer
+            </Button>
+          </div>
+        )}
         {(error || ratee) && (
           <div role="alert" className="mb-4 flex flex-wrap items-center gap-2">
             <p className="text-sm">La liste n&apos;a pas pu être actualisée.</p>
