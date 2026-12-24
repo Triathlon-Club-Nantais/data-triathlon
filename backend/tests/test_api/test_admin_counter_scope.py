@@ -304,7 +304,11 @@ def _une_epreuve_au_club_inconnu(db_session) -> None:
     """Un résultat validé, libellé de club non déclaré, compteurs posés comme par l'import."""
     from datetime import date
 
-    from app.repositories import athlete_repository, course_repository, participation_repository
+    from app.repositories import (
+        athlete_repository,
+        course_repository,
+        participation_repository,
+    )
 
     course = course_repository.get_or_create(
         db_session,
@@ -330,11 +334,11 @@ def _une_epreuve_au_club_inconnu(db_session) -> None:
 
 
 def _tcn_count_des_deux_chemins(db_session) -> tuple[int, int]:
-    from app.repositories import participation_repository
+    from app.repositories import event_listing_repository
 
     db_session.expire_all()
-    rapide = participation_repository.events_page(db_session)["items"][0].tcn_count
-    lent = participation_repository.events_page(db_session, name="Lemee")["items"][0].tcn_count
+    rapide = event_listing_repository.events_page(db_session)["items"][0].tcn_count
+    lent = event_listing_repository.events_page(db_session, name="Lemee")["items"][0].tcn_count
     return rapide, lent
 
 

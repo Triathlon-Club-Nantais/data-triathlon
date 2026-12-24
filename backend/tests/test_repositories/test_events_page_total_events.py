@@ -24,7 +24,8 @@ from sqlalchemy import func
 
 from app.models.participation import Participation
 from app.repositories import athlete_repository, course_repository, participation_repository
-from app.repositories.participation_repository import _apply_filters, _grouped_events_query
+from app.repositories.event_listing_repository import _grouped_events_query
+from app.repositories.participation_repository import _apply_filters
 
 _DEFAULT_FILTERS = {
     "name": None,

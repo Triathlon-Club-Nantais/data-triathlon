@@ -7,7 +7,9 @@ from app.models.course import Course
 from app.repositories import (
     admin_action_log_repository,
     athlete_repository,
+    club_stats_repository,
     course_repository,
+    event_listing_repository,
     participation_repository,
     result_claim_repository,
     user_repository,
@@ -253,11 +255,11 @@ def test_event_name_filter_substring_sqlite(db_session):
     course.participation_count, course.tcn_count = 1, 1
     db_session.flush()
 
-    page = participation_repository.events_page(db_session, event_name="tri")
+    page = event_listing_repository.events_page(db_session, event_name="tri")
     assert page["total_events"] == 1
     assert page["items"][0].event_name == "Tri Z"
 
-    empty = participation_repository.events_page(db_session, event_name="marathon")
+    empty = event_listing_repository.events_page(db_session, event_name="marathon")
     assert empty["total_events"] == 0
 
 
@@ -280,13 +282,13 @@ def test_events_page_pagination_and_sort(db_session):
     c_new.participation_count, c_new.tcn_count = 1, 1
     db_session.flush()
 
-    first = participation_repository.events_page(db_session, page=1, page_size=1)
+    first = event_listing_repository.events_page(db_session, page=1, page_size=1)
     assert first["total_events"] == 2
     assert len(first["items"]) == 1
     # Tri par défaut date_desc → la plus récente en premier.
     assert first["items"][0].event_name == "Beta"
 
-    by_name = participation_repository.events_page(db_session, sort="name")
+    by_name = event_listing_repository.events_page(db_session, sort="name")
     assert [r.event_name for r in by_name["items"]] == ["Alpha", "Beta"]
 
 
@@ -323,11 +325,11 @@ def test_events_page_sort_imported_desc_ordonne_par_date_import(db_session):
     futur.participation_count, futur.tcn_count = 1, 1
     db_session.flush()
 
-    by_import = participation_repository.events_page(db_session, sort="imported_desc")
+    by_import = event_listing_repository.events_page(db_session, sort="imported_desc")
     assert [r.event_name for r in by_import["items"]] == ["Ancien Tri", "Futur Tri"]
 
     # Contrôle : le tri date_desc rend l'inverse (comportement inchangé pour /resultats).
-    by_date = participation_repository.events_page(db_session, sort="date_desc")
+    by_date = event_listing_repository.events_page(db_session, sort="date_desc")
     assert [r.event_name for r in by_date["items"]] == ["Futur Tri", "Ancien Tri"]
 
 
@@ -346,7 +348,7 @@ def test_stats_by_type_filtre_par_saison_unique(db_session):
     )
     db_session.flush()
 
-    only_2025 = participation_repository.stats_by_type(db_session, seasons=[2025])
+    only_2025 = club_stats_repository.stats_by_type(db_session, seasons=[2025])
     assert only_2025 == [("triathlon-m", 1)]  # "Tri Z" est de ce type, "Tri Automne" est exclue
 
 
@@ -364,7 +366,7 @@ def test_stats_totals_multi_saisons_non_contigues(db_session):
         )
     db_session.flush()
 
-    total, _athletes, events = participation_repository.stats_totals(
+    total, _athletes, events = club_stats_repository.stats_totals(
         db_session, seasons=[2025, 2023]
     )
     assert (total, events) == (2, 2)  # "Tri Z" (2025) + "Tri 2023" — "Tri 2024" exclue
@@ -386,7 +388,7 @@ def test_events_page_filtre_par_saison_exclut_sans_date(db_session):
     c_sans_date.participation_count, c_sans_date.tcn_count = 1, 1
     db_session.flush()
 
-    page = participation_repository.events_page(db_session, seasons=[2025])
+    page = event_listing_repository.events_page(db_session, seasons=[2025])
     assert page["total_events"] == 1
     assert page["items"][0].event_name == "Tri Z"
 
@@ -420,7 +422,7 @@ def test_events_page_meme_nom_meme_date_pagine_sans_doublon_ni_manque(db_session
     seen: list[int] = []
     page = 1
     while True:
-        result = participation_repository.events_page(db_session, page=page, page_size=1)
+        result = event_listing_repository.events_page(db_session, page=page, page_size=1)
         if not result["items"]:
             break
         seen.extend(row.course_id for row in result["items"])
@@ -465,7 +467,7 @@ def test_events_page_par_defaut_ne_joint_jamais_participation(db_session):
     course.participation_count, course.tcn_count = 5, 5
     db_session.commit()
 
-    requetes = _requetes(db_session, lambda: participation_repository.events_page(db_session))
+    requetes = _requetes(db_session, lambda: event_listing_repository.events_page(db_session))
 
     # Depuis #1273, `participations` n'y est plus lue que pour les résultats
     # **en attente** (la file, petite par nature, et une sous-requête corrélée
@@ -493,12 +495,12 @@ def test_events_page_avec_name_ou_club_only_rejoint_participation(db_session):
     db_session.commit()
 
     requetes_name = _requetes(
-        db_session, lambda: participation_repository.events_page(db_session, name="A")
+        db_session, lambda: event_listing_repository.events_page(db_session, name="A")
     )
     assert any("from participations" in r.lower() for r in requetes_name), requetes_name
 
     requetes_club = _requetes(
-        db_session, lambda: participation_repository.events_page(db_session, club_only=True)
+        db_session, lambda: event_listing_repository.events_page(db_session, club_only=True)
     )
     assert any("from participations" in r.lower() for r in requetes_club), requetes_club
 
@@ -526,10 +528,10 @@ def test_events_page_chemin_rapide_et_lent_rendent_les_memes_compteurs(db_sessio
     course.participation_count, course.tcn_count = 2, 1
     db_session.commit()
 
-    rapide = participation_repository.events_page(db_session)
+    rapide = event_listing_repository.events_page(db_session)
     # `club_only=False` explicite (au lieu de `name`) force l'ancien chemin
     # sans changer le jeu de résultats attendu — seule la lecture diffère.
-    lent = participation_repository._grouped_events_query(db_session).all()
+    lent = event_listing_repository._grouped_events_query(db_session).all()
     lent_page = {
         "total_events": len(lent),
         "total_participations": sum(r.total for r in lent),
@@ -1523,7 +1525,7 @@ def test_club_podiums_ne_rend_que_les_lignes_podium(db_session):
     )
     db_session.flush()
 
-    rows = participation_repository.club_podiums(db_session)
+    rows = club_stats_repository.club_podiums(db_session)
 
     assert [r[0] for r in rows] == [podium.id]
 
@@ -1547,7 +1549,7 @@ def test_club_podiums_inclut_une_ligne_sur_chacune_des_trois_portees(db_session)
     )
     db_session.flush()
 
-    ids = {r[0] for r in participation_repository.club_podiums(db_session)}
+    ids = {r[0] for r in club_stats_repository.club_podiums(db_session)}
     assert ids == {scratch.id, genre.id, categorie.id}
 
 
@@ -1562,7 +1564,7 @@ def test_club_podiums_exclut_hors_club(db_session):
     )
     db_session.flush()
 
-    assert participation_repository.club_podiums(db_session) == []
+    assert club_stats_repository.club_podiums(db_session) == []
 
 
 def test_club_podiums_respecte_federal_only(db_session):
@@ -1576,8 +1578,8 @@ def test_club_podiums_respecte_federal_only(db_session):
     )
     db_session.flush()
 
-    assert participation_repository.club_podiums(db_session, federal_only=False) != []
-    assert participation_repository.club_podiums(db_session, federal_only=True) == []
+    assert club_stats_repository.club_podiums(db_session, federal_only=False) != []
+    assert club_stats_repository.club_podiums(db_session, federal_only=True) == []
 
 
 # ── create_batch (#706) ──────────────────────────────────────────────────────
@@ -1830,7 +1832,7 @@ def _event_named(db_session, name):
 
 
 def _event_names(db_session, term):
-    page = participation_repository.events_page(db_session, event_name=term)
+    page = event_listing_repository.events_page(db_session, event_name=term)
     return sorted(item.event_name for item in page["items"])
 
 
@@ -1885,13 +1887,13 @@ def test_events_page_sort_tcn_desc_depart_date_puis_nom_et_pagination(db_session
     """Les deux chemins (rapide, groupé via club_only) classent par compte TCN décroissant,
     départagent par date récente, et paginent sans doublon."""
     _tcn_fixture(db_session)
-    full = participation_repository.events_page(
+    full = event_listing_repository.events_page(
         db_session, sort="tcn_desc", club_only=club_only
     )
     assert [r.event_name for r in full["items"]] == ["Beta", "Alpha", "Old"]
     assert [r.tcn_count for r in full["items"]] == [2, 1, 1]
     pages = [
-        participation_repository.events_page(
+        event_listing_repository.events_page(
             db_session, sort="tcn_desc", club_only=club_only, page=p, page_size=2
         )["items"]
         for p in (1, 2)

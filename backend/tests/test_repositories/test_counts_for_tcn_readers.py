@@ -7,6 +7,7 @@ from app.core import counter_scope
 from app.repositories import (
     athlete_repository,
     course_repository,
+    event_listing_repository,
     participation_repository,
     tcn_count_repository,
 )
@@ -76,10 +77,10 @@ def test_the_events_page_and_its_fast_path_agree(db_session, narbonne_and_nantes
     race, _, _ = narbonne_and_nantes
     db_session.expire_all()
 
-    fast = {i.course_id: i for i in participation_repository.events_page(db_session)["items"]}
+    fast = {i.course_id: i for i in event_listing_repository.events_page(db_session)["items"]}
     grouped = {
         i.course_id: i
-        for i in participation_repository.events_page(db_session, name="o")["items"]
+        for i in event_listing_repository.events_page(db_session, name="o")["items"]
     }
 
     assert course_repository.get(db_session, race.id).tcn_count == 1
