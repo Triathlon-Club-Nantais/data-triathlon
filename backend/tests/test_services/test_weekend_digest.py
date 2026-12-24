@@ -333,6 +333,7 @@ def test_a_relay_without_team_names_its_carrier_only_if_a_member(db_session, mar
     "MARTIN Alice & VOISIN Carl",
     "MARTIN Alice/VOISIN Carl",
     "MARTIN/VOISIN",
+    "MARTIN Alice, VOISIN Carl",
 ])
 def test_an_unmarked_team_label_is_never_named(db_session, label):
     _result(db_session, _course(db_session), "", label, rank_overall=2)

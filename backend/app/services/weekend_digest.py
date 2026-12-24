@@ -111,7 +111,8 @@ def collect(db: Session, start: date, end: date) -> list[DigestCourse]:
             names = [
                 name
                 for athlete_id, name in named
-                if (athlete_id is None or athlete_id in members) and not TEAMMATE_SEPARATOR.search(name)
+                if (athlete_id is None or athlete_id in members) and "," not in name
+                and not TEAMMATE_SEPARATOR.search(name)
             ]
             podiums.append(DigestPodium(", ".join(names), rank, scope))
         podiums.sort(key=lambda podium: (podium.rank, podium.name))
