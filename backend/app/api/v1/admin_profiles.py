@@ -1,7 +1,7 @@
 """Router d'administration des profils individuels (#867, epic #863).
 
-Des ressources gardées individuellement par `jeunes:read` ou
-`jeunes:write` (FR-007 de spec.md) — jamais par préfixe, patron
+Des ressources gardées individuellement par `jeunes:read`,
+`jeunes:write` ou `jeunes:delete` (FR-007 de spec.md) — jamais par préfixe, patron
 `admin_groups.py`. Le schéma est générique (research.md D1), la restriction
 « jeunes uniquement » pour cette itération vit **entièrement** ici, dans la
 garde, et nulle part dans `profile_service`/`profile_repository`.
@@ -11,12 +11,16 @@ comme l'attribution d'un rôle et la création d'un groupe : `ProfileCreate` ne
 porte pas de champ `organisation_id`, une seule organisation existant à ce
 jour (research.md, assumptions de spec.md).
 """
+from datetime import timedelta
+
 from fastapi import APIRouter, Depends, Response
 from sqlalchemy.orm import Session
 
 from app.api.deps import require_permission
 from app.core.database import get_db
+from app.core.exceptions import DomainError
 from app.core.permissions import P
+from app.core.time import utcnow
 from app.models.personal_profile import PersonalProfile
 from app.models.user import User
 from app.schemas.ids import DbId
@@ -31,8 +35,17 @@ from app.schemas.profile import (
 )
 from app.services import profile_service
 from app.services.auth import authorization
+from app.services.retention_service import youth_profile_cutoff
 
 router = APIRouter(tags=["admin"])
+
+
+class PurgeDueError(DomainError):
+    status_code = 403
+    message = (
+        "Avec cette fin d'adhésion, le profil serait supprimé à la prochaine purge : "
+        "demandez à un responsable de la saisir."
+    )
 
 
 def _detail_for(db: Session, actor: User, profile: PersonalProfile) -> dict:
@@ -119,6 +132,16 @@ def update_profile(
     actor: User = Depends(require_permission(P.YOUTH_WRITE)),
 ):
     profile = profile_service.get_profile_or_404(db, profile_id)
+    ended = body.membership_ended_on
+    # Une fin déjà échue fait effacer le profil par la purge : c'est une suppression.
+    if (
+        ended is not None
+        and ended != profile.membership_ended_on
+        # Marge : le seuil avance d'un an le 1er septembre, la purge passe après la saisie.
+        and ended < youth_profile_cutoff((utcnow() + timedelta(days=30)).date())
+        and not authorization.has_permission(db, actor, P.YOUTH_DELETE)
+    ):
+        raise PurgeDueError()
     profile_service.update_profile(
         db,
         actor,
@@ -143,7 +166,7 @@ def update_profile(
 def delete_profile(
     profile_id: DbId,
     db: Session = Depends(get_db),
-    actor: User = Depends(require_permission(P.YOUTH_WRITE)),
+    actor: User = Depends(require_permission(P.YOUTH_DELETE)),
 ):
     profile = profile_service.get_profile_or_404(db, profile_id)
     profile_service.delete_profile(db, actor, profile)

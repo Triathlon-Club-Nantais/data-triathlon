@@ -27,7 +27,7 @@ const SESSION = (permissions: string[]): SessionUser =>
     // Miroir du catalogue backend (#1109, #1297) : `pages:preview` consulte, les
     // pouvoirs de supervision (jeunes, validation des crédits) ne comptent pas.
     can_administer: permissions.some(
-      (code) => !["pages:preview", "jeunes:read", "jeunes:write", "athletes:volunteer_validate"].includes(code),
+      (code) => !["pages:preview", "jeunes:read", "jeunes:write", "jeunes:delete", "athletes:volunteer_validate"].includes(code),
     ),
   }) as unknown as SessionUser;
 

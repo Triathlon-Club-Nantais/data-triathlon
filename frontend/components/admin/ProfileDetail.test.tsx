@@ -301,6 +301,7 @@ describe("ProfileDetail", () => {
   });
 
   it("demande confirmation quand la fin d'adhésion rend le profil supprimable tout de suite (#1158)", async () => {
+    getSession.mockResolvedValue({ ...AVEC_ECRITURE, permissions: [...AVEC_ECRITURE.permissions, "jeunes:delete"] });
     const utilisateur = userEvent.setup();
     afficher();
     await utilisateur.click(await screen.findByRole("button", { name: /modifier le profil/i }));
@@ -311,6 +312,18 @@ describe("ProfileDetail", () => {
     expect(dialogue).toHaveTextContent(/prochaine purge/i);
     await utilisateur.click(screen.getByRole("button", { name: "Renoncer" }));
     expect(updateProfile).not.toHaveBeenCalled();
+  });
+
+  it("leaves the refusal to the server without the delete right", async () => {
+    updateProfile.mockRejectedValue(new Error("Refusé."));
+    const utilisateur = userEvent.setup();
+    afficher();
+    await utilisateur.click(await screen.findByRole("button", { name: /modifier le profil/i }));
+    await utilisateur.type(screen.getByLabelText(/fin d'adhésion/i), "2016-06-30");
+    await utilisateur.click(screen.getByRole("button", { name: /^enregistrer$/i }));
+
+    await waitFor(() => expect(updateProfile).toHaveBeenCalled());
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
   });
 
   it("renseigne la date de naissance d'un profil qui n'en avait pas", async () => {
@@ -475,8 +488,9 @@ describe("ProfileDetail", () => {
 
 describe("ProfileDetail, suppression (#1966)", () => {
   it.each([
-    [["jeunes:read", "jeunes:write"], true],
-    [["jeunes:read"], false],
+    [["jeunes:read", "jeunes:write", "jeunes:delete"], [true, true]],
+    [["jeunes:read", "jeunes:write"], [false, true]],
+    [["jeunes:read"], [false, false]],
   ])("offers the two deletions according to %j", async (permissions, attendu) => {
     vi.clearAllMocks();
     listTrainingGroups.mockResolvedValue([]);
@@ -490,7 +504,6 @@ describe("ProfileDetail, suppression (#1966)", () => {
       screen.queryByRole("button", { name: "Supprimer le profil" }),
       screen.queryByRole("button", { name: "Supprimer l'entrée du 01/06/2026" }),
     ];
-    if (attendu) await waitFor(() => expect(boutons().every(Boolean)).toBe(true));
-    else expect(boutons()).toEqual([null, null]);
+    await waitFor(() => expect(boutons().map(Boolean)).toEqual(attendu));
   });
 });

@@ -135,6 +135,29 @@ def test_the_membership_end_is_set_then_cleared(client, ouvrir_session, profile)
     assert effacee.json()["membership_ended_on"] is None
 
 
+def test_a_membership_end_already_due_for_purge_needs_the_delete_right(client, ouvrir_session, profile):
+    """La purge effacerait le profil : antidater la fin vaut une suppression."""
+    url = f"{BASE}/{profile['id']}"
+    assert client.patch(url, json={"membership_ended_on": "2000-01-01"}).status_code == 403
+    assert client.get(url).json()["membership_ended_on"] is None
+
+    ouvrir_session(P.YOUTH_READ, P.YOUTH_WRITE, P.YOUTH_DELETE)
+    assert client.patch(url, json={"membership_ended_on": "2000-01-01"}).status_code == 200
+
+    ouvrir_session(P.YOUTH_READ, P.YOUTH_WRITE)
+    unchanged = client.patch(url, json={"membership_ended_on": "2000-01-01", "notes": "x"})
+    assert unchanged.status_code == 200
+
+
+def test_late_august_the_guard_already_counts_next_season(client, profile, monkeypatch):
+    """La purge passe après le 1er septembre, quand le seuil a avancé d'un an."""
+    monkeypatch.setattr("app.api.v1.admin_profiles.utcnow", lambda: datetime(2027, 8, 31, 12))
+    url = f"{BASE}/{profile['id']}"
+
+    assert client.patch(url, json={"membership_ended_on": "2026-08-31"}).status_code == 403
+    assert client.patch(url, json={"membership_ended_on": "2026-09-01"}).status_code == 200
+
+
 def test_updating_an_unknown_profile_returns_404(client, ouvrir_session):
     ouvrir_session(P.YOUTH_WRITE)
 
@@ -499,7 +522,9 @@ def test_a_log_entry_of_another_profile_is_not_deleted(client, db_session, profi
     assert _youth_log(db_session) == []
 
 
-def test_deleting_a_profile_erases_every_row_that_carries_it(client, db_session, profile):
+def test_deleting_a_profile_erases_every_row_that_carries_it(
+    client, db_session, ouvrir_session, profile
+):
     other = client.post(BASE, json={"first_name": "Zoé", "last_name": "Roux"}).json()
     group = client.post("/api/v1/admin/training-groups", json={"name": "Groupe test"}).json()
     session = client.post(SESSIONS, json={"date": "2026-10-03"}).json()
@@ -509,6 +534,7 @@ def test_deleting_a_profile_erases_every_row_that_carries_it(client, db_session,
         client.post(f"/api/v1/admin/training-groups/{group['id']}/members", json={"profile_id": youth["id"]})
         client.post(f"{SESSIONS}/{session['id']}/participants", json={"profile_id": youth["id"]})
 
+    ouvrir_session(P.YOUTH_READ, P.YOUTH_DELETE)
     response = client.delete(f"{BASE}/{profile['id']}")
 
     assert response.status_code == 204
@@ -520,8 +546,14 @@ def test_deleting_a_profile_erases_every_row_that_carries_it(client, db_session,
     assert (line.action, line.entity_id, line.payload) == ("youth_profile.delete", profile["id"], None)
 
 
+def test_jeunes_write_alone_does_not_delete_a_profile(client, db_session, profile):
+    assert client.delete(f"{BASE}/{profile['id']}").status_code == 403
+    assert client.get(f"{BASE}/{profile['id']}").status_code == 200
+    assert _youth_log(db_session) == []
+
+
 def test_deleting_an_unknown_profile_returns_404(client, ouvrir_session):
-    ouvrir_session(P.YOUTH_WRITE)
+    ouvrir_session(P.YOUTH_DELETE)
 
     assert client.delete(f"{BASE}/9999").status_code == 404
 

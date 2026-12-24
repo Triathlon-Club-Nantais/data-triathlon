@@ -59,6 +59,7 @@ export function ProfileDetail({ profileId }: { profileId: number }) {
   const [nouvelleEntree, setNouvelleEntree] = useState("");
 
   const peutEcrire = session.data?.permissions.includes("jeunes:write") ?? false;
+  const canDeleteProfile = session.data?.permissions.includes("jeunes:delete") ?? false;
 
   const ficheModifiee =
     edition &&
@@ -92,7 +93,9 @@ export function ProfileDetail({ profileId }: { profileId: number }) {
     if (!prenom.trim() || !nom.trim()) return;
     // La purge est irréversible : une date dont la purge est déjà échue (faute de frappe sur
     // l'année) supprimerait le profil, journal compris, au prochain batch hebdomadaire.
+    // Sans le droit de suppression, le serveur refuse : pas de confirmation à demander.
     const purgeDue =
+      canDeleteProfile &&
       membershipEnd !== "" &&
       membershipEnd !== data?.membership_ended_on &&
       profilePurgeDate(membershipEnd) <= localToday();
@@ -335,7 +338,7 @@ export function ProfileDetail({ profileId }: { profileId: number }) {
 
       <ExportProfile profileId={profileId} />
 
-      {peutEcrire && <DeleteProfile profileId={profileId} name={`${data.first_name} ${data.last_name}`} />}
+      {canDeleteProfile && <DeleteProfile profileId={profileId} name={`${data.first_name} ${data.last_name}`} />}
     </div>
   );
 }

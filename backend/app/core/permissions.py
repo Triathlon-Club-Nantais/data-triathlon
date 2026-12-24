@@ -389,9 +389,18 @@ class P:
     YOUTH_WRITE = Permission(
         "jeunes:write",
         "Encadrer les jeunes",
-        "Créer, modifier et supprimer un profil jeune, tenir le calendrier des "
-        "entraînements, faire l'appel de présence et ajouter une entrée au "
-        "journal de bord.",
+        "Créer et modifier un profil jeune, tenir le calendrier des "
+        "entraînements, faire l'appel de présence, ajouter ou supprimer une "
+        "entrée du journal de bord.",
+        FEATURE_YOUTH,
+        kind="supervision",
+    )
+    # À part de YOUTH_WRITE : effacer un profil entier est réservé aux responsables.
+    YOUTH_DELETE = Permission(
+        "jeunes:delete",
+        "Supprimer un profil jeune",
+        "Effacer définitivement un profil jeune : journal de bord, tests, groupes "
+        "et présences compris. Réservé aux responsables.",
         FEATURE_YOUTH,
         kind="supervision",
     )
@@ -440,6 +449,7 @@ ALL: tuple[Permission, ...] = (
     P.PAGES_PREVIEW,
     P.YOUTH_READ,
     P.YOUTH_WRITE,
+    P.YOUTH_DELETE,
 )
 
 _BY_CODE: dict[str, Permission] = {permission.code: permission for permission in ALL}
