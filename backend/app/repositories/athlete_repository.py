@@ -21,6 +21,7 @@ from sqlalchemy import (
 from sqlalchemy import (
     delete as sql_delete,
 )
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, aliased
 from sqlalchemy.orm.attributes import set_committed_value
 from sqlalchemy.sql.elements import ColumnElement
@@ -510,8 +511,18 @@ def resolve(
         birth_date=birth_date,
         club=club,
     )
-    db.add(athlete)
-    db.flush()  # peuple athlete.id sans commit (la transaction est gérée par le service)
+    # Hors du `try` : une autre violation en attente ne doit pas passer pour ce doublon.
+    db.flush()
+    try:
+        with db.begin_nested():
+            db.add(athlete)
+            db.flush()  # peuple athlete.id sans commit (la transaction est gérée par le service)
+    except IntegrityError:
+        # Créée entre la lecture et l'insertion par une autre transaction.
+        existing = get_by_identity_keys(db, nom, prenom)
+        if existing is None:
+            raise
+        return existing, False
     return athlete, True
 
 

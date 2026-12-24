@@ -99,6 +99,30 @@ def test_an_insert_waits_for_the_uncommitted_one_then_finds_its_records(db_sessi
     assert _count(db_session, run) == 300
 
 
+def test_a_single_creation_waits_for_the_uncommitted_one_then_finds_its_record(db_session, other_session):
+    first = athlete_repository.get_or_create(db_session, nom="NEUF", prenom="Léo")
+    pid = _backend_pid(other_session)
+    second: list[tuple[int, bool]] = []
+
+    def concurrent():
+        athlete, created = athlete_repository.resolve(other_session, nom="NEUF", prenom="Leo")
+        second.append((athlete.id, created))
+        other_session.commit()
+
+    thread, errors = _run(concurrent)
+    observer = sessionmaker(bind=db_session.get_bind())()
+    try:
+        _wait_until_blocked(observer, pid)
+    finally:
+        observer.close()
+    db_session.commit()
+    thread.join(timeout=30)
+
+    assert not thread.is_alive()
+    assert errors == []
+    assert second == [(first.id, False)]
+
+
 def test_two_imports_inserting_the_same_runners_in_opposite_orders_do_not_deadlock(db_session, other_session):
     """Les lignes partent triées par clé : deux épreuves qui listent les mêmes
     inconnus dans des ordres inverses prennent leurs verrous dans le même ordre."""

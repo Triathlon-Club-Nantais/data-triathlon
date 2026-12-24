@@ -14,7 +14,7 @@ from app.core.exceptions import DomainError, DuplicateError
 from app.core.youth import is_youth
 from app.models.athlete import Athlete
 from app.models.course import Course
-from app.repositories import course_repository, participation_repository
+from app.repositories import athlete_repository, course_repository, participation_repository
 from app.repositories.dialect import skip_next_id
 from app.scrapers.base import ScrapedResult
 from app.services import mapping, opposition_service
@@ -86,11 +86,12 @@ def save_public_entry(db: Session, scraped: ScrapedResult) -> None:
             f"Ce résultat existe déjà (dossard {scraped.bib_number} — "
             f"{scraped.event_name} / {scraped.event_type})."
         )
-    athlete, created = mapping.resolve_athlete(db, scraped, event_date=course.event_date)
+    known_athlete = athlete_repository.get_by_identity_keys(db, scraped.athlete_name, scraped.athlete_firstname)
+    athlete = mapping.get_or_create_athlete(db, scraped, event_date=course.event_date)
     # Chaque saisie consomme autant d'identifiants, qu'elle crée ou retrouve ses fiches (#1514).
     if known_course is not None:
         skip_next_id(db, Course)
-    if not created:
+    if known_athlete is not None:
         skip_next_id(db, Athlete)
     fields = mapping.participation_fields(scraped, athlete_id=athlete.id, course_id=course.id)
     seen = holder is not None or (
