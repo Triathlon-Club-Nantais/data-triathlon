@@ -181,6 +181,18 @@ describe("ImportStreamProvider — l'import survit à la navigation", () => {
     expect(toast.dismiss).toHaveBeenCalled();
   });
 
+  it("épreuve déjà en cours : le toast ne propose pas la saisie manuelle", async () => {
+    const { terminer } = await lancerPuisQuitter();
+    await act(async () => terminer({ phase: "error", message: "Déjà en cours.", error_kind: "already_running" } as ImportProgressEvent));
+
+    await waitFor(() => expect(toast.warning).toHaveBeenCalledTimes(1));
+    const [titre, options] = dernier(toast.warning);
+    expect(titre).toBe("Import déjà en cours");
+    expect(options.action.label).toBe("Relancer l'import");
+    expect(toast.error).not.toHaveBeenCalled();
+    expect(reportPendingProvider).not.toHaveBeenCalled();
+  });
+
   it("page illisible : signale le fournisseur et propose la saisie manuelle", async () => {
     const { terminer, naviguer } = await lancerPuisQuitter();
     await act(async () => terminer({ phase: "error", message: "Page illisible", error_kind: "unsupported_provider" } as ImportProgressEvent));

@@ -21,9 +21,9 @@ def _result():
     )
 
 
-def _start(db, url):
+def _start(db, url, single_heat=False):
     """A submission stopped on its `scraping` phase: the marker is held."""
-    events = import_service.iter_import_event(db, url, get_settings(), force=True)
+    events = import_service.iter_import_event(db, url, get_settings(), force=True, single_heat=single_heat)
     assert next(events)["phase"] == "scraping"
     return events
 
@@ -53,11 +53,46 @@ def test_the_blocking_route_answers_409(client, db_session, patch_scraper):
 
 def test_another_heat_is_not_blocked(db_session, patch_scraper):
     patch_scraper([_result()])
-    first = _start(db_session, URL)
+    first = _start(db_session, URL, single_heat=True)
 
-    other = _start(db_session, OTHER_EVENT)
+    other = _start(db_session, OTHER_EVENT, single_heat=True)
 
     other.close()
+    first.close()
+
+
+@pytest.mark.parametrize("url", [URL, URL + "&search=CADEAU&city=&category=&sexe="])
+def test_the_klikego_search_form_does_not_change_the_event(db_session, patch_scraper, url):
+    patch_scraper([_result()])
+    first = _start(db_session, URL)
+
+    second = list(import_service.iter_import_event(db_session, url, get_settings(), force=True))
+
+    assert [e["phase"] for e in second] == ["error"]
+    first.close()
+
+
+def test_two_heats_of_a_whole_klikego_event_are_one_scrape(db_session, patch_scraper):
+    """The provider ignores `heat=` unless a single heat is asked for."""
+    patch_scraper([_result()])
+    first = _start(db_session, URL)
+
+    second = list(import_service.iter_import_event(db_session, OTHER_EVENT, get_settings(), force=True))
+
+    assert [e["phase"] for e in second] == ["error"]
+    first.close()
+
+
+@pytest.mark.parametrize("first_single", [True, False])
+def test_a_single_heat_and_its_whole_event_are_one_scrape(db_session, patch_scraper, first_single):
+    patch_scraper([_result()])
+    first = _start(db_session, URL, single_heat=first_single)
+
+    second = list(import_service.iter_import_event(
+        db_session, URL, get_settings(), force=True, single_heat=not first_single,
+    ))
+
+    assert [e["phase"] for e in second] == ["error"]
     first.close()
 
 

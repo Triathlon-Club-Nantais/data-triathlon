@@ -7,14 +7,16 @@ import { formatAttente, motCompte, plural } from "@/lib/utils/format";
  * avec les mêmes mots.
  */
 
-/** Trois causes, trois gestes (#491, ACT-2). `errorStatus` vaut `null` quand
+/** Quatre causes, chacune son geste (#491, ACT-2). `errorStatus` vaut `null` quand
  *  le flux s'est ouvert avant d'annoncer l'échec : c'est le **seul** cas où la
  *  page est en cause, donc le seul qui vaille une saisie manuelle et un
- *  signalement au back-office. */
-export type MotifEchec = "plafond" | "service" | "lecture";
+ *  signalement au back-office. Sauf `already_running` (#2000) : l'import en cours
+ *  va écrire le résultat, il n'y a rien à saisir. */
+export type MotifEchec = "plafond" | "service" | "en_cours" | "lecture";
 
-export function motifEchec(state: Pick<ImportState, "phase" | "errorStatus">): MotifEchec | null {
+export function motifEchec(state: Pick<ImportState, "phase" | "errorStatus" | "errorKind">): MotifEchec | null {
   if (state.phase !== "error") return null;
+  if (state.errorKind === "already_running") return "en_cours";
   if (state.errorStatus === 429) return "plafond";
   if (state.errorStatus === 0 || (state.errorStatus !== null && state.errorStatus >= 500)) return "service";
   return "lecture";
@@ -75,7 +77,7 @@ export function bilanResultats(imported: number, updated: number, skipped: numbe
  *  navigateur (« Failed to fetch »). Seule la lecture impossible reprend le
  *  message du flux, rédigé en français par le scraper pour dire quoi corriger. */
 export function echecImport(
-  state: Pick<ImportState, "phase" | "errorStatus" | "error">,
+  state: Pick<ImportState, "phase" | "errorStatus" | "errorKind" | "error">,
   attenteRestante: number,
 ): { titre: string; description: string } | null {
   const motif = motifEchec(state);
@@ -91,6 +93,11 @@ export function echecImport(
     return {
       titre: "Le service n'a pas répondu",
       description: "Connexion interrompue ou service momentanément indisponible. L'adresse collée n'est pas en cause.",
+    };
+  if (motif === "en_cours")
+    return {
+      titre: "Import déjà en cours",
+      description: state.error ?? "Cette épreuve est en cours d'import. Réessayez dans quelques minutes.",
     };
   if (motif === "lecture")
     return {

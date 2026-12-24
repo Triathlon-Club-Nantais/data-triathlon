@@ -468,7 +468,7 @@ def test_concurrent_import_of_the_same_url_reuses_the_committed_result(
             monkeypatch.setattr(lock_repository, "lock_import_url", lambda *_: None)
             # L'autre import tourne dans un autre process : il ne voit pas le marqueur (#2000).
             with monkeypatch.context() as autre_process:
-                autre_process.setattr(import_service, "scraping", contextlib.nullcontext)
+                autre_process.setattr(import_service, "scraping", lambda *_, **__: contextlib.nullcontext())
                 import_service.import_event(db, URL, _settings())
 
     monkeypatch.setattr(lock_repository, "lock_import_url", _lock_import_url)
