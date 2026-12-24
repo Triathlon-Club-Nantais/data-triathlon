@@ -130,10 +130,10 @@ def is_validated_entry(row: Participation) -> bool:
     """Typed by hand, then validated: no reread of the source writes on it (#2112).
 
     Only a hand-typed result is ever pending, so `validated_at` names one. Before
-    that date was kept, its proof link does, until the source confirms the line."""
+    that date was kept, its proof link does: no scraper publishes one."""
     if row.is_pending_validation or row.is_rejected:
         return False
-    return row.validated_at is not None or bool(row.evidence_url and row.source_identity_key is None)
+    return row.validated_at is not None or bool(row.evidence_url)
 
 
 def names_entry(row: Participation, scraped: ScrapedResult) -> bool:
@@ -141,12 +141,12 @@ def names_entry(row: Participation, scraped: ScrapedResult) -> bool:
     key, stored = source_key(scraped), stored_source_key(row)
     if key and stored in (key, "|".join(reversed(key.split("|")))):
         return True
-    if not row.teammate_links:
-        return False
     if row.team_name and team_key(row.team_name) == team_key(published_name(scraped)):
         return True
+    if not row.teammate_links:
+        return False
     persons = {pair_key((link.athlete.nom, link.athlete.prenom)) for link in row.teammate_links}
-    return not persons.isdisjoint(map(pair_key, proposed_teammates(scraped) or ()))
+    return persons == set(map(pair_key, proposed_teammates(scraped) or ()))
 
 
 def namesake_key(scraped: ScrapedResult) -> tuple:

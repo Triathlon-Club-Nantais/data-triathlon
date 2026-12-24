@@ -319,18 +319,27 @@ class _Persister:
         sinon même nom. Sous un autre dossard, seul un nom publié une fois désigne
         la personne ; deux homonymes ont chacun leur résultat."""
         entries = self._held[course_id]
+        course = self._courses[course_id]
+        if self._youth.is_youth_row(course, scraped.category, [scraped.event_name]):
+            # Youth anonymity (#1906) comes before another club's entry, held or not.
+            for row in [r for r in entries if not self._youth.club_entry(r)]:
+                if (bib and row.bib_number == bib) or import_fields.names_entry(row, scraped):
+                    self._release(course_id, row)
         at_bib = next((row for row in entries if bib and row.bib_number == bib), None)
         if at_bib is not None:
             if import_fields.names_entry(at_bib, scraped):
                 self._bib_keys[course_id][bib] = import_fields.identity_key(scraped)
-            else:
+                self._served_entries.add(at_bib.id)
+            elif not self._is_opposed(scraped):
+                # The entry stays unserved: its own line may come under another bib.
                 self._held_bibs[course_id].add(bib)
-            self._served_entries.add(at_bib.id)
             return True
         if bib and (bib in self._by_bib[course_id] or self._namesakes[import_fields.namesake_key(scraped)] > 1):
             return False
         for row in entries:
             if row.id in self._served_entries or not import_fields.names_entry(row, scraped):
+                continue
+            if self._another_persons_line(row, scraped):
                 continue
             if row.teammate_links and self._pending_entry_awaits(course_id, import_fields.source_key(scraped)):
                 continue
@@ -340,6 +349,27 @@ class _Persister:
                 self._held_bibs[course_id].add(bib)
             return True
         return False
+
+    def _another_persons_line(self, row: Participation, scraped: ScrapedResult) -> bool:
+        """A name match gives way to another club, or to a line published in the stored name order."""
+        if row.club and scraped.club and (is_significant_club(row.club) or is_significant_club(scraped.club)):
+            aliases = self._club_aliases
+            if canonical_club_key(row.club, aliases) != canonical_club_key(scraped.club, aliases):
+                return True
+        stored = import_fields.stored_source_key(row)
+        key = import_fields.namesake_key(scraped)
+        return stored != key[-1] and self._namesakes[(*key[:-1], stored)] > 0
+
+    def _release(self, course_id: int, row: Participation) -> None:
+        """Give a held entry back to the normal flow."""
+        self._held[course_id].remove(row)
+        if row.bib_number:
+            self._by_bib[course_id][row.bib_number] = row
+        else:
+            key = import_fields.stored_source_key(row)
+            rows = self._without_bib[course_id].setdefault(key, [])
+            rows.append(row)
+            self._credits[course_id][key] = len(rows)
 
     def _pending_entry_awaits(self, course_id: int, source_key: str | None) -> bool:
         """A composed relay leaves one line to each pending entry of the same name (#2097)."""
@@ -355,6 +385,9 @@ class _Persister:
     def _upsert(self, existing: Participation, scraped: ScrapedResult) -> None:
         """Fusionne prudemment une ligne appariée. Compte `updated` ou `skipped`."""
         if existing.is_pending_validation and not existing.is_rejected:
+            if not (scraped.total_time or scraped.status or scraped.rank_overall):
+                self.skipped += 1
+                return
             # Une saisie en attente est remplacée : rien de tapé à la main ne survit.
             participation_repository.update(self.db, existing, **_TYPED_BY_HAND)
         fields = import_fields.participation_fields(
@@ -1364,7 +1397,9 @@ def persist_steps(
     held = [r for r in results if heat_is_challenge(r.event_name)]
     results = [r for r in results if not heat_is_challenge(r.event_name)]
     import_passes.prepare_batch(db, url, results)
-    persisted = _Persister(db, url, published, Counter(map(import_fields.namesake_key, results)))
+    persisted = _Persister(db, url, published, Counter(
+        key for key, _ in {(import_fields.namesake_key(r), r.bib_number) for r in scraped_all}
+    ))
     yield 0, persisted
     for done, scraped in enumerate(results, start=1):
         persisted.add(scraped)

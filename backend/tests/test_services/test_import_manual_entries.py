@@ -44,7 +44,9 @@ def _entry(db, *, bib="7", state="validated", nom="SAISIE", prenom="Sam"):
     )
     if state != "pending":
         participation_repository.update(
-            db, row, is_pending_validation=False, validated_at=utcnow() if state == "validated" else None
+            db, row, is_pending_validation=False, validated_at=utcnow() if state == "validated" else None,
+            # The migration that added source keys filled every row then stored.
+            source_identity_key=None if state == "validated" else f"{athlete.last_name_key}|{athlete.first_name_key}"
         )
     return row
 
@@ -156,3 +158,56 @@ def test_an_entry_validated_by_an_admin_survives_the_reread(db_session):
     _persist(db_session, _line("7", total_time="01:02:00"))
 
     assert _rows(db_session) == [("7", "SAISIE", "00:59:00")]
+
+
+@pytest.mark.parametrize("entry_bib", [None, "70"])
+def test_a_namesake_from_another_club_keeps_its_own_row(db_session, entry_bib):
+    _entry(db_session, bib=entry_bib)
+
+    _persist(db_session, _line("7", club="BLAIN TRI"))
+
+    assert sorted(time for *_, time in _rows(db_session)) == ["00:59:00", "01:00:00"]
+
+
+def test_an_exactly_named_line_is_preferred_to_the_swapped_one(db_session):
+    _entry(db_session, bib=None, nom="THOMAS", prenom="Martin")
+
+    _persist(db_session, _line("2", "MARTIN", "Thomas", total_time="01:01:00"), _line("1", "THOMAS", "Martin"))
+
+    assert _rows(db_session) == [("", "THOMAS", "00:59:00"), ("2", "MARTIN", "01:01:00")]
+
+
+@pytest.mark.parametrize("order", [1, -1])
+def test_a_wrong_typed_bib_taken_by_someone_else_adds_no_second_result(db_session, order):
+    _entry(db_session)
+
+    _persist(db_session, *[_line("7", "AUTRE", "Bo"), _line("8")][::order])
+
+    assert _rows(db_session) == [("7", "SAISIE", "00:59:00")]
+    assert _held(db_session) == 2
+
+
+def test_namesakes_split_between_a_challenge_heat_and_the_main_one_are_both_stored(db_session):
+    _entry(db_session, bib=None)
+
+    _persist(db_session, _line("7"), _line("8", total_time="01:01:00"), _line("7", total_time="01:00:00"))
+
+    assert [bib for bib, *_ in _rows(db_session)] == ["", "7", "8"]
+
+
+def test_a_pending_entry_waits_for_a_line_that_carries_a_result(db_session):
+    row = _entry(db_session, state="pending")
+
+    _persist(db_session, _line("7", total_time="", rank_overall=None))
+
+    assert (row.total_time, row.is_pending_validation, bool(row.evidence_url)) == ("00:59:00", True, True)
+
+
+def test_a_published_youth_of_another_club_is_still_anonymised(db_session):
+    row = _entry(db_session)
+    row.club = "BLAIN TRI"
+    db_session.flush()
+
+    _persist(db_session, _line("7", category="MIM", club="BLAIN TRI"), _line("9", "JEUNE", "Max", category="MIM", club="TCN"))
+
+    assert "SAISIE" not in [nom for _, nom, _ in _rows(db_session)]

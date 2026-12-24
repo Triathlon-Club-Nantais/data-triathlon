@@ -132,33 +132,31 @@ Sans statut publié, le statut est déduit du temps conservé (finisher ou DNF).
   relais composé garde ses équipiers. Leurs valeurs suivent la source ;
 - une saisie manuelle **validée** n'est plus jamais écrite par une relecture
   (#2112), ni par ses valeurs, ni par sa fiche, ni par son attente. Validée
-  veut dire ni en attente ni refusée, et datée (`validated_at`) ou, pour une
-  validation antérieure à cette date, munie d'un lien de preuve sans clé source
+  veut dire ni en attente ni refusée, et datée (`validated_at`) ou munie d'un
+  lien de preuve, qu'aucun scraper ne publie
   (`import_fields.is_validated_entry`). Un relais qu'un admin a composé sur une
   saisie en attente la suit (#2097). Un résultat scrapé réattribué n'est pas une
   saisie. Contrepartie : une correction publiée plus tard par le chronométreur
   n'est pas reprise sur ces lignes ;
 - la ligne publiée qu'une telle saisie prend n'est pas enregistrée : celle de
   même dossard, quelle que soit la personne ; sinon celle de même nom (ordre
-  indifférent ; pour un relais composé, aussi le nom de l'équipe ou un
-  équipier). Sous un autre dossard, seulement si le nom n'est publié qu'une
-  fois sur l'épreuve : deux homonymes ont chacun leur résultat. Un relais
+  indifférent, mais l'ordre enregistré l'emporte s'il est publié ; jamais un
+  autre club ; pour un relais, le nom d'équipe ou la composition entière). Sous
+  un autre dossard, seulement si le nom n'est publié que sous un dossard sur
+  l'épreuve : deux homonymes ont chacun leur résultat. Un relais
   composé laisse la ligne à une saisie individuelle en attente de même nom
   (#2097). Quand la ligne écartée nomme quelqu'un d'autre ou porte un autre
   dossard que la saisie, l'épreuve reçoit l'anomalie `bib_held_by_entry`
   (compte seul, sans nom). Pour l'enregistrer : supprimer la saisie, puis
   relire l'épreuve ;
 - une saisie **en attente** est remplacée par la ligne publiée de même dossard
-  (sans dossard, de même nom) : rien de ce qui a été tapé ne survit (rangs,
+  (sans dossard, de même nom) dès qu'elle porte un temps, un rang ou un statut : rien de ce qui a été tapé ne survit (rangs,
   temps, splits, catégorie, équipe, lien de preuve) et l'attente est levée. Sa
   fiche change si le nom publié est autre ;
 - dans une **manche jeunes** (#1906), seules les saisies sous un libellé TCN (ou
   ambigu) sont concernées. En attente, seul un résultat officiel de membres du
-  club (libellés sans ambiguïté) la remplace, sauf fiche réattribuée.
-  Confirmée auparavant par la source (ni en attente, ni validée) et munie d'un
-  lien de preuve, seule la même personne, sous un libellé sans ambiguïté, la met
-  à jour ; si le dossard passe à une autre personne, le résultat officiel n'est
-  pas enregistré.
+  club (libellés sans ambiguïté) la remplace, sauf fiche réattribuée. La saisie
+  validée d'un autre club ne passe pas avant l'anonymat.
 
 La **bascule de source** et la **fusion d'épreuves** suppriment les résultats
 de l'épreuve abandonnée, saisies validées comprises (#1897) : ce ne sont pas
