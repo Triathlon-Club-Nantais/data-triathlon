@@ -2,10 +2,11 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { AnnonceStatut, Button, Card, Input } from "@/components/tcn";
 import { apiClient, ApiError } from "@/lib/api/client";
 import { RETOUR_CONNEXION_KEY } from "@/lib/constants";
+import { captureEvent } from "@/lib/posthog";
 import type { ConnexionAdherent } from "@/lib/site-access-login";
 
 /**
@@ -47,6 +48,14 @@ export function SiteAccessGate({
   const [erreur, setErreur] = useState<string | null>(null);
   const [enCours, setEnCours] = useState(false);
   const [indiceReveil, setIndiceReveil] = useState(false);
+  // Ref : le mode strict de React rejoue l'effet, l'affichage ne se compte qu'une fois.
+  const shown = useRef(false);
+
+  useEffect(() => {
+    if (shown.current) return;
+    shown.current = true;
+    captureEvent("site_access_gate_shown", { mode: apres === "accueil" ? "page" : "sur_place" });
+  }, [apres]);
 
   async function soumettre(e: React.FormEvent) {
     e.preventDefault();
@@ -57,12 +66,17 @@ export function SiteAccessGate({
     const minuteur = setTimeout(() => setIndiceReveil(true), DELAI_INDICE_REVEIL_MS);
     try {
       await apiClient.siteAccessLogin(password);
+      captureEvent("site_access_granted");
       if (apres === "accueil") {
         router.push(retour ?? "/");
       } else {
         router.refresh();
       }
     } catch (err) {
+      const status = err instanceof ApiError ? err.status : null;
+      captureEvent("site_access_failed", {
+        reason: status === 401 ? "invalid_code" : status === 429 ? "rate_limited" : "other",
+      });
       setErreur(
         err instanceof ApiError ? err.message : "Connexion impossible. Réessayez plus tard.",
       );
