@@ -5,7 +5,7 @@ import { toast } from "sonner";
 import { Button, Input, Modal } from "@/components/tcn";
 import { useDebounce } from "@/hooks/useDebounce";
 import { ApiError } from "@/lib/api/client";
-import { useAdminAthleteSearch, useSetParticipationTeammates } from "@/lib/queries/admin";
+import { useAdminAthleteSearch, useSetParticipationTeammates } from "@/lib/queries/admin/data";
 import type { AthleteBrief } from "@/lib/types";
 import { formatDate } from "@/lib/utils/date";
 

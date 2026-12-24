@@ -10,7 +10,7 @@ import {
 } from "@/components/ui/dialog";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
-import { useAddProfileLogEntry } from "@/lib/queries/admin";
+import { useAddProfileLogEntry } from "@/lib/queries/admin/youth";
 
 /**
  * Note sur un jeune, pendant l'appel (#869, US3) — délègue **tel quel** au

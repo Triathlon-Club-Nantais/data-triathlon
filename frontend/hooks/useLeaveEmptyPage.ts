@@ -1,6 +1,6 @@
 "use client";
 import { useEffect } from "react";
-import { TAILLE_PAGE_ADMIN, useAdminCourses, useAdminCoursesCount } from "@/lib/queries/admin";
+import { TAILLE_PAGE_ADMIN, useAdminCourses, useAdminCoursesCount } from "@/lib/queries/admin/data";
 
 /**
  * Quitte une page vide au-delà de la première (#1974) : sa dernière ligne vient

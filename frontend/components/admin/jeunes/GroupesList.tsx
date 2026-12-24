@@ -8,7 +8,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Skeleton } from "@/components/ui/skeleton";
 import { GroupeDetail } from "@/components/admin/jeunes/GroupeDetail";
-import { useCreateTrainingGroup, useTrainingGroups } from "@/lib/queries/admin";
+import { useCreateTrainingGroup, useTrainingGroups } from "@/lib/queries/admin/youth";
 import { useSession } from "@/lib/queries/auth";
 import { messageDeRefus } from "@/lib/api/refus";
 import { motCompte, pctFr, tauxAssiduite } from "@/lib/utils/format";

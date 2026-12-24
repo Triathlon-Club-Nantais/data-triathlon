@@ -20,7 +20,7 @@ import {
   useDeleteVolunteerAction,
   usePendingVolunteerActions,
   useRejectVolunteerAction,
-} from "@/lib/queries/admin";
+} from "@/lib/queries/admin/volunteer-actions";
 import { useEstCompact } from "@/hooks/useEstCompact";
 import { queryKeys } from "@/lib/queries/keys";
 import { messageDeRefus } from "@/lib/api/refus";

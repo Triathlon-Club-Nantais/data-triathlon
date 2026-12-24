@@ -33,7 +33,7 @@ vi.mock("@/lib/queries/auth", () => ({
   useSession: () => ({ data: null }),
   useHydratedSession: () => ({ data: null }),
 }));
-vi.mock("@/lib/queries/admin", () => ({
+vi.mock("@/lib/queries/admin/data", () => ({
   useSwitchSourceImpact: () => ({ data: undefined, isSuccess: false, isError: false, isFetching: false }),
 }));
 

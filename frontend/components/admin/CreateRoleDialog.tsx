@@ -13,7 +13,7 @@ import {
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
-import { useCreateRole } from "@/lib/queries/admin";
+import { useCreateRole } from "@/lib/queries/admin/roles";
 import type { PermissionGroup } from "@/lib/types";
 import { foldAccents } from "@/lib/utils/text";
 import { PermissionGrid } from "./PermissionGrid";

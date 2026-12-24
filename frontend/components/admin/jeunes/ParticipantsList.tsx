@@ -8,7 +8,7 @@ import {
   useTrainingSession,
   useProfiles,
   useRemoveTrainingParticipant,
-} from "@/lib/queries/admin";
+} from "@/lib/queries/admin/youth";
 
 /**
  * La liste des participants inscrits à un entraînement (#868).

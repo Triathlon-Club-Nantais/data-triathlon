@@ -23,7 +23,7 @@ import {
   useTrainingSession,
   useProfiles,
   useSetPresence,
-} from "@/lib/queries/admin";
+} from "@/lib/queries/admin/youth";
 import { useSession } from "@/lib/queries/auth";
 import { ApiError, apiClient } from "@/lib/api/client";
 import { messageDeRefus } from "@/lib/api/refus";

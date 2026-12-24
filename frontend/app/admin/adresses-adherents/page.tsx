@@ -8,7 +8,7 @@ import { MemberEmailsPanel } from "@/components/admin/MemberEmailsPanel";
 import { PermissionSections } from "@/components/admin/PermissionSections";
 import { EmptyState } from "@/components/ui/empty-state";
 import { messageDeRefus } from "@/lib/api/refus";
-import { useMemberEmails } from "@/lib/queries/admin";
+import { useMemberEmails } from "@/lib/queries/admin/member-emails";
 import { currentSeason } from "@/lib/utils/season";
 
 const REFUS = { sujet: "adresses d'adhérents", action: "gérer les adresses d'adhérents" };

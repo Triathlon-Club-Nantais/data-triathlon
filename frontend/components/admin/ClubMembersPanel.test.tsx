@@ -4,8 +4,8 @@ import { describe, expect, it, vi } from "vitest";
 import type { ClubMember, ClubMembersSeason } from "@/lib/types";
 
 const { mutate, unlink, link } = vi.hoisted(() => ({ mutate: vi.fn(), unlink: vi.fn(), link: vi.fn() }));
-vi.mock("@/lib/queries/admin", async (importOriginal) => {
-  const original = await importOriginal<typeof import("@/lib/queries/admin")>();
+vi.mock("@/lib/queries/admin/club-members", async (importOriginal) => {
+  const original = await importOriginal<typeof import("@/lib/queries/admin/club-members")>();
   return {
     ...original,
     useImportClubMembers: () => ({ mutate, isPending: false }),

@@ -1,4 +1,4 @@
-import { useRoles } from "@/lib/queries/admin";
+import { useRoles } from "@/lib/queries/admin/roles";
 import { useSession } from "@/lib/queries/auth";
 import type { Role } from "@/lib/types";
 

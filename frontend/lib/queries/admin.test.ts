@@ -67,16 +67,18 @@ import {
   useDeleteCourse,
   useReassignParticipation,
   useSetParticipationTeammates,
+  useAdminCoursesCount,
+  useSetCourseReliability,
+  useIdentityReview,
+  useCourseDuplicates,
+} from "./admin/data";
+import {
   useAdminPermissions,
   useRoles,
   useCreateRole,
   useUpdateRole,
   useDeleteRole,
-  useAdminCoursesCount,
-  useSetCourseReliability,
-  useIdentityReview,
-  useCourseDuplicates,
-} from "./admin";
+} from "./admin/roles";
 
 /**
  * Les quatre gestes périment le cache des résultats d'une épreuve.

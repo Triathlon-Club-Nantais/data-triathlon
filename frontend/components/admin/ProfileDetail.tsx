@@ -15,7 +15,7 @@ import {
   useRemoveTrainingGroupMember,
   useTrainingGroups,
   useUpdateProfile,
-} from "@/lib/queries/admin";
+} from "@/lib/queries/admin/youth";
 import { useSession } from "@/lib/queries/auth";
 import { messageDeRefus } from "@/lib/api/refus";
 import { formatDate, localToday } from "@/lib/utils/date";

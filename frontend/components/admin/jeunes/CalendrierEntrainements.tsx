@@ -8,7 +8,11 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { EntrainementDetailDialog } from "@/components/admin/jeunes/EntrainementDetailDialog";
 import { EntrainementForm } from "@/components/admin/jeunes/EntrainementForm";
 import { RecurrencesSection } from "@/components/admin/jeunes/RecurrenceForm";
-import { useCreateTrainingSession, useTrainingGroups, useTrainingSessions } from "@/lib/queries/admin";
+import {
+  useCreateTrainingSession,
+  useTrainingGroups,
+  useTrainingSessions,
+} from "@/lib/queries/admin/youth";
 import { useSession } from "@/lib/queries/auth";
 import { messageDeRefus } from "@/lib/api/refus";
 import { cn } from "@/lib/utils";

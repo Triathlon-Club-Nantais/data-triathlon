@@ -15,7 +15,7 @@ import {
   useUndismissIdentityCase,
   useUnignoreCourseDuplicate,
   useUnignoreIdentityPair,
-} from "@/lib/queries/admin";
+} from "@/lib/queries/admin/data";
 import { formatDate } from "@/lib/utils/date";
 
 export interface UndoItem {

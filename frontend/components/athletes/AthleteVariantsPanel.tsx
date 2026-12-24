@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { DangerConfirm } from "@/components/admin/DangerConfirm";
 import { Button, Card } from "@/components/tcn";
-import { useAthleteAliases, useRemoveAthleteAlias } from "@/lib/queries/admin";
+import { useAthleteAliases, useRemoveAthleteAlias } from "@/lib/queries/admin/data";
 import { useHydratedSession } from "@/lib/queries/auth";
 import type { AthleteAlias } from "@/lib/types";
 import { formatDate } from "@/lib/utils/date";

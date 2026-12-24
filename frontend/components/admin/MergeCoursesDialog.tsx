@@ -3,7 +3,7 @@ import { useState } from "react";
 import { toast } from "sonner";
 import { Skeleton } from "@/components/ui/skeleton";
 import { DangerConfirm } from "@/components/admin/DangerConfirm";
-import { useCourseMergeImpact, useMergeCourses } from "@/lib/queries/admin";
+import { useCourseMergeImpact, useMergeCourses } from "@/lib/queries/admin/data";
 import { eventTypeLabel } from "@/lib/constants";
 import { providerLabel } from "@/lib/labels";
 import { formatDate } from "@/lib/utils/date";

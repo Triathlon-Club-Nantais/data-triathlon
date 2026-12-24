@@ -10,7 +10,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { EmptyState } from "@/components/ui/empty-state";
 import { QUEUE_CARDS, QUEUE_FOCUS, queueFinalFocus } from "@/components/admin/queue-cards";
 import { nomComplet } from "@/components/layout/AthletePicker";
-import { useAthleteLinks, useDetachAthleteLink } from "@/lib/queries/admin";
+import { useAthleteLinks, useDetachAthleteLink } from "@/lib/queries/admin/claims";
 import { messageDeRefus } from "@/lib/api/refus";
 import type { AthleteLink } from "@/lib/types";
 

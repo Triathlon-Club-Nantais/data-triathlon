@@ -5,7 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { useDangerConfirm } from "@/components/admin/DangerConfirm";
 import { ApiError } from "@/lib/api/client";
-import { useRevokeSessions } from "@/lib/queries/admin";
+import { useRevokeSessions } from "@/lib/queries/admin/sessions";
 import { useSession } from "@/lib/queries/auth";
 import { motCompte, plural } from "@/lib/utils/format";
 

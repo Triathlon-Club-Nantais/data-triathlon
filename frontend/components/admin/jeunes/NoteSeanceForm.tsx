@@ -4,7 +4,7 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
-import { useUpdateTrainingSession } from "@/lib/queries/admin";
+import { useUpdateTrainingSession } from "@/lib/queries/admin/youth";
 
 /**
  * La note de séance (#869, US3) — texte libre rattaché à l'entraînement

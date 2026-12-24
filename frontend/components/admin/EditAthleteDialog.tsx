@@ -12,7 +12,7 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { useUpdateAthlete } from "@/lib/queries/admin";
+import { useUpdateAthlete } from "@/lib/queries/admin/data";
 import type { AdminAthlete } from "@/lib/types";
 
 /**

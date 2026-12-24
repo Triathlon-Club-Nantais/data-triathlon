@@ -11,7 +11,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { useDangerConfirm } from "@/components/admin/DangerConfirm";
 import { apiClient } from "@/lib/api/client";
 import { messageDeRefus } from "@/lib/api/refus";
-import { useApplyOpposition, useOppositions } from "@/lib/queries/admin";
+import { useApplyOpposition, useOppositions } from "@/lib/queries/admin/data";
 import { avertissementFiches, messageApplique } from "@/lib/opposition";
 import { formatDate, localToday } from "@/lib/utils/date";
 import { motCompte, plural } from "@/lib/utils/format";

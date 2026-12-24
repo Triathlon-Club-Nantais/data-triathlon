@@ -29,7 +29,7 @@ vi.mock("@/lib/queries/auth", () => ({
   useSession: useSessionMock,
   useHydratedSession: useSessionMock,
 }));
-vi.mock("@/lib/queries/admin", () => ({
+vi.mock("@/lib/queries/admin/data", () => ({
   useAdminAthlete: () => ({ data: undefined }),
   useUpdateAthlete: () => ({ mutateAsync: vi.fn(), isPending: false }),
   useDeleteParticipation: () => ({ mutateAsync: vi.fn(), isPending: false }),
