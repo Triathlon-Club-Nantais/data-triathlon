@@ -391,9 +391,16 @@ const ROW_STYLE = {
  */
 function tcnCompteur(count: number) {
   return count > 0 ? (
-    <Badge count>{count}</Badge>
+    <Badge count>
+      {count}{" "}
+      {/* La carte n'a pas d'en-tête de colonne : le nombre seul n'y dit rien. */}
+      <span className="sr-only">{plural(count, "membre")} TCN</span>
+    </Badge>
   ) : (
-    <span style={{ color: "var(--tcn-text-faint)" }}>—</span>
+    <>
+      <span aria-hidden style={{ color: "var(--tcn-text-faint)" }}>—</span>
+      <span className="sr-only">aucun membre TCN</span>
+    </>
   );
 }
 
