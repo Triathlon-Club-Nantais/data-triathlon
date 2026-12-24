@@ -2671,7 +2671,7 @@ def _row(label: str) -> ScrapedResult:
 
 def test_mark_duo_heat_types_a_majority_of_duo_labels_as_relay():
     """« Format M », « Swimrun S » : presque toutes les lignes sont des duos (#1263)."""
-    from app.services.import_persistence import _proposed_teammates
+    from app.services.import_fields import proposed_teammates
 
     results = [
         _row("DUPONT JEAN/MARTIN PAUL ."),
@@ -2682,7 +2682,7 @@ def test_mark_duo_heat_types_a_majority_of_duo_labels_as_relay():
     klikego._mark_duo_heat(results)
 
     assert all(r.is_relay for r in results)
-    assert _proposed_teammates(results[0]) == (("DUPONT", "JEAN"), ("MARTIN", "PAUL"))
+    assert proposed_teammates(results[0]) == (("DUPONT", "JEAN"), ("MARTIN", "PAUL"))
 
 
 def test_mark_duo_heat_types_names_first_duo_labels_as_relay():

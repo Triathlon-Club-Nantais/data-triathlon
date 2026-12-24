@@ -54,6 +54,7 @@ describe("BackLink", () => {
     visit("/resultats?seasons=2025", "/courses/42");
     render(<BackLink href="/resultats" label="Résultats" />);
     expect(screen.getByRole("link", { name: "Résultats" })).toHaveAttribute("href", "/resultats");
+    expect(screen.getByRole("link", { name: "Résultats" })).toHaveClass("max-sm:min-h-11");
   });
 
   it.each([

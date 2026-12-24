@@ -116,7 +116,7 @@ page de la ligne concernée **avant** de toucher à ce qu'elle nomme.
     `coalesce(équipier, porteur)` (#1999).
   - **L'import ne touche jamais un relais attribué** : `_Persister` le met à
     jour en valeurs sans résoudre l'identité de l'équipe (avec dossard), et
-    l'apparie par `team_name` normalisé (`_team_key`, sans dossard) — sinon le
+    l'apparie par `team_name` normalisé (`import_fields.team_key`, sans dossard) — sinon le
     rescrape recréait la fiche d'équipe et défaisait l'attribution.
     `set_teammates` pose `team_name` depuis la fiche d'origine pour cela.
   - **Un podium de relais n'est pas un podium individuel** (spec FR-011) :

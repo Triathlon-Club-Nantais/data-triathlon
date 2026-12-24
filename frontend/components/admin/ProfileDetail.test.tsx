@@ -51,6 +51,7 @@ vi.mock("@/lib/api/client", async (importOriginal) => {
 
 import { ApiError } from "@/lib/api/client";
 import { DangerConfirmProvider } from "@/components/admin/DangerConfirm";
+import { localToday } from "@/lib/utils/date";
 import { ProfileDetail } from "./ProfileDetail";
 
 const PROFIL: ProfileDetailType = {
@@ -451,6 +452,24 @@ describe("ProfileDetail", () => {
 
       expect(await screen.findByText("Quitter sans enregistrer ?")).toBeInTheDocument();
     });
+  });
+
+  it("does not write twice an entry whose first answer was lost (#2087)", async () => {
+    addProfileLogEntry.mockRejectedValueOnce(new ApiError(0, "Erreur réseau"));
+    afficher();
+    await userEvent.type(await screen.findByLabelText("Nouvelle entrée"), "Bonne séance");
+    const send = () => userEvent.click(screen.getByRole("button", { name: "Ajouter au journal" }));
+    await send();
+    expect(await screen.findByRole("alert")).toHaveTextContent(/peut-être déjà au journal/);
+    getProfile.mockResolvedValue({
+      ...PROFIL,
+      log_entries: [{ ...PROFIL.log_entries![0], id: 3, text: "Bonne séance", entry_date: localToday() }],
+    });
+
+    await send();
+
+    await waitFor(() => expect(screen.getByLabelText("Nouvelle entrée")).toHaveValue(""));
+    expect(addProfileLogEntry).toHaveBeenCalledTimes(1);
   });
 });
 

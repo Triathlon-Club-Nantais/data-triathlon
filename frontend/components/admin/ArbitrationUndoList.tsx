@@ -66,6 +66,7 @@ export function UndoList({
               <Button
                 variant="outline"
                 size="sm"
+                className="max-sm:min-h-11"
                 aria-label={item.undoLabel}
                 disabled={pending}
                 onClick={() => onUndo(item)}

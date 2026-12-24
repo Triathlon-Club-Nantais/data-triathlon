@@ -5,11 +5,11 @@ import { currentSeason, seasonAbsenceLabel } from "@/lib/utils/season";
 const LINK_CLASS = "tcn-cible-tactile inline-flex items-center text-sm font-semibold text-accent-ink hover:underline";
 
 /** Sortie « Ajouter une épreuve » des états vides publics (#1415, #1421, #1511). */
-export function AddEventLink() {
+export function AddEventLink({ label = "Ajouter une épreuve" }: { label?: string }) {
   return (
     <Link href="/ajouter" className={LINK_CLASS}>
       <span>
-        Ajouter une épreuve <span aria-hidden="true">→</span>
+        {label} <span aria-hidden="true">→</span>
       </span>
     </Link>
   );

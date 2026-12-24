@@ -105,6 +105,7 @@ describe("IdentityArbitrations", () => {
     await userEvent.click(await screen.findByText("Paires écartées (1)"));
 
     const row = screen.getByText(/DUPONT Jean et JEAN Dupont/).closest("li")!;
+    expect(within(row).getByRole("button", { name: /annuler/i })).toHaveClass("max-sm:min-h-11");
     await userEvent.click(within(row).getByRole("button", { name: /annuler/i }));
 
     const dialog = await screen.findByRole("dialog");

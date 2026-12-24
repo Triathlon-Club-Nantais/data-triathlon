@@ -54,7 +54,7 @@ function SaisonVide({ carriere, seasons, federalOnly }: { carriere: Participatio
       </p>
       <div className="flex flex-wrap items-center gap-x-4">
         {federalOnly && <IncludeOtherDisciplinesLink />}
-        {carriere.length === 0 && <AddEventLink />}
+        <AddEventLink label="Ajouter un résultat" />
       </div>
     </div>
   );
@@ -90,9 +90,9 @@ export function MonEspace({ seasons, federalOnly }: { seasons: number[]; federal
     <MonEspaceLayout
       centre={
         <>
-          {selection.length === 0 && <SaisonVide carriere={toutes} seasons={seasons} federalOnly={federalOnly} />}
           <ObjectifMajeur />
           <MesChiffres courant={chiffresSaison(selection)} precedent={precedent ? chiffresSaison(precedent) : null} />
+          {selection.length === 0 && <SaisonVide carriere={toutes} seasons={seasons} federalOnly={federalOnly} />}
           <OngletsMonEspace
             athleteId={athlete.id}
             athleteName={`${athlete.prenom} ${athlete.nom}`}
