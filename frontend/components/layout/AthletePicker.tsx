@@ -297,7 +297,7 @@ export function AthletePicker({
   // Un seul résultat à l'écran est actif d'office, pour qu'Entrée soit prévisible. Pas pendant un
   // chargement, où il répond encore à la saisie précédente.
   const onlyResult =
-    (rows.length === 1 || (rows.length === 0 && eventHref !== null)) && matchedScreens.length === 0 && !loading;
+    (rows.length === 1 || (rows.length === 0 && eventHref !== null && erreur === null)) && matchedScreens.length === 0 && !loading;
   const activeIndex = actif >= 0 ? actif : onlyResult ? 0 : -1;
   const actifId: string | undefined = optionIds[activeIndex];
   useEffect(() => {
@@ -316,7 +316,8 @@ export function AthletePicker({
         : echec
           ? echec.titre
           : visibles.length === 0
-          ? screensFound ? `${screensFound}aucun athlète` : "Aucun athlète trouvé"
+          ? (screensFound ? `${screensFound}aucun athlète` : "Aucun athlète trouvé") +
+            (eventHref ? ", recherche dans les épreuves proposée" : "")
           : screensFound + (rows.length > PAGE_SIZE
             ? `${screensFound ? "plus" : "Plus"} de ${PAGE_SIZE} athlètes trouvés, précisez la recherche`
             : `${motCompte(visibles.length, "athlète")} ${plural(visibles.length, "trouvé")}`);
@@ -350,10 +351,10 @@ export function AthletePicker({
           if (optionIds.length === 0) return;
           if (e.key === "ArrowDown") {
             e.preventDefault();
-            setActif((i) => Math.min(i + 1, optionIds.length - 1));
+            setActif(Math.min(activeIndex + 1, optionIds.length - 1));
           } else if (e.key === "ArrowUp") {
             e.preventDefault();
-            setActif((i) => Math.max(i - 1, 0));
+            setActif(Math.max(activeIndex - 1, 0));
           } else if (e.key === "Enter" && actifId) {
             e.preventDefault();
             const choix = visibles[activeIndex];
@@ -526,8 +527,8 @@ export function AthletePicker({
             {designation
               ? "Saisissez au moins 2 lettres de votre nom."
               : withScreens
-                ? "Saisissez au moins 2 lettres d'un nom ou d'un écran."
-                : "Saisissez au moins 2 lettres d'un nom."}
+                ? "Saisissez au moins 2 lettres d'un nom, d'un écran ou d'une épreuve."
+                : "Saisissez au moins 2 lettres d'un nom ou d'une épreuve."}
           </div>
         )}
       </div>

@@ -603,7 +603,7 @@ describe("AthletePicker: screens in the ⌘K palette (#1246)", () => {
   it("names the field and the hint after names and screens", () => {
     render(<AthletePicker mode="search" onClose={vi.fn()} onPick={vi.fn()} screens={SCREENS} />);
     expect(screen.getByRole("combobox", { name: "Rechercher un nom ou un écran" })).toBeInTheDocument();
-    expect(screen.getByText("Saisissez au moins 2 lettres d'un nom ou d'un écran.")).toBeInTheDocument();
+    expect(screen.getByText("Saisissez au moins 2 lettres d'un nom, d'un écran ou d'une épreuve.")).toBeInTheDocument();
   });
 
   it("counts the screens in the status and shows no empty state when one matches", async () => {
@@ -673,12 +673,35 @@ describe("AthletePicker — event search line (#2052)", () => {
     // Navigation itself belongs to Next: only the activation is observed.
     line.addEventListener("click", (e) => e.preventDefault());
 
-    await user.keyboard("{ArrowDown}{ArrowDown}");
+    // The only athlete is already active: one arrow reaches the line.
+    await user.keyboard("{ArrowDown}");
     expect(screen.getByRole("combobox")).toHaveAttribute("aria-activedescendant", line.id);
     await user.keyboard("{Enter}");
 
     expect(onClose).toHaveBeenCalled();
     expect(onPick).not.toHaveBeenCalled();
+  });
+
+  it("says that the event search is offered, and what to type", async () => {
+    await search("V");
+    expect(screen.getByText("Saisissez au moins 2 lettres d'un nom ou d'une épreuve.")).toBeInTheDocument();
+
+    await userEvent.setup({ advanceTimers: vi.advanceTimersByTime }).type(screen.getByRole("combobox"), "annes");
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(250);
+    });
+    expect(screen.getByText("Aucun athlète trouvé, recherche dans les épreuves proposée")).toBeInTheDocument();
+  });
+
+  it("leaves Enter inert when the athlete search failed, the line staying within reach", async () => {
+    searchAthletes.mockRejectedValue(new Error("down"));
+    const { user } = await search("Vannes");
+    const line = screen.getByRole("option", { name: NAME });
+    const champ = screen.getByRole("combobox");
+
+    expect(champ).not.toHaveAttribute("aria-activedescendant");
+    await user.keyboard("{ArrowDown}");
+    expect(champ).toHaveAttribute("aria-activedescendant", line.id);
   });
 
   it("keeps Enter on the only athlete", async () => {
