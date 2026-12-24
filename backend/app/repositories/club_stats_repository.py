@@ -275,6 +275,8 @@ def weekend_digest_rows(db: Session, course_ids: list[int]):
             Participation.rank_gender,
             Participation.rank_category,
             Participation.category,
+            Participation.athlete_id,
+            Participation.is_relay,
             Athlete.prenom,
             Athlete.nom,
             Athlete.gender,

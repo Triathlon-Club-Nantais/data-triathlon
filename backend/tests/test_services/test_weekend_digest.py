@@ -314,13 +314,18 @@ def test_a_youth_relay_is_never_named(db_session):
     assert digest.podiums == []
 
 
-def test_a_relay_without_known_team_keeps_its_carrier(db_session):
+@pytest.mark.parametrize("marked_on", ["result", "course"])
+@pytest.mark.parametrize(("raced_solo", "named"), [(True, "Alice Martin"), (False, "")])
+def test_a_relay_without_team_names_its_carrier_only_if_a_member(db_session, marked_on, raced_solo, named):
     course = _course(db_session)
-    _result(db_session, course, "Alice", "Martin", is_relay=True, rank_overall=1)
+    course.is_relay = marked_on == "course"
+    _result(db_session, course, "Alice", "Martin", is_relay=marked_on == "result", rank_overall=1)
+    if raced_solo:
+        _result(db_session, _course(db_session, date(2026, 9, 5), "Ancienne"), "Alice", "Martin")
 
     (digest,) = collect(db_session, START, END)
 
-    assert [podium.name for podium in digest.podiums] == ["Alice Martin"]
+    assert [podium.name for podium in digest.podiums] == [named]
 
 
 def test_an_opposed_carrier_does_not_get_the_youth_teammate_named(db_session):

@@ -68,7 +68,9 @@ def collect(db: Session, start: date, end: date) -> list[DigestCourse]:
     for row in rows:
         rows_by_course[row.course_id].append(row)
     members = athlete_repository.member_record_ids(
-        db, {athlete_id for team in teams.values() for *_, athlete_id in team}, individual_only=True
+        db,
+        {row.athlete_id for row in rows} | {athlete_id for team in teams.values() for *_, athlete_id in team},
+        individual_only=True,
     )
 
     digest = []
@@ -87,8 +89,10 @@ def collect(db: Session, start: date, end: date) -> list[DigestCourse]:
             if best is None:
                 continue
             year = course.event_date.year
-            # Sans équipe composée, pas de fiche à vérifier : le résultat est déjà celui du club.
-            team = teams.get(row.id) or [(row.prenom, row.nom, row.birth_date, None)]
+            relay = row.is_relay or course.is_relay
+            # Id `None` : un résultat individuel du club est nommé sans vérification.
+            carrier = row.athlete_id if relay else None
+            team = teams.get(row.id) or [(row.prenom, row.nom, row.birth_date, carrier)]
             named = [
                 (athlete_id, name)
                 for first_name, last_name, born, athlete_id in team
