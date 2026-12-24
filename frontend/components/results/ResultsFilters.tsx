@@ -83,8 +83,12 @@ export function ResultsFilters() {
   function navigate(method: "push" | "replace", filters: Record<string, string | undefined>) {
     const url = urlFor(filters);
     const query = url.split("?")[1] ?? "";
-    sentQueries.current.delete(query);
-    sentQueries.current.add(query);
+    // Revenir à l'adresse affichée ne la changera pas : rien ne resterait à attendre.
+    if (query === sp.toString()) sentQueries.current.clear();
+    else {
+      sentQueries.current.delete(query);
+      sentQueries.current.add(query);
+    }
     router[method](url);
   }
 
@@ -267,10 +271,7 @@ export function ResultsFilters() {
           {proposePastille && (
             <button
               type="button"
-              onClick={() => {
-                setName(nomRetenu);
-                apply(nomRetenu);
-              }}
+              onClick={() => apply(nomRetenu)}
               aria-label={`Mes résultats — ${nomRetenu}`}
               className="tcn-lien-action gap-1.5 self-start text-xs"
               // `.tcn-lien-action` pose 24px, le plancher WCAG 2.5.8 : surchargé

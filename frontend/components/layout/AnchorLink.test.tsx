@@ -25,6 +25,24 @@ describe("AnchorLink", () => {
     expect(document.getElementById("cible")).toHaveFocus();
   });
 
+  it("scrolls again to the target already in the address, which next/link does not", async () => {
+    const scroll = vi.fn();
+    Element.prototype.scrollIntoView = scroll;
+    render(
+      <>
+        <AnchorLink href="#cible">Aller</AnchorLink>
+        <section id="cible">Section</section>
+      </>,
+    );
+    const link = screen.getByRole("link", { name: "Aller" });
+    history.replaceState(null, "", "#autre");
+    await userEvent.click(link);
+    expect(scroll).not.toHaveBeenCalled();
+    history.replaceState(null, "", "#cible");
+    await userEvent.click(link);
+    expect(scroll).toHaveBeenCalledOnce();
+  });
+
   it("leaves the focus alone when the link is opened elsewhere", async () => {
     const user = userEvent.setup();
     render(

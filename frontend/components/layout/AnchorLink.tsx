@@ -14,6 +14,11 @@ export function AnchorLink({ href, ...props }: Omit<ComponentProps<"a">, "href" 
     if (!target) return;
     if (!target.hasAttribute("tabindex")) target.tabIndex = -1;
     target.focus({ preventScroll: true });
+    // Next ne redéfile pas vers l'ancre déjà dans l'adresse.
+    if (location.hash === href) {
+      event.preventDefault();
+      target.scrollIntoView();
+    }
   }
 
   return <Link href={href} onClick={focusTarget} {...props} />;

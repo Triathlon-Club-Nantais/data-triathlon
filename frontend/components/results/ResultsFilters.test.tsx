@@ -255,6 +255,20 @@ describe("ResultsFilters: the URL is slow to change (#2064)", () => {
     expect(replace).not.toHaveBeenCalled();
   });
 
+  it("keeps the date brought back by Back after an undone request", async () => {
+    searchParams = new URLSearchParams();
+    const { rerender } = render(<ResultsFilters />);
+    const sheet = await openSheet();
+    fireEvent.change(within(sheet).getByLabelText(/^Du/), { target: { value: "2026-01-01" } });
+    await userEvent.click(within(sheet).getByRole("button", { name: "Filtrer" }));
+    await userEvent.click(within(await openSheet()).getByRole("button", { name: "Réinitialiser ces filtres" }));
+    searchParams = new URLSearchParams("date_from=2026-01-01");
+    rerender(<ResultsFilters />);
+    await userEvent.type(athlete(), "mar");
+    await pastDebounce();
+    expect(replace).toHaveBeenLastCalledWith("/resultats?name=mar&date_from=2026-01-01");
+  });
+
   it("keeps a chip removed right after a keystroke, and the keystroke with it", async () => {
     searchParams = new URLSearchParams("event_type=triathlon-m");
     render(<ResultsFilters />);
