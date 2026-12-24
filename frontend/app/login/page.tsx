@@ -1,6 +1,6 @@
 "use client";
 import { useSearchParams } from "next/navigation";
-import { Suspense, useEffect, useId } from "react";
+import { Fragment, Suspense, useEffect, useId } from "react";
 import { captureEvent, withPostHog } from "@/lib/posthog";
 import { Alert, Button, Card, Eyebrow } from "@/components/tcn";
 import { messageDeRefus } from "@/lib/api/refus";
@@ -102,7 +102,15 @@ function Connexion() {
         {adherents.length > 0 && (
           <section aria-labelledby={idAdherent} className="flex flex-col gap-2.5">
             {adherents.map((methode) => (
-              <LienFournisseur key={methode.slug} methode={methode} variant="primary" />
+              <Fragment key={methode.slug}>
+                <LienFournisseur methode={methode} variant="primary" />
+                {methode.slug === "entra" && (
+                  <p className="text-sm text-[var(--tcn-text-muted)]">
+                    Une page Microsoft va s&apos;ouvrir : continuez avec Google, ou avec un code
+                    envoyé à votre adresse e-mail.
+                  </p>
+                )}
+              </Fragment>
             ))}
           </section>
         )}
