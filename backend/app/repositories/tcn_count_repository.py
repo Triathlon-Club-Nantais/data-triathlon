@@ -160,7 +160,7 @@ def recompute_counts_for_tcn(
     athlete_ids: Iterable[int] | None = None,
     labels: ClubLabels | None = None,
 ) -> None:
-    """Réécrit `counts_for_tcn` sur la portée, puis `tcn_count` des épreuves touchées.
+    """Recalcule `counts_for_tcn` sur la portée, puis `tcn_count` des épreuves touchées.
 
     Sans identifiant : tout. La portée d'une épreuve s'étend à tous les résultats
     de ses athlètes, la condition 3 traversant les épreuves. `course_ids` sert
@@ -177,8 +177,13 @@ def recompute_counts_for_tcn(
     db.flush()
 
     scope = _scope(courses, athletes)
-    statement = update(Participation).values(
-        counts_for_tcn=case((_rule(labels), True), else_=False)
+    # Seules les lignes dont le verdict change sont écrites (#1888) : sous
+    # PostgreSQL, réécrire à l'identique coûte versions, WAL et verrous.
+    verdict = case((_rule(labels), True), else_=False)
+    statement = (
+        update(Participation)
+        .where(Participation.counts_for_tcn.is_distinct_from(verdict))
+        .values(counts_for_tcn=verdict)
     )
     if scope is not None:
         touched = set(db.scalars(select(Participation.course_id).where(scope).distinct()))
@@ -196,7 +201,7 @@ def recompute_counts_for_tcn(
         .correlate(Course)
         .scalar_subquery()
     )
-    recount = update(Course).values(tcn_count=counted)
+    recount = update(Course).where(Course.tcn_count.is_distinct_from(counted)).values(tcn_count=counted)
     if scope is not None:
         recount = recount.where(Course.id.in_(sorted(touched)))
     db.execute(recount.execution_options(synchronize_session=False))

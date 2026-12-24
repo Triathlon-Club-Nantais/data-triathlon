@@ -6,7 +6,7 @@ from datetime import date, datetime, timedelta
 
 from sqlalchemy import case, func, or_, select, update
 from sqlalchemy.exc import IntegrityError
-from sqlalchemy.orm import Session, load_only, selectinload
+from sqlalchemy.orm import Session, load_only, selectinload, undefer
 from sqlalchemy.sql.elements import ColumnElement
 
 from app.core.text import deaccent
@@ -929,7 +929,11 @@ def list_named_like(db: Session, fragment: str) -> list[Course]:
     """Épreuves dont le nom contient `fragment`, casse ignorée, résultats et athlètes chargés."""
     return (
         db.query(Course)
-        .options(selectinload(Course.participations).selectinload(Participation.athlete))
+        .options(
+            selectinload(Course.participations).options(
+                selectinload(Participation.athlete), undefer(Participation.raw_data)
+            )
+        )
         .filter(func.lower(Course.name).contains(fragment.lower()))
         .order_by(Course.id)
         .all()

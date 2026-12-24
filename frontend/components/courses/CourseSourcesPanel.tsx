@@ -208,7 +208,11 @@ export function CourseSourcesPanel({
     const resultat = await bascule.start(courseId, cible.id);
     if (resultat?.phase === "done") {
       setSources(resultat.sources);
-      toast.success(`${label} est désormais la source active — résultats remplacés.`);
+      if (resultat.failures.length > 0) {
+        toast.warning(messageRescrapePartiel(resultat.failures, "Bascule partielle"));
+      } else {
+        toast.success(`${label} est désormais la source active — résultats remplacés.`);
+      }
       setCible(null);
       bascule.reset();
       resultatsModifies();

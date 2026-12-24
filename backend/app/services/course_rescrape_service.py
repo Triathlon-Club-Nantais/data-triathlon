@@ -112,6 +112,7 @@ def iter_switch_course_source(
                 "participations_imported": 0,
                 "athletes_purged": 0,
                 "sources": _source_dicts(db, course_id),
+                "failures": [],
             }
         ])
 
@@ -201,7 +202,8 @@ def _stream_switch_course_source(
             )
             published_identity.translate(db, source_url, results)
             _adopt_manual_event_type(db, course_id, results)
-            _require_same_event(results, expected, import_dispatch.fanout_counters(trace)["failures"])
+            failures = import_dispatch.fanout_counters(trace)["failures"]
+            _require_same_event(results, expected, failures)
             for attempt in deadlock_retries(db, label=f"bascule de source de l'épreuve {course_id}"):
                 with attempt:
                     if attempt.number > 1:
@@ -253,6 +255,7 @@ def _stream_switch_course_source(
                 "participations_imported": outcome["imported"],
                 "athletes_purged": len(purges),
                 "sources": _source_dicts(db, course_id),
+                "failures": [{**f, "reason": redact(f["reason"])} for f in failures],
             }
             logger.info(
                 "Admin %s switched course %s source to %s (%s deleted, %s imported)",

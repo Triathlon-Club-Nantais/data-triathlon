@@ -154,3 +154,6 @@ relance la détection. La liste
 rendue est partagée entre les requêtes : on la lit, on ne la modifie pas. Seul
 angle mort : une écriture d'un autre process (CLI de batch), fausse jusqu'à
 l'expiration. `tests/conftest.py` les vide entre deux tests.
+
+Les médianes de splits du club (`club_service.split_medians_cache`, #1886) y
+passent aussi : la valeur gardée est un dictionnaire par filtre, plafonné.
