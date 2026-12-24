@@ -2,6 +2,7 @@ import Link from "next/link";
 import type { CSSProperties } from "react";
 import type { Participation, RankingEvolutionStep } from "@/lib/types";
 import { splitColumnsFromKeys } from "@/lib/utils/splits";
+import { inkColor } from "@/lib/sport-colors";
 import { genderShort, ordinalFr } from "@/lib/utils/format";
 import { nonFinisherLabel } from "@/components/results/StatusBadge";
 // Imports directs plutôt que via le barrel `@/components/tcn`, qui réexporte
@@ -145,7 +146,7 @@ export function ResultRow({
                   fontWeight: 700,
                   textTransform: "uppercase",
                   letterSpacing: ".04em",
-                  color: column.small ? "var(--tcn-text-faint)" : column.color,
+                  color: column.small ? "var(--tcn-text-faint)" : inkColor(column.color),
                 }}
               >
                 {column.label}

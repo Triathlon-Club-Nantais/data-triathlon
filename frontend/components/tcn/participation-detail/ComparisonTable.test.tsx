@@ -2,6 +2,7 @@ import { describe, it, expect } from "vitest";
 import { render, screen, within } from "@testing-library/react";
 import type { ComparisonRow, MedianRow } from "@/lib/types";
 import { ComparisonTable, pctTint } from "./ComparisonTable";
+import { inkColor } from "@/lib/sport-colors";
 import { contrast, evalue, resolve, surSurface } from "@/test/couleur";
 
 const SEGMENTS = ["swim", "t1", "bike", "t2", "run"];
@@ -434,4 +435,18 @@ describe("#853 : contraste WCAG 1.4.3 du dégradé de teinte", () => {
       expect(contrast(resolve("--tcn-text-body"), composite)).toBeGreaterThanOrEqual(4.5);
     },
   );
+
+  it("writes column headers in the ink version of the sport colour (#2045)", () => {
+    renderTable();
+
+    expect(screen.getByRole("columnheader", { name: "Vélo" }).style.color).toBe(inkColor("var(--bike)"));
+  });
+
+  it("lets the keyboard reach the scrolling table (#2045)", () => {
+    renderTable();
+
+    const region = screen.getByRole("region", { name: "Comparaison au classement, défilement horizontal" });
+    expect(region).toHaveAttribute("tabindex", "0");
+    expect(within(region).getByRole("table")).toBeTruthy();
+  });
 });
