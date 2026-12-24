@@ -3,21 +3,23 @@
 A youth heat is imported whole for one club youth (#1221): every other youth keeps
 rank and time only. `ClubYouth` is the single decision shared by the import, the
 rescrape and the stored sweep. A youth keeps their name when one of these holds:
-the row was attributed by an admin, their club label is clear, their record is a
-linked licensee of the race season, their label is ambiguous and their record is
-attached to the club (what the club counter counts), or, without another club,
-they are on the licensee list of the season. A season without any list is judged
-on the lists of all seasons.
+the row was attributed by an admin or typed by hand under a TCN label and not
+rejected, their club label is clear, their record is a linked licensee of the
+race season (published under another club, only one the record already holds),
+their label is ambiguous and their record is attached to the club (what the club
+counter counts), or, without another club, they are on the licensee list of the
+season. A season without any list, or a race without date, is judged on the lists
+of all seasons.
 """
 import re
-from collections.abc import Callable
+from collections.abc import Callable, Collection
 from dataclasses import dataclass, replace
 from datetime import date
 
 from sqlalchemy.orm import Session
 
 from app.core.athlete_identity import athlete_identity_keys
-from app.core.club import ClubLabels, is_significant_club, normalize_club
+from app.core.club import ClubLabels, canonical_club_key, is_significant_club, normalize_club
 from app.core.identity import identity_hashes
 from app.core.season import season_of
 from app.core.text import deaccent
@@ -30,17 +32,23 @@ from app.repositories import (
     athlete_alias_repository,
     athlete_repository,
     challenge_repository,
+    club_alias_repository,
     club_member_repository,
     course_repository,
     participation_repository,
+    published_identity_repository,
     tcn_count_repository,
 )
 from app.scrapers.base import ScrapedResult
 from app.scrapers.utils import split_relay_teammates
+from app.services import mapping
 from app.services.opposition_service import anonymous_name, is_anonymous
 
 #: Masked name set by `ClubYouth.apply`; `_Persister.add` turns it into the anonymous name.
 MASKED = "Anonyme"
+
+#: Under this many licensees, a season list is reported as probably incomplete.
+MIN_LICENSEES = 50
 
 # Espoir, senior and master codes. Cadets and juniors are minors: the race name still applies.
 _ADULT_CATEGORY_RE = re.compile(
@@ -55,6 +63,11 @@ def needs_anonymity(event_name: str | None, category: str | None, event_year: in
     if _ADULT_CATEGORY_RE.fullmatch(code):
         return False
     return is_youth(event_name, "" if code == "MIX" else category, event_year=event_year)
+
+
+def _youth_race(names: Collection[str | None], category: str | None, event_date: date | None) -> bool:
+    year = event_date.year if event_date else None
+    return any(needs_anonymity(name, category, year) for name in names)
 
 
 def _persons(participation: Participation) -> list[Athlete]:
@@ -81,21 +94,34 @@ class Decision:
     kept_ids: frozenset[int] = frozenset()
     #: Per published position, the pair the scrape itself proves to be a club youth.
     proven: tuple[tuple[str, str] | None, ...] = ()
+    #: A hand-typed entry the source does not confirm: the scrape writes nothing on it.
+    untouched: bool = False
 
 
 class ClubYouth:
     def __init__(self, db: Session):
         self.db = db
         self.labels = ClubLabels.from_registry()
-        self._seasons: dict[int, tuple[set[str], set[int]]] = {}
+        self._seasons: dict[int | None, tuple[set[str], set[int]]] = {}
+        self._club_aliases = club_alias_repository.canonical_map(db)
+        self._names: dict[int, list[str]] = {}
+
+    def race_names(self, course: Course) -> list[str]:
+        """The stored name, and those the sources publish for a race an admin renamed."""
+        if course.id not in self._names:
+            self._names[course.id] = [course.name] + [
+                row.name for row in published_identity_repository.list_for_course(self.db, course.id)
+            ]
+        return self._names[course.id]
+
+    def is_youth_row(self, course: Course, category: str | None, published: Collection[str] = ()) -> bool:
+        return _youth_race([*self.race_names(course), *published], category, course.event_date)
 
     def _licensees(self, event_date: date | None) -> tuple[set[str], set[int]]:
         """Name fingerprints and linked records of the licensees of the race season."""
-        if event_date is None:
-            return set(), set()
-        season = season_of(event_date)
+        season = season_of(event_date) if event_date else None
         if season not in self._seasons:
-            members = club_member_repository.list_season(self.db, season) or [
+            members = (season and club_member_repository.list_season(self.db, season)) or [
                 member for other in club_member_repository.seasons(self.db)
                 for member in club_member_repository.list_season(self.db, other)
             ]
@@ -104,6 +130,21 @@ class ClubYouth:
                 {m.athlete_id for m in members if m.athlete_id and m.link_status in LINKED},
             )
         return self._seasons[season]
+
+    def _known_club(self, athlete_ids: set[int], club: str | None, row_id: int | None) -> bool:
+        """The criterion of `_athlete_for_club`, the judged row itself left aside."""
+        keys = mapping.club_keys(self.db, athlete_ids, self._club_aliases, exclude_participation_id=row_id)
+        wanted = canonical_club_key(club, self._club_aliases)
+        return any(wanted in known for known in keys.values())
+
+    def _club_entry(self, row: Participation) -> bool:
+        """Typed by hand under a TCN label, and not rejected."""
+        return (
+            self.labels.counts_by_label(row.club) or normalize_club(row.club) in self.labels.ambiguous
+        ) and participation_repository.is_manual_entry(self.db, row.id)
+
+    def _protected(self, row: Participation) -> bool:
+        return participation_repository.is_human_attributed(self.db, row.id) or self._club_entry(row)
 
     def _records(self, pairs) -> list[set[int]]:
         """The records a later resolution would reach for each published pair."""
@@ -116,11 +157,14 @@ class ClubYouth:
             for both in keys
         ]
 
-    def _verdicts(self, event_date: date | None, pairs, records, clubs) -> list[bool]:
+    def _verdicts(self, event_date: date | None, pairs, records, clubs, row_id: int | None) -> list[bool]:
         hashes, linked = self._licensees(event_date)
         verdicts = []
         for pair, ids, club in zip(pairs, records, clubs, strict=True):
-            if self.labels.counts_by_label(club) or ids & linked:
+            licensed = ids & linked
+            if self.labels.counts_by_label(club) or (
+                licensed and (not is_significant_club(club) or self._known_club(licensed, club, row_id))
+            ):
                 verdicts.append(True)
             elif normalize_club(club) in self.labels.ambiguous and tcn_count_repository.attached_athlete_ids(
                 self.db, ids, self.labels
@@ -135,11 +179,11 @@ class ClubYouth:
     def stored(self, course: Course, row: Participation, *, club: str | None) -> dict[int, bool]:
         """One verdict per record of a stored row."""
         athletes = _persons(row)
-        if participation_repository.is_human_attributed(self.db, row.id):
+        if self._protected(row):
             return {a.id: True for a in athletes}
         verdicts = self._verdicts(
             course.event_date, [(a.nom, a.prenom) for a in athletes], [{a.id} for a in athletes],
-            [club] * len(athletes),
+            [club] * len(athletes), row.id,
         )
         return dict(zip((a.id for a in athletes), verdicts, strict=True))
 
@@ -149,24 +193,47 @@ class ClubYouth:
         """The scraped row, stripped of every youth who is not a club youth.
 
         `existing` is the stored row under the same bib, `same_line` whether it was
-        written from this published line. Race name and date are the stored ones.
+        written from this published line. Race date is the stored one.
         """
-        year = course.event_date.year if course.event_date else None
         athletes = _persons(existing) if existing else []
         # An anonymised row stays judged even once the source stops saying it is youth.
         anonymised = any(map(_anonymous, athletes)) and not (
-            existing.club or existing.category or existing.raw_data
+            existing.category or existing.raw_data
+            or (existing.club and not self.labels.counts_by_label(existing.club))
         )
-        if not anonymised and not needs_anonymity(course.name, scraped.category, year):
+        if not anonymised and not self.is_youth_row(course, scraped.category, [scraped.event_name]):
             return Decision(scraped)
         pairs = scraped_pairs(scraped)
         per_member = scraped.teammate_clubs if scraped.teammates else None
         clubs = list(per_member) if per_member else [scraped.club] * len(pairs)
-        keeps = self._verdicts(course.event_date, pairs, self._records(pairs), clubs)
+        row_id = existing.id if existing else None
+        keeps = self._verdicts(course.event_date, pairs, self._records(pairs), clubs, row_id)
         proven = tuple(pair if keep else None for pair, keep in zip(pairs, keeps, strict=True))
         kept_ids: frozenset[int] = frozenset()
-        if existing and (same_line or participation_repository.is_human_attributed(self.db, existing.id)):
+        if existing and self._club_entry(existing) and not (
+            same_line and all(map(self.labels.counts_by_label, clubs))
+        ):
+            return Decision(scraped, untouched=True)
+        protected = existing is not None and self._protected(existing)
+        if protected and not same_line and not all(keeps):
+            # The bib changed hands, or the spelling did: nothing naming that line is written.
+            blank = replace(
+                scraped, athlete_name="", athlete_firstname="", club="", category="", team_name="",
+                raw_data={}, teammates=None, teammate_clubs=None,
+            )
+            return Decision(blank)
+        # A member proven by their own label gives the row that label, which keeps them
+        # named when the stored row is judged again.
+        own = next((c for c, keep in zip(clubs, keeps, strict=True) if keep and self.labels.counts_by_label(c)), None)
+        if per_member and own and not self.labels.counts_by_label(scraped.club):
+            scraped = replace(scraped, club=own)
+        if existing and (same_line or protected):
             verdicts = self.stored(course, existing, club=None if per_member else existing.club)
+            if per_member and not protected and len(athletes) == len(clubs):
+                # The stored row has no club per member: the published one still applies.
+                verdicts.update({
+                    a.id: keep for a, keep, c in zip(athletes, keeps, clubs, strict=True) if is_significant_club(c)
+                })
             kept_ids = frozenset(a.id for a in athletes if verdicts[a.id] and not _anonymous(a))
             if len(kept_ids) == len(athletes):
                 return Decision(scraped, kept_ids, proven)
@@ -183,7 +250,7 @@ class ClubYouth:
             name, firstname = kept[0] if len(kept) == 1 else (" / ".join(" ".join(p) for p in kept), "")
             return Decision(replace(
                 scraped, athlete_name=name, athlete_firstname=firstname,
-                teammates=kept if len(kept) > 1 else None, **blank,
+                teammates=kept if len(kept) > 1 else None, **{**blank, "club": club},
             ))
         teammates = tuple(
             pair if keep else (MASKED, "") for pair, keep in zip(pairs, keeps, strict=True)
@@ -195,14 +262,14 @@ class ClubYouth:
 
 
 def anonymise_row(
-    db: Session, participation: Participation, keep: Callable[[Athlete], bool]
+    db: Session, participation: Participation, keep: Callable[[Athlete], bool], *, club: str | None
 ) -> list[int] | None:
     """Anonymises the persons of a stored youth row that `keep` rejects, and blanks what
     names them. Returns the replaced record ids, `None` if nothing had to change."""
     athletes = _persons(participation)
     rejected = [a for a in athletes if not _anonymous(a) and not keep(a)]
-    # A clear label is the row's own club: it goes on counting for it.
-    club = participation.club if ClubLabels.from_registry().counts_by_label(participation.club) else None
+    # Only a clear label stays: it is the club of a youth still named, and goes on counting.
+    club = club if ClubLabels.from_registry().counts_by_label(club) else None
     leftover = (
         participation.club != club or participation.category or participation.raw_data
         or participation.evidence_url
@@ -246,19 +313,20 @@ def _purge(db: Session, course_id: int, replaced: list[int]) -> tuple[int, int]:
     return len(deleted), len(emptied) - len(deleted)
 
 
-def anonymise_course(db: Session, course: Course, rows: list[Participation]) -> tuple[int, int, int]:
-    """Anonymises the stored youth rows of a race.
+def anonymise_course(
+    db: Session, course: Course, rows: list[Participation], published: Collection[str] = ()
+) -> tuple[int, int, int]:
+    """Anonymises the stored youth rows of a race. `published`: the names a scrape gave it.
 
     Returns (results changed, records deleted, emptied records kept).
     """
     judge = ClubYouth(db)
-    year = course.event_date.year if course.event_date else None
     changed, replaced = 0, []
     for row in rows:
-        if not needs_anonymity(course.name, row.category, year) or judge.labels.counts_by_label(row.club):
+        if not judge.is_youth_row(course, row.category, published) or judge.labels.counts_by_label(row.club):
             continue
         verdicts = judge.stored(course, row, club=row.club)
-        ids = anonymise_row(db, row, lambda athlete, kept=verdicts: kept[athlete.id])
+        ids = anonymise_row(db, row, lambda athlete, kept=verdicts: kept[athlete.id], club=row.club)
         if ids is not None:
             changed += 1
             replaced += ids
@@ -276,6 +344,7 @@ def anonymise_published(db: Session, participation: Participation, decision: Dec
     replaced = anonymise_row(
         db, participation,
         lambda a: a.id in decision.kept_ids or bool(identity_hashes(a.nom, a.prenom) & kept),
+        club=decision.row.club,
     )
     if replaced:
         _purge(db, participation.course_id, replaced)
@@ -307,14 +376,25 @@ class YouthOutcome:
     results: int
     athletes_deleted: int
     athletes_kept: int
+    #: Licensee count of each season read whose list is missing or very short.
+    short_lists: dict[str, int]
+
+
+def _short_lists(db: Session, dates: Collection[date | None]) -> dict[str, int]:
+    seasons = {season_of(d) for d in dates if d}
+    if not all(dates):
+        seasons |= set(club_member_repository.seasons(db)) or {season_of(date.today())}
+    counts = {season: len(club_member_repository.list_season(db, season)) for season in sorted(seasons)}
+    return {str(season): count for season, count in counts.items() if count < MIN_LICENSEES}
 
 
 def anonymise_stored(db: Session, *, dry_run: bool = False) -> YouthOutcome:
     """Sweeps every stored race (CLI `anonymize-youth`). Commits, or rolls back on `dry_run`."""
+    published = published_identity_repository.names_by_course(db)
     candidates = {
-        course_id
+        course_id: event_date
         for course_id, category, name, event_date in participation_repository.course_category_rows(db)
-        if needs_anonymity(name, category, event_date.year if event_date else None)
+        if _youth_race([name, *published.get(course_id, ())], category, event_date)
     }
     courses = results = deleted = retained = 0
     for course_id in sorted(candidates):
@@ -326,11 +406,12 @@ def anonymise_stored(db: Session, *, dry_run: bool = False) -> YouthOutcome:
         results += changed
         deleted += orphans
         retained += kept
+    short_lists = _short_lists(db, candidates.values())
     if dry_run:
         db.rollback()
     else:
         db.commit()
     return YouthOutcome(
         dry_run=dry_run, courses=courses, results=results, athletes_deleted=deleted,
-        athletes_kept=retained,
+        athletes_kept=retained, short_lists=short_lists,
     )

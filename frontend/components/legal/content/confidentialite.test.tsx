@@ -272,6 +272,9 @@ describe("Politique de confidentialité (#333)", () => {
     expect(texte).toMatch(/publié sous le nom du club, sigle « TCN » compris/);
     expect(texte).toMatch(/catégorie espoir, senior ou master/);
     expect(texte).toMatch(/un administrateur a attribué le résultat à sa fiche/);
+    expect(texte).toMatch(/si un autre club est publié pour lui, ce club figure déjà sur sa fiche/);
+    expect(texte).toMatch(/saisi à la main sous le sigle « TCN » et n.a pas été refusé/);
+    expect(texte).toMatch(/si l.épreuve n.a pas de date/);
     expect(texte).not.toMatch(/jeunes[^.]*ne sont pas importé/);
   });
 

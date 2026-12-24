@@ -209,6 +209,11 @@ def render_youth_report(outcome: YouthOutcome) -> str:
         _line(f"Résultats {verb}", outcome.results),
         _line(f"Fiches orphelines {'à supprimer' if outcome.dry_run else 'supprimées'}", outcome.athletes_deleted),
         _line(f"Fiches vidées {'à conserver' if outcome.dry_run else 'conservées'}", outcome.athletes_kept),
+        *(
+            f"ALERTE saison {season} : liste des licenciés absente ou très courte ({count})."
+            " Des jeunes du club peuvent être anonymisés."
+            for season, count in outcome.short_lists.items()
+        ),
     ])
 
 

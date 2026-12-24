@@ -708,7 +708,8 @@ def _has_teammates(participation_id):
 def release_emptied(db: Session, athlete_ids: list[int]) -> list[int]:
     """Parmi `athlete_ids`, les fiches qu'aucun résultat ne porte plus. Rend leurs ids.
 
-    Celles sans compte ni demande de rattachement perdent leurs variantes et clubs
+    Celles que rien du club ne désigne (compte, demande, licencié, bénévolat,
+    validation de saison, ligne Challenge) perdent leurs variantes et clubs
     confirmés, qui ne doivent pas retenir un nom anonymisé (#1906).
     """
     if not athlete_ids:
@@ -723,8 +724,9 @@ def release_emptied(db: Session, athlete_ids: list[int]) -> list[int]:
     released = list(db.scalars(
         select(Athlete.id).where(
             Athlete.id.in_(emptied),
-            ~exists().where(User.athlete_id == Athlete.id),
+            ~referenced_outside_results(Athlete.id),
             ~exists().where(AthleteClaim.athlete_id == Athlete.id),
+            ~exists().where(ClubMember.athlete_id == Athlete.id),
         )
     ))
     if released:
@@ -1428,7 +1430,9 @@ def member_record_ids(db: Session, athlete_ids: Collection[int] | None = None) -
     return set(db.scalars(counted.distinct())) | set(db.scalars(licensed.distinct()))
 
 
-def club_labels_by_athlete(db: Session, athlete_ids: Collection[int] | None = None) -> dict[int, dict[str, int]]:
+def club_labels_by_athlete(
+    db: Session, athlete_ids: Collection[int] | None = None, *, exclude_participation_id: int | None = None
+) -> dict[int, dict[str, int]]:
     """Libellé de club → nombre de résultats individuels validés, par fiche (#1209).
 
     `None` borne la lecture aux fiches qui portent au moins deux libellés
@@ -1450,6 +1454,8 @@ def club_labels_by_athlete(db: Session, athlete_ids: Collection[int] | None = No
         if not ids:
             return {}
         query = query.where(Participation.athlete_id.in_(ids))
+        if exclude_participation_id is not None:
+            query = query.where(Participation.id != exclude_participation_id)
     else:
         several = (
             select(Participation.athlete_id)

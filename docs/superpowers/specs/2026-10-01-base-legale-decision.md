@@ -363,22 +363,32 @@ journalisés. Sans dossard, la ligne n'est pas enregistrée.
 **Jeune du club**, donc nommé, si l'une de ces conditions est vraie (la même
 décision sert à l'import, à la relecture et à la reprise) :
 
-1. un administrateur a attribué le résultat à sa fiche, ou composé son relais ;
+1. un administrateur a attribué le résultat à sa fiche ou composé son relais,
+   ou le résultat a été saisi à la main sous un libellé du club (« TCN »
+   compris), en attente ou validé, jamais refusé ;
 2. son libellé est un libellé du club non ambigu ;
-3. sa fiche est rattachée à un licencié de la saison de l'épreuve ;
+3. sa fiche est rattachée à un licencié de la saison de l'épreuve ; publié sous
+   un autre club, seulement si ce club est déjà connu de la fiche (autre
+   résultat individuel validé, ou club confirmé, comme à l'import #1209) ;
 4. son libellé est ambigu (« TCN ») et sa fiche est rattachée au club par un
    autre résultat validé sous un libellé non ambigu, ou par une licence ;
 5. il figure sur la liste des licenciés de la saison et aucun autre club n'est
    publié pour lui (libellé vide, ville ou sigle ambigu).
 
 Les conditions 3 et 4 sont celles du compteur du club (#1206). Une saison sans
-aucune liste est jugée sur les listes de toutes les saisons. Un relais se juge
+aucune liste, ou une épreuve sans date, est jugée sur les listes de toutes les
+saisons. Une manche est jeune si son nom enregistré **ou** un nom publié par la
+source le dit. Un relais se juge
 équipier par équipier ; quand la source publie un club par équipier, celui de
 l'un ne s'étend pas à l'autre. Sans dossard, un relais ne garde que ses jeunes
 du club. Une ligne déjà anonyme n'est renommée que sur l'une de ces preuves.
 
-**Stock.** La commande `anonymize-youth` applique la même règle aux résultats
-déjà enregistrés, et supprime les fiches devenues sans résultat, avec leurs
+**Saisie manuelle.** La relecture n'écrit sur une saisie « TCN » que si la
+source publie la même personne sous un libellé non ambigu du club.
+
+**Stock.** La commande `anonymize-youth` simule par défaut (`--yes` pour
+écrire) et signale les saisons dont la liste de licenciés compte moins de 50
+noms. Elle applique la même règle aux résultats déjà enregistrés, et supprime les fiches devenues sans résultat, avec leurs
 variantes de nom et clubs confirmés. Une fiche qu'un compte, une demande de
 rattachement, un licencié, un bénévolat ou une validation de saison désigne est
 conservée avec son nom, sans résultat ; le rapport les compte. La commande est
@@ -390,7 +400,14 @@ nomment pas un jeune d'un autre club ; les entrées passées ne sont pas réécr
 **Limites.** Le dossard reste : il permet de retrouver la personne sur le site
 du chronométreur, qui publie déjà son nom. Un duo déjà enregistré sous un
 libellé du club ne dit plus le club de chacun : seule sa relecture anonymise le
-partenaire sans club.
+partenaire sans club, et la reprise peut anonymiser un équipier que seul son
+propre libellé désignait, que la relecture renomme. Le nom publié d'une manche
+n'est gardé que pour une épreuve qu'un administrateur a corrigée : ailleurs, la
+reprise juge sur le nom enregistré et la catégorie, et seule la relecture
+rattrape un nom jeune. Une ligne sans dossard masquée à l'import n'existe pas en
+base : si la source cesse de la dire jeune, elle est enregistrée nommée. Un
+Challenge jeunes importé dans un lot séparé de ses manches n'est plus reconnu
+(les noms anonymisés ne se rapprochent plus) et devient une épreuve à part.
 
 ## Hors de cette décision, signalé
 

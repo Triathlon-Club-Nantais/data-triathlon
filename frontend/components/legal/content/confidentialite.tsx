@@ -66,15 +66,17 @@ export const PRIVACY_POLICY: LegalDocument = {
           </p>
           <p>
             Un jeune reste nommé dans les cas suivants : le chronométreur publie pour lui le nom du club, sans
-            ambiguïté avec un autre ; sa fiche est rattachée à un licencié du club pour la saison de l&apos;épreuve ;
-            il figure sur la liste des licenciés de cette saison et aucun autre club n&apos;est publié pour lui ; il
-            est publié sous le sigle « TCN » et sa fiche est déjà rattachée au club (autre résultat validé sous son
-            nom complet, ou licence) ; un administrateur a attribué le résultat à sa fiche ou composé son relais. Si
-            aucune liste n&apos;existe pour la saison de l&apos;épreuve, les listes des autres saisons servent. Dans un
-            relais, seuls les équipiers qui remplissent l&apos;une de ces conditions restent nommés. Un jeune
-            enregistré avant cette règle est anonymisé quand l&apos;épreuve est relue, ou lors d&apos;une reprise
-            lancée par le club ; une fiche ainsi vidée est supprimée, sauf si un compte, une demande de
-            rattachement ou une autre donnée du club la désigne encore.
+            ambiguïté avec un autre ; sa fiche est rattachée à un licencié du club pour la saison de l&apos;épreuve
+            et, si un autre club est publié pour lui, ce club figure déjà sur sa fiche ; il figure sur la liste des
+            licenciés de cette saison et aucun autre club n&apos;est publié pour lui ; il est publié sous le sigle
+            « TCN » et sa fiche est déjà rattachée au club (autre résultat validé sous son nom complet, ou
+            licence) ; un administrateur a attribué le résultat à sa fiche ou composé son relais ; le résultat a
+            été saisi à la main sous le sigle « TCN » et n&apos;a pas été refusé. Si aucune liste n&apos;existe
+            pour la saison de l&apos;épreuve, ou si l&apos;épreuve n&apos;a pas de date, les listes de toutes les
+            saisons servent. Dans un relais, seuls les équipiers qui remplissent l&apos;une de ces conditions
+            restent nommés. Un jeune enregistré avant cette règle est anonymisé quand l&apos;épreuve est relue, ou
+            lors d&apos;une reprise lancée par le club ; une fiche ainsi vidée est supprimée, sauf si un compte,
+            une demande de rattachement ou une autre donnée du club la désigne encore.
           </p>
           <p>
             <strong>La liste des licenciés du club.</strong> Nom, prénom, sexe et numéro de licence des adhérents

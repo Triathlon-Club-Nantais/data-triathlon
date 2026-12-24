@@ -248,6 +248,15 @@ def is_human_attributed(db: Session, participation_id: int) -> bool:
     ) is not None
 
 
+def is_manual_entry(db: Session, participation_id: int) -> bool:
+    """Saisie manuelle en attente ou validée, jamais refusée."""
+    return db.scalar(
+        select(Participation.id).where(
+            Participation.id == participation_id, manual_work_clauses()["manual_entries"]
+        )
+    ) is not None
+
+
 def count_manual_work(db: Session, *, course_id: int | None = None) -> dict[str, int]:
     """Lignes de chaque sorte, d'une épreuve ou de toute la base."""
     query = select(*(func.count().filter(clause).label(kind) for kind, clause in manual_work_clauses().items()))

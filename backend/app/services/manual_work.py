@@ -29,8 +29,7 @@ def _person(athlete: Athlete, *, named: bool = True) -> dict:
 def _named(judge: youth_anonymity.ClubYouth, participation: Participation) -> dict[int, bool]:
     """Fiche par fiche : le journal ne nomme pas un jeune d'un autre club (#1906)."""
     course = participation.course
-    year = course.event_date.year if course.event_date else None
-    if not youth_anonymity.needs_anonymity(course.name, participation.category, year):
+    if not judge.is_youth_row(course, participation.category):
         return {}
     return judge.stored(course, participation, club=participation.club)
 

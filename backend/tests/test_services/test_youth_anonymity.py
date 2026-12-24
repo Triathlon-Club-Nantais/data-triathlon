@@ -6,6 +6,8 @@ from datetime import date
 import pytest
 
 from app.core import counter_scope
+from app.core.club import canonical_club_key
+from app.core.time import utcnow
 from app.models.athlete import Athlete
 from app.models.athlete_alias import AthleteAlias
 from app.models.athlete_known_club import AthleteKnownClub
@@ -14,7 +16,9 @@ from app.models.club_member import LINK_MANUAL, LINK_UNLINKED, ClubMember
 from app.models.course import Course
 from app.models.course_published_identity import CoursePublishedIdentity
 from app.models.participation import Participation
+from app.models.season_validation import SeasonValidation
 from app.models.user import User
+from app.models.volunteer_action import VolunteerAction
 from app.repositories import participation_repository, user_repository
 from app.scrapers.base import ScrapedResult
 from app.scrapers.sportinnovation import _merge_duo_teams
@@ -58,7 +62,7 @@ def _as_before(monkeypatch):
             youth_anonymity.ClubYouth, "apply",
             lambda self, course, row, existing, **kwargs: youth_anonymity.Decision(row),
         )
-        before.setattr(youth_anonymity, "anonymise_course", lambda db, course, rows: (0, 0, 0))
+        before.setattr(youth_anonymity, "anonymise_course", lambda *args: (0, 0, 0))
         yield
 
 
@@ -541,3 +545,233 @@ def test_the_log_of_a_source_switch_does_not_name_another_club_youth(db_session,
     lost = manual_work.describe(db_session, course_id=row.course_id)
 
     assert lost["manual_entries"] and "ETRANGER" not in str(lost)
+
+
+def _licensee_record(db, nom="HOMONYME", prenom="Alix"):
+    """A licensee whose record holds a club result of an adult race."""
+    _persist(db, _row("9", nom, prenom, club=TCN, event_name="Tri Adultes", category="SEM", source_url=URL + "a"),
+             url=URL + "a")
+    record = db.query(Athlete).filter_by(nom=nom, prenom=prenom).one()
+    _linked(db, record)
+    return record
+
+
+def test_a_namesake_of_a_linked_licensee_stays_anonymous_at_every_pass(db_session):
+    record = _licensee_record(db_session)
+    rows = [_row("1", "NANTAIS", "Noa", club=TCN), _row("2", "HOMONYME", "Alix")]
+
+    for _ in range(3):
+        _persist(db_session, *rows)
+        _assert_anonymous(db_session, _by_bib(db_session, "2"))
+    youth_anonymity.anonymise_stored(db_session)
+    _persist(db_session, *rows)
+
+    _assert_anonymous(db_session, _by_bib(db_session, "2"))
+    assert _by_bib(db_session, "2").athlete_id != record.id
+
+
+def test_the_sweep_judges_a_linked_licensee_on_their_other_clubs_only(db_session, monkeypatch):
+    with _as_before(monkeypatch):
+        _persist(db_session, _row("1", "NANTAIS", "Noa", club=TCN), _row("2", "DUPONT", "Jean"))
+    _linked(db_session, _by_bib(db_session, "2").athlete)
+
+    youth_anonymity.anonymise_stored(db_session)
+
+    _assert_anonymous(db_session, _by_bib(db_session, "2"))
+
+
+def test_a_linked_licensee_stays_named_under_a_club_known_for_their_record(db_session):
+    record = _licensee_record(db_session)
+    db_session.add(AthleteKnownClub(athlete_id=record.id, club_key=canonical_club_key("BLAIN TRI", {})))
+    db_session.flush()
+    rows = [_row("1", "NANTAIS", "Noa", club=TCN), _row("2", "HOMONYME", "Alix")]
+
+    for _ in range(2):
+        _persist(db_session, *rows)
+        youth_anonymity.anonymise_stored(db_session)
+
+    assert _by_bib(db_session, "2").athlete.nom == "HOMONYME"
+
+
+def test_a_dateless_race_reads_the_licensees_of_every_season(db_session):
+    _licensee(db_session, "Licencie", "Sam", season=2019)
+
+    _persist(
+        db_session, _row("1", "NANTAIS", "Noa", club=TCN, event_date=None),
+        _row("2", "LICENCIE", "Sam", club="", event_date=None),
+    )
+
+    assert _by_bib(db_session, "2").athlete.nom == "LICENCIE"
+
+
+def test_a_youth_heat_published_under_a_race_of_neutral_name_is_anonymised(db_session, monkeypatch):
+    course = Course(name="Course 1", event_date=date(2026, 6, 1), event_type="triathlon-xs")
+    db_session.add(course)
+    db_session.flush()
+    db_session.add(CoursePublishedIdentity(
+        course_id=course.id, url=URL, name=YOUTH_HEAT, event_date=date(2026, 6, 1),
+        event_type="triathlon-xs", is_relay=False, corrected_fields=["name"],
+    ))
+    db_session.flush()
+    rows = [_row("1", "NANTAIS", "Noa", club=TCN, category=""), _row("2", "ETRANGER", "Zoe", category="")]
+    with _as_before(monkeypatch):
+        _persist(db_session, *rows, _row("", "SANSDOSSARD", "Tom", category=""))
+
+    youth_anonymity.anonymise_stored(db_session)
+
+    assert db_session.query(Course).count() == 1
+    assert "etranger" not in _stored_text(db_session) and "sansdossard" not in _stored_text(db_session)
+
+    _persist(db_session, *rows, _row("3", "NOUVEAU", "Nil", category=""))
+
+    _assert_anonymous(db_session, _by_bib(db_session, "3"))
+
+
+def test_a_published_youth_name_is_enough_without_a_stored_identity(db_session, monkeypatch):
+    rows = [_row("1", "NANTAIS", "Noa", club=TCN, category=""), _row("2", "ETRANGER", "Zoe", category="")]
+    monkeypatch.setattr(youth_anonymity.ClubYouth, "race_names", lambda self, course: ["Course 1"])
+
+    _persist(db_session, *rows)
+
+    _assert_anonymous(db_session, _by_bib(db_session, "2"))
+
+
+def _manual_entry(db, state, club="TCN"):
+    """A youth result typed by hand, then validated, rejected or left pending."""
+    course = Course(name=YOUTH_HEAT, event_date=date(2026, 6, 1), event_type="triathlon-xs")
+    db.add(course)
+    db.flush()
+    row = participation_repository.create(
+        db, athlete_id=_athlete(db, "SAISIE", "Sam").id, course_id=course.id, bib_number="2", club=club,
+        category="PO", total_time="00:19:00", is_pending_validation=True,
+    )
+    if state == "validated":
+        participation_repository.update(db, row, is_pending_validation=False, validated_at=utcnow())
+    elif state == "rejected":
+        participation_repository.update(db, row, is_rejected=True, rejected_at=utcnow())
+    return row
+
+
+@pytest.mark.parametrize("state", ["pending", "validated"])
+@pytest.mark.parametrize("published", [("SAISIE", "Sam"), ("ETRANGER", "Zoe")], ids=["same", "other-person"])
+def test_a_manual_entry_under_tcn_survives_rescrapes_and_the_sweep(db_session, state, published):
+    _manual_entry(db_session, state)
+    rows = [_row("1", "NANTAIS", "Noa", club=TCN), _row("2", *published)]
+
+    for _ in range(2):
+        _persist(db_session, *rows)
+        youth_anonymity.anonymise_stored(db_session)
+
+    row = _by_bib(db_session, "2")
+    assert (row.athlete.nom, row.club, row.total_time) == ("SAISIE", "TCN", "00:19:00")
+    assert row.is_pending_validation == (state == "pending")
+    assert "etranger" not in _stored_text(db_session)
+
+
+def test_a_manual_entry_confirmed_by_the_source_takes_its_values(db_session):
+    _manual_entry(db_session, "pending")
+
+    _persist(db_session, _row("2", "SAISIE", "Sam", club=TCN))
+
+    assert _by_bib(db_session, "2").total_time == "00:20:00"
+
+
+def test_a_rejected_manual_entry_is_not_protected(db_session):
+    _manual_entry(db_session, "rejected")
+
+    youth_anonymity.anonymise_stored(db_session)
+
+    _assert_anonymous(db_session, _by_bib(db_session, "2"))
+
+
+def test_a_locked_result_never_takes_the_raw_row_of_another_youth(db_session):
+    rows = [_row("1", "NANTAIS", "Noa", club=TCN), _row("2", "MEMBRE", "Sam", club=TCN)]
+    _persist(db_session, *rows)
+    _by_bib(db_session, "2").athlete_locked = True
+    db_session.flush()
+
+    for _ in range(2):
+        _persist(db_session, rows[0], _row("2", "ETRANGER", "Zoe"))
+
+    row = _by_bib(db_session, "2")
+    assert (row.athlete.nom, row.club) == ("MEMBRE", TCN)
+    assert "etranger" not in _stored_text(db_session)
+
+
+def test_a_masked_duo_stays_masked_when_the_category_disappears(db_session):
+    def duo(category):
+        return _row(
+            "7", "NANTAIS Noa / ETRANGER Zoe", "", club="", category=category, event_name="Tri A", is_relay=True,
+            teammates=(("NANTAIS", "Noa"), ("ETRANGER", "Zoe")), teammate_clubs=(TCN, "BLAIN TRI"),
+        )
+
+    _persist(db_session, duo("PO"))
+    _persist(db_session, duo(""))
+
+    assert "etranger" not in _stored_text(db_session)
+
+
+def test_an_anonymous_row_drops_the_club_of_the_previous_holder_of_the_bib(db_session):
+    _persist(db_session, _row("2", "NANTAIS", "Noa", club=TCN))
+
+    _persist(db_session, _row("2", "ETRANGER", "Zoe"))
+
+    _assert_anonymous(db_session, _by_bib(db_session, "2"))
+    assert db_session.query(Course).one().tcn_count == 0
+
+
+def test_a_duo_member_named_by_their_own_club_label_survives_the_end_of_the_import(db_session):
+    duo = _row(
+        "7", "LES REQUINS", "", club="", is_relay=True, teammates=(("NANTAIS", "Noa"), ("ETRANGER", "Zoe")),
+        teammate_clubs=(TCN, "BLAIN TRI"),
+    )
+
+    _persist(db_session, duo)
+    youth_anonymity.anonymise_stored(db_session)
+
+    assert _teammate_names(db_session, "7")[0] == "NANTAIS"
+    assert "etranger" not in _stored_text(db_session)
+
+
+@pytest.mark.parametrize("holder", ["licensee", "volunteering", "validation"])
+def test_an_emptied_record_held_by_the_club_keeps_its_variants(db_session, monkeypatch, holder):
+    with _as_before(monkeypatch):
+        _persist(db_session, _row("1", "NANTAIS", "Noa", club=TCN), _row("2", "ETRANGER", "Zoe"))
+    record = _by_bib(db_session, "2").athlete_id
+    db_session.add(AthleteAlias(athlete_id=record, last_name_key="etrangerr", first_name_key="zoe"))
+    db_session.add(AthleteKnownClub(athlete_id=record, club_key="autre"))
+    if holder == "licensee":
+        _linked(db_session, db_session.get(Athlete, record), season=2019)
+        _licensee(db_session, "Autre", "Personne")
+    else:
+        user = user_repository.create(db_session, email="admin@example.org", display_name="Admin")
+        if holder == "volunteering":
+            db_session.add(VolunteerAction(
+                athlete_id=record, season=2025, title="Ravitaillement",
+                declared_by_user_id=user.id,
+            ))
+        else:
+            db_session.add(SeasonValidation(athlete_id=record, season=2025, validated_by_user_id=user.id))
+    db_session.flush()
+
+    youth_anonymity.anonymise_stored(db_session)
+
+    assert db_session.query(AthleteAlias).count() == 1
+    assert db_session.query(AthleteKnownClub).count() == 1
+
+
+def test_a_stored_duo_member_namesake_of_a_licensee_is_anonymised_on_rescrape(db_session, monkeypatch):
+    record = _licensee_record(db_session)
+    duo = _row(
+        "7", "LES REQUINS", "", club="", is_relay=True, teammates=(("NANTAIS", "Noa"), ("HOMONYME", "Alix")),
+        teammate_clubs=(TCN, "BLAIN TRI"),
+    )
+    with _as_before(monkeypatch):
+        _persist(db_session, duo)
+    assert record.id in [link.athlete_id for link in _by_bib(db_session, "7").teammate_links]
+
+    for _ in range(2):
+        _persist(db_session, duo)
+
+    assert _teammate_names(db_session, "7")[0] == "NANTAIS"
+    assert record.id not in [link.athlete_id for link in _by_bib(db_session, "7").teammate_links]

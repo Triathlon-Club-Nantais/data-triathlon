@@ -30,7 +30,6 @@ from app.repositories import (
     absorbed_course_repository,
     admin_action_log_repository,
     athlete_alias_repository,
-    athlete_known_club_repository,
     athlete_repository,
     club_alias_repository,
     course_repository,
@@ -368,6 +367,8 @@ class _Persister:
         self._youth = youth_anonymity.ClubYouth(db)
         #: (course, bib, published key) of the rows anonymised as youth (#1906).
         self.masked_youth: list[tuple[int, str, str]] = []
+        #: Names the scrape gave each race, which may say youth when the stored one does not.
+        self._heat_names: defaultdict[int, set[str]] = defaultdict(set)
 
     @property
     def passive_sources(self) -> list[PassiveSource]:
@@ -552,6 +553,7 @@ class _Persister:
             # Constat de la machine, réécrit à chaque passage (#993).
             course.ranked_by_laps = scraped.ranked_by_laps
         self._courses[course.id] = course
+        self._heat_names[course.id].add(scraped.event_name)
         self._excluded_ranks[course.id] |= scraped.excluded_ranks
         self._index_course(course.id)
         bib = scraped.bib_number or None
@@ -598,6 +600,9 @@ class _Persister:
             existing = self._by_bib[course.id].get(bib)
             if existing is not None:
                 added.add(bib)
+                if decision.untouched:
+                    self.skipped += 1
+                    return
                 if scraped.youth_masked:
                     youth_anonymity.anonymise_published(self.db, existing, decision)
                 if existing.teammate_links:
@@ -958,15 +963,7 @@ class _Persister:
         return homonym
 
     def _club_keys(self, athlete_ids: set[int]) -> dict[int, set[str]]:
-        """Clubs d'une fiche : ceux de ses résultats et ceux qu'un admin a confirmés."""
-        labels = athlete_repository.club_labels_by_athlete(self.db, athlete_ids)
-        known = athlete_known_club_repository.keys_by_athlete(self.db, athlete_ids)
-        return {
-            athlete_id: {
-                canonical_club_key(label, self._club_aliases) for label in labels.get(athlete_id, {})
-            } | known.get(athlete_id, set())
-            for athlete_id in athlete_ids
-        }
+        return mapping.club_keys(self.db, athlete_ids, self._club_aliases)
 
     def _club_routable(self, course_id: int, item: _PendingResolution) -> bool:
         """Vrai si le club de la ligne peut l'envoyer sur un homonyme (#1209). Une
@@ -1327,7 +1324,9 @@ class _Persister:
             self._athlete_updates.clear()
         # Stored youth of other clubs that no line of this scrape settled lose their name (#1906).
         for course_id, course in self._courses.items():
-            youth_anonymity.anonymise_course(self.db, course, self._participations[course_id])
+            youth_anonymity.anonymise_course(
+                self.db, course, self._participations[course_id], self._heat_names[course_id]
+            )
         # Verdict du club avant les compteurs : `recount` le lit (#1206). La
         # portée s'étend aux autres résultats des athlètes importés.
         tcn_count_repository.recompute_counts_for_tcn(

@@ -79,11 +79,13 @@ autres épreuves du même jour. La logique vit dans
 Reprise des manches jeunes déjà importées : les jeunes des autres clubs perdent
 nom, club, catégorie, équipe et ligne brute, rang et temps restent, et les fiches
 devenues orphelines sont supprimées (`delete_orphans_among`), avec leurs
-variantes et clubs confirmés ; une fiche qu'un compte, une demande, un licencié
-ou un bénévolat désigne reste, et le rapport la compte. **Irréversible** :
-seul un rescrape ou une sauvegarde rendrait un nom, et le rescrape ne le rend
-pas. `--dry-run` calcule tout puis annule, et n'affiche que des nombres. Sans
-réseau, rejouable sans effet. Vérifier avant que la liste des licenciés des
-saisons concernées est à jour : un jeune du club sans libellé clair et absent de
-la liste est anonymisé. Une saison sans aucune liste est jugée sur toutes les
-autres. Logique : `services/youth_anonymity.py`.
+variantes et clubs confirmés ; une fiche qu'un compte, une demande, un
+licencié, un bénévolat, une validation de saison ou une ligne Challenge désigne
+reste, et le rapport la compte. **Sans `--yes`, simulation** : tout est calculé
+puis annulé, seuls des nombres s'affichent. **Avec `--yes`, irréversible** :
+seule une sauvegarde rendrait un nom. Sans réseau, rejouable sans effet. Le
+rapport signale (`ALERTE`, `short_lists` en JSON) les saisons lues dont la liste
+des licenciés compte moins de 50 noms : la compléter avant, un jeune du club
+sans libellé clair et absent de la liste est anonymisé. Une saison sans aucune
+liste, ou une épreuve sans date, est jugée sur toutes les saisons. Une saisie
+manuelle « TCN » en attente ou validée n'est pas touchée. Logique : `services/youth_anonymity.py`.

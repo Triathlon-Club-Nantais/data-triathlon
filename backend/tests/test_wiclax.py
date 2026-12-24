@@ -277,6 +277,8 @@ def test_an_indiv_twin_without_spaces_around_the_dash_names_the_teammates(monkey
     assert [(r.event_name, r.is_relay, r.teammates) for r in results] == [
         ("Triathlon Sud Vendée - Relais S", True, (("MARTIN", "Jean"), ("DURAND", "Anne"))),
     ]
+    # Matched by club, that club is the team name, not a member's club (#1906).
+    assert results[0].teammate_clubs is None
 
 
 def test_an_indiv_twin_without_club_names_the_teammates_by_bib_prefix(monkeypatch):
@@ -333,6 +335,8 @@ def test_an_indiv_twin_names_the_teammates_by_internal_id_prefix(monkeypatch):
     assert [(r.bib_number, r.teammates) for r in results] == [
         ("431", (("MARTIN", "Jean"), ("DURAND", "Anne"), ("PETIT", "Paul"))),
     ]
+    # Matched by id, each member's club is their own (#1906).
+    assert results[0].teammate_clubs == ("", "", "")
 
 
 def test_a_parcours_of_team_categories_is_a_team_course(monkeypatch):

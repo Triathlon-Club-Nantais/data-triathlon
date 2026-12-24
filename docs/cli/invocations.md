@@ -30,7 +30,7 @@ uv run python -m app.cli delete-account --email a@b.fr   # compte refusé en 409
 uv run python -m app.cli entra-deletions --since 2026-10-01   # oid Entra à effacer à la main, avec leur commande az rest (#1635) ; --count pour le total
 uv run python -m app.cli sync-club-members --json   # licenciés FFTri de la saison en cours (#1202)
 uv run python -m app.cli import-member-emails --season 2026 --file export.xlsx --json   # adresses d'adhérents de l'export AssoConnect (#1334)
-uv run python -m app.cli anonymize-youth --dry-run     # jeunes des autres clubs déjà en base (#1906) ; sans --dry-run, IRRÉVERSIBLE
+uv run python -m app.cli anonymize-youth               # jeunes des autres clubs déjà en base (#1906) : simulation ; --yes écrit, IRRÉVERSIBLE
 uv run python -m app.cli purge-orphans               # athlètes sans résultat ni autre référence (#1271)
 uv run python -m app.cli weekend-digest --dry-run   # point du week-end écoulé pour Slack, affiché sans poster (#1363)
 uv run python -m app.cli allow-email --email <adresse>              # autorise une adresse à se connecter (#170)
