@@ -71,8 +71,32 @@ export function ResultsFilters() {
     return `/resultats${qs ? `?${qs}` : ""}`;
   }
 
+  // Requêtes demandées et pas encore posées dans l'URL, dans l'ordre d'envoi.
+  // Tant que la navigation tarde, `sp` rend l'ancienne adresse : les filtres
+  // appliqués sont ceux de la dernière demande (#2064).
+  const sentQueries = useRef(new Set<string>());
+
+  function appliedFilters() {
+    return new URLSearchParams([...sentQueries.current].at(-1) ?? sp.toString());
+  }
+
+  function navigate(method: "push" | "replace", filters: Record<string, string | undefined>) {
+    const url = urlFor(filters);
+    const query = url.split("?")[1] ?? "";
+    sentQueries.current.delete(query);
+    sentQueries.current.add(query);
+    router[method](url);
+  }
+
+  // Les champs suivent tout de suite : une frappe encore en attente relancerait
+  // sinon la recherche live et annulerait ce geste.
   function push(filters: Record<string, string | undefined>) {
-    router.push(urlFor(filters));
+    setName(filters.name ?? "");
+    setEventName(filters.event_name ?? "");
+    setEventType(filters.event_type ?? "");
+    setDateFrom(filters.date_from ?? "");
+    setDateTo(filters.date_to ?? "");
+    navigate("push", filters);
   }
 
   function apply(nomImpose?: string) {
@@ -102,33 +126,26 @@ export function ResultsFilters() {
   // caractère ; on saute le premier rendu et les cas déjà à jour dans l'URL.
   // `replace` (pas `push`) : sinon chaque groupe de frappe empile une entrée
   // d'historique et le bouton Retour ne fait que rejouer la saisie.
-  // Discipline/dates viennent de l'URL (déjà appliqués), pas de l'état local :
+  // Discipline/dates viennent des filtres déjà appliqués, pas de l'état local :
   // sinon un changement de discipline ou de date non validé par "Filtrer"
   // serait appliqué en douce dès qu'on tape dans un champ texte (#387).
   const debouncedName = useDebounce(name);
   const debouncedEventName = useDebounce(eventName);
-  // Requêtes posées par la recherche live, dans l'ordre d'envoi : quand l'URL
-  // en rend une, la saisie est peut-être déjà plus loin, et la
-  // resynchronisation ci-dessous l'effacerait. Un ensemble et non la dernière
-  // seule : une frappe lente peut envoyer une seconde requête avant que la
-  // première n'ait atteint l'URL.
-  const urlsLive = useRef(new Set<string>());
   useEffect(() => {
+    const applied = appliedFilters();
     if (
-      debouncedName === (sp.get("name") ?? "") &&
-      debouncedEventName === (sp.get("event_name") ?? "")
+      debouncedName === (applied.get("name") ?? "") &&
+      debouncedEventName === (applied.get("event_name") ?? "")
     ) {
       return;
     }
-    const url = urlFor({
+    navigate("replace", {
       name: debouncedName,
       event_name: debouncedEventName,
-      event_type: sp.get("event_type") ?? "",
-      date_from: sp.get("date_from") ?? "",
-      date_to: sp.get("date_to") ?? "",
+      event_type: applied.get("event_type") ?? "",
+      date_from: applied.get("date_from") ?? "",
+      date_to: applied.get("date_to") ?? "",
     });
-    urlsLive.current.add(url.split("?")[1] ?? "");
-    router.replace(url);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [debouncedName, debouncedEventName]);
 
@@ -138,7 +155,9 @@ export function ResultsFilters() {
   // « Filtrer » (#949).
   const urlCourante = sp.toString();
   useEffect(() => {
-    const enAttente = urlsLive.current;
+    // Quand l'URL rend une de nos demandes, la saisie est peut-être déjà plus
+    // loin : la resynchroniser l'effacerait.
+    const enAttente = sentQueries.current;
     if (enAttente.has(urlCourante)) {
       // Celles envoyées avant elle ne se poseront plus.
       for (const url of enAttente) {
@@ -156,8 +175,6 @@ export function ResultsFilters() {
     setDateTo(params.get("date_to") ?? "");
   }, [urlCourante]);
 
-  // Les champs se vident quand l'URL change : les vider ici relancerait la
-  // recherche live sur l'ancienne URL, qui annulerait cette navigation.
   function reset() {
     push({});
   }
@@ -165,23 +182,20 @@ export function ResultsFilters() {
   // Réinitialisation **partielle** : seuls les quatre champs du
   // volet, l'athlète restant hors de son périmètre (#M2 revue finale).
   function resetVolet() {
-    setEventName("");
-    setEventType("");
-    setDateFrom("");
-    setDateTo("");
     push({ name, event_name: "", event_type: "", date_from: "", date_to: "" });
   }
 
   // Referme la fuite #387 côté volet : sorti sans valider (Échap, clic sur le
   // fond), l'état local des quatre champs repliés reste modifié tant qu'on ne
-  // le remet pas à ce que l'URL dit déjà appliqué — sinon une saisie abandonnée
+  // le remet pas à ce qui est déjà appliqué — sinon une saisie abandonnée
   // s'applique au prochain Entrée dans « Athlète », et réapparaît comme active
   // si l'on rouvre le volet.
   function resetVoletDepuisUrl() {
-    setEventName(sp.get("event_name") ?? "");
-    setEventType(sp.get("event_type") ?? "");
-    setDateFrom(sp.get("date_from") ?? "");
-    setDateTo(sp.get("date_to") ?? "");
+    const applied = appliedFilters();
+    setEventName(applied.get("event_name") ?? "");
+    setEventType(applied.get("event_type") ?? "");
+    setDateFrom(applied.get("date_from") ?? "");
+    setDateTo(applied.get("date_to") ?? "");
   }
 
   function applyAndClose() {
@@ -202,20 +216,16 @@ export function ResultsFilters() {
     active.push({ key: "date_to", label: `Au ${formatDate(sp.get("date_to"))}` });
 
   function removeChip(key: string) {
-    const next = {
-      name: sp.get("name") ?? undefined,
-      event_name: sp.get("event_name") ?? undefined,
-      event_type: sp.get("event_type") ?? undefined,
-      date_from: sp.get("date_from") ?? undefined,
-      date_to: sp.get("date_to") ?? undefined,
-    } as Record<string, string | undefined>;
-    next[key] = undefined;
-    setName(next.name ?? "");
-    setEventName(next.event_name ?? "");
-    setEventType(next.event_type ?? "");
-    setDateFrom(next.date_from ?? "");
-    setDateTo(next.date_to ?? "");
-    push(next);
+    const applied = appliedFilters();
+    push({
+      // Les champs texte sont live : une frappe pas encore partie compte déjà.
+      name,
+      event_name: eventName,
+      event_type: applied.get("event_type") ?? "",
+      date_from: applied.get("date_from") ?? "",
+      date_to: applied.get("date_to") ?? "",
+      [key]: "",
+    });
   }
 
   return (
