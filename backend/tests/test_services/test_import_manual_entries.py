@@ -1,0 +1,258 @@
+"""A validated hand-typed result outlives every reread; a pending one gives way."""
+from dataclasses import replace
+from datetime import date
+
+import pytest
+
+from app.core.time import utcnow
+from app.models.athlete import Athlete
+from app.models.course import Course
+from app.models.participation import Participation
+from app.repositories import athlete_repository, participation_repository, user_repository
+from app.scrapers.base import ScrapedResult
+from app.services import admin_actions, import_persistence, quality
+
+URL = "https://exemple.fr/epreuve"
+
+
+def _line(bib, nom="SAISIE", prenom="Sam", **fields):
+    values = {
+        "source_url": URL, "provider": "wiclax", "athlete_name": nom, "athlete_firstname": prenom,
+        "bib_number": bib, "event_name": "Tri A", "event_date": date(2026, 6, 1),
+        "event_type": "triathlon-s", "total_time": "01:00:00", "rank_overall": 1,
+    } | fields
+    return ScrapedResult(**values)
+
+
+def _persist(db, *lines):
+    for _ in range(2):
+        outcome = import_persistence.persist_results(db, URL, [replace(line) for line in lines])
+        db.flush()
+    return outcome
+
+
+def _entry(db, *, bib="7", state="validated", nom="SAISIE", prenom="Sam"):
+    course = db.query(Course).one_or_none()
+    if course is None:
+        course = Course(name="Tri A", event_date=date(2026, 6, 1), event_type="triathlon-s")
+        db.add(course)
+        db.flush()
+    athlete = athlete_repository.get_or_create(db, nom=nom, prenom=prenom, gender="")
+    row = participation_repository.create(
+        db, athlete_id=athlete.id, course_id=course.id, bib_number=bib, club="TCN", total_time="00:59:00",
+        evidence_url="https://exemple.fr/preuve", splits={"swim": "00:05:00"}, is_pending_validation=True,
+    )
+    if state != "pending":
+        participation_repository.update(
+            db, row, is_pending_validation=False, validated_at=utcnow() if state == "validated" else None,
+            # The migration that added source keys filled every row then stored.
+            source_identity_key=None if state == "validated" else f"{athlete.last_name_key}|{athlete.first_name_key}"
+        )
+    return row
+
+
+def _rows(db):
+    return sorted((p.bib_number or "", p.athlete.nom, p.total_time) for p in db.query(Participation))
+
+
+def _held(db):
+    return (db.query(Course).one().quality_issues or {}).get(quality.ANOMALY_BIB_HELD, 0)
+
+
+@pytest.mark.parametrize("state", ["validated", "validated-before-the-date-was-kept"])
+@pytest.mark.parametrize(
+    ("entry_bib", "line_bib"), [("7", "7"), (None, None), (None, "7"), ("7", None)],
+    ids=["same-bib", "bibless", "bibless-entry", "bibless-source"],
+)
+def test_the_published_line_of_a_validated_entry_writes_nothing(db_session, state, entry_bib, line_bib):
+    row = _entry(db_session, bib=entry_bib, state=state)
+
+    _persist(db_session, _line(line_bib))
+
+    assert _rows(db_session) == [(entry_bib or "", "SAISIE", "00:59:00")]
+    assert row.evidence_url and row.splits and not row.is_pending_validation
+    assert _held(db_session) == 0
+
+
+def test_another_person_under_the_bib_of_a_validated_entry_is_reported_not_stored(db_session):
+    _entry(db_session)
+
+    outcome = _persist(db_session, _line("7", "AUTRE", "Bo"))
+
+    assert _rows(db_session) == [("7", "SAISIE", "00:59:00")]
+    assert outcome["skipped"] == 1
+    assert _held(db_session) == 1
+
+
+def test_a_typed_bib_that_is_not_the_published_one_adds_no_second_result(db_session):
+    _entry(db_session, bib="70")
+
+    _persist(db_session, _line("7"))
+
+    assert _rows(db_session) == [("70", "SAISIE", "00:59:00")]
+    assert _held(db_session) == 1
+
+
+def test_namesakes_published_under_two_bibs_are_both_stored(db_session):
+    _entry(db_session, bib=None)
+
+    _persist(db_session, _line("7"), _line("8", total_time="01:01:00", rank_overall=2))
+
+    assert [(bib, time) for bib, _, time in _rows(db_session)] == [
+        ("", "00:59:00"), ("7", "01:00:00"), ("8", "01:01:00"),
+    ]
+
+
+def test_a_second_bibless_namesake_of_a_validated_entry_gets_its_own_row(db_session):
+    _entry(db_session, bib=None)
+
+    _persist(db_session, _line(None), _line(None))
+
+    assert [time for *_, time in _rows(db_session)] == ["00:59:00", "01:00:00"]
+
+
+@pytest.mark.parametrize(
+    ("bib", "nom"), [("7", "SAISIE"), ("7", "AUTRE"), (None, "SAISIE")],
+    ids=["same-person", "other-person", "bibless"],
+)
+def test_a_pending_entry_gives_way_to_the_official_result(db_session, bib, nom):
+    row = _entry(db_session, bib=bib, state="pending")
+
+    _persist(db_session, _line(bib, nom))
+
+    assert _rows(db_session) == [(bib or "", nom, "01:00:00")]
+    assert not (row.is_pending_validation or row.evidence_url or row.splits)
+    assert [a.nom for a in db_session.query(Athlete)] == [nom]
+
+
+def test_a_source_result_an_admin_reassigned_still_follows_the_source(db_session):
+    _persist(db_session, _line("7"))
+    row = db_session.query(Participation).one()
+    row.athlete = athlete_repository.get_or_create(db_session, nom="CHOISI", prenom="Cam", gender="")
+    row.athlete_locked = True
+    db_session.flush()
+
+    _persist(db_session, _line("7", total_time="01:02:00"))
+
+    assert _rows(db_session) == [("7", "CHOISI", "01:02:00")]
+
+
+def test_a_pending_relay_an_admin_composed_is_left_as_it_is(db_session):
+    row = _entry(db_session, state="pending")
+    db_session.query(Course).one().is_relay = True
+    admin = user_repository.create(db_session, email="admin@example.org", display_name="Admin")
+    mate = athlete_repository.get_or_create(db_session, nom="EQUIPIER", prenom="Lou", gender="")
+    admin_actions.set_teammates(db_session, participation_id=row.id, teammates=[row.athlete_id, mate.id], user_id=admin.id)
+    db_session.expire_all()
+
+    _persist(db_session, _line("7", "SAISIE / EQUIPIER", "", is_relay=True))
+
+    assert (row.total_time, row.is_pending_validation, len(row.teammate_links)) == ("00:59:00", True, 2)
+
+
+def test_an_entry_validated_by_an_admin_survives_the_reread(db_session):
+    row = _entry(db_session, state="pending")
+    admin = user_repository.create(db_session, email="admin@example.org", display_name="Admin")
+    admin_actions.validate_participation(db_session, participation_id=row.id, user_id=admin.id)
+
+    _persist(db_session, _line("7", total_time="01:02:00"))
+
+    assert _rows(db_session) == [("7", "SAISIE", "00:59:00")]
+
+
+@pytest.mark.parametrize("entry_bib", [None, "70"])
+def test_a_namesake_from_another_club_keeps_its_own_row(db_session, entry_bib):
+    _entry(db_session, bib=entry_bib)
+
+    _persist(db_session, _line("7", club="BLAIN TRI"))
+
+    assert sorted(time for *_, time in _rows(db_session)) == ["00:59:00", "01:00:00"]
+
+
+def test_an_exactly_named_line_is_preferred_to_the_swapped_one(db_session):
+    _entry(db_session, bib=None, nom="THOMAS", prenom="Martin")
+
+    _persist(db_session, _line("2", "MARTIN", "Thomas", total_time="01:01:00"), _line("1", "THOMAS", "Martin"))
+
+    assert _rows(db_session) == [("", "THOMAS", "00:59:00"), ("2", "MARTIN", "01:01:00")]
+
+
+@pytest.mark.parametrize("order", [1, -1])
+def test_a_wrong_typed_bib_taken_by_someone_else_adds_no_second_result(db_session, order):
+    _entry(db_session)
+
+    _persist(db_session, *[_line("7", "AUTRE", "Bo"), _line("8")][::order])
+
+    assert _rows(db_session) == [("7", "SAISIE", "00:59:00")]
+    assert _held(db_session) == 2
+
+
+def test_namesakes_split_between_a_challenge_heat_and_the_main_one_are_both_stored(db_session):
+    _entry(db_session, bib=None)
+
+    _persist(db_session, _line("7"), _line("8", total_time="01:01:00"), _line("7", total_time="01:00:00"))
+
+    assert [bib for bib, *_ in _rows(db_session)] == ["", "7", "8"]
+
+
+def test_a_pending_entry_waits_for_a_line_that_carries_a_result(db_session):
+    row = _entry(db_session, state="pending")
+
+    _persist(db_session, _line("7", total_time="", rank_overall=None))
+
+    assert (row.total_time, row.is_pending_validation, bool(row.evidence_url)) == ("00:59:00", True, True)
+
+
+def test_a_published_youth_of_another_club_is_still_anonymised(db_session):
+    row = _entry(db_session)
+    row.club = "BLAIN TRI"
+    db_session.flush()
+
+    _persist(db_session, _line("7", category="MIM", club="BLAIN TRI"), _line("9", "JEUNE", "Max", category="MIM", club="TCN"))
+
+    assert "SAISIE" not in [nom for _, nom, _ in _rows(db_session)]
+
+
+def test_another_youth_under_the_bib_of_a_clubless_validated_entry_destroys_nothing(db_session):
+    row = _entry(db_session)
+    row.club = None
+    db_session.flush()
+
+    _persist(db_session, _line("7", "ENFANT", "Leo", category="MIM", club="BLAIN TRI"),
+             _line("9", "JEUNE", "Max", category="MIM", club="TCN"))
+
+    assert ("7", "SAISIE", "00:59:00") in _rows(db_session)
+    assert row.evidence_url and _held(db_session) == 1
+
+
+def test_an_anonymised_youth_entry_is_not_reported_on_the_next_reread(db_session):
+    row = _entry(db_session)
+    row.club = "BLAIN TRI"
+    db_session.flush()
+
+    for _ in range(2):
+        _persist(db_session, _line("7", category="MIM", club="BLAIN TRI"),
+                 _line("9", "JEUNE", "Max", category="MIM", club="TCN"))
+
+    assert _held(db_session) == 0
+
+
+def test_a_pending_entry_is_not_handed_to_another_person_by_a_line_without_result(db_session):
+    row = _entry(db_session, state="pending")
+
+    _persist(db_session, _line("7", "AUTRE", "Bo", total_time="", rank_overall=None))
+
+    assert _rows(db_session) == [("7", "SAISIE", "00:59:00")]
+    assert row.is_pending_validation
+
+
+def test_an_anonymised_entry_follows_its_youth_line_once_the_club_is_corrected(db_session):
+    row = _entry(db_session)
+    row.club = "BLAIN TRI"
+    db_session.flush()
+    teammate = _line("9", "JEUNE", "Max", category="MIM", club="TCN")
+
+    _persist(db_session, _line("7", category="MIM", club="BLAIN TRI"), teammate)
+    _persist(db_session, _line("7", category="MIM", club="TCN"), teammate)
+
+    assert ("7", "SAISIE", "01:00:00") in _rows(db_session)

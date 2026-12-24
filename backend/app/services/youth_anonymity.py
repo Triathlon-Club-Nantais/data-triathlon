@@ -78,6 +78,10 @@ def _anonymous(athlete: Athlete) -> bool:
     return is_anonymous(athlete.prenom, athlete.nom)
 
 
+def is_anonymised(participation: Participation) -> bool:
+    return any(map(_anonymous, _persons(participation)))
+
+
 def scraped_pairs(scraped: ScrapedResult) -> list[tuple[str, str]]:
     whole = (scraped.athlete_name, scraped.athlete_firstname)
     if not scraped.is_relay:
@@ -96,8 +100,6 @@ class Decision:
     proven: tuple[tuple[str, str] | None, ...] = ()
     #: A hand-typed entry the source does not confirm: the scrape writes nothing on it.
     untouched: bool = False
-    #: The stored row is a pending manual entry this published row overwrites.
-    replaces: bool = False
 
 
 class ClubYouth:
@@ -219,12 +221,8 @@ class ClubYouth:
             if clear and existing.is_pending_validation and not human:
                 if not self.labels.counts_by_label(scraped.club):
                     scraped = replace(scraped, club=clubs[0])
-                return Decision(scraped, replaces=True)
-            # A pending relay an admin composed waits for validation as it is (#2097).
-            composed = human and bool(existing.teammate_links)
-            if not (clear and same_line and existing.validated_at is None) or (
-                composed and existing.is_pending_validation
-            ):
+                return Decision(scraped)
+            if not (clear and same_line):
                 return Decision(scraped, untouched=True)
         protected = existing is not None and self._protected(existing)
         if protected and not same_line and not all(keeps):

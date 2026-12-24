@@ -1033,7 +1033,7 @@ def test_two_official_lines_beside_a_composed_relay_add_no_third_result(db_sessi
     assert db_session.query(Participation).count() == 2
 
 
-def test_outside_a_youth_heat_a_composed_relay_still_follows_the_source(db_session):
+def test_outside_a_youth_heat_a_composed_relay_waits_like_in_one(db_session):
     _composed_entry(db_session, "pending", ("SAISIE", "Sam"))
     composed = db_session.query(Participation).one()
     db_session.query(Course).one().name = "Tri A"
@@ -1041,7 +1041,7 @@ def test_outside_a_youth_heat_a_composed_relay_still_follows_the_source(db_sessi
 
     _persist(db_session, _row("", "SAISIE", "Sam", club="BLAIN TRI", category="S1", event_name="Tri A", is_relay=True))
 
-    assert (composed.total_time, again.total_time, again.is_pending_validation) == ("00:20:00", "00:18:00", True)
+    assert (composed.total_time, again.total_time, again.is_pending_validation) == ("00:19:00", "00:20:00", False)
 
 
 @pytest.mark.parametrize("first_label", [TCN, "TCN"], ids=["clear", "ambiguous-first"])

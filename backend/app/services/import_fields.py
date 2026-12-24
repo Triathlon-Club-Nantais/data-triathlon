@@ -126,6 +126,34 @@ def stored_source_key(participation: Participation) -> str | None:
     return None if athlete.last_name_key is None else f"{athlete.last_name_key}|{athlete.first_name_key}"
 
 
+def is_validated_entry(row: Participation) -> bool:
+    """Typed by hand, then validated: no reread of the source writes on it (#2112).
+
+    Only a hand-typed result is ever pending, so `validated_at` names one. Before
+    that date was kept, its proof link does: no scraper publishes one."""
+    if row.is_pending_validation or row.is_rejected:
+        return False
+    return row.validated_at is not None or bool(row.evidence_url)
+
+
+def names_entry(row: Participation, scraped: ScrapedResult) -> bool:
+    """Whether a published line names who a stored result names, in either name order."""
+    key, stored = source_key(scraped), stored_source_key(row)
+    if key and stored in (key, "|".join(reversed(key.split("|")))):
+        return True
+    if row.team_name and team_key(row.team_name) == team_key(published_name(scraped)):
+        return True
+    if not row.teammate_links:
+        return False
+    persons = {pair_key((link.athlete.nom, link.athlete.prenom)) for link in row.teammate_links}
+    return persons == set(map(pair_key, proposed_teammates(scraped) or ()))
+
+
+def namesake_key(scraped: ScrapedResult) -> tuple:
+    """Lines of one race published under one name."""
+    return scraped.event_name, scraped.event_date, scraped.is_relay, source_key(scraped)
+
+
 def participation_fields(scraped: ScrapedResult, *, athlete_id: int, course_id: int) -> dict:
     return {
         **mapping.participation_fields(scraped, athlete_id=athlete_id, course_id=course_id),

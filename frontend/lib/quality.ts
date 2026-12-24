@@ -18,6 +18,8 @@ function describeIssue(code: string, count: number): string {
   switch (code) {
     case "duplicate_bib":
       return `${count} ${plural(count, "dossard")} en doublon dans les données du chronométreur`;
+    case "bib_held_by_entry":
+      return `${count} ${plural(count, "résultat")} du chronométreur non enregistré${plural(count, "", "s")} : ${plural(count, "une saisie manuelle prend sa place", "des saisies manuelles prennent leur place")}`;
     case "rank_gap":
       return `${count} ${plural(count, "trou")} dans le classement`;
     case "duplicate_rank":
@@ -49,6 +51,7 @@ function describeIssue(code: string, count: number): string {
  */
 export const QUALITY_ISSUE_LABELS: Record<string, string> = {
   duplicate_bib: "Dossards en doublon",
+  bib_held_by_entry: "Résultats non enregistrés (saisie manuelle)",
   rank_gap: "Trous dans le classement",
   duplicate_rank: "Rangs partagés",
   finisher_without_time: `${participationStatusLabel("finisher", { form: "many" })} sans temps`,
