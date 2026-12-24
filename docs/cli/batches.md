@@ -94,7 +94,13 @@ cite personne, l'âge des autres n'étant plus jugeable. Logique :
 `services/weekend_digest.py`.
 
 Sans `SLACK_DIGEST_WEBHOOK_URL` et sans `--dry-run`, un avertissement est journalisé
-et la commande sort en 0 sans ouvrir la base. Semaine sans épreuve : rien n'est posté, une
+et la commande sort en 0 sans ouvrir la base. Ni épreuve ni file à traiter : rien n'est posté, une
 ligne d'information, code 0. `--dry-run` affiche le message sur stdout sans le
 poster. Échec Slack (erreur HTTP, statut ≥ 400) : code 1, pour que le run planifié
 rougisse ; l'URL du webhook n'apparaît ni dans les messages ni dans les journaux (le logger `httpx` est relevé à WARNING avant l'envoi).
+
+Le message se termine par une ligne « À traiter » (#1952) : le nombre d'éléments de chaque
+file non vide du back-office, plus la validation des épreuves (`/benevoles`), avec un lien
+vers l'écran si `AUTH_REDIRECT_BASE_URL` est posé. Des nombres seulement, aucun nom. Les
+comptes sont ceux des pastilles (`services/admin_badge_counts.py`). La ligne part seule
+quand aucune épreuve n'est à citer ; ni épreuve ni file, rien n'est posté.
