@@ -104,7 +104,7 @@ Ctrl-C (7 des 42).
 
 **Réconciliation de l'identité d'athlète** (issue #66) : `rescrape-db` n'est plus
 purement additif. Sur un dossard déjà en base, il **résout l'athlète** et, si la
-graphie stockée a divergé de la graphie corrigée, **réassigne
+source publie un autre nom qu'au dernier passage, **réassigne
 `participation.athlete_id`** — puis supprime en fin de batch les fiches d'athlète
 ainsi vidées (`athlete_repository.delete_orphans`, no-op sur une base sans
 orphelin). Le bilan compte, unités nommées : « Participations réconciliées »,
@@ -112,9 +112,32 @@ orphelin). Le bilan compte, unités nommées : « Participations réconciliées 
 nominatif**, ni dans le rapport ni dans `--json` : ce bilan part dans les
 journaux publics du workflow de batch.
 
-Il ne réconcilie **que** l'identité : temps, rangs, statuts et splits d'une
-participation existante restent intouchés. Ce silence sur les valeurs est
-délibéré (idempotence contre additivité : une autre question, une autre issue).
+**Il met aussi à jour les valeurs** d'une participation existante : rangs, temps,
+statut, splits, club, catégorie, équipe, relais, ligne brute. Une valeur non vide
+et différente remplace celle en base, les splits en bloc. Une valeur vide
+n'efface rien, sauf :
+
+- la ligne brute, toujours remplacée ;
+- un DNS, DNF ou DSQ explicite, qui vide rangs et temps (et les splits d'un DNS) ;
+- un temps illisible en base ;
+- les règles des manches jeunes (`services/youth_anonymity.py`).
+
+Sans statut publié, le statut est déduit du temps conservé (finisher ou DNF).
+
+**Ce qu'une reprise protège** :
+
+- un résultat réattribué par un admin (`athlete_locked`) garde sa fiche, et un
+  relais composé garde ses équipiers. Leurs valeurs suivent la source ;
+- une saisie manuelle n'est protégée **que dans une manche jeunes**, sous un
+  libellé TCN (ou ambigu) et non refusée (#1906). En attente, un résultat officiel
+  de membres du club (libellés sans ambiguïté) la remplace, sauf fiche
+  réattribuée ou relais composé. Validée, elle reste intacte. Confirmée
+  auparavant par la source, seule la même personne, sous un libellé sans
+  ambiguïté, la met à jour ;
+- **ailleurs, une saisie manuelle n'est pas protégée** : la ligne publiée de même
+  dossard (sans dossard, de même nom) écrase ses valeurs par les siennes non vides
+  et lève son attente de validation. Avec un dossard, sa fiche peut aussi changer.
+
 Garde structurante : une correction qui **viderait le prénom** n'est jamais
 appliquée (cas « JP ROUX » / prénoms stockés en majuscules).
 
