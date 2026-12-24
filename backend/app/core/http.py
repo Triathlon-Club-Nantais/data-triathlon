@@ -32,6 +32,14 @@ _SCHEMES = ("http", "https")
 
 _DEFAULT_PORTS = {"http": 80, "https": 443}
 
+#: Partagé par tous les clients : charger les certificats coûte environ 10 ms de CPU,
+#: et certains scrapers ouvrent un client par participant (#2002).
+_SSL_CONTEXT = httpx.create_ssl_context()
+_SSL_CONTEXT.set_alpn_protocols(["http/1.1"])
+# httpcore rappelle cette méthode à chaque connexion : sur un contexte partagé entre
+# threads, OpenSSL peut alors lire une liste ALPN déjà libérée. Elle est donc figée.
+_SSL_CONTEXT.set_alpn_protocols = lambda _protocols: None
+
 
 def _is_internal(addr: str) -> bool:
     """Vrai si `addr` n'est pas une adresse publique routable.
@@ -171,7 +179,7 @@ def guarded_transport(inner: httpx.BaseTransport | None = None) -> httpx.BaseTra
     fausse. Il n'y a donc qu'une seule construction du garde, ici — pas de
     second garde parallèle (règle « une seule définition », #33, #76).
     """
-    return _GuardTransport(inner or httpx.HTTPTransport())
+    return _GuardTransport(inner or httpx.HTTPTransport(verify=_SSL_CONTEXT))
 
 
 def client(**kwargs) -> httpx.Client:
