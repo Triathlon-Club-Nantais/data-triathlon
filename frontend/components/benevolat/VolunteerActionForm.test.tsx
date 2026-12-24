@@ -5,14 +5,14 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { queryKeys } from "@/lib/queries/keys";
 import type { AthleteBrief, ClaimedAthlete } from "@/lib/types";
 
-const { searchAthletesConnected, createVolunteerAction } = vi.hoisted(() => ({
-  searchAthletesConnected: vi.fn(),
+const { searchAthletes, createVolunteerAction } = vi.hoisted(() => ({
+  searchAthletes: vi.fn(),
   createVolunteerAction: vi.fn(),
 }));
 
 vi.mock("@/lib/api/client", async (importOriginal) => {
   const original = await importOriginal<typeof import("@/lib/api/client")>();
-  return { ...original, apiClient: { ...original.apiClient, searchAthletesConnected, createVolunteerAction } };
+  return { ...original, apiClient: { ...original.apiClient, searchAthletes, createVolunteerAction } };
 });
 
 const { toastSuccess, toastError } = vi.hoisted(() => ({
@@ -47,19 +47,19 @@ describe("VolunteerActionForm", () => {
     await userEvent.type(screen.getByLabelText(/athlète/i), "K");
 
     await new Promise((r) => setTimeout(r, 350));
-    expect(searchAthletesConnected).not.toHaveBeenCalled();
+    expect(searchAthletes).not.toHaveBeenCalled();
   });
 
-  it("recherche à partir de 2 caractères", async () => {
-    searchAthletesConnected.mockResolvedValue([CIBLE]);
+  it("cherche par la route filtrée des fiches masquées, à partir de 2 caractères", async () => {
+    searchAthletes.mockResolvedValue([CIBLE]);
     afficher();
     await userEvent.type(screen.getByLabelText(/athlète/i), "Ke");
 
-    await waitFor(() => expect(searchAthletesConnected).toHaveBeenCalledWith("Ke"));
+    await waitFor(() => expect(searchAthletes).toHaveBeenCalledWith("Ke", 50));
   });
 
   it("affiche un état vide quand la recherche ne trouve personne", async () => {
-    searchAthletesConnected.mockResolvedValue([]);
+    searchAthletes.mockResolvedValue([]);
     afficher();
     await userEvent.type(screen.getByLabelText(/athlète/i), "Zzz");
 
@@ -67,7 +67,7 @@ describe("VolunteerActionForm", () => {
   });
 
   it("distingue une recherche en échec d'une recherche sans résultat, et l'annonce au lecteur d'écran", async () => {
-    searchAthletesConnected.mockRejectedValue(new Error("réseau"));
+    searchAthletes.mockRejectedValue(new Error("réseau"));
     afficher();
     await userEvent.type(screen.getByLabelText(/athlète/i), "Ker");
 
@@ -81,7 +81,7 @@ describe("VolunteerActionForm", () => {
 
   it("annonce la recherche en cours au lecteur d'écran (#608)", async () => {
     let resoudre: (value: AthleteBrief[]) => void;
-    searchAthletesConnected.mockReturnValue(
+    searchAthletes.mockReturnValue(
       new Promise<AthleteBrief[]>((resolve) => (resoudre = resolve)),
     );
     afficher();
@@ -94,7 +94,7 @@ describe("VolunteerActionForm", () => {
   });
 
   it("les résultats n'affichent que nom/prénom/club, jamais de date de naissance", async () => {
-    searchAthletesConnected.mockResolvedValue([CIBLE]);
+    searchAthletes.mockResolvedValue([CIBLE]);
     afficher();
     await userEvent.type(screen.getByLabelText(/athlète/i), "Ker");
 
@@ -104,7 +104,7 @@ describe("VolunteerActionForm", () => {
   });
 
   it("sélectionne un athlète depuis les résultats", async () => {
-    searchAthletesConnected.mockResolvedValue([CIBLE]);
+    searchAthletes.mockResolvedValue([CIBLE]);
     afficher();
     await userEvent.type(screen.getByLabelText(/athlète/i), "Ker");
     await waitFor(() => expect(screen.getByText(/Hadrien KERMARREC/)).toBeInTheDocument());
@@ -125,7 +125,7 @@ describe("VolunteerActionForm", () => {
   });
 
   it("refuse la soumission quand le titre ou la description est vide", async () => {
-    searchAthletesConnected.mockResolvedValue([CIBLE]);
+    searchAthletes.mockResolvedValue([CIBLE]);
     afficher();
     await userEvent.type(screen.getByLabelText(/athlète/i), "Ker");
     await waitFor(() => expect(screen.getByText(/Hadrien KERMARREC/)).toBeInTheDocument());
@@ -137,7 +137,7 @@ describe("VolunteerActionForm", () => {
   });
 
   it("soumet athlète, titre et description au clic", async () => {
-    searchAthletesConnected.mockResolvedValue([CIBLE]);
+    searchAthletes.mockResolvedValue([CIBLE]);
     createVolunteerAction.mockResolvedValue({
       id: 1,
       athlete_id: 2,
@@ -170,7 +170,7 @@ describe("VolunteerActionForm", () => {
   });
 
   it("désactive le bouton pendant la requête", async () => {
-    searchAthletesConnected.mockResolvedValue([CIBLE]);
+    searchAthletes.mockResolvedValue([CIBLE]);
     let resoudre: (value: unknown) => void;
     createVolunteerAction.mockReturnValue(new Promise((resolve) => (resoudre = resolve)));
 
@@ -198,7 +198,7 @@ describe("VolunteerActionForm", () => {
   });
 
   it("affiche un message d'échec si la création échoue", async () => {
-    searchAthletesConnected.mockResolvedValue([CIBLE]);
+    searchAthletes.mockResolvedValue([CIBLE]);
     createVolunteerAction.mockRejectedValue(new Error("Boum"));
 
     afficher();
@@ -213,7 +213,7 @@ describe("VolunteerActionForm", () => {
   });
 
   it("shows a French fallback, not the browser's raw message, on a network failure (#1045)", async () => {
-    searchAthletesConnected.mockResolvedValue([CIBLE]);
+    searchAthletes.mockResolvedValue([CIBLE]);
     createVolunteerAction.mockRejectedValue(new TypeError("Failed to fetch"));
 
     afficher();
@@ -250,7 +250,7 @@ describe("VolunteerActionForm", () => {
     });
 
     it("laisse déclarer pour un autre athlète", async () => {
-      searchAthletesConnected.mockResolvedValue([CIBLE]);
+      searchAthletes.mockResolvedValue([CIBLE]);
       afficher(MOI);
       await userEvent.click(await screen.findByRole("button", { name: /changer d'athlète/i }));
       await userEvent.type(screen.getByLabelText(/athlète/i), "Ker");
@@ -270,7 +270,7 @@ describe("VolunteerActionForm", () => {
     });
 
     it("revient à sa fiche après une déclaration pour un autre athlète", async () => {
-      searchAthletesConnected.mockResolvedValue([CIBLE]);
+      searchAthletes.mockResolvedValue([CIBLE]);
       createVolunteerAction.mockResolvedValue({ id: 1, season: 2026 });
       afficher(MOI);
       await userEvent.click(await screen.findByRole("button", { name: /changer d'athlète/i }));

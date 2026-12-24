@@ -18,9 +18,9 @@ const nomComplet = (a: ClaimedAthlete) => `${a.prenom} ${a.nom}`;
  * de l'auto-déclaration (#751, #816).
  *
  * Recherche : patron `ReattributionField.tsx` (débounce 300 ms, seuil 2
- * caractères, anti-course par jeton) adapté à `searchAthletesConnected`
- * (`GET /athletes`, research.md D2 — pas le twin `/benevoles/athletes`, la
- * page vit déjà sous `(public_restricted)`).
+ * caractères, anti-course par jeton) adapté à `searchAthletes`
+ * (`GET /athletes/search`, qui écarte les fiches masquées, #2096 ; pas le twin
+ * `/benevoles/athletes`, la page vit déjà sous `(public_restricted)`).
  *
  * Un membre rattaché part de sa propre fiche (#1672), qu'il peut changer.
  */
@@ -59,7 +59,7 @@ export function VolunteerActionForm() {
     setRechercheErreur(null);
     setRechercheEnCours(true);
     apiClient
-      .searchAthletesConnected(debounced)
+      .searchAthletes(debounced, 50)
       .then((resultSet) => {
         if (token === requestTokenRef.current) setResultats(resultSet);
       })
