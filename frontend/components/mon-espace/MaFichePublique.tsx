@@ -107,7 +107,7 @@ function Formulaire({ athleteId, initial }: { athleteId: number; initial: Public
     <Card>
       <Titre />
       <p style={{ margin: "8px 0 0", fontSize: 13, color: "var(--tcn-text-muted)" }}>
-        Masquer un bloc n&apos;efface rien : vos résultats restent publics et permettent de le recalculer. Votre fiche reste trouvable comme adversaire dans la comparaison d&apos;une autre fiche.{" "}
+        Masquer un bloc n&apos;efface rien : vos résultats restent publics et permettent de le recalculer. Votre fiche reste trouvable comme adversaire dans la comparaison d&apos;une autre fiche. « Masquer ma progression » et « Masquer la comparaison » agissent aussi sur les pages de résultat : la première y retire la comparaison à l&apos;édition précédente, la seconde toute comparaison avec vous.{" "}
         <Link href={`/athletes/${athleteId}`} className="underline underline-offset-2">Voir ma fiche</Link>
       </p>
       {initial.shared && (

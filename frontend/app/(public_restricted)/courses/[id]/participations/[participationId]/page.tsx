@@ -70,15 +70,20 @@ export default async function ParticipationDetailPage({
   if (!participation || participation.course.id !== courseId) notFound();
 
   const athleteId = participation.athlete.id;
+  const comparable = canBeCompared(participation) && !isNameless(participation);
+  const asked = (await searchParams)?.vs;
+  const vs = asked == null ? undefined : String(asked);
   // La fiche publique porte les mêmes lectures filtrées que partout ailleurs ; sa panne
   // ne masque pas le résultat.
-  const athlete = await readAthlete(athleteId);
+  const [athlete, opponent] = await Promise.all([
+    readAthlete(athleteId),
+    comparable && vs != null ? chosenOpponent(vs, participation) : null,
+  ]);
   const edition = athlete && editions(athlete, participation);
   // Sans la fiche, le réglage « masquer la comparaison » est inconnu : rien n'est proposé.
-  const duel =
-    athlete && !athlete.public_page.hidden.includes("comparison") && canBeCompared(participation)
-      ? await chosenOpponent((await searchParams)?.vs, participation)
-      : undefined;
+  const duel = comparable && athlete && !athlete.public_page.hidden.includes("comparison");
+  // Un seul message, quelle que soit la raison : il ne révèle le réglage de personne.
+  const unavailable = vs != null && !opponent ? "La comparaison avec cet athlète n'est pas disponible." : "";
   const returns = <ReturnLinks courseId={id} athleteId={athleteId} />;
 
   const { stats, course } = participation;
@@ -143,19 +148,23 @@ export default async function ParticipationDetailPage({
 
         {edition && <PreviousEdition current={edition.current} previous={edition.previous} />}
 
-        {duel !== undefined && (
-          <DuelPicker courseId={courseId} participationId={participation.id} selected={duel?.opponent?.id}>
-            {duel && !duel.opponent && (
-              <p style={{ margin: "12px 0 0", fontSize: 13, color: "var(--tcn-text-muted)" }}>
-                La comparaison avec cet athlète n&apos;est pas disponible.
-              </p>
+        {duel && (
+          <DuelPicker
+            courseId={courseId}
+            participationId={participation.id}
+            vs={vs}
+            selected={opponent?.id}
+            outcome={opponent ? `Comparaison avec ${personName(opponent)} affichée.` : unavailable}
+          >
+            {unavailable && (
+              <p style={{ margin: "12px 0 0", fontSize: 13, color: "var(--tcn-text-muted)" }}>{unavailable}</p>
             )}
-            {duel?.opponent && (
+            {opponent && (
               <GapTable
                 mine={participation}
-                other={duel.opponent}
-                headings={[personName(participation), personName(duel.opponent)]}
-                ranks={[rankLabel(participation), rankLabel(duel.opponent)]}
+                other={opponent}
+                headings={[personName(participation), personName(opponent)]}
+                ranks={[rankLabel(participation), rankLabel(opponent)]}
               />
             )}
           </DuelPicker>
@@ -214,13 +223,10 @@ function readAthlete(id: number) {
   });
 }
 
-/**
- * L'arrivant désigné par `?vs=` (#1959) : `null` sans choix valable, ignoré sans
- * erreur ; `{ opponent: null }` quand sa fiche masque la comparaison.
- */
-async function chosenOpponent(vs: string | string[] | undefined, mine: Participation) {
+/** L'arrivant désigné par `?vs=` (#1959), `null` s'il n'est pas retenu, sans erreur. */
+async function chosenOpponent(vs: string, mine: Participation) {
   // Neuf chiffres au plus : sous la borne `integer` de l'API.
-  if (typeof vs !== "string" || !/^[1-9]\d{0,8}$/.test(vs) || Number(vs) === mine.id) return null;
+  if (!/^[1-9]\d{0,8}$/.test(vs) || Number(vs) === mine.id) return null;
   const other = await apiServer.getParticipation(Number(vs)).catch((erreur: unknown) => {
     if (!(erreur instanceof ApiError && erreur.status === 404)) {
       console.error("Compared participation unavailable", erreur);
@@ -230,7 +236,7 @@ async function chosenOpponent(vs: string | string[] | undefined, mine: Participa
   // Un bénévole lit aussi les saisies en attente : `canBeCompared` les écarte.
   if (!other || other.course.id !== mine.course.id || !canBeCompared(other) || isNameless(other)) return null;
   const record = await readAthlete(other.athlete.id);
-  return { opponent: record && !record.public_page.hidden.includes("comparison") ? other : null };
+  return record && !record.public_page.hidden.includes("comparison") ? other : null;
 }
 
 /**

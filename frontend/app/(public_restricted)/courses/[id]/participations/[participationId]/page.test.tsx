@@ -427,16 +427,17 @@ describe("ParticipationDetailPage — comparaison à un arrivant (#1959)", () =>
     ["abandon", { ...other, status: "DNF" }],
     ["personne opposée ou masquée", { ...other, athlete: { ...ATHLETE, nom: "Anonyme 3-d12", prenom: "" } }],
     ["introuvable", new Error("404")],
-  ])("ignore sans erreur un choix invalide : %s", async (_cas, row) => {
+  ])("écarte sans erreur un choix invalide, même message : %s", async (_cas, row) => {
     vi.spyOn(console, "error").mockImplementation(() => {});
     await renderDuel(row);
-    expect(screen.getByTestId("duel")).toBeEmptyDOMElement();
+    // Le même message que pour une comparaison masquée : il ne révèle aucun réglage.
+    expect(screen.getByTestId("duel").textContent).toBe("La comparaison avec cet athlète n'est pas disponible.");
   });
 
   it.each(["abc", "0", "42", "99999999999", ["43", "44"]])("ignore l'identifiant %s sans le lire", async (vs) => {
     await renderDuel(other, vs);
     expect(getParticipation).toHaveBeenCalledTimes(1);
-    expect(screen.getByTestId("duel")).toBeEmptyDOMElement();
+    expect(screen.getByTestId("duel")).toHaveTextContent("n'est pas disponible");
   });
 
   it("respecte l'athlète choisi qui masque la comparaison", async () => {
@@ -455,6 +456,17 @@ describe("ParticipationDetailPage — comparaison à un arrivant (#1959)", () =>
   ])("ne propose rien pour un résultat %s", async (_cas, over) => {
     await renderPage(participation(over));
     expect(screen.queryByTestId("duel")).not.toBeInTheDocument();
+  });
+
+  it("ne propose rien pour un résultat sans nom", async () => {
+    await renderPage(participation({ athlete: { ...ATHLETE, nom: "Anonyme 3-d12", prenom: "" } }));
+    expect(screen.queryByTestId("duel")).not.toBeInTheDocument();
+  });
+
+  it("lit l'athlète choisi sans attendre la fiche", async () => {
+    getAthlete.mockImplementation(() => new Promise(() => {}));
+    void renderDuel(other);
+    await vi.waitFor(() => expect(getParticipation).toHaveBeenCalledWith(43));
   });
 
   it("ne propose rien quand l'athlète masque la comparaison", async () => {
