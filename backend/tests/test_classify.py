@@ -5,7 +5,6 @@ from app.scrapers.classify import (
     classify_event_type,
     extract_distance_km,
     is_fallback_type,
-    normalize_event_type,
     refine_from_splits,
 )
 
@@ -149,10 +148,6 @@ def test_classify_swimming(text, expected):
     assert classify_event_type(text) == expected
 
 
-def test_normalize_natation_is_idempotent():
-    assert normalize_event_type("natation") == "natation"
-
-
 # --- Contexte d'appoint (titre d'événement) : ne nomme le sport qu'à défaut ---
 @pytest.mark.parametrize("epreuve,evenement,expected", [
     # Le contexte ne doit **jamais** écraser un sport nommé par l'épreuve : une
@@ -204,47 +199,10 @@ def test_classify_elision_et_longue(epreuve, contexte, expected):
     assert classify_event_type(epreuve, context=contexte) == expected
 
 
-def test_normalize_elision_ne_vaut_pas_taille_l():
-    assert normalize_event_type("Triathlon de l'Erdre") == "triathlon"
-
-
 def test_classify_contexte_absent_ne_change_rien():
     """Le paramètre est optionnel : sans lui, le classement d'hier est intact."""
     assert classify_event_type("Format M individuel") == "triathlon-m"
     assert classify_event_type("Format M individuel", context="") == "triathlon-m"
-
-
-# --- Normalisation (idempotence + reprise de l'existant) ---
-@pytest.mark.parametrize("value,expected", [
-    ("Triathlon M", "triathlon-m"),
-    ("triathlon-m", "triathlon-m"),       # déjà propre → inchangé
-    ("triathlon-l", "triathlon-l"),
-    ("duathlon-xs", "duathlon-xs"),
-    ("bike-run", "bike-run"),
-    ("aquathlon", "aquathlon"),
-    ("trail", "trail"),
-    ("course-a-pied", "course-a-pied"),         # slug nu : ne doit PAS tomber en triathlon
-    ("course-a-pied-10k", "course-a-pied-10k"), # slug avec suffixe
-    ("cyclisme-clm", "cyclisme-clm"),            # slug spécialisé cyclisme
-    ("aquarun", "aquarun"),                      # slug mono-mot
-])
-def test_normalize_idempotent(value, expected):
-    assert normalize_event_type(value) == expected
-    # idempotence stricte : normaliser deux fois = normaliser une fois
-    assert normalize_event_type(normalize_event_type(value)) == expected
-
-
-# --- Nouvelles disciplines de la saisie manuelle (#270) ---
-@pytest.mark.parametrize("slug", [
-    "duathlon-xl",
-    "aquathlon-xs", "aquathlon-s", "aquathlon-m", "aquathlon-l", "aquathlon-xl",
-    "swim-bike", "swim-bike-xs", "swim-bike-s", "swim-bike-m", "swim-bike-l", "swim-bike-xl",
-    "cross-triathlon",
-    "raid-multisport",
-])
-def test_les_13_nouveaux_slugs_sont_idempotents(slug):
-    assert normalize_event_type(slug) == slug
-    assert normalize_event_type(normalize_event_type(slug)) == slug
 
 
 def test_bike_run_pas_de_faux_positif():

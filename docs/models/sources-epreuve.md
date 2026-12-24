@@ -11,8 +11,7 @@ Renvoyé depuis `backend/app/models/AGENTS.md`.
   scrapée (#282), jamais affichée (#279), à activer à la main faute d'alternative.
 - **Pas d'`ondelete`**, comme partout : la cascade est portée par
   `Course.sources` (`delete-orphan`). Supprimer une épreuve emporte ses sources ;
-  en absorber une (#287) suppose de repointer `source.course` **avant** le delete,
-  comme `services/reclassify` le fait pour les participations.
+  en absorber une (#287) suppose de repointer `source.course` **avant** le delete.
 
 ### La table est la seule vérité (#279)
 

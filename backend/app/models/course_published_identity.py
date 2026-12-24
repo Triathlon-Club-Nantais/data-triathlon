@@ -22,8 +22,7 @@ class CoursePublishedIdentity(Base):
 
     Sans cette ligne, le rescrape cherche l'identité publiée, ne la trouve plus et
     crée un doublon. La valeur corrigée se lit sur l'épreuve, jamais ici. Pas de
-    relation sur `Course` : la migration `e734b8c5c962` supprime des épreuves à une
-    révision où cette table n'existe pas. `course_repository` la vide lui-même.
+    relation sur `Course` : `course_repository` la vide lui-même.
     """
 
     __tablename__ = "course_published_identities"
