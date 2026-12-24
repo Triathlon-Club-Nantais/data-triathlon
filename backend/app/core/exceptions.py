@@ -70,6 +70,14 @@ class ResultsUnavailableError(ScraperError):
     error_kind = "results_unavailable"
 
 
+class ImportAlreadyRunningError(DomainError):
+    """L'épreuve est déjà en cours de scrape dans ce process (#2000)."""
+
+    status_code = 409
+    message = "Un import de cette épreuve est déjà en cours. Réessayez dans quelques minutes."
+    error_kind = "already_running"
+
+
 class BlockedTargetError(DomainError):
     """Destination réseau refusée par le garde de `core/http` (SSRF, #101).
 

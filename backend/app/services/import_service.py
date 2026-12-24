@@ -14,6 +14,7 @@ from sqlalchemy.orm import Session
 from app.core.config import Settings
 from app.core.exceptions import (
     DomainError,
+    ImportAlreadyRunningError,
     InvalidUrlError,
     PersistenceError,
     ProviderNotSupportedError,
@@ -23,6 +24,7 @@ from app.core.time import utcnow
 from app.repositories import course_repository, lock_repository
 from app.services import import_dispatch, import_persistence
 from app.services.deadlock import deadlock_retries
+from app.services.scrape_marker import scraping
 
 logger = logging.getLogger(__name__)
 
@@ -54,6 +56,13 @@ def import_event(
         # Relâche la lecture du cache : le scrape peut durer des minutes (#1015).
         db.rollback()
 
+    with scraping(url):
+        return _scrape_and_persist(db, url, settings, force=force, persist=persist, single_heat=single_heat)
+
+
+def _scrape_and_persist(
+    db: Session, url: str, settings: Settings, *, force: bool, persist: bool, single_heat: bool,
+) -> dict:
     results, trace = import_dispatch.scrape_all(
         url, db, settings, single_heat=single_heat, use_cache_probe=not force,
     )
@@ -141,8 +150,8 @@ def iter_import_event(
 
     `error_kind` (#1367) range l'échec pour l'analytics, sans le texte du
     message, qui peut citer une URL ou un nom : `invalid_url`,
-    `unsupported_provider`, `unsupported_url`, `results_unavailable`, `scraper`
-    ou `persistence`.
+    `unsupported_provider`, `unsupported_url`, `results_unavailable`, `scraper`,
+    `persistence` ou `already_running` (#2000).
 
     La phase `done` porte un contrat stable — `imported`, `updated`, `skipped`,
     `reconciled`, `reassignments`, `passive_sources`, `total`, `courses` — sur
@@ -175,6 +184,18 @@ def iter_import_event(
         # Relâche la lecture du cache : le scrape peut durer des minutes (#1015).
         db.rollback()
 
+    try:
+        with scraping(url):
+            yield from _iter_scrape_and_persist(
+                db, url, settings, force=force, persist=persist, single_heat=single_heat,
+            )
+    except ImportAlreadyRunningError as exc:
+        yield {"phase": "error", "message": exc.message, "error_kind": exc.error_kind}
+
+
+def _iter_scrape_and_persist(
+    db: Session, url: str, settings: Settings, *, force: bool, persist: bool, single_heat: bool,
+) -> Iterator[dict]:
     yield {"phase": "scraping", "message": "Récupération des participants…"}
     try:
         # Un seul chemin, fan-out comme mono-heat : `yield from` relaie les

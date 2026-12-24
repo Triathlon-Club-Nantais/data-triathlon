@@ -1,3 +1,4 @@
+import contextlib
 import json
 from collections import Counter
 from datetime import date, timedelta
@@ -465,7 +466,10 @@ def test_concurrent_import_of_the_same_url_reuses_the_committed_result(
         if not concurrent_fait:
             concurrent_fait.append(url)
             monkeypatch.setattr(lock_repository, "lock_import_url", lambda *_: None)
-            import_service.import_event(db, URL, _settings())
+            # L'autre import tourne dans un autre process : il ne voit pas le marqueur (#2000).
+            with monkeypatch.context() as autre_process:
+                autre_process.setattr(import_service, "scraping", contextlib.nullcontext)
+                import_service.import_event(db, URL, _settings())
 
     monkeypatch.setattr(lock_repository, "lock_import_url", _lock_import_url)
 

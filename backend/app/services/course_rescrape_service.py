@@ -7,12 +7,17 @@ Deux gestes SSE qui réécrivent une épreuve depuis sa source : la garde (404,
 eux. Le verrou d'épreuve est en base (`lock_courses_or_409`).
 """
 import logging
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 
 from sqlalchemy.orm import Session
 
 from app.core.config import Settings
-from app.core.exceptions import DomainError, NotFoundError, ScraperError
+from app.core.exceptions import (
+    DomainError,
+    ImportAlreadyRunningError,
+    NotFoundError,
+    ScraperError,
+)
 from app.core.logging import redact
 from app.models.course import EVENT_TYPE_ORIGIN_MANUAL
 from app.repositories import (
@@ -36,6 +41,7 @@ from app.services import (
 from app.services.batch import failed_heats_message
 from app.services.course_locks import lock_courses_or_409
 from app.services.deadlock import deadlock_retries
+from app.services.scrape_marker import scraping
 
 logger = logging.getLogger(__name__)
 
@@ -275,7 +281,23 @@ def _stream_switch_course_source(
         # Le verrou d'épreuve tombe avec la transaction, au commit ou au rollback.
         return final
 
-    return sse_relay.relay(worker)
+    return sse_relay.relay(_unless_already_scraping(db, source_url, worker))
+
+
+def _unless_already_scraping(
+    db: Session, url: str, worker: Callable[[sse_relay.Emit], dict]
+) -> Callable[[sse_relay.Emit], dict]:
+    """Pose le marqueur de scrape (#2000) dans le thread de travail : un flux
+    jamais itéré n'en laisse aucun."""
+    def run(emit: sse_relay.Emit) -> dict:
+        try:
+            with scraping(url):
+                return worker(emit)
+        except ImportAlreadyRunningError as exc:
+            db.rollback()  # relâche le verrou d'épreuve pris par la garde
+            return {"phase": "error", "message": exc.message}
+
+    return run
 
 
 def _nothing_reached(notices: list) -> str:
@@ -512,7 +534,7 @@ def _stream_rescrape(
         # Le verrou d'épreuve tombe avec la transaction, au commit ou au rollback.
         return final
 
-    return sse_relay.relay(worker)
+    return sse_relay.relay(_unless_already_scraping(db, source_url, worker))
 
 
 def _drain_scrape(gen: Iterator[dict], emit: sse_relay.Emit) -> tuple:

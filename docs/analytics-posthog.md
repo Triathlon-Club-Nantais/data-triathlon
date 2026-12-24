@@ -190,7 +190,8 @@ la reconnaît), `unsupported_url` (fournisseur reconnu, forme d'URL non gérée)
 `results_unavailable` (résultats introuvables, pas encore publiés ou illisibles
 chez le fournisseur), `scraper` (autre échec de lecture : réseau, format de page
 inattendu, bug du scraper),
-`persistence` (enregistrement) et `unexpected`. `cached` signale un court-circuit du cache TTL, qui n'a rien scrapé et
+`persistence` (enregistrement), `already_running` (épreuve déjà en cours
+d'import dans le process, rien n'est relancé) et `unexpected`. `cached` signale un court-circuit du cache TTL, qui n'a rien scrapé et
 ne compte donc pas dans un taux de succès. Les deux routes émettent sous
 l'utilisateur quand l'accord est donné, sous `ANONYMOUS_DISTINCT_ID` sinon. Le
 flux SSE lit l'accord dans la requête et le transmet à son thread. Un refus du
