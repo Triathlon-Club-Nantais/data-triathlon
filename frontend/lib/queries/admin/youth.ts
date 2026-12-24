@@ -350,7 +350,14 @@ export function useDeleteProfile() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: (id: number) => apiClient.deleteProfile(id),
-    onSuccess: () => {
+    onSuccess: (_donnees, id) => {
+      // La note d'appel en cours de saisie sur ce jeune (`AppelPresence`) part avec lui.
+      qc.setQueryData<Record<number, unknown>>(queryKeys.appelLocal("notes"), (notes) => {
+        if (!notes) return notes;
+        const reste = { ...notes };
+        delete reste[id];
+        return reste;
+      });
       for (const queryKey of [
         queryKeys.profiles(),
         queryKeys.measurementEvents(),

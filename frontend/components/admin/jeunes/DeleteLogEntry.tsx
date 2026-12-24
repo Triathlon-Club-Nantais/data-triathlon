@@ -10,19 +10,23 @@ export function DeleteLogEntry({
   profileId,
   entryId,
   entryDate,
+  entryText,
 }: {
   profileId: number;
   entryId: number;
   entryDate: string;
+  entryText: string;
 }) {
   const supprimer = useDeleteProfileLogEntry();
   const confirmer = useDangerConfirm();
+
+  const debut = entryText.length > 80 ? `${entryText.slice(0, 80)}…` : entryText;
 
   async function retirer() {
     if (
       !(await confirmer({
         titre: "Supprimer cette entrée ?",
-        description: `L'entrée du ${formatDate(entryDate)} sera supprimée définitivement du journal.`,
+        description: `L'entrée du ${formatDate(entryDate)}, « ${debut} », sera supprimée définitivement du journal.`,
         libelleAction: "Supprimer",
       }))
     ) {
@@ -31,6 +35,8 @@ export function DeleteLogEntry({
     try {
       await supprimer.mutateAsync({ id: profileId, entryId });
       toast.success("Entrée supprimée.");
+      // La ligne disparaît avec ce bouton : sans cela le focus retombe en haut de page.
+      document.getElementById("jeune-journal")?.focus();
     } catch (e) {
       toast.error((e as Error).message);
     }
@@ -43,6 +49,7 @@ export function DeleteLogEntry({
       className="tcn-cible-tactile"
       disabled={supprimer.isPending}
       aria-label={`Supprimer l'entrée du ${formatDate(entryDate)}`}
+      aria-describedby={`jeune-entree-${entryId}`}
       onClick={() => void retirer()}
     >
       Supprimer
