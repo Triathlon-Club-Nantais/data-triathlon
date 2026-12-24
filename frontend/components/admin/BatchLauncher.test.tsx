@@ -235,12 +235,18 @@ describe("BatchLauncher", () => {
   });
 
   it("lets the keyboard retry after a refused launch (#2074)", async () => {
-    launchBatch.mockRejectedValueOnce(new ApiError(409, "Un batch est déjà en cours."));
+    let refuse = () => {};
+    launchBatch.mockReturnValueOnce(
+      new Promise((_resolve, reject) => { refuse = () => reject(new ApiError(409, "Un batch est déjà en cours.")); }),
+    );
     const user = userEvent.setup();
     afficher();
 
     await user.click(await screen.findByLabelText(/simulation/i));
     await user.click(screen.getByRole("button", { name: "Lancer la reprise" }));
+    // En attente, le bouton reste focalisable : un `disabled` natif perdrait le focus.
+    expect(await screen.findByRole("button", { name: "Lancement…" })).not.toHaveAttribute("disabled");
+    refuse();
     await waitFor(() => expect(toast.error).toHaveBeenCalled());
 
     expect(screen.getByRole("button", { name: "Lancer la reprise" })).toHaveFocus();

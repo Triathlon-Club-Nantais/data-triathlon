@@ -250,7 +250,7 @@ function CarteCas({
               </Button>
             )}
           </div>
-          <div className="space-y-1">
+          <div className="space-y-1 max-sm:space-y-2">
             {candidate.athletes.map((fiche) => (
               <LigneFiche key={fiche.id} fiche={fiche} />
             ))}

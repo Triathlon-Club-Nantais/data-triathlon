@@ -132,7 +132,7 @@ export function ProfileDetail({ profileId }: { profileId: number }) {
       const alreadyWritten = await sendEntry(profileId, text, doubtful);
       setDoubtful(undefined);
       setNouvelleEntree("");
-      toast.success(alreadyWritten ? "Cette note était déjà dans le journal de bord." : "Entrée ajoutée au journal.");
+      toast.success(alreadyWritten ? "Cette entrée était déjà dans le journal." : "Entrée ajoutée au journal.");
     } catch (e) {
       if (mayHaveBeenWritten(e)) setDoubtful(text);
       toast.error((e as Error).message);
@@ -278,6 +278,7 @@ export function ProfileDetail({ profileId }: { profileId: number }) {
             <Textarea
               id="jeune-nouvelle-entree"
               value={nouvelleEntree}
+              readOnly={sending}
               onChange={(e) => setNouvelleEntree(e.target.value)}
               placeholder="Ce qui vaut la peine d'être noté après une séance."
             />
