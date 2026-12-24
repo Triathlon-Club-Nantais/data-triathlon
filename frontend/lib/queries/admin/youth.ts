@@ -357,24 +357,62 @@ export function useSendLogEntry() {
   };
 }
 
-export function useAddProfileMeasurement() {
+type MeasurementBody = Parameters<typeof apiClient.addProfileMeasurement>[1];
+
+export function useAddProfileMeasurement(networkMode?: "always") {
   const qc = useQueryClient();
   return useMutation({
+    networkMode,
     mutationFn: ({
       id,
       ...body
-    }: {
-      id: number;
-      measured_on: string;
-      event: string;
-      duration_tenths: number;
-      training_session_id: number | null;
-    }) => apiClient.addProfileMeasurement(id, body),
+    }: MeasurementBody & { id: number }) => apiClient.addProfileMeasurement(id, body),
     onSuccess: (_donnees, { id }) => {
       qc.invalidateQueries({ queryKey: queryKeys.profile(id) });
       qc.invalidateQueries({ queryKey: queryKeys.measurementEvents() });
     },
   });
+}
+
+const sameMeasurement = (a: MeasurementBody, b: MeasurementBody) =>
+  a.event === b.event &&
+  a.measured_on === b.measured_on &&
+  a.duration_tenths === b.duration_tenths &&
+  a.training_session_id === b.training_session_id;
+
+/**
+ * Envoi d'un test qui relit la fiche avant de renvoyer après une réponse perdue (règle de
+ * `useSendLogEntry`). `doubts` porte les envois restés sans réponse sûre. `onFile` est le
+ * test que le serveur détient : `body`, ou un de ces envois, et alors `body` n'est pas parti.
+ */
+export function useSendMeasurement() {
+  // `always` : hors ligne, l'envoi échoue et se nomme au lieu d'attendre le réseau.
+  const add = useAddProfileMeasurement("always");
+  const client = useQueryClient();
+  return async (
+    profileId: number,
+    body: MeasurementBody,
+    doubts: MeasurementBody[],
+  ): Promise<{ onFile?: MeasurementBody; doubts: MeasurementBody[]; error?: Error }> => {
+    try {
+      if (doubts.length > 0) {
+        const { measurements } = await apiClient.getProfile(profileId);
+        const found = doubts.find((doubt) => measurements?.some((m) => sameMeasurement(m, doubt)));
+        if (found) {
+          client.invalidateQueries({ queryKey: queryKeys.profile(profileId) });
+          return { onFile: found, doubts: [] };
+        }
+      }
+    } catch (error) {
+      return { doubts, error: error as Error };
+    }
+    try {
+      await add.mutateAsync({ id: profileId, ...body });
+      return { onFile: body, doubts: [] };
+    } catch (error) {
+      return { doubts: mayHaveBeenWritten(error) ? [...doubts, body] : doubts, error: error as Error };
+    }
+  };
 }
 
 export function useDeleteProfileMeasurement() {

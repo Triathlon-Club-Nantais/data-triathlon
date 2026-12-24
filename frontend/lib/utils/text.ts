@@ -10,3 +10,6 @@ export function foldAccents(text: string): string {
     .replace(/[\u0300-\u036f]/g, "")
     .toLowerCase();
 }
+
+/** French name order, ignoring case and accents. */
+export const compareNames = (a: string, b: string) => a.localeCompare(b, "fr", { sensitivity: "base" });

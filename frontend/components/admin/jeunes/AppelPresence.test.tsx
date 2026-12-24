@@ -175,6 +175,25 @@ describe("AppelPresence", () => {
     expect(screen.queryByRole("link", { name: /^0/ })).not.toBeInTheDocument();
   });
 
+  it("mène à la saisie d'un test chronométré avec jeunes:write (#2051)", async () => {
+    getTrainingSession.mockResolvedValue(DETAIL_UN_PARTICIPANT);
+
+    afficher();
+
+    const link = await screen.findByRole("link", { name: "Saisir un test chronométré" });
+    expect(link).toHaveAttribute("href", "/encadrement/jeunes/appel/1/test");
+  });
+
+  it("n'offre pas la saisie d'un test sans jeunes:write (#2051)", async () => {
+    getSession.mockResolvedValue({ ...AVEC_ECRITURE, permissions: ["jeunes:read"] });
+    getTrainingSession.mockResolvedValue(DETAIL_UN_PARTICIPANT);
+
+    afficher();
+
+    expect(await screen.findByText("Alix Martin")).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "Saisir un test chronométré" })).not.toBeInTheDocument();
+  });
+
   it("dit qu'une séance absente est introuvable", async () => {
     getTrainingSession.mockRejectedValue(new ApiError(404, "Cet entraînement n'existe pas."));
 
