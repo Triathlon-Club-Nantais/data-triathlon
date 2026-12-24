@@ -10,6 +10,7 @@ import { Card } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { AnchorLink } from "@/components/layout/AnchorLink";
 import { PageHeader } from "@/components/layout/PageHeader";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -299,9 +300,9 @@ export function AppelPresence({ sessionId }: { sessionId: number }) {
         </p>
         {/* Sur l'appel de début seul : y basculer depuis l'appel de fin perdrait ses coches. */}
         {onglet === "debut" && data.note && (
-          <a href="#note-de-seance" className="tcn-cible-tactile mb-4 inline-flex items-center text-sm underline underline-offset-2">
+          <AnchorLink href="#note-de-seance" className="tcn-cible-tactile mb-4 inline-flex items-center text-sm underline underline-offset-2">
             Voir la note de séance
-          </a>
+          </AnchorLink>
         )}
         <Tabs
           value={onglet}
