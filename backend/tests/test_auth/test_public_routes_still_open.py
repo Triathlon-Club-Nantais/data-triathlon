@@ -28,6 +28,7 @@ une liste manuelle vieillirait en silence, et c'est exactement la régression
 qu'on veut interdire.
 """
 import pytest
+from fastapi.routing import iter_route_contexts
 
 from app.main import app
 from tests.test_auth.conftest import chemin_concret, toutes_les_routes
@@ -132,6 +133,17 @@ def test_l_inventaire_des_routes_n_est_pas_vide():
     # Aucune route ne doit tomber dans les deux, ni dans aucun des deux.
     assert set(_routes_publiques()) | set(_routes_gardees()) == set(toutes_les_routes())
     assert not set(_routes_publiques()) & set(_routes_gardees())
+
+
+def test_aucune_route_n_echappe_au_schema_openapi():
+    """`toutes_les_routes` lit le schéma : une route qui en sort échapperait à ce filet."""
+    documentation = {app.openapi_url, app.docs_url, app.redoc_url, app.swagger_ui_oauth2_redirect_url}
+    cachees = {
+        route.path
+        for route in iter_route_contexts(app.routes)
+        if getattr(route, "include_in_schema", True) is False
+    }
+    assert cachees - documentation == set()
 
 
 @pytest.mark.parametrize(
