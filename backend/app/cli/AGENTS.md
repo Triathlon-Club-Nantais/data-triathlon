@@ -156,7 +156,9 @@ Sans statut publié, le statut est déduit du temps conservé (finisher ou DNF).
 - dans une **manche jeunes** (#1906), seules les saisies sous un libellé TCN (ou
   ambigu) sont concernées. En attente, seul un résultat officiel de membres du
   club (libellés sans ambiguïté) la remplace, sauf fiche réattribuée. La saisie
-  validée d'un autre club ne passe pas avant l'anonymat.
+  validée d'un autre club suit l'anonymat quand la ligne jeune publiée nomme la
+  même personne (même dossard, ou sans dossard d'un côté) ; une autre personne
+  sous son dossard ne l'écrit pas.
 
 La **bascule de source** et la **fusion d'épreuves** suppriment les résultats
 de l'épreuve abandonnée, saisies validées comprises (#1897) : ce ne sont pas

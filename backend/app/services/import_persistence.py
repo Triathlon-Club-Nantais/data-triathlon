@@ -320,17 +320,18 @@ class _Persister:
         la personne ; deux homonymes ont chacun leur résultat."""
         entries = self._held[course_id]
         course = self._courses[course_id]
-        if self._youth.is_youth_row(course, scraped.category, [scraped.event_name]):
-            # Youth anonymity (#1906) comes before another club's entry, held or not.
+        youth_line = self._youth.is_youth_row(course, scraped.category, [scraped.event_name])
+        if youth_line:
+            # Youth anonymity (#1906) comes before another club's entry of the same person.
             for row in [r for r in entries if not self._youth.club_entry(r)]:
-                if (bib and row.bib_number == bib) or import_fields.names_entry(row, scraped):
+                if (row.bib_number == bib or not (bib and row.bib_number)) and import_fields.names_entry(row, scraped):
                     self._release(course_id, row)
         at_bib = next((row for row in entries if bib and row.bib_number == bib), None)
         if at_bib is not None:
             if import_fields.names_entry(at_bib, scraped):
                 self._bib_keys[course_id][bib] = import_fields.identity_key(scraped)
                 self._served_entries.add(at_bib.id)
-            elif not self._is_opposed(scraped):
+            elif not (self._is_opposed(scraped) or youth_line and youth_anonymity.is_anonymised(at_bib)):
                 # The entry stays unserved: its own line may come under another bib.
                 self._held_bibs[course_id].add(bib)
             return True
@@ -575,6 +576,12 @@ class _Persister:
             existing = self._by_bib[course.id].get(bib)
             if existing is not None:
                 added.add(bib)
+                pending = existing.is_pending_validation and not existing.is_rejected
+                # Before any reconciliation or split: a line with no result must not change who the entry names.
+                unfinished = not (scraped.total_time or scraped.status or scraped.rank_overall)
+                if pending and unfinished and not scraped.youth_masked:
+                    self.skipped += 1
+                    return
                 if decision.untouched:
                     if scraped.rank_overall:
                         # The published row is not stored: its rank must not read as a gap (#1222).

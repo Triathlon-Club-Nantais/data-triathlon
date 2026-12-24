@@ -78,6 +78,10 @@ def _anonymous(athlete: Athlete) -> bool:
     return is_anonymous(athlete.prenom, athlete.nom)
 
 
+def is_anonymised(participation: Participation) -> bool:
+    return any(map(_anonymous, _persons(participation)))
+
+
 def scraped_pairs(scraped: ScrapedResult) -> list[tuple[str, str]]:
     whole = (scraped.athlete_name, scraped.athlete_firstname)
     if not scraped.is_relay:

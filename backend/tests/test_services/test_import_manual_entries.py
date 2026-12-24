@@ -211,3 +211,36 @@ def test_a_published_youth_of_another_club_is_still_anonymised(db_session):
     _persist(db_session, _line("7", category="MIM", club="BLAIN TRI"), _line("9", "JEUNE", "Max", category="MIM", club="TCN"))
 
     assert "SAISIE" not in [nom for _, nom, _ in _rows(db_session)]
+
+
+def test_another_youth_under_the_bib_of_a_clubless_validated_entry_destroys_nothing(db_session):
+    row = _entry(db_session)
+    row.club = None
+    db_session.flush()
+
+    _persist(db_session, _line("7", "ENFANT", "Leo", category="MIM", club="BLAIN TRI"),
+             _line("9", "JEUNE", "Max", category="MIM", club="TCN"))
+
+    assert ("7", "SAISIE", "00:59:00") in _rows(db_session)
+    assert row.evidence_url and _held(db_session) == 1
+
+
+def test_an_anonymised_youth_entry_is_not_reported_on_the_next_reread(db_session):
+    row = _entry(db_session)
+    row.club = "BLAIN TRI"
+    db_session.flush()
+
+    for _ in range(2):
+        _persist(db_session, _line("7", category="MIM", club="BLAIN TRI"),
+                 _line("9", "JEUNE", "Max", category="MIM", club="TCN"))
+
+    assert _held(db_session) == 0
+
+
+def test_a_pending_entry_is_not_handed_to_another_person_by_a_line_without_result(db_session):
+    row = _entry(db_session, state="pending")
+
+    _persist(db_session, _line("7", "AUTRE", "Bo", total_time="", rank_overall=None))
+
+    assert _rows(db_session) == [("7", "SAISIE", "00:59:00")]
+    assert row.is_pending_validation
