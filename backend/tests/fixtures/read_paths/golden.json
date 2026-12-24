@@ -537,7 +537,7 @@
       "club": null,
       "gender": "M",
       "id": 15,
-      "nom": "Anonyme 1-5",
+      "nom": "Anonyme 1-d5",
       "prenom": ""
      },
      "bib_number": "5",
@@ -1356,7 +1356,7 @@
       "club": null,
       "gender": "M",
       "id": 16,
-      "nom": "Anonyme 3-3",
+      "nom": "Anonyme 3-d3",
       "prenom": ""
      },
      "bib_number": "3",
@@ -2182,7 +2182,7 @@
     "club": null,
     "gender": "M",
     "id": 15,
-    "nom": "Anonyme 1-5",
+    "nom": "Anonyme 1-d5",
     "prenom": ""
    },
    "bib_number": "5",
@@ -2426,7 +2426,7 @@
      "club": null,
      "gender": "M",
      "id": 16,
-     "nom": "Anonyme 3-3",
+     "nom": "Anonyme 3-d3",
      "prenom": ""
     },
     "bib_number": "3",
@@ -3126,7 +3126,7 @@
      "club": null,
      "gender": "M",
      "id": 15,
-     "nom": "Anonyme 1-5",
+     "nom": "Anonyme 1-d5",
      "prenom": ""
     },
     "bib_number": "5",
@@ -3998,7 +3998,7 @@
    "recent": [
     {
      "athlete_firstname": "",
-     "athlete_name": "Anonyme 3-3",
+     "athlete_name": "Anonyme 3-d3",
      "club": "",
      "event_date": "2026-05-12",
      "event_name": "Trail C",
@@ -4128,7 +4128,7 @@
     },
     {
      "athlete_firstname": "",
-     "athlete_name": "Anonyme 1-5",
+     "athlete_name": "Anonyme 1-d5",
      "club": "",
      "event_date": "2026-05-10",
      "event_name": "Triathlon A",
@@ -4224,7 +4224,7 @@
    "recent": [
     {
      "athlete_firstname": "",
-     "athlete_name": "Anonyme 3-3",
+     "athlete_name": "Anonyme 3-d3",
      "club": "",
      "event_date": "2026-05-12",
      "event_name": "Trail C",
@@ -4304,7 +4304,7 @@
     },
     {
      "athlete_firstname": "",
-     "athlete_name": "Anonyme 1-5",
+     "athlete_name": "Anonyme 1-d5",
      "club": "",
      "event_date": "2026-05-10",
      "event_name": "Triathlon A",
