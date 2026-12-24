@@ -11,6 +11,8 @@ comme l'attribution d'un rôle et la création d'un groupe : `ProfileCreate` ne
 porte pas de champ `organisation_id`, une seule organisation existant à ce
 jour (research.md, assumptions de spec.md).
 """
+from datetime import timedelta
+
 from fastapi import APIRouter, Depends, Response
 from sqlalchemy.orm import Session
 
@@ -135,7 +137,8 @@ def update_profile(
     if (
         ended is not None
         and ended != profile.membership_ended_on
-        and ended < youth_profile_cutoff(utcnow().date())
+        # Marge : le seuil avance d'un an le 1er septembre, la purge passe après la saisie.
+        and ended < youth_profile_cutoff((utcnow() + timedelta(days=30)).date())
         and not authorization.has_permission(db, actor, P.YOUTH_DELETE)
     ):
         raise PurgeDueError()

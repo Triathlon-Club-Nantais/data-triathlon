@@ -149,6 +149,15 @@ def test_a_membership_end_already_due_for_purge_needs_the_delete_right(client, o
     assert unchanged.status_code == 200
 
 
+def test_late_august_the_guard_already_counts_next_season(client, profile, monkeypatch):
+    """La purge passe après le 1er septembre, quand le seuil a avancé d'un an."""
+    monkeypatch.setattr("app.api.v1.admin_profiles.utcnow", lambda: datetime(2027, 8, 31, 12))
+    url = f"{BASE}/{profile['id']}"
+
+    assert client.patch(url, json={"membership_ended_on": "2026-08-31"}).status_code == 403
+    assert client.patch(url, json={"membership_ended_on": "2026-09-01"}).status_code == 200
+
+
 def test_updating_an_unknown_profile_returns_404(client, ouvrir_session):
     ouvrir_session(P.YOUTH_WRITE)
 
