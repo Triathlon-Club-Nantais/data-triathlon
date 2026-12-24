@@ -25,7 +25,12 @@ from sqlalchemy.orm import Session, aliased
 from sqlalchemy.orm.attributes import set_committed_value
 from sqlalchemy.sql.elements import ColumnElement
 
-from app.core.athlete_identity import athlete_identity_keys, is_team_label
+from app.core.athlete_identity import (
+    ANONYMOUS_PREFIX,
+    UNMATCHED_PREFIX,
+    athlete_identity_keys,
+    is_team_label,
+)
 from app.core.club import _normalize_sql, tcn_clause
 from app.core.discipline import federal_clause
 from app.core.gender import gender_podium_clause
@@ -964,6 +969,9 @@ def search_by_relevance(
     sans faire disparaître l'athlète : un athlète dont l'unique participation
     est pendante reste dans la palette à 0 résultat validé.
 
+    Les fiches qui ne désignent personne (résultat masqué, ligne publiée sans nom)
+    n'y sortent pas (#2092) ; `search` et `search_admin` les trouvent toujours.
+
     Le compte est une sous-requête corrélée à chaque athlète trouvé, pas une
     jointure sur `credits()` : PostgreSQL ne restreint pas cette union aux
     athlètes du nom et la matérialiserait en entier à chaque frappe (#1392).
@@ -991,7 +999,11 @@ def search_by_relevance(
         .scalar_subquery()
     )
     relevance = _relevance_rank(term)
-    query = db.query(Athlete, result_count).filter(name_filter(term))
+    no_person = and_(
+        Athlete.prenom == "",
+        or_(*(Athlete.nom.startswith(prefix, autoescape=True) for prefix in (ANONYMOUS_PREFIX, UNMATCHED_PREFIX))),
+    )
+    query = db.query(Athlete, result_count).filter(name_filter(term), ~no_person)
     if club_only:
         query = query.filter(_club_record())
     if hide_pending_only:

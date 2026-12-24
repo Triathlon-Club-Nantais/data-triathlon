@@ -1,8 +1,11 @@
 from datetime import date
 
+import pytest
+
 from app.models.athlete import Athlete
 from app.models.club_member import ClubMember
 from app.repositories import athlete_repository, course_repository, participation_repository
+from app.services.opposition_service import anonymous_name
 
 
 def test_get_or_create_creates_then_dedups(db_session):
@@ -1594,3 +1597,35 @@ def test_search_by_relevance_counts_only_the_matched_athletes_participations(db_
     assert "participation_teammates.athlete_id = athletes.id" in sql, sql
     assert "participations_1.athlete_id = athletes.id" in sql, sql
     assert "participation_teammates, athletes" not in sql, sql
+
+
+@pytest.mark.parametrize("nom", [
+    anonymous_name(12, "34", 1),
+    anonymous_name(12, None, 34),
+    "Anonyme 1234-34",
+    "?DOSSARD #9934",
+])
+def test_search_by_relevance_leaves_out_records_that_stand_for_no_person(db_session, nom):
+    athlete_repository.get_or_create(db_session, nom=nom, prenom="")
+
+    assert athlete_repository.search_by_relevance(db_session, term="34", hide_pending_only=False) == []
+    assert [a.nom for a, _ in athlete_repository.search_admin(db_session, search="34")] == [nom]
+
+
+@pytest.mark.parametrize(("nom", "prenom"), [
+    ("ANONYME", "Camille"), ("Anonyme Testeur", "Camille"), ("TESTANONYME", ""), ("Anonyme", ""),
+])
+def test_search_by_relevance_still_finds_a_person_named_anonyme(db_session, nom, prenom):
+    athlete_repository.get_or_create(db_session, nom=nom, prenom=prenom)
+
+    ((athlete, _),) = athlete_repository.search_by_relevance(db_session, term="anonyme", hide_pending_only=False)
+    assert athlete.nom == nom
+
+
+def test_search_by_relevance_applies_its_limit_after_leaving_records_out(db_session):
+    for bib in range(3):
+        athlete_repository.get_or_create(db_session, nom=anonymous_name(1, str(bib), 0), prenom="")
+    athlete_repository.get_or_create(db_session, nom="ZELIE 1", prenom="Camille")
+
+    ((athlete, _),) = athlete_repository.search_by_relevance(db_session, term="1", limit=1, hide_pending_only=False)
+    assert athlete.nom == "ZELIE 1"

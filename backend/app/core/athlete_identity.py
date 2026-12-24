@@ -17,6 +17,12 @@ from app.core.text import strip_accents
 _LIGATURES = str.maketrans({"œ": "oe", "æ": "ae", "ø": "o", "ł": "l", "đ": "d"})
 
 
+#: Start of a record name that stands for no person: a masked result (with an empty
+#: first name) or a row published without a name (runnerbreizh, « ?DOSSARD #9998 »).
+ANONYMOUS_PREFIX = "Anonyme "
+UNMATCHED_PREFIX = "?DOSSARD"
+
+
 def identity_key(text: str | None) -> str:
     folded = strip_accents(text).casefold()
     return "".join(c for c in folded.translate(_LIGATURES) if c.isalnum())

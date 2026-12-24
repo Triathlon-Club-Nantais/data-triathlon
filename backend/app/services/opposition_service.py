@@ -16,7 +16,7 @@ from zoneinfo import ZoneInfo
 
 from sqlalchemy.orm import Session
 
-from app.core.athlete_identity import athlete_identity_keys
+from app.core.athlete_identity import ANONYMOUS_PREFIX, athlete_identity_keys
 from app.core.exceptions import DomainError, DuplicateError, NotFoundError
 from app.core.identity import identity_hash, identity_hashes, opposition_key
 from app.core.time import utcnow
@@ -70,7 +70,7 @@ class OppositionPreview:
 
 def anonymous_name(course_id: int, bib_number: str | None, participation_id: int) -> str:
     # « d » survit à `identity_key`, qui efface le tiret : « 1-23 » et « 12-3 » restent distincts.
-    return f"Anonyme {course_id}-{f'd{bib_number}' if bib_number else f'p{participation_id}'}"
+    return f"{ANONYMOUS_PREFIX}{course_id}-{f'd{bib_number}' if bib_number else f'p{participation_id}'}"
 
 
 def is_opposed(db: Session, nom: str, prenom: str) -> bool:
@@ -420,4 +420,4 @@ def list_oppositions(db: Session) -> list[dict]:
 
 def is_anonymous(prenom: str | None, nom: str) -> bool:
     """Fiche d'une personne opposée (#1514) ou masquée par le chronométreur : ni réclamée ni nommée."""
-    return not prenom and nom.startswith("Anonyme ")
+    return not prenom and nom.startswith(ANONYMOUS_PREFIX)
