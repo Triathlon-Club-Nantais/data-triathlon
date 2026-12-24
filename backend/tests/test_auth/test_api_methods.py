@@ -17,7 +17,7 @@ def test_github_is_an_admin_method(client):
     ]
 
 
-def test_a_provider_without_audience_is_listed_as_member(client, doublure):
+def test_a_member_provider_is_listed_as_member(client, doublure):
     response = client.get(URL)
 
     assert response.status_code == 200

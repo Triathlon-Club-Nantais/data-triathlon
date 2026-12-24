@@ -14,7 +14,7 @@ from pathlib import Path
 
 import pytest
 from fastapi.testclient import TestClient
-from sqlalchemy import create_engine, event
+from sqlalchemy import create_engine, event, func, select
 from sqlalchemy.orm import Session, sessionmaker
 from sqlalchemy.pool import StaticPool
 
@@ -68,13 +68,15 @@ def save_entry(db, scraped):
 
     Imports are local: `app.services` must not load before the settings isolation above.
     """
+    from app.models.participation import Participation
     from app.repositories import participation_repository
     from app.services import scrape_service
 
-    answer = scrape_service.save_public_entry(db, scraped)
-    row = participation_repository.get(db, answer.id)
-    assert row is not None, "identity opposed: save_public_entry rolled the row back"
-    return row
+    last_id = db.scalar(select(func.max(Participation.id))) or 0
+    scrape_service.save_public_entry(db, scraped)
+    new_id = db.scalar(select(Participation.id).where(Participation.id > last_id))
+    assert new_id is not None, "save_public_entry kept no row (opposed identity or duplicate entry)"
+    return participation_repository.get(db, new_id)
 
 
 @pytest.fixture(autouse=True)
