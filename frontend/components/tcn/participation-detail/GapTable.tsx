@@ -57,7 +57,7 @@ export function GapTable({
                 <th scope="row" style={labelStyle}>{label}</th>
                 <td style={cellStyle}>{times[0] || "—"}</td>
                 <td style={cellStyle}>{times[1] || "—"}</td>
-                <td style={{ ...cellStyle, fontWeight: 700 }}>
+                <td style={{ ...cellStyle, fontWeight: 700, whiteSpace: "nowrap" }}>
                   {a != null && b != null ? formatDeltaSeconds(a - b) : "—"}
                 </td>
               </tr>
