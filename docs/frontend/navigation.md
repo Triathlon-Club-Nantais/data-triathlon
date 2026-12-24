@@ -116,3 +116,10 @@ pied du tiroir ne ferme plus au clic : `UserMenu` ferme lui-même via
 connexion, après le succès de la mutation pour la déconnexion) — jamais au
 clic de « Se déconnecter » seul, qui couperait l'affichage de son état
 d'attente.
+
+## Liens de retour (`BackLink`)
+
+`BackLink` (`backHref` de `PageHeader`) garde un `href` fixe vers le parent
+(#488). Un clic simple remonte en plus à la dernière entrée d'historique de même
+chemin exact, par la Navigation API : filtres et défilement sont retrouvés.
+Arrivée directe, clic modifié ou API absente : le lien suit son `href`.

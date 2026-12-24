@@ -75,7 +75,10 @@ describe("LigneCarte", () => {
       />,
     );
     expect(screen.getByRole("link", { name: /Jean DUPONT/ })).toHaveStyle({ minHeight: "44px" });
-    expect(screen.getByText("Inters").closest("summary")).toHaveStyle({ minHeight: "44px" });
+    const resume = screen.getByText("Inters").closest("summary");
+    expect(resume).toHaveStyle({ minHeight: "44px" });
+    // `display: flex` retire le triangle natif : le chevron le remplace.
+    expect(resume?.querySelector("svg")).toHaveClass("group-open:rotate-180");
   });
 
   // `toHaveStyle` ne voit PAS un `var()` posé dans un raccourci sous jsdom :

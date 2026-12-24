@@ -27,6 +27,21 @@ et une valeur d'URL qui ne correspond à aucune épreuve y retombe en silence.
 `?status=` des retours utilisateurs et `?page=` du journal d'administration
 tombent du même côté : leurs tableaux interrogent l'API depuis le navigateur.
 
+`?ouverts=` (compétitions dépliées de `/resultats`) n'est lu par aucun rendu
+serveur non plus, mais passe par `replaceState` : déplier une ligne ne doit pas
+ajouter une entrée d'historique, seulement se retrouver au retour d'une épreuve.
+Il s'écrit avec `window.history.state` : avec `null`, le routeur Next y verrait une
+navigation et `ResultsFilters` effacerait la saisie en cours. `useSearchParams` ne
+voit donc pas ces écritures, et les URL que filtres, tri, portée et saison
+reconstruisent ne le portent pas : `EventList` l'y remet après chaque rendu.
+
+Sur `/courses/[id]`, toute URL qui change le classement (filtres, pagination,
+barres de la synthèse) finit par `#titre-classement`, sans quoi la page repart
+d'en haut. En venant d'un autre écran, Next renonce à l'ancre parce que le
+squelette s'affiche avant elle : `RaceFinishers` défile alors au montage. Il
+retire aussi l'ancre de l'adresse au premier défilement : gardée, un retour
+arrière ramènerait au titre au lieu de la ligne quittée.
+
 ## `/club` et sa charge RSC (#487, #581)
 
 **`/club` n'envoie plus les participations dans la charge RSC** (#487 → #581) —

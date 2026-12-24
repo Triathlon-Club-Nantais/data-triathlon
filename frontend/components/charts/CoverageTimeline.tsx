@@ -72,9 +72,18 @@ export function CoverageTimeline({ months }: { months: MonthCoverage[] }) {
             <span
               aria-hidden
               className="micro-label whitespace-nowrap text-[var(--tcn-text-faint)]"
+              // 28 px par mois à 360 px : l'interlettrage du style faisait rogner « sept ».
+              style={{ letterSpacing: 0 }}
             >
-              {labels[index]}
+              {formatMonthShort(m.month)}
             </span>
+            {/* Sur sa propre ligne : « sept 2025 » recouvrait le mois voisin à 360 px.
+                Réservée sous chaque mois, pour que les barres gardent le même pied. */}
+            {spansMultipleYears && (
+              <span aria-hidden data-annee className="num -mt-1.5 text-[11px] leading-tight text-[var(--tcn-text-faint)]">
+                {withYearFlags[index] ? m.month.slice(0, 4) : "\u00a0"}
+              </span>
+            )}
           </div>
         ))}
       </div>

@@ -226,7 +226,6 @@ export function AthletePicker({
   const listboxId = useId();
   const optionId = (id: number) => `${listboxId}-${id}`;
   const visibles = rows.slice(0, PAGE_SIZE);
-  const actifId = actif >= 0 && visibles[actif] ? optionId(visibles[actif].id) : undefined;
 
   useEffect(() => {
     const q = query.trim();
@@ -264,16 +263,20 @@ export function AthletePicker({
     return () => clearTimeout(t);
   }, [attenteEnCours, erreur]);
 
-  useEffect(() => {
-    if (actifId) document.getElementById(actifId)?.scrollIntoView?.({ block: "nearest" });
-  }, [actifId]);
-
   const designation = mode === "select";
   const choisir = (a: AthleteSearchResult) => onPick({ id: a.id, prenom: a.prenom, nom: a.nom });
 
   const q = query.trim();
   const withScreens = !designation && screens.length > 0;
   const matchedScreens = !withScreens || q.length < 2 ? [] : screens.filter((e) => foldAccents(e.label).includes(foldAccents(q)));
+  // Un seul résultat à l'écran est actif d'office, pour qu'Entrée soit prévisible. Pas pendant un
+  // chargement, où il répond encore à la saisie précédente.
+  const onlyResult = rows.length === 1 && matchedScreens.length === 0 && !loading;
+  const activeIndex = actif >= 0 ? actif : onlyResult ? 0 : -1;
+  const actifId = visibles[activeIndex] ? optionId(visibles[activeIndex].id) : undefined;
+  useEffect(() => {
+    if (actifId) document.getElementById(actifId)?.scrollIntoView?.({ block: "nearest" });
+  }, [actifId]);
   const echec = q.length >= 2 && !loading && erreur !== null ? echecRecherche(erreur) : null;
   // Les écrans trouvés se comptent en tête : « Aucun athlète trouvé » seul
   // contredirait la liste d'écrans affichée juste dessous.
@@ -319,15 +322,16 @@ export function AthletePicker({
         aria-activedescendant={actifId}
         onKeyDown={(e) => {
           if (visibles.length === 0) return;
+          const choix = visibles[activeIndex];
           if (e.key === "ArrowDown") {
             e.preventDefault();
             setActif((i) => Math.min(i + 1, visibles.length - 1));
           } else if (e.key === "ArrowUp") {
             e.preventDefault();
             setActif((i) => Math.max(i - 1, 0));
-          } else if (e.key === "Enter" && actif >= 0) {
+          } else if (e.key === "Enter" && choix) {
             e.preventDefault();
-            choisir(visibles[actif]);
+            choisir(choix);
           }
         }}
         placeholder={withScreens ? "Rechercher un nom ou un écran…" : "Rechercher un nom…"}
@@ -373,7 +377,7 @@ export function AthletePicker({
                   key={a.id}
                   id={optionId(a.id)}
                   role="option"
-                  aria-selected={i === actif}
+                  aria-selected={i === activeIndex}
                   aria-label={`${designation ? "Choisir" : "Ouvrir la fiche de"} ${fullName}, ${club}, ${epreuves}`}
                   onClick={() => choisir(a)}
                   onMouseEnter={() => setActif(i)}
@@ -384,9 +388,9 @@ export function AthletePicker({
                     padding: "11px 14px",
                     borderRadius: 12,
                     cursor: "pointer",
-                    background: i === actif ? "var(--tcn-fill)" : "transparent",
+                    background: i === activeIndex ? "var(--tcn-fill)" : "transparent",
                     // Le fond seul est à 1,11:1 : l'option active doit rester visible au clavier.
-                    outline: i === actif ? "2px solid var(--tcn-orange)" : undefined,
+                    outline: i === activeIndex ? "2px solid var(--tcn-orange)" : undefined,
                     outlineOffset: -2,
                   }}
                 >
@@ -441,14 +445,23 @@ export function AthletePicker({
           <EmptyState
             bare
             title="Aucun athlète trouvé"
+            description={designation ? "Votre fiche apparaîtra avec votre premier résultat publié." : undefined}
             action={
-              <button
-                type="button"
-                onClick={() => setQuery("")}
-                style={{ background: "none", border: "none", padding: 0, font: "inherit", fontWeight: 700, color: "var(--tcn-ink)", cursor: "pointer" }}
-              >
-                Effacer la recherche
-              </button>
+              <div style={{ display: "flex", gap: 16, justifyContent: "center", alignItems: "center", flexWrap: "wrap" }}>
+                {designation && (
+                  <Link href="/ajouter" onClick={onClose} className="tcn-lien-action tcn-lien-action--tactile">
+                    Ajouter une épreuve
+                  </Link>
+                )}
+                <button
+                  type="button"
+                  onClick={() => setQuery("")}
+                  className="tcn-cible-tactile"
+                  style={{ background: "none", border: "none", padding: 0, font: "inherit", fontWeight: 700, color: "var(--tcn-ink)", cursor: "pointer" }}
+                >
+                  Effacer la recherche
+                </button>
+              </div>
             }
           />
         )}
