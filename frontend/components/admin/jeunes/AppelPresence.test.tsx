@@ -468,6 +468,23 @@ describe("AppelPresence", () => {
       expect(toast.error).toHaveBeenCalledWith("Pointage de Alix Martin (présent) non confirmé. Erreur réseau");
     });
 
+    it("warns on tab close while a check-in is in flight, even off screen (#2062)", async () => {
+      const closing = () => !window.dispatchEvent(new Event("beforeunload", { cancelable: true }));
+      const alix = deferred();
+      getTrainingSession.mockResolvedValue(twoYouths(null, null));
+      setTrainingParticipantPresence.mockReturnValue(alix.promise);
+      const view = afficher();
+      await screen.findByText("Alix Martin");
+      expect(closing()).toBe(false);
+
+      await userEvent.click(button("Alix Martin", "Présent"));
+      view.unmount();
+      expect(closing()).toBe(true);
+
+      await act(async () => alix.resolve());
+      await waitFor(() => expect(closing()).toBe(false));
+    });
+
     it("sends a correction after the check-in it corrects, never alongside", async () => {
       const first = deferred();
       const second = deferred();

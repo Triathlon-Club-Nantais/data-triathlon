@@ -38,7 +38,7 @@ const REFUS = { sujet: "relevés de présence", action: "consulter l'appel" };
 
 const parNom = (a: string, b: string) => a.localeCompare(b, "fr", { sensitivity: "base" });
 
-type Note = { texte?: string; envoi?: boolean };
+type Note = { texte?: string; envoi?: boolean; douteux?: string };
 
 /**
  * État qui survit à la sortie de l'écran, dans le cache React Query : en mémoire
@@ -185,6 +185,9 @@ export function AppelPresence({ sessionId }: { sessionId: number }) {
     // Un seul envoi à la fois par jeune, sinon deux réponses croisées
     // laisseraient au serveur le premier choix : la boucle enverra celui-ci.
     if (envoiEnCours) return;
+    // Posé hors de React, un par envoi : il tient aussi quand l'écran a été quitté.
+    const retenir = (e: BeforeUnloadEvent) => e.preventDefault();
+    window.addEventListener("beforeunload", retenir);
     const douter = (douter: boolean) =>
       ecrireDoutes((actuels) => {
         const copie = new Set(actuels);
@@ -234,6 +237,7 @@ export function AppelPresence({ sessionId }: { sessionId: number }) {
         }
       }
     } finally {
+      window.removeEventListener("beforeunload", retenir);
       ecrireChoix((choix) => avec(choix, profileId));
     }
   }
@@ -458,6 +462,8 @@ export function AppelPresence({ sessionId }: { sessionId: number }) {
             onTexteChange={(texte) => noter(jeuneNote.id, { texte })}
             envoi={notes[jeuneNote.id]?.envoi ?? false}
             onEnvoi={(envoi) => noter(jeuneNote.id, { envoi })}
+            douteux={notes[jeuneNote.id]?.douteux}
+            onDoute={(douteux) => noter(jeuneNote.id, { douteux })}
             open
             // Par jeune : un envoi qui aboutit tard ne ferme pas la note d'un autre.
             onOpenChange={(ouvert) =>
