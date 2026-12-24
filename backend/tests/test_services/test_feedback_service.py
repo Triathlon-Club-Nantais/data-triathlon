@@ -3,7 +3,7 @@ import pytest
 
 from app.core.config import get_settings
 from app.core.exceptions import TooManyRequestsError
-from app.repositories import feedback_repository
+from app.repositories import feedback_repository, user_repository
 from app.services import feedback_service
 
 
@@ -61,7 +61,8 @@ def test_sans_adresse_ip_aucune_limitation_de_debit(db_session, monkeypatch):
 
 def test_user_id_renseigne_seulement_si_fourni(db_session):
     anonyme = _submit(db_session, user_id=None)
-    connecte = _submit(db_session, user_id=42, ip_address="203.0.113.9")
+    user = user_repository.create(db_session, email="membre@exemple.fr")
+    connecte = _submit(db_session, user_id=user.id, ip_address="203.0.113.9")
 
     assert anonyme.user_id is None
-    assert connecte.user_id == 42
+    assert connecte.user_id == user.id

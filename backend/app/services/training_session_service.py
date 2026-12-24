@@ -37,7 +37,7 @@ def _ensure_profile_exists(db: Session, profile_id: int) -> None:
     """Vérifie l'existence du profil **en Python**, avant l'écriture.
 
     `core/database.py` n'active `PRAGMA foreign_keys=ON` sur aucun moteur : la
-    contrainte SQL sur `profile_id` serait muette en SQLite (dev, tests) et
+    contrainte SQL sur `profile_id` serait muette en SQLite de dev et
     lèverait une `IntegrityError` non attrapée en PostgreSQL — un chemin
     d'écriture qui diverge entre les deux moteurs, le défaut que
     `services/auth/authorization.existing_organisation` évite déjà pour la même

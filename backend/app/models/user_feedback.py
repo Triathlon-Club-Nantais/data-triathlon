@@ -18,8 +18,8 @@ class UserFeedback(Base):
 
     `user_id` porte une FK **sans `ondelete`**, comme partout dans le dépôt
     (`user.py`, `user_role.py`, `admin_action_log.py`…) : `database.py` n'émet
-    aucun `PRAGMA foreign_keys=ON`, la contrainte serait inerte en SQLite (dev
-    et tests) et active en PostgreSQL. Aucune suppression d'utilisateur
+    aucun `PRAGMA foreign_keys=ON`, la contrainte serait inerte en SQLite de
+    dev et active en PostgreSQL. Aucune suppression d'utilisateur
     n'existe dans l'application — le signalement, comme la trace d'audit,
     n'a pas besoin de disparaître avec son auteur.
 

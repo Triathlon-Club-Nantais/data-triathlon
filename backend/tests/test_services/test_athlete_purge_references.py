@@ -2,9 +2,8 @@
 
 `volunteer_actions`, `season_validations` et `users.athlete_id` référencent une
 fiche sans passer par `participations`. Une fiche ainsi référencée n'est pas
-orpheline : la purger lèverait une `ForeignKeyViolation` en PostgreSQL. Ces
-tests tournent avec `PRAGMA foreign_keys=ON` (`db_session_fk`) pour que la
-violation soit visible sous SQLite.
+orpheline : la purger lèverait une `ForeignKeyViolation` en PostgreSQL, et sous
+SQLite grâce aux clés étrangères actives de `db_session`.
 """
 from datetime import date
 
@@ -22,8 +21,8 @@ from app.services import admin_actions
 
 
 @pytest.fixture
-def db(db_session_fk):
-    return db_session_fk
+def db(db_session):
+    return db_session
 
 
 @pytest.fixture

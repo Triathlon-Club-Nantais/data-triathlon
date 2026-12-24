@@ -157,11 +157,11 @@ def test_race_goals_count_in_limit(client, lea, october_2026):
     assert client.post(URL, json={"kind": "count", "target": 2}).status_code == 409
 
 
-def test_deleted_course_keeps_goal(db_session_fk, october_2026):
+def test_deleted_course_keeps_goal(db_session, october_2026):
     from app.models.season_goal import SeasonGoal
     from app.repositories import course_repository, user_repository
 
-    db = db_session_fk
+    db = db_session
     athlete = Athlete(nom="Martin", prenom="Léa")
     db.add(athlete)
     course = Course(name="Triathlon de Nantes", event_date=date(2027, 5, 10), event_type="triathlon-m")

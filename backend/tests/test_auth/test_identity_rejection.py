@@ -155,11 +155,12 @@ def test_un_compte_desactive_ne_voit_pas_son_profil_reecrit(db_session, doublure
     assert user.display_name == "nom figé"
 
 
+@pytest.mark.dangling_references
 def test_une_identite_pendante_est_refusee_lisiblement(db_session, doublure, caplog):
     """Une ligne `identities` dont l'utilisateur a disparu ne doit pas lever nu.
 
-    L'état est atteignable : `database.py` n'émet aucun `PRAGMA
-    foreign_keys=ON`, donc la clé étrangère est **inerte** en SQLite. Sans
+    L'état est atteignable sur la base de dev : `database.py` n'émet aucun
+    `PRAGMA foreign_keys=ON`, donc la clé étrangère y est **inerte**. Sans
     garde, `refresh_profile` levait un `AttributeError` sur `None` que le
     `except Exception` du router imputait au fournisseur, sans rien nommer.
 
