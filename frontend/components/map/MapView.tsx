@@ -17,13 +17,6 @@ import { COULEURS_CARTE, LIBELLE_CHARGEMENT } from "./carte";
 import { ListeEpreuves } from "./ListeEpreuves";
 import { pointeurGrossier, TUILES_OSM, VerrouGlisse, VoileVerrou } from "./touch-lock";
 
-// Corrige les chemins d'icônes cassés par les bundlers (icônes via CDN).
-L.Icon.Default.mergeOptions({
-  iconRetinaUrl: "https://unpkg.com/leaflet@1.9.4/dist/images/marker-icon-2x.png",
-  iconUrl: "https://unpkg.com/leaflet@1.9.4/dist/images/marker-icon.png",
-  shadowUrl: "https://unpkg.com/leaflet@1.9.4/dist/images/marker-shadow.png",
-});
-
 /**
  * Rayon (px) d'un cercle de la carte, proportionnel au nombre de
  * participants. Le plancher est le rayon d'une cible tactile de 24 px de
