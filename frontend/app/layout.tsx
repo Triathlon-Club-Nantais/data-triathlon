@@ -4,6 +4,7 @@ import { connection } from "next/server";
 import { Anton, Barlow, Barlow_Semi_Condensed } from "next/font/google";
 import "./globals.css";
 import { Providers } from "./providers";
+import { AnchorLink } from "@/components/layout/AnchorLink";
 import { AppNav } from "@/components/layout/AppNav";
 import { StableCSPProvider } from "@/components/layout/StableCSPProvider";
 import { VersionFooter } from "@/components/layout/VersionFooter";
@@ -86,12 +87,12 @@ export default async function RootLayout({ children }: { children: React.ReactNo
         className="min-h-screen text-foreground antialiased"
         style={{ background: "var(--tcn-paper)", fontFamily: "var(--tcn-font-body)" }}
       >
-        <a
+        <AnchorLink
           href="#contenu"
           className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50 focus:rounded-md focus:bg-[var(--tcn-orange-deep)] focus:px-4 focus:py-2 focus:text-white"
         >
           Aller au contenu
-        </a>
+        </AnchorLink>
         <StableCSPProvider nonce={nonce}>
           <Providers>
             {/* Colonne sous md (barre + contenu), rangée au-dessus (rail +
