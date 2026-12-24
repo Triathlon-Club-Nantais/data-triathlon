@@ -570,7 +570,7 @@ def recount(db: Session, course: Course) -> None:
 
     Pas depuis la liste que l'import a chargée à son début : une ligne ajoutée,
     supprimée ou validée ailleurs entre-temps serait écrasée. `tcn_count` vient
-    de `tcn_count_repository.recompute_counts_for_tcn`, que l'import appelle juste avant.
+    de `tcn_count_repository.recompute_counts_for_tcn`, que l'import appelle en dernier.
     """
     from app.models.participation import Participation
 

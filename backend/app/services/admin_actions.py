@@ -492,19 +492,19 @@ def delete_participation(db: Session, *, participation_id: int, user_id: int) ->
     )
     athlete_id = participation.athlete_id
     course_id = participation.course_id
-    # Compteurs dénormalisés (#623) : ajustés seulement si la ligne comptait
-    # déjà (#270) — une participation en attente n'entrait dans aucun agrégat
-    # public, la supprimer n'en retire donc aucun. Le compte du club, lui, se
-    # recalcule après la suppression : la ligne retirée pouvait rattacher au
-    # club d'autres résultats de l'athlète (#1206).
-    if not participation.is_pending_validation:
-        course_repository.adjust_counts(
-            db, participation.course, participation_delta=-1
-        )
+    course = participation.course
+    counted = not participation.is_pending_validation
     participation_repository.delete(db, participation)
+    # Le compte du club se recalcule après la suppression : la ligne retirée
+    # pouvait rattacher au club d'autres résultats de l'athlète (#1206).
     tcn_count_repository.recompute_counts_for_tcn(
         db, athlete_ids=[athlete_id], course_ids=[course_id]
     )
+    # Compteurs dénormalisés (#623) : ajustés seulement si la ligne comptait
+    # déjà (#270). Après le recalcul : la ligne de l'épreuve ne doit pas être
+    # tenue pendant l'attente du verrou club, l'import qui le tient l'écrit aussi.
+    if counted:
+        course_repository.adjust_counts(db, course, participation_delta=-1)
     logger.info("Admin %s deleted participation %s", user_id, participation_id)
     return summary
 
@@ -635,15 +635,17 @@ def validate_participation(db: Session, *, participation_id: int, user_id: int) 
     participation_repository.update(
         db, participation, is_pending_validation=False, validated_at=utcnow()
     )
+    tcn_count_repository.recompute_counts_for_tcn(
+        db, athlete_ids=[participation.athlete_id], course_ids=[participation.course_id]
+    )
     # Compteurs dénormalisés (#623) : c'est le seul geste hors import qui fait
-    # entrer une participation dans les agrégats publics après coup (#270).
+    # entrer une participation dans les agrégats publics après coup (#270). Après
+    # le recalcul : la ligne de l'épreuve ne doit pas être tenue pendant
+    # l'attente du verrou club, l'import qui le tient l'écrit aussi.
     course_repository.adjust_counts(
         db,
         participation.course,
         participation_delta=1,
-    )
-    tcn_count_repository.recompute_counts_for_tcn(
-        db, athlete_ids=[participation.athlete_id], course_ids=[participation.course_id]
     )
 
     admin_action_log_repository.create(

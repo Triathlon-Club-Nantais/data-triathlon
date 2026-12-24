@@ -1252,6 +1252,17 @@ class _Persister:
         pending = self._athlete_updates.get(athlete.id)
         return pending[1].get("gender", athlete.gender) if pending else athlete.gender
 
+    def recompute_verdicts(self) -> None:
+        """Verdict et compteur club (#1206), dont la portée s'étend aux autres
+        résultats des athlètes importés.
+
+        Prend le verrou club : à appeler après le dernier `lock_course`, sans quoi
+        l'import attendrait une épreuve en tenant le verrou de tous les gestes.
+        """
+        tcn_count_repository.recompute_counts_for_tcn(
+            self.db, course_ids=list(self._courses), athlete_ids=self._previous_athlete_ids
+        )
+
     def finalize(self) -> None:
         # Reliquat de chaque course : ce qui n'a pas atteint une pleine
         # tranche pendant `add` se résout ici (#706).
@@ -1270,11 +1281,6 @@ class _Persister:
                 self.db, [self._athlete_updates[aid] for aid in sorted(self._athlete_updates)]
             )
             self._athlete_updates.clear()
-        # Verdict du club avant les compteurs : `recount` le lit (#1206). La
-        # portée s'étend aux autres résultats des athlètes importés.
-        tcn_count_repository.recompute_counts_for_tcn(
-            self.db, course_ids=list(self._courses), athlete_ids=self._previous_athlete_ids
-        )
         for course_id, course in self._courses.items():
             # Une source passive ne ranime pas un cache périmé par un import incomplet (#1910).
             if course_id in self._reached_by_active or course.scraped_at != course_repository.EXPIRED:
@@ -1742,7 +1748,7 @@ def _persist_challenges(
             source_url=rows[0].source_url or url, rows=challenge_rows, found=found,
         )
         persisted.challenges += 1
-        _drop_course_twin(db, name, event_date, {r.source_url or url for r in rows})
+        _drop_course_twin(db, name, event_date, {r.source_url or url for r in rows}, persisted)
     return leftovers
 
 
@@ -1751,7 +1757,9 @@ def _persist_challenges(
 _TWIN_DAYS = 2
 
 
-def _drop_course_twin(db: Session, name: str, event_date, urls: set[str]) -> None:
+def _drop_course_twin(
+    db: Session, name: str, event_date, urls: set[str], persisted: "_Persister"
+) -> None:
     """Supprime l'épreuve qu'un import antérieur a tirée du même heat, faute
     d'épreuves sœurs à l'époque : sinon le heat compterait deux fois (#1008).
 
@@ -1768,10 +1776,9 @@ def _drop_course_twin(db: Session, name: str, event_date, urls: set[str]) -> Non
             continue
         logger.info("Course %s replaced by the challenge of the same heat: %s", course.id, name)
         candidates = athlete_repository.only_on_course(db, course.id)
-        athlete_ids = participation_repository.athlete_ids_on_course(db, course.id)
+        persisted._previous_athlete_ids.update(participation_repository.athlete_ids_on_course(db, course.id))
         course_repository.delete(db, course)
         db.flush()
-        tcn_count_repository.recompute_counts_for_tcn(db, athlete_ids=athlete_ids)
         athlete_repository.delete_orphans_among(db, candidates)
 
 
@@ -1802,8 +1809,8 @@ def persist_steps(
     échouent au test repassent par le persister comme des épreuves.
 
     Rend `(lignes écrites, persister)` : une première fois à 0, puis après chaque
-    ligne, pour qu'un flux SSE rapporte sa progression. Le persister est finalisé
-    une fois le générateur épuisé.
+    ligne, pour qu'un flux SSE rapporte sa progression. Le persister est finalisé,
+    et le verdict club recalculé, une fois le générateur épuisé.
     """
     published_identity.name_heats(db, url, results)
     published = {(r.source_url or url, published_identity.published_of(r)) for r in results}
@@ -1824,6 +1831,7 @@ def persist_steps(
             persisted.add(scraped)
         persisted.finalize()
     _expire_partial_batch(db, url, scraped_all, persisted)
+    persisted.recompute_verdicts()
 
 
 def _expire_partial_batch(
