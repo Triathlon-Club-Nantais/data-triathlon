@@ -59,6 +59,7 @@ export function ProfileDetail({ profileId }: { profileId: number }) {
   const [nouvelleEntree, setNouvelleEntree] = useState("");
 
   const peutEcrire = session.data?.permissions.includes("jeunes:write") ?? false;
+  const canDeleteProfile = session.data?.permissions.includes("jeunes:delete") ?? false;
 
   const ficheModifiee =
     edition &&
@@ -335,7 +336,7 @@ export function ProfileDetail({ profileId }: { profileId: number }) {
 
       <ExportProfile profileId={profileId} />
 
-      {peutEcrire && <DeleteProfile profileId={profileId} name={`${data.first_name} ${data.last_name}`} />}
+      {canDeleteProfile && <DeleteProfile profileId={profileId} name={`${data.first_name} ${data.last_name}`} />}
     </div>
   );
 }

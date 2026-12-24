@@ -1,7 +1,7 @@
 """Router d'administration des profils individuels (#867, epic #863).
 
-Des ressources gardées individuellement par `jeunes:read` ou
-`jeunes:write` (FR-007 de spec.md) — jamais par préfixe, patron
+Des ressources gardées individuellement par `jeunes:read`,
+`jeunes:write` ou `jeunes:delete` (FR-007 de spec.md) — jamais par préfixe, patron
 `admin_groups.py`. Le schéma est générique (research.md D1), la restriction
 « jeunes uniquement » pour cette itération vit **entièrement** ici, dans la
 garde, et nulle part dans `profile_service`/`profile_repository`.
@@ -143,7 +143,7 @@ def update_profile(
 def delete_profile(
     profile_id: DbId,
     db: Session = Depends(get_db),
-    actor: User = Depends(require_permission(P.YOUTH_WRITE)),
+    actor: User = Depends(require_permission(P.YOUTH_DELETE)),
 ):
     profile = profile_service.get_profile_or_404(db, profile_id)
     profile_service.delete_profile(db, actor, profile)

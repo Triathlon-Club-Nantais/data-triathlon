@@ -70,6 +70,7 @@ CODES_ATTENDUS = {
     "pages:preview",
     "jeunes:read",
     "jeunes:write",
+    "jeunes:delete",
 }
 
 
@@ -188,6 +189,7 @@ def test_supervision_powers_are_youth_and_volunteer_validation():
     assert {p.code for p in permissions.ALL if p.kind == "supervision"} == {
         P.YOUTH_READ.code,
         P.YOUTH_WRITE.code,
+        P.YOUTH_DELETE.code,
         P.ATHLETES_VOLUNTEER_VALIDATE.code,
     }
 
