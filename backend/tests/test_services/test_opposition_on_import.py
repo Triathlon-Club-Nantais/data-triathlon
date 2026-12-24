@@ -134,3 +134,24 @@ def test_a_team_name_joined_by_another_separator_still_names_the_opposed_member(
 
     assert db_session.query(Participation).one().athlete.nom.startswith("Anonyme ")
     assert _sans_dupont(db_session)
+
+
+def test_a_relay_whose_source_lists_its_members_apart_stays_whole(db_session, opposition):
+    """The row arrives anonymous as a whole; the other member's own result is untouched."""
+    bib = "61"
+    lignes = [
+        _ligne("60", "MARTIN", "Alix"),
+        _ligne(
+            bib, "LES REQUINS", is_relay=True, rang=2,
+            teammates=(("Dupont", "Jean-Pierre"), ("MARTIN", "Alix")),
+        ),
+    ]
+    import_persistence.persist_results(db_session, URL, lignes)
+    import_persistence.persist_results(db_session, URL, lignes)
+
+    relais = db_session.query(Participation).filter_by(bib_number=bib).one()
+    assert relais.athlete.nom.startswith("Anonyme ")
+    assert participation_repository.teammate_athlete_ids(db_session, relais.id) == []
+    assert not relais.team_name
+    assert db_session.query(Participation).filter_by(bib_number="60").one().athlete.nom == "MARTIN"
+    assert _sans_dupont(db_session)

@@ -560,7 +560,7 @@ class _Persister:
             # Opposition (#334) : rien de ce qui désigne la personne n'est gardé, rangs et temps si.
             # Un relais qui la compte reste entier mais anonyme : son libellé la nomme, et le
             # découper ferait renaître ce libellé en fiche d'équipe dès qu'un découpage est refusé.
-            scraped = replace(scraped, club="", category="", raw_data={}, team_name="")
+            scraped = replace(scraped, club="", category="", raw_data={}, team_name="", teammates=None)
         bib = scraped.bib_number or None
 
         if bib is not None:
