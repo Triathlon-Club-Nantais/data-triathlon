@@ -6,7 +6,7 @@ from datetime import date, datetime, timedelta
 
 from sqlalchemy import case, func, or_, select, update
 from sqlalchemy.exc import IntegrityError
-from sqlalchemy.orm import Session, load_only, selectinload, undefer
+from sqlalchemy.orm import Session, selectinload, undefer
 from sqlalchemy.sql.elements import ColumnElement
 
 from app.core.text import deaccent
@@ -99,37 +99,6 @@ def set_event_type_origin(db: Session, course: Course, origin: str) -> None:
     if course.event_type_origin != origin:
         course.event_type_origin = origin
         db.flush()
-
-
-# Les trois fonctions suivantes servent le reclassement figé à la révision Alembic
-# e734b8c5c962 (`services/reclassify`). Elles ne chargent que les colonnes passées,
-# pour ne pas lire celles que les révisions suivantes ajoutent au modèle.
-
-
-def list_with_columns(db: Session, columns) -> list[Course]:
-    return db.query(Course).options(load_only(*columns)).all()
-
-
-def find_identity_with_columns(
-    db: Session, columns, *, name: str, event_date: date | None, event_type: str, is_relay: bool
-) -> Course | None:
-    """Comme `get_by_identity`, sans `clean_name` : le nom stocké est comparé tel quel."""
-    return (
-        db.query(Course)
-        .options(load_only(*columns))
-        .filter(
-            Course.name == name,
-            Course.event_date == event_date,
-            Course.event_type == event_type,
-            Course.is_relay == is_relay,
-        )
-        .first()
-    )
-
-
-def delete_before_duplicate_pairs(db: Session, course: Course) -> None:
-    """`delete` sans nettoyer `ignored_course_duplicates`, table absente à cette révision."""
-    db.delete(course)
 
 
 def get_or_create(

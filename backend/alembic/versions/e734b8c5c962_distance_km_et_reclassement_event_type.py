@@ -1,4 +1,6 @@
-"""distance_km et reclassement event_type
+"""distance_km
+
+Le reclassement des `event_type` joué ici en juin 2026 est retiré : toutes les bases l'ont passé (#1943).
 
 Revision ID: e734b8c5c962
 Revises: e4211f35a275
@@ -8,9 +10,6 @@ from collections.abc import Sequence
 
 import sqlalchemy as sa
 from alembic import op
-from sqlalchemy.orm import Session
-
-from app.services.reclassify import reclassify_existing
 
 revision: str = "e734b8c5c962"
 down_revision: str | None = "e4211f35a275"
@@ -22,13 +21,7 @@ __all__ = ["revision", "down_revision", "branch_labels", "depends_on", "upgrade"
 
 
 def upgrade() -> None:
-    # 1. Schéma : nouvelle colonne nullable.
     op.add_column("courses", sa.Column("distance_km", sa.Float(), nullable=True))
-    # 2. Données : normalisation + raffinage + backfill km (sans réseau, idempotent).
-    bind = op.get_bind()
-    session = Session(bind=bind)
-    reclassify_existing(session)
-    session.commit()
 
 
 def downgrade() -> None:

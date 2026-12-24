@@ -23,8 +23,7 @@ Trois points qui ne se rattrapent pas :
 - La reprise passe par du **Core**, pas par l'ORM. Charger `Course` ferait porter
   à cette révision les colonnes ajoutées par les révisions *suivantes*, absentes
   de la base à ce stade, et `alembic upgrade head` casserait sur base vierge le
-  jour où le modèle gagne une colonne (le piège documenté sur
-  `services/reclassify._COLUMNS_AT_REVISION`).
+  jour où le modèle gagne une colonne.
 
 Les épreuves à `source_url` vide — saisies à la main, jamais importées —
 n'obtiennent **aucune** source. C'est un état légitime, pas un trou à combler.
