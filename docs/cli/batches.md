@@ -89,7 +89,10 @@ moins un TCN validé : nom (lié à `AUTH_REDIRECT_BASE_URL/courses/<id>`, sans 
 si vide), nombre de TCN classés, podiums (rang 1 à 3 au général, par sexe M/F ou
 dans leur catégorie). Les noms cités excluent les fiches anonymisées par une
 opposition (#1172) et les jeunes (épreuve, catégorie ou date de naissance connue) ;
-les décomptes les incluent. Un relais dont un nom est retiré et sans catégorie ne
+les décomptes les incluent. Un relais à équipe composée ne nomme que ses membres du club
+(licence rattachée, ou résultat individuel validé compté pour le club :
+`member_record_ids(individual_only=True)`, le résultat du relais ne prouvant rien
+sur chaque équipier) ; sans aucun, le podium reste affiché, sans nom. Un relais dont un nom est retiré et sans catégorie ne
 cite personne, l'âge des autres n'étant plus jugeable. Logique :
 `services/weekend_digest.py`.
 

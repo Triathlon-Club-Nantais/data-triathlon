@@ -1426,10 +1426,21 @@ def with_results(db: Session, athlete_ids: Collection[int]) -> set[int]:
     return set(db.scalars(select(credited).where(credited.in_(set(athlete_ids))).distinct()))
 
 
-def member_record_ids(db: Session, athlete_ids: Collection[int] | None = None) -> set[int]:
+def member_record_ids(
+    db: Session, athlete_ids: Collection[int] | None = None, *, individual_only: bool = False
+) -> set[int]:
     """Les fiches de membre TCN (#1209) : un résultat qui compte pour le club, ou
-    une licence rattachée. `None` : toutes les fiches."""
+    une licence rattachée. `None` : toutes les fiches.
+
+    `individual_only` ne retient que les résultats individuels validés : un relais
+    du club peut être porté par un équipier d'un autre club."""
     counted = select(Participation.athlete_id).where(Participation.counts_for_tcn.is_(True))
+    if individual_only:
+        counted = counted.join(Course, Course.id == Participation.course_id).where(
+            Participation.is_relay.is_(False),
+            Course.is_relay.is_(False),
+            validated_clause(Participation.is_pending_validation),
+        )
     licensed = select(ClubMember.athlete_id).where(
         ClubMember.athlete_id.is_not(None), ClubMember.link_status.in_(LINKED)
     )

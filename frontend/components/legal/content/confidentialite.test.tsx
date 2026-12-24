@@ -235,6 +235,7 @@ describe("Politique de confidentialité (#333)", () => {
     rendre();
     const ligne = screen.getByRole("row", { name: /^Slack/ });
     expect(ligne).toHaveTextContent(/le prénom, le nom et la place des athlètes du club sur un podium/);
+    expect(ligne).toHaveTextContent(/pour un relais, seuls sont nommés les équipiers que le site reconnaît au club/);
     expect(ligne).toHaveTextContent("société américaine");
   });
 

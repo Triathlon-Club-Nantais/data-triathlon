@@ -99,7 +99,7 @@ def teammate_athlete_ids(db: Session, participation_id: int) -> list[int]:
 
 
 def teammate_identities(db: Session, participation_ids: Iterable[int]) -> dict[int, list[tuple]]:
-    """`(prénom, nom, date de naissance)` des équipiers de ces résultats, dans l'ordre (#894).
+    """`(prénom, nom, date de naissance, id de fiche)` des équipiers de ces résultats, dans l'ordre (#894).
 
     Une requête pour toute une liste ; un résultat sans équipiers est absent.
     """
@@ -108,7 +108,9 @@ def teammate_identities(db: Session, participation_ids: Iterable[int]) -> dict[i
         return {}
     teams: dict[int, list[tuple]] = {}
     rows = (
-        db.query(ParticipationTeammate.participation_id, Athlete.prenom, Athlete.nom, Athlete.birth_date)
+        db.query(
+            ParticipationTeammate.participation_id, Athlete.prenom, Athlete.nom, Athlete.birth_date, Athlete.id
+        )
         .join(Athlete, Athlete.id == ParticipationTeammate.athlete_id)
         .filter(ParticipationTeammate.participation_id.in_(ids))
         .order_by(ParticipationTeammate.participation_id, ParticipationTeammate.position)
@@ -121,7 +123,7 @@ def teammate_identities(db: Session, participation_ids: Iterable[int]) -> dict[i
 def teammate_names(db: Session, participation_ids: Iterable[int]) -> dict[int, list[str]]:
     """Noms « Prénom NOM » des équipiers, mêmes clés que `teammate_identities`."""
     return {
-        participation_id: [f"{first_name} {last_name}".strip() for first_name, last_name, _ in team]
+        participation_id: [f"{first_name} {last_name}".strip() for first_name, last_name, *_ in team]
         for participation_id, team in teammate_identities(db, participation_ids).items()
     }
 

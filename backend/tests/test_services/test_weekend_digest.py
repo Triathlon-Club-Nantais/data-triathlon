@@ -226,11 +226,15 @@ def test_send_raises_on_a_network_error(no_dns):
     assert "hooks.slack.com" not in str(error.value)
 
 
-def _relay(db_session, course, names, **fields):
-    _result(db_session, course, *names[0], **fields)
+def _relay(db_session, course, names, members=None, **fields):
+    """A relay result; `members` (default: everyone) also raced solo for the club."""
+    _result(db_session, course, *names[0], is_relay=True, **fields)
     row = db_session.query(Participation).filter_by(course_id=course.id, bib_number=fields.get("bib", "1")).one()
     team = [athlete_repository.get_or_create(db_session, nom=nom, prenom=prenom) for prenom, nom in names]
     participation_repository.replace_teammates(db_session, row, [athlete.id for athlete in team])
+    earlier = _course(db_session, date(2026, 9, 5), "Ancienne")
+    for prenom, nom in names if members is None else members:
+        _result(db_session, earlier, prenom, nom, bib=None)
 
 
 def test_a_relay_podium_names_the_whole_team(db_session):
@@ -241,6 +245,53 @@ def test_a_relay_podium_names_the_whole_team(db_session):
 
     assert digest.podiums == [DigestPodium("Alice Martin, Bea Durand, Carl Petit", 2, "overall")]
     assert digest.finishers == 1
+
+
+def test_a_mixed_relay_names_only_the_club_members(db_session):
+    """The carrier gets no membership from the relay itself."""
+    course = _course(db_session)
+    names = [("Zoe", "Ailleurs"), ("Bea", "Durand"), ("Carl", "Voisin")]
+    _relay(db_session, course, names, members=[("Bea", "Durand")], rank_overall=2)
+
+    (digest,) = collect(db_session, START, END)
+
+    assert [podium.name for podium in digest.podiums] == ["Bea Durand"]
+
+
+def test_a_licensed_teammate_is_a_member(db_session):
+    course = _course(db_session)
+    _relay(db_session, course, [("Alice", "Martin"), ("Bea", "Durand")], members=[], rank_overall=2)
+    bea = athlete_repository.get_or_create(db_session, nom="Durand", prenom="Bea")
+    db_session.add(ClubMember(
+        season=season_of(SAT), nom="Durand", prenom="Bea", athlete_id=bea.id,
+        link_status="auto", source="test",
+    ))
+    db_session.flush()
+
+    (digest,) = collect(db_session, START, END)
+
+    assert [podium.name for podium in digest.podiums] == ["Bea Durand"]
+
+
+@pytest.mark.parametrize("earlier", [{"pending": True}, {"is_relay": True}])
+def test_a_pending_or_relay_result_does_not_make_a_member(db_session, earlier):
+    course = _course(db_session)
+    _relay(db_session, course, [("Alice", "Martin"), ("Bea", "Durand")], members=[("Alice", "Martin")], rank_overall=2)
+    _result(db_session, _course(db_session, date(2026, 8, 1), "Autre"), "Bea", "Durand", **earlier)
+
+    (digest,) = collect(db_session, START, END)
+
+    assert [podium.name for podium in digest.podiums] == ["Alice Martin"]
+
+
+def test_a_relay_without_any_member_is_shown_without_name(db_session):
+    course = _course(db_session)
+    _relay(db_session, course, [("Zoe", "Ailleurs"), ("Carl", "Voisin")], members=[], rank_overall=2)
+
+    (digest,) = collect(db_session, START, END)
+
+    assert digest.podiums == [DigestPodium("", 2, "overall")]
+    assert "    🥈 relais (scratch)" in render([digest], start=START, end=END, base_url="")
 
 
 def test_an_opposed_teammate_is_left_out_of_the_relay(db_session):
