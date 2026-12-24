@@ -95,6 +95,15 @@ describe("nav.config — calendar (#2023)", () => {
   });
 });
 
+describe("nav.config — race map (#1963)", () => {
+  it("shows « Carte » to everyone, outside the full bottom bar", () => {
+    const item = NAV.find((s) => s.id === "consulter")!.items.find((i) => i.id === "carte")!;
+    expect(item.href).toBe("/carte");
+    expect(estVisible(item, new Set(), ROLE.ANON)).toBe(true);
+    expect(item.bottomBar).toBeUndefined();
+  });
+});
+
 describe("nav.config — Club (#487)", () => {
   it("annonce « Espace club » vers /club", () => {
     // PROF-1 : la page la plus riche du périmètre n'était atteignable qu'en
@@ -108,7 +117,6 @@ describe("nav.config — Club (#487)", () => {
 
 describe("nav.config — pages en avant-première (#811)", () => {
   const ATHLETES_SAISON = NAV.flatMap((s) => s.items).find((i) => i.id === "athletes-saison")!;
-  const CARTE = NAV.flatMap((s) => s.items).find((i) => i.id === "carte")!;
 
   it("masque « Athlètes par saison » sans le pouvoir pages:preview", () => {
     expect(estVisible(ATHLETES_SAISON, new Set(), ROLE.ANON)).toBe(false);
@@ -117,15 +125,6 @@ describe("nav.config — pages en avant-première (#811)", () => {
 
   it("montre « Athlètes par saison » avec le pouvoir pages:preview", () => {
     expect(estVisible(ATHLETES_SAISON, new Set(["pages:preview"]), ROLE.CONNECTED)).toBe(true);
-  });
-
-  it("garde « Carte » masquée par défaut malgré son href", () => {
-    expect(CARTE.href).toBe("/carte");
-    expect(estVisible(CARTE, new Set(), ROLE.ANON)).toBe(false);
-  });
-
-  it("montre « Carte » à qui détient pages:preview", () => {
-    expect(estVisible(CARTE, new Set(["pages:preview"]), ROLE.CONNECTED)).toBe(true);
   });
 
   it("garde une entrée `soon` sans permission nommée invisible même pourvu(e)", () => {

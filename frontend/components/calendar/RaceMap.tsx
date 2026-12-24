@@ -1,20 +1,11 @@
 "use client";
-import { useEffect, useMemo, useState } from "react";
-import L from "leaflet";
+import { useMemo, useState } from "react";
 import "leaflet/dist/leaflet.css";
-import { CircleMarker, MapContainer, Popup, TileLayer, useMap } from "react-leaflet";
+import { CircleMarker, MapContainer, Popup, TileLayer } from "react-leaflet";
 import { COULEURS_CARTE } from "@/components/map/carte";
-import { pointeurGrossier, TUILES_OSM, VerrouGlisse, VoileVerrou } from "@/components/map/touch-lock";
+import { FitBounds, pointeurGrossier, TUILES_OSM, VerrouGlisse, VoileVerrou } from "@/components/map/touch-lock";
 import { statusLabel, type Race } from "@/lib/calendar/races";
 import { formatDate } from "@/lib/utils/date";
-
-function FitBounds({ points }: { points: [number, number][] }) {
-  const map = useMap();
-  useEffect(() => {
-    if (points.length) map.fitBounds(L.latLngBounds(points), { padding: [30, 30], maxZoom: 9 });
-  }, [points, map]);
-  return null;
-}
 
 export function RaceMap({ races }: { races: Race[] }) {
   // Chargé avec `ssr: false` : `window` existe dès le premier rendu.

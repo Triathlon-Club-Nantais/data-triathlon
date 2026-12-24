@@ -2,6 +2,8 @@ import type { ParticipationFilters } from "@/lib/types";
 
 export const queryKeys = {
   events: (filters: ParticipationFilters = {}) => ["events", filters] as const,
+  eventsGeo: (scope: string | undefined, seasons: number[]) => ["events-geo", scope ?? null, seasons] as const,
+  seasons: (scope: string | undefined) => ["seasons", scope ?? null] as const,
   pendingProviders: () => ["pending-providers"] as const,
   allowedEmails: () => ["allowed-emails"] as const,
   benevoleAccessConfig: () => ["benevole-access-config"] as const,

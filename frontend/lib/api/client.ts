@@ -374,7 +374,7 @@ export const apiClient = {
 
   listSeasons: (opts: { scope?: string; federal_only?: boolean } = {}) =>
     request<Season[]>(`/stats/seasons${toQuery(opts)}`),
-  getEventsGeo: (opts: { scope?: string; federal_only?: boolean } = {}) =>
+  getEventsGeo: (opts: { scope?: string; federal_only?: boolean; seasons?: number[] } = {}) =>
     request<GeoEvent[]>(`/stats/events-geo${toQuery(opts)}`),
 
   // ── Authentification (#114) ────────────────────────────────────────────────

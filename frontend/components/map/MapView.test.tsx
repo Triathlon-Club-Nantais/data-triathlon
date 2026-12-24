@@ -1,10 +1,13 @@
 import { describe, expect, it, vi, beforeEach, afterEach } from "vitest";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { GeoEvent } from "@/lib/types";
+import { rendreAvecRelanceSuspendue } from "@/test/requete-suspendue";
 
-const { getEventsGeo, dragging } = vi.hoisted(() => ({
+const { getEventsGeo, dragging, fitBounds } = vi.hoisted(() => ({
   getEventsGeo: vi.fn(),
+  fitBounds: vi.fn(),
   dragging: { enable: vi.fn(), disable: vi.fn() },
 }));
 vi.mock("@/lib/api/client", async (originale) => {
@@ -23,11 +26,10 @@ vi.mock("react-leaflet", () => ({
   TileLayer: () => null,
   CircleMarker: ({ children }: { children?: React.ReactNode }) => <div>{children}</div>,
   Popup: ({ children }: { children?: React.ReactNode }) => <div>{children}</div>,
-  useMap: () => ({ fitBounds: vi.fn(), dragging }),
+  useMap: () => ({ fitBounds, dragging }),
 }));
 
-import { LIBELLE_CHARGEMENT } from "./carte";
-import { MapView, rayonCercle } from "./MapView";
+import { MapView as Carte, rayonCercle } from "./MapView";
 
 function pointeurGrossier() {
   const matchMedia = vi.fn().mockReturnValue({ matches: true });
@@ -49,9 +51,19 @@ function epreuve(over: Partial<GeoEvent> = {}): GeoEvent {
   return { course_id: 42, event_name: "Triathlon de Nantes", event_date: "2026-06-14", event_type: "triathlon", count: 320, tcn_count: 2, lat: 47.2, lon: -1.5, ...over };
 }
 
+function MapView({ scope, seasons = [2025] }: { scope?: string; seasons?: number[] }) {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  return (
+    <QueryClientProvider client={client}>
+      <Carte scope={scope} seasons={seasons} />
+    </QueryClientProvider>
+  );
+}
+
 describe("MapView", () => {
   beforeEach(() => {
     getEventsGeo.mockReset();
+    fitBounds.mockReset();
     dragging.enable.mockReset();
     dragging.disable.mockReset();
   });
@@ -60,13 +72,43 @@ describe("MapView", () => {
     vi.unstubAllGlobals();
   });
 
-  it("attend avec le libellé de chargement partagé par les trois niveaux", async () => {
-    // L'écran en enchaînait trois différents : « Chargement… », « Chargement de
-    // la carte… », « Géolocalisation des courses… ».
-    getEventsGeo.mockReturnValue(new Promise(() => {}));
+  it("shows a skeleton while pending, a suspended retry included", async () => {
+    getEventsGeo.mockRejectedValue(new Error("réseau"));
+    const { container } = await rendreAvecRelanceSuspendue(<Carte seasons={[2025]} />, ["events-geo"]);
+
+    expect(container.querySelector('[data-slot="skeleton"]')).toBeInTheDocument();
+    expect(screen.queryByText(/Aucune épreuve/)).not.toBeInTheDocument();
+  });
+
+  it("asks the API for the selected seasons and scope", async () => {
+    getEventsGeo.mockResolvedValue([epreuve()]);
+    render(<MapView scope="club" seasons={[2025, 2024]} />);
+
+    await screen.findByTestId("carte");
+    expect(getEventsGeo).toHaveBeenCalledWith({ scope: "club", seasons: [2025, 2024] });
+  });
+
+  it("names the empty season", async () => {
+    getEventsGeo.mockResolvedValue([]);
+    render(<MapView seasons={[2024]} />);
+
+    expect(await screen.findByText(/la saison 2024 — 2025/)).toBeInTheDocument();
+  });
+
+  it("frames the displayed races, leaving a very distant one out of the initial view", async () => {
+    getEventsGeo.mockResolvedValue([
+      epreuve(),
+      epreuve({ course_id: 2, lat: 48.1, lon: -1.7 }),
+      epreuve({ course_id: 3, event_name: "Tahiti", lat: -17.5, lon: -149.5 }),
+    ]);
     render(<MapView />);
 
-    expect(await screen.findByText(LIBELLE_CHARGEMENT)).toBeInTheDocument();
+    await waitFor(() => expect(fitBounds).toHaveBeenCalled());
+    const bounds = fitBounds.mock.lastCall![0];
+    expect(bounds.getSouth()).toBeCloseTo(47.2);
+    expect(bounds.getWest()).toBeCloseTo(-1.7);
+    // Toujours sur la carte et dans la liste : seul le cadrage l'ignore.
+    expect(screen.getAllByRole("link", { name: "Tahiti" }).length).toBeGreaterThan(0);
   });
 
   it("invite à ajouter une épreuve quand la carte est vide", async () => {

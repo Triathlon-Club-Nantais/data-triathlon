@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { distanceKm, upcomingEvents, sortByDistance, POINT_REFERENCE } from "./map-filters";
+import { distanceKm, framingPoints, sortByDistance, POINT_REFERENCE } from "./map-filters";
 import type { GeoEvent } from "@/lib/types";
 
 function event(overrides: Partial<GeoEvent> = {}): GeoEvent {
@@ -35,26 +35,26 @@ describe("distanceKm", () => {
   });
 });
 
-describe("upcomingEvents", () => {
-  const reference = new Date("2026-06-15T00:00:00Z");
+describe("framingPoints", () => {
+  const nantes = event();
+  const nice = event({ lat: 43.7, lon: 7.26 });
+  const tahiti = event({ lat: -17.5, lon: -149.5 });
 
-  it("ne garde que les épreuves postérieures à la date de référence", () => {
-    const events = [
-      event({ course_id: 1, event_date: "2026-06-20" }),
-      event({ course_id: 2, event_date: "2026-06-10" }),
-    ];
-    const result = upcomingEvents(events, reference);
-    expect(result.map((e) => e.course_id)).toEqual([1]);
+  it("keeps every race of metropolitan France", () => {
+    expect(framingPoints([nantes, nantes, nantes, nice])).toHaveLength(4);
   });
 
-  it("exclut les épreuves sans date connue", () => {
-    const events = [event({ course_id: 1, event_date: null })];
-    expect(upcomingEvents(events, reference)).toEqual([]);
+  it("drops a very distant race", () => {
+    expect(framingPoints([nantes, nice, tahiti])).toEqual([[47.2, -1.5], [43.7, 7.26]]);
   });
 
-  it("renvoie un tableau vide sans épreuve à venir", () => {
-    const events = [event({ event_date: "2020-01-01" })];
-    expect(upcomingEvents(events, reference)).toEqual([]);
+  it("handles no race and a single race", () => {
+    expect(framingPoints([])).toEqual([]);
+    expect(framingPoints([tahiti])).toEqual([[-17.5, -149.5]]);
+  });
+
+  it("keeps everything when no race sits near the middle", () => {
+    expect(framingPoints([nantes, tahiti])).toHaveLength(2);
   });
 });
 

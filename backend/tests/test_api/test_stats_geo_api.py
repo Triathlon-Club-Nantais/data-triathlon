@@ -86,3 +86,13 @@ def test_une_epreuve_sans_coordonnees_est_rendue_sans_marqueur(client, db_sessio
 
     assert response.status_code == 200
     assert response.json() == []
+
+
+def test_events_geo_filters_by_season(client, epreuve_geolocalisee):
+    """`?seasons=` (#1963) : saison 2025 = 1ᵉʳ sept 2025 → 31 août 2026."""
+    def ids(query):
+        return [e["course_id"] for e in client.get(f"/api/v1/stats/events-geo{query}").json()]
+
+    assert ids("?seasons=2025") == [epreuve_geolocalisee.id]
+    assert ids("?seasons=2024") == []
+    assert ids("") == [epreuve_geolocalisee.id]

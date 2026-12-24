@@ -21487,6 +21487,24 @@
             }
           },
           {
+            "description": "Années de début de saison (CSV) ; absent, toutes.",
+            "in": "query",
+            "name": "seasons",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Années de début de saison (CSV) ; absent, toutes.",
+              "title": "Seasons"
+            }
+          },
+          {
             "description": "Exclut les disciplines hors fédération triathlon (trail, course à pied, cyclisme).",
             "in": "query",
             "name": "federal_only",

@@ -15,10 +15,6 @@ export const metadata: Metadata = { title: "Page introuvable" };
  * supprimée citée comme cause probable plutôt qu'affirmée. Seuls un 404 de
  * l'API et un identifiant non numérique (`idDeRoute`) y mènent : un backend en
  * panne ou injoignable remonte à `app/error.tsx`.
- *
- * Trois sorties, et non la carte : `/carte` reste masquée du rail (#10, #28)
- * tant que son rendu sans données n'a pas été vérifié, et un lien posé ici en
- * serait la première exposition publique.
  */
 export default function NotFound() {
   return (
