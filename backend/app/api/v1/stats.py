@@ -54,6 +54,7 @@ def list_seasons(
 @router.get("/stats/events-geo", response_model=list[GeoEvent])
 def get_events_geo(
     scope: str | None = Query(None, description="« club » restreint aux membres du TCN."),
+    seasons: str | None = Query(None, description="Années de début de saison (CSV) ; absent, toutes."),
     federal_only: bool = Query(
         False,
         description="Exclut les disciplines hors fédération triathlon (trail, course à pied, cyclisme).",
@@ -69,7 +70,10 @@ def get_events_geo(
     (`if coord:`).
     """
     rows = event_listing_repository.events_with_counts(
-        db, club_only=is_club_scope(scope), federal_only=federal_only
+        db,
+        club_only=is_club_scope(scope),
+        seasons=parse_seasons(seasons),
+        federal_only=federal_only,
     )
     coords = course_repository.coordinates_by_id(db, [r.course_id for r in rows])
     geo_events = []

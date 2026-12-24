@@ -2,11 +2,16 @@
 import dynamic from "next/dynamic";
 import { Suspense } from "react";
 import { useSearchParams } from "next/navigation";
+import { useQuery } from "@tanstack/react-query";
+import { SeasonSelector, SeasonTags } from "@/components/dashboard/SeasonSelector";
 import { PageHeader } from "@/components/layout/PageHeader";
 import { PageShell } from "@/components/layout/PageShell";
 import { ScopeToggle } from "@/components/layout/ScopeToggle";
 import { Skeleton } from "@/components/ui/skeleton";
+import { apiClient } from "@/lib/api/client";
+import { queryKeys } from "@/lib/queries/keys";
 import { scopeFromParam } from "@/lib/scope";
+import { selectedSeasonsOrCurrent } from "@/lib/utils/season";
 import { CLUB_NAME_SHORT } from "@/lib/club";
 import { COULEURS_CARTE } from "@/components/map/carte";
 
@@ -45,32 +50,48 @@ function Teinte({ role, children }: { role: keyof typeof COULEURS_CARTE; childre
 }
 
 /**
- * Portée de la carte : seul point du composant qui a besoin de
- * `useSearchParams`, donc seul point qui a besoin d'une frontière `Suspense`
- * (exigée par Next pour le bail-out statique). L'isoler ici — plutôt que de
- * l'appeler dans `CartePage` et de faire porter la frontière par toute la
- * page — laisse le titre s'afficher sans attendre quoi que ce soit (#476).
+ * Portée et saisons vivent dans l'URL : seuls ces composants lisent
+ * `useSearchParams`, donc seuls ils ont besoin d'une frontière `Suspense`, et le
+ * titre s'affiche sans les attendre (#476).
  */
 function CarteMap() {
   const sp = useSearchParams();
   const scope = scopeFromParam(sp.get("scope"));
-  return <MapView scope={scope} />;
+  return <MapView scope={scope} seasons={selectedSeasonsOrCurrent(sp.get("seasons"))} />;
+}
+
+/** La liste des saisons suit la portée, comme sur les autres écrans publics. */
+function Saisons({ etiquettes = false }: { etiquettes?: boolean }) {
+  const scope = scopeFromParam(useSearchParams().get("scope"));
+  const { data, isPending } = useQuery({
+    queryKey: queryKeys.seasons(scope),
+    queryFn: () => apiClient.listSeasons({ scope }),
+  });
+  if (etiquettes) return <SeasonTags seasons={data ?? []} className="justify-start sm:justify-end" />;
+  if (isPending) return <Skeleton className="h-9 w-40 rounded-lg" />;
+  return <SeasonSelector seasons={data ?? []} />;
 }
 
 export default function CartePage() {
   return (
     <PageShell>
       <div className="space-y-6">
-        <PageHeader
-          eyebrow="Géographie des épreuves"
-          title="Carte des épreuves"
-          description="Localisation des épreuves importées. La taille des cercles reflète le nombre de participants."
-          actions={
-            <Suspense fallback={<Skeleton className="h-9 w-40 rounded-lg" />}>
-              <ScopeToggle />
-            </Suspense>
-          }
-        />
+        <div className="space-y-3">
+          <PageHeader
+            eyebrow="Géographie des épreuves"
+            title="Carte des épreuves"
+            description="Localisation des épreuves importées. La taille des cercles reflète le nombre de participants."
+            actions={
+              <Suspense fallback={<Skeleton className="h-9 w-40 rounded-lg" />}>
+                <ScopeToggle />
+                <Saisons />
+              </Suspense>
+            }
+          />
+          <Suspense>
+            <Saisons etiquettes />
+          </Suspense>
+        </div>
         <Suspense fallback={<AttenteCarte />}>
           <CarteMap />
         </Suspense>

@@ -20,7 +20,7 @@ rend `InvitationMonEspace` aux autres, jamais de redirection. Garde d'interface
 seulement : `POST /volunteer-actions` n'exige que le code du site (#809). Sa
 file de traitement `/encadrement/benevolat` ne demande que
 `athletes:volunteer_validate` (#1977). `/benevoles` (« Validation des épreuves », #271) n'est **pas** concerné et reste ouvert au seul mot de passe bénévoles
-(`AccessGate`). La Carte, elle, reste `soon` : sa route répond à tous. Une section que le filtrage vide disparaît. Rien
+(`AccessGate`). Une section que le filtrage vide disparaît. Rien
 de tout cela ne garde une donnée : chaque ressource de l'API porte sa propre
 garde, et le rail ne fait qu'éviter d'annoncer un écran qui rendrait 403.
 **Un seul composant `Entree` rend une destination dans les deux états du

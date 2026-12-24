@@ -1,21 +1,23 @@
 "use client";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import Link from "next/link";
-import { MapContainer, TileLayer, CircleMarker, Popup, useMap } from "react-leaflet";
-import L from "leaflet";
+import { MapContainer, TileLayer, CircleMarker, Popup } from "react-leaflet";
+import { useQuery } from "@tanstack/react-query";
 import "leaflet/dist/leaflet.css";
 import { Alert, Button, SegmentedControl } from "@/components/tcn";
+import { Skeleton } from "@/components/ui/skeleton";
 import { apiClient } from "@/lib/api/client";
 import { messageDeRefus } from "@/lib/api/refus";
 import { eventTypeLabel } from "@/lib/constants";
 import { CLUB_NAME_SHORT } from "@/lib/club";
 import { formatMonth } from "@/lib/utils/date";
 import { motCompte } from "@/lib/utils/format";
-import { upcomingEvents, sortByDistance } from "@/lib/utils/map-filters";
-import type { GeoEvent } from "@/lib/types";
-import { COULEURS_CARTE, LIBELLE_CHARGEMENT } from "./carte";
+import { framingPoints, sortByDistance } from "@/lib/utils/map-filters";
+import { seasonAbsenceLabel } from "@/lib/utils/season";
+import { queryKeys } from "@/lib/queries/keys";
+import { COULEURS_CARTE } from "./carte";
 import { ListeEpreuves } from "./ListeEpreuves";
-import { pointeurGrossier, TUILES_OSM, VerrouGlisse, VoileVerrou } from "./touch-lock";
+import { FitBounds, pointeurGrossier, TUILES_OSM, VerrouGlisse, VoileVerrou } from "./touch-lock";
 
 /**
  * Rayon (px) d'un cercle de la carte, proportionnel au nombre de
@@ -27,66 +29,30 @@ export function rayonCercle(count: number, maxCount: number): number {
   return Math.max(12, Math.min(40, 10 + (count / maxCount) * 30));
 }
 
-function FitBounds({ events }: { events: GeoEvent[] }) {
-  const map = useMap();
-  useEffect(() => {
-    if (events.length === 0) return;
-    const bounds = L.latLngBounds(events.map((e) => [e.lat, e.lon]));
-    map.fitBounds(bounds, { padding: [30, 30], maxZoom: 9 });
-  }, [events, map]);
-  return null;
-}
-
-export function MapView({ scope }: { scope?: string }) {
-  const [events, setEvents] = useState<GeoEvent[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [erreur, setErreur] = useState<Error | null>(null);
-  // Le `useEffect` ne dépendait que de `scope` : rien, sur un écran en erreur, ne
-  // permettait de redemander. Ce compteur est le seul état que « Réessayer »
-  // change (#299).
-  const [essai, setEssai] = useState(0);
+export function MapView({ scope, seasons }: { scope?: string; seasons: number[] }) {
+  const { data, error, isPending, refetch } = useQuery({
+    queryKey: queryKeys.eventsGeo(scope, seasons),
+    queryFn: () => apiClient.getEventsGeo({ scope, seasons }),
+  });
   // `MapView` est chargé en `next/dynamic({ ssr: false })` (app/(public_restricted)/carte/page.tsx) :
   // toujours monté côté client, `window` y existe donc dès ce premier rendu.
   const [verrouillee, setVerrouillee] = useState(pointeurGrossier);
-  // Période et tri (US12, #466) : deux filtres indépendants, combinables.
-  const [periode, setPeriode] = useState<"toutes" | "a-venir">("toutes");
   const [tri, setTri] = useState<"defaut" | "distance">("defaut");
 
-  useEffect(() => {
-    let abandonne = false;
-    // eslint-disable-next-line react-hooks/set-state-in-effect
-    setLoading(true);
-    setErreur(null);
-    apiClient
-      .getEventsGeo({ scope })
-      .then((recus) => {
-        if (!abandonne) setEvents(recus);
-      })
-      .catch((cause: Error) => {
-        if (!abandonne) setErreur(cause);
-      })
-      .finally(() => {
-        if (!abandonne) setLoading(false);
-      });
-    return () => {
-      abandonne = true;
-    };
-  }, [scope, essai]);
+  const eventsAffiches = useMemo(
+    () => (tri === "distance" ? sortByDistance(data ?? []) : (data ?? [])),
+    [data, tri],
+  );
+  // Sur `data` et non sur la liste triée : changer de tri ne recadre pas la carte.
+  const points = useMemo(() => framingPoints(data ?? []), [data]);
 
-  const reessayer = useCallback(() => setEssai((n) => n + 1), []);
+  if (isPending) return <Skeleton className="h-[320px] w-full rounded-md sm:h-[480px]" />;
 
-  const eventsAffiches = useMemo(() => {
-    const filtres = periode === "a-venir" ? upcomingEvents(events, new Date()) : events;
-    return tri === "distance" ? sortByDistance(filtres) : filtres;
-  }, [events, periode, tri]);
-
-  if (loading) return <p className="py-10 text-center text-[var(--tcn-text-body)]">{LIBELLE_CHARGEMENT}</p>;
-
-  if (erreur) {
+  if (!data) {
     // Le message disait « Impossible de charger la carte » — ni la cause, ni quoi
     // faire. `messageDeRefus` distingue déjà la session expirée du refus et de la
     // panne, sur les quatre autres écrans qui l'utilisent.
-    const { title, description } = messageDeRefus(erreur, {
+    const { title, description } = messageDeRefus(error, {
       sujet: "lieux des épreuves",
       action: "consulter la carte",
     });
@@ -95,7 +61,7 @@ export function MapView({ scope }: { scope?: string }) {
         status="error"
         title={title}
         action={
-          <Button variant="secondary" size="sm" onClick={reessayer}>
+          <Button variant="secondary" size="sm" onClick={() => void refetch()}>
             Réessayer
           </Button>
         }
@@ -105,33 +71,25 @@ export function MapView({ scope }: { scope?: string }) {
     );
   }
 
-  if (events.length === 0) {
+  if (data.length === 0) {
     // L'état vide ne proposait rien, alors que /ajouter est le chemin qui
     // remplit la carte.
     return (
       <Alert status="warning" title="Aucune épreuve géolocalisée">
-        Les épreuves apparaissent ici dès qu&apos;une participation est importée.{" "}
+        La carte n&apos;en compte aucune sur {seasonAbsenceLabel(seasons)}. Vous pouvez choisir une autre saison ou{" "}
         <Link href="/ajouter" className="font-semibold underline">
-          Ajouter une épreuve
+          ajouter une épreuve
         </Link>
         .
       </Alert>
     );
   }
 
-  const maxCount = Math.max(...events.map((e) => e.count), 1);
+  const maxCount = Math.max(...data.map((e) => e.count), 1);
 
   return (
     <div className="space-y-4">
-      <div className="flex flex-wrap items-center gap-3" role="group" aria-label="Filtrer les épreuves de la carte">
-        <SegmentedControl
-          options={[
-            { value: "toutes", label: "Toutes" },
-            { value: "a-venir", label: "À venir" },
-          ]}
-          value={periode}
-          onChange={(v) => setPeriode(v as "toutes" | "a-venir")}
-        />
+      <div className="flex flex-wrap items-center gap-3" role="group" aria-label="Trier les épreuves de la carte">
         <SegmentedControl
           options={[
             { value: "defaut", label: "Tri par défaut" },
@@ -141,17 +99,10 @@ export function MapView({ scope }: { scope?: string }) {
           onChange={(v) => setTri(v as "defaut" | "distance")}
         />
       </div>
-      {eventsAffiches.length === 0 && (
-        <Alert
-          status="warning"
-          title={periode === "a-venir" ? "Aucune épreuve à venir" : "Aucune épreuve pour ce filtre"}
-        >
-          Aucune épreuve géolocalisée ne correspond à ce filtre pour le moment.
-        </Alert>
-      )}
       <div className="relative">
         {verrouillee && <VoileVerrou onActiver={() => setVerrouillee(false)} />}
-        <MapContainer center={[47.2, -1.5]} zoom={7} scrollWheelZoom={false} className="h-[320px] w-full rounded-md sm:h-[480px]">
+        {/* Zoom fractionnaire : au cran entier inférieur, une carte cadrée sur la France montrait toute l'Europe. */}
+        <MapContainer center={[47.2, -1.5]} zoom={7} zoomSnap={0.25} scrollWheelZoom={false} className="h-[320px] w-full rounded-md sm:h-[480px]">
           <TileLayer {...TUILES_OSM} />
           {eventsAffiches.map((ev, i) => {
             const radius = rayonCercle(ev.count, maxCount);
@@ -194,7 +145,7 @@ export function MapView({ scope }: { scope?: string }) {
               </CircleMarker>
             );
           })}
-          <FitBounds events={eventsAffiches} />
+          <FitBounds points={points} />
           <VerrouGlisse verrouillee={verrouillee} />
         </MapContainer>
       </div>

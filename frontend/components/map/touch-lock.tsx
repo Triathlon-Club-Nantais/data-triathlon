@@ -1,7 +1,16 @@
 "use client";
 // Partagé par les deux cartes Leaflet (épreuves importées et calendrier).
 import { useEffect } from "react";
+import L from "leaflet";
 import { useMap } from "react-leaflet";
+
+export function FitBounds({ points }: { points: [number, number][] }) {
+  const map = useMap();
+  useEffect(() => {
+    if (points.length) map.fitBounds(L.latLngBounds(points), { padding: [30, 30], maxZoom: 9 });
+  }, [points, map]);
+  return null;
+}
 
 export const TUILES_OSM = {
   attribution: '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>',

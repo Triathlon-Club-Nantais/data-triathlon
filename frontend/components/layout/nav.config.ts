@@ -183,11 +183,7 @@ export const NAV: NavSection[] = [
       { id: "resultats", label: "Résultats", href: "/resultats", icon: List, bottomBar: true },
       // Sans `bottomBar` : la barre publique est pleine (`BOTTOM_BAR_MAX`), il vit sous « Plus ».
       { id: "calendrier", label: "Calendrier", href: "/calendrier", icon: CalendarClock },
-      // `MapView.tsx` existe déjà, et la route `/carte` répond déjà en
-      // direct : `soon` ne masque que l'entrée du rail (#10, #28), pas la
-      // page. `pages:preview` (#811) la débloque en avant-première, pour un
-      // profil qui veut vérifier son rendu avant l'ouverture au grand public.
-      { id: "carte", label: "Carte", href: "/carte", icon: Map, soon: true, permission: "pages:preview" },
+      { id: "carte", label: "Carte", href: "/carte", icon: Map },
     ],
   },
   {

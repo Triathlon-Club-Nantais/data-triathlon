@@ -1,9 +1,8 @@
 /**
  * Ce que la carte et sa légende doivent partager — et rien de plus.
  *
- * Module **sans Leaflet** délibérément : `app/carte/page.tsx` charge `MapView`
- * par `dynamic()` (`ssr: false`), donc son libellé d'attente ne peut pas venir
- * de `MapView` sans annuler ce chargement différé.
+ * Module **sans Leaflet** délibérément : la légende de la page ne doit pas
+ * annuler le chargement différé de `MapView`.
  */
 
 /**
@@ -36,11 +35,3 @@ export const COULEURS_CARTE = {
     pointilles: "4 3",
   },
 } as const;
-
-/**
- * Un seul libellé d'attente. L'écran en enchaînait trois — « Chargement… » du
- * `Suspense`, « Chargement de la carte… » du `dynamic()`, « Géolocalisation des
- * courses… » de `MapView` —, soit trois façons de dire la même seconde d'attente,
- * dont une qui parlait de courses là où tout le reste parle d'épreuves.
- */
-export const LIBELLE_CHARGEMENT = "Chargement de la carte…";

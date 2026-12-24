@@ -16,9 +16,19 @@ export function distanceKm(a: { lat: number; lon: number }, b: { lat: number; lo
   return RAYON_TERRE_KM * 2 * Math.asin(Math.sqrt(h));
 }
 
-/** Ne garde que les épreuves dont la date est strictement postérieure à `reference`. */
-export function upcomingEvents(events: GeoEvent[], reference: Date): GeoEvent[] {
-  return events.filter((ev) => ev.event_date != null && new Date(ev.event_date) > reference);
+/** Au-delà de cette distance du point médian, une épreuve ne pèse pas sur le cadrage (France entière en deçà). */
+const RAYON_CADRAGE_KM = 1200;
+
+function mediane(valeurs: number[]): number {
+  return [...valeurs].sort((a, b) => a - b)[Math.floor(valeurs.length / 2)];
+}
+
+/** Points sur lesquels cadrer la carte : ceux proches du gros des épreuves, tous si aucune majorité ne se dégage. */
+export function framingPoints(events: GeoEvent[]): [number, number][] {
+  if (events.length === 0) return [];
+  const centre = { lat: mediane(events.map((e) => e.lat)), lon: mediane(events.map((e) => e.lon)) };
+  const proches = events.filter((e) => distanceKm(centre, e) <= RAYON_CADRAGE_KM);
+  return (proches.length * 2 > events.length ? proches : events).map((e) => [e.lat, e.lon]);
 }
 
 /** Copie de `events` triée par distance croissante à `reference` (le club par défaut). */

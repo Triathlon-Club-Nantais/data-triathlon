@@ -676,9 +676,10 @@ describe("AppNav — arborescence", () => {
     expect(within(rail).getByRole("link", { name: "Accueil" })).toHaveAttribute("href", "/");
     expect(within(rail).getByRole("link", { name: "Résultats" })).toHaveAttribute("href", "/resultats");
 
+    expect(within(rail).getByRole("link", { name: "Carte" })).toHaveAttribute("href", "/carte");
     // Une entrée `soon` reste déclarée dans `nav.config.ts` — feuille de route
-    // de la navigation — et reste masquée à l'anonyme sans `pages:preview` (#811).
-    expect(screen.queryByText("Carte")).not.toBeInTheDocument();
+    // de la navigation — sans être rendue.
+    expect(screen.queryByText("Statistiques")).not.toBeInTheDocument();
     expect(screen.queryByText("À VENIR")).not.toBeInTheDocument();
   });
 
@@ -706,8 +707,6 @@ describe("AppNav — arborescence", () => {
     const rail = screen.getByRole("navigation", { name: "Navigation principale" });
 
     // Deux destinations livrées : le bouton dépliant reprend sa place.
-    // (« Carte » est elle aussi visible avec `pages:preview` — couvert par
-    // `nav.config.test.ts`, hors du périmètre de ce test-ci.)
     await waitFor(() =>
       expect(within(rail).getByRole("button", { name: "Club" })).toBeInTheDocument(),
     );

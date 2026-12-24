@@ -37,8 +37,7 @@ points qui se re-cassent facilement :
 - **`not-found.tsx` sert deux cas** : les `notFound()` des trois routes
   dynamiques *et* toute URL non matchée. Sa copie doit rester vraie des deux,
   donc « cette page », et l'épreuve supprimée en cause probable et non
-  affirmée. Ses sorties évitent `/carte`, masquée du rail (#10, #28) — à
-  rouvrir quand ces deux-là lèvent le masque.
+  affirmée.
 - **Une fiche absente répond 200, pas 404, et c'est assumé** (#1064).
   `athletes/[id]`, `courses/[id]`,
   `courses/[id]/participations/[participationId]` et `challenges/[id]` (#1541)
