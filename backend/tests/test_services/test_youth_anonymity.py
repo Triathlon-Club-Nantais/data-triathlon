@@ -19,7 +19,12 @@ from app.models.participation import Participation
 from app.models.season_validation import SeasonValidation
 from app.models.user import User
 from app.models.volunteer_action import VolunteerAction
-from app.repositories import participation_repository, tcn_count_repository, user_repository
+from app.repositories import (
+    athlete_repository,
+    participation_repository,
+    tcn_count_repository,
+    user_repository,
+)
 from app.scrapers.base import ScrapedResult
 from app.scrapers.sportinnovation import _merge_duo_teams
 from app.services import admin_actions, import_persistence, manual_work, quality, youth_anonymity
@@ -936,9 +941,9 @@ def test_a_second_bibless_namesake_still_gets_its_own_row(db_session):
     assert sorted(p.total_time for p in db_session.query(Participation)) == ["00:19:00", "00:20:00"]
 
 
-def _composed_bibless_entry(db, state, first=("EQUIPIER", "Sam")):
-    """A bibless relay typed by hand, then given to its teammates by an admin."""
-    row = _manual_entry(db, state, bib=None)
+def _composed_entry(db, state, first=("EQUIPIER", "Sam"), bib=None):
+    """A relay typed by hand, then given to its teammates by an admin."""
+    row = _manual_entry(db, state, bib=bib)
     db.query(Course).one().is_relay = True
     admin = user_repository.create(db, email="admin@example.org", display_name="Admin")
     team = [row.athlete if first == ("SAISIE", "Sam") else _athlete(db, *first), _athlete(db, "EQUIPIER", "Lou")]
@@ -948,20 +953,22 @@ def _composed_bibless_entry(db, state, first=("EQUIPIER", "Sam")):
 
 @pytest.mark.parametrize("club", [TCN, "TCN", "BLAIN TRI"], ids=["clear", "ambiguous", "other"])
 @pytest.mark.parametrize("state", ["pending", "validated"])
-def test_a_bibless_relay_entry_composed_by_an_admin_is_left_as_it_is(db_session, state, club):
-    _composed_bibless_entry(db_session, state)
+@pytest.mark.parametrize("bib", [None, "2"], ids=["bibless", "bib"])
+@pytest.mark.parametrize("first", [("EQUIPIER", "Sam"), ("SAISIE", "Sam")], ids=["teammate", "typed-person"])
+def test_a_relay_entry_composed_by_an_admin_is_left_as_it_is(db_session, first, bib, state, club):
+    _composed_entry(db_session, state, first, bib)
 
     for _ in range(2):
-        _persist(db_session, _row("", "SAISIE", "Sam", club=club, is_relay=True))
+        _persist(db_session, _row(bib or "", "SAISIE", "Sam", club=club, is_relay=True))
 
     row = db_session.query(Participation).one()
     assert (row.total_time, row.club, row.is_pending_validation) == ("00:19:00", "TCN", state == "pending")
-    assert (row.athlete.nom, len(row.teammate_links)) == ("EQUIPIER", 2)
+    assert (row.athlete.nom, len(row.teammate_links)) == (first[0], 2)
 
 
 @pytest.mark.parametrize("first", [("EQUIPIER", "Sam"), ("SAISIE", "Sam")], ids=["teammate", "typed-person"])
 def test_a_second_bibless_relay_under_the_name_of_a_composed_entry_gets_its_own_row(db_session, first):
-    _composed_bibless_entry(db_session, "validated", first)
+    _composed_entry(db_session, "validated", first)
     line = _row("", "SAISIE", "Sam", club=TCN, is_relay=True)
 
     _persist(db_session, line, line)
@@ -971,11 +978,13 @@ def test_a_second_bibless_relay_under_the_name_of_a_composed_entry_gets_its_own_
 
 
 @pytest.mark.parametrize("state", ["pending", "validated"])
-def test_a_pending_resubmission_takes_the_official_relay_and_leaves_the_composed_entry(db_session, state):
-    _composed_bibless_entry(db_session, state)
+@pytest.mark.parametrize("first", [("EQUIPIER", "Sam"), ("SAISIE", "Sam")], ids=["teammate", "typed-person"])
+def test_a_pending_resubmission_takes_the_official_relay_and_leaves_the_composed_entry(db_session, first, state):
+    _composed_entry(db_session, state, first)
     composed = db_session.query(Participation).one()
     again = participation_repository.create(
-        db_session, athlete_id=_athlete(db_session, "SAISIE", "Sam").id, course_id=composed.course_id,
+        db_session, athlete_id=athlete_repository.get_or_create(db_session, nom="SAISIE", prenom="Sam", gender="").id,
+        course_id=composed.course_id,
         club="TCN", category="PO", total_time="00:19:00", is_pending_validation=True,
     )
 

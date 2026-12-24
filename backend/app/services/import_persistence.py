@@ -1141,6 +1141,11 @@ class _Persister:
     def _entry_without_bib(self, course_id: int, source_key: str | None) -> Participation | None:
         """The hand-typed club entry a bibless row would be matched to by name (#1906)."""
         rows = self._without_bib[course_id].get(source_key, [])
+        # A composed relay under the same name leaves the line to the still pending entry (#2097).
+        single = [row for row in rows if not row.teammate_links]
+        if len(rows) > 1 and len(single) == 1 and single[0].is_pending_validation and self._youth.club_entry(single[0]):
+            self._without_bib[course_id][source_key] = rows = single
+            self._credits[course_id][source_key] = 1
         if len(rows) != 1 or source_key in self._updated_single[course_id] or not self._youth.club_entry(rows[0]):
             return None
         return rows[0]

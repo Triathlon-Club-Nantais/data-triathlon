@@ -135,7 +135,9 @@ Sans statut publié, le statut est déduit du temps conservé (finisher ou DNF).
   même dossard ou, sans dossard, de même nom (pour un relais composé, le nom de
   l'équipe). En attente, un résultat officiel
   de membres du club (libellés sans ambiguïté) la remplace, sauf fiche
-  réattribuée ou relais composé. Validée, elle reste intacte. Confirmée
+  réattribuée ou relais composé. Un relais composé reste intact, en attente
+  comme validé, et ne retient pas le résultat d'une saisie individuelle en
+  attente de même nom (#2097). Validée, une saisie reste intacte. Confirmée
   auparavant par la source (ni en attente, ni validée) et munie d'un lien de
   preuve, seule la même personne, sous un libellé sans ambiguïté, la met à jour.
   Si le dossard passe à une autre personne, le résultat officiel n'est pas
