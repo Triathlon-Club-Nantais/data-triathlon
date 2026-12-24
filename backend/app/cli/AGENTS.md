@@ -114,11 +114,13 @@ journaux publics du workflow de batch.
 
 **Il met aussi à jour les valeurs** d'une participation existante : rangs, temps,
 statut, splits, club, catégorie, équipe, relais, ligne brute. Une valeur non vide
-et différente remplace celle en base, les splits en bloc. Une valeur vide
+et différente remplace celle en base, les splits en bloc. Deux lignes sans
+dossard et de même nom sur une épreuve sont sautées. Une valeur vide
 n'efface rien, sauf :
 
 - la ligne brute, toujours remplacée ;
-- un DNS, DNF ou DSQ explicite, qui vide rangs et temps (et les splits d'un DNS) ;
+- un DNS, DNF ou DSQ explicite, dont les rangs et temps publiés font foi, même
+  vides (et qui vide les splits d'un DNS) ;
 - un temps illisible en base ;
 - les règles des manches jeunes (`services/youth_anonymity.py`).
 
@@ -128,14 +130,16 @@ Sans statut publié, le statut est déduit du temps conservé (finisher ou DNF).
 
 - un résultat réattribué par un admin (`athlete_locked`) garde sa fiche, et un
   relais composé garde ses équipiers. Leurs valeurs suivent la source ;
-- une saisie manuelle n'est protégée **que dans une manche jeunes**, sous un
-  libellé TCN (ou ambigu) et non refusée (#1906). En attente, un résultat officiel
+- une saisie manuelle n'est protégée **que dans une manche jeunes, et si la ligne
+  publiée porte son dossard**, sous un libellé TCN (ou ambigu) et non refusée
+  (#1906). En attente, un résultat officiel
   de membres du club (libellés sans ambiguïté) la remplace, sauf fiche
   réattribuée ou relais composé. Validée, elle reste intacte. Confirmée
-  auparavant par la source (ni en attente, ni validée), seule la même personne,
-  sous un libellé sans ambiguïté, la met à jour. Si le dossard passe à une autre
-  personne, le résultat officiel n'est pas enregistré ;
-- **ailleurs, une saisie manuelle n'est pas protégée** : la ligne publiée de même
+  auparavant par la source (ni en attente, ni validée) et munie d'un lien de
+  preuve, seule la même personne, sous un libellé sans ambiguïté, la met à jour.
+  Si le dossard passe à une autre personne, le résultat officiel n'est pas
+  enregistré. Sans lien de preuve, elle n'est pas protégée ;
+- **ailleurs, une saisie manuelle n'est pas protégée**, même validée : la ligne publiée de même
   dossard (sans dossard, de même nom) écrase ses valeurs par les siennes non vides
   et lève son attente de validation. Avec un dossard, sa fiche peut aussi changer.
 
