@@ -3,6 +3,8 @@
 Aucun réseau : `_resolve` est monkeypatché par la fixture `dns`, et le transport
 interne est un `httpx.MockTransport`.
 """
+import ssl
+
 import httpx
 import pytest
 
@@ -302,6 +304,16 @@ def test_guarded_transport_garde_un_client_quon_ne_fabrique_pas(dns):
     with httpx.Client(transport=transport) as client:
         with pytest.raises(BlockedTargetError):
             client.get("http://169.254.169.254/latest/meta-data/")
+
+
+def test_successive_clients_share_one_verifying_ssl_context():
+    """Loading the certificate store costs about 10 ms of CPU: once, not per client (#2002)."""
+    with http.client() as first, http.client() as second:
+        contexts = [c._transport._inner._pool._ssl_context for c in (first, second)]
+
+    assert contexts[0] is contexts[1]
+    assert contexts[0].verify_mode is ssl.CERT_REQUIRED
+    assert contexts[0].check_hostname
 
 
 #: Fonctions et classes d'`httpx` qui **ouvrent** une connexion. Une annotation
