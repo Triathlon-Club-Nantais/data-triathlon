@@ -35,7 +35,7 @@ deadline=$(( SECONDS + wait_seconds ))
 fetch() { # chemin [options curl] : remplit $status et $body
   : >"$body"
   status=$(curl -s -o "$body" -w '%{http_code}' --connect-timeout 10 --max-time 30 \
-    -b "$jar" -c "$jar" "${@:2}" "$base$1") || true
+    -b "$jar" -c "$jar" "${@:2}" "$base$1") || status=000 # réponse coupée : curl rend quand même 200
 }
 
 fail() { # contrôle, motif
