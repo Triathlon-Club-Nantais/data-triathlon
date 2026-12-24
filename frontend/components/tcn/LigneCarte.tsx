@@ -26,22 +26,20 @@ type Contenu = {
  * La zone cliquable est soit une navigation, soit une action — jamais les deux,
  * jamais aucune. L'exclusivité vit dans le type plutôt que dans un commentaire :
  * sans elle, une carte sans `href` ni `onSelect` rendait un `<button>`
- * focalisable, sans nom accessible ni gestionnaire (WCAG 4.1.2), et rien ne le
- * signalait avant l'écran.
+ * focalisable, sans gestionnaire (WCAG 4.1.2), et rien ne le signalait avant
+ * l'écran. Le bouton est nommé par son contenu : un `aria-label` en perdrait le
+ * texte visible (WCAG 2.5.3).
  */
 type Navigation = {
   /** Cible de la zone cliquable : la carte rend une `<Link>`. */
   href: string;
   onSelect?: never;
-  ariaLabel?: never;
   ouvert?: never;
 };
 type Action = {
   href?: never;
   /** Action de la zone cliquable : la carte rend un `<button>`. */
   onSelect: () => void;
-  /** Nom accessible du bouton — un `<button>` n'a pas d'URL à annoncer. */
-  ariaLabel: string;
   /** `aria-expanded` du bouton, pour une carte qui en replie d'autres (#463). */
   ouvert?: boolean;
 };
@@ -64,7 +62,6 @@ type Action = {
 export function LigneCarte({
   href,
   onSelect,
-  ariaLabel,
   ouvert,
   surtitre,
   marqueur,
@@ -110,7 +107,6 @@ export function LigneCarte({
         <button
           type="button"
           onClick={onSelect}
-          aria-label={ariaLabel}
           aria-expanded={ouvert}
           className="tcn-rowlink"
           style={{ ...STYLE_CLIC, width: "100%", textAlign: "left", border: "none" }}

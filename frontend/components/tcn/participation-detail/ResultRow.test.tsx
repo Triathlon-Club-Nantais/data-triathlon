@@ -2,6 +2,7 @@ import { describe, it, expect } from "vitest";
 import { render, screen, within } from "@testing-library/react";
 import type { Participation, RankingEvolutionStep } from "@/lib/types";
 import { ResultRow } from "./ResultRow";
+import { inkColor } from "@/lib/sport-colors";
 
 function participation(over: Partial<Participation> = {}): Participation {
   return {
@@ -224,5 +225,11 @@ describe("ResultRow", () => {
 
     expect(screen.getByText("DNF")).toBeInTheDocument();
     expect(screen.getByText("Abandon")).toBeInTheDocument();
+  });
+
+  it("writes segment labels in the ink version of the sport colour (#2045)", () => {
+    renderRow();
+
+    expect(screen.getByText("Vélo").style.color).toBe(inkColor("var(--bike)"));
   });
 });
