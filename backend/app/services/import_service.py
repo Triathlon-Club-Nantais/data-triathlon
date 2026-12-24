@@ -56,7 +56,7 @@ def import_event(
         # Relâche la lecture du cache : le scrape peut durer des minutes (#1015).
         db.rollback()
 
-    with scraping(url):
+    with scraping(url, single_heat=single_heat):
         return _scrape_and_persist(db, url, settings, force=force, persist=persist, single_heat=single_heat)
 
 
@@ -185,7 +185,7 @@ def iter_import_event(
         db.rollback()
 
     try:
-        with scraping(url):
+        with scraping(url, single_heat=single_heat):
             yield from _iter_scrape_and_persist(
                 db, url, settings, force=force, persist=persist, single_heat=single_heat,
             )

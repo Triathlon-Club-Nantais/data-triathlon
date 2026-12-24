@@ -57,7 +57,8 @@ l'arborescence, et chaque dossier qui a ses propres pièges porte son
   lu) et `import_persistence` (`persist_steps`, seul point d'entrée de l'écriture,
   et les passes de lot), `course_rescrape_service` (re-scrape admin et bascule de
   source, #118, #285), `scrape_marker` (#2000 : une épreuve n'est scrapée qu'une
-  fois à la fois **dans le process**, à `search=` et fragment près ; la route
+  fois à la fois **dans le process**, au formulaire de recherche et au fragment près, `heat=` compris chez Klikego hors
+  import d'un seul heat ; la route
   d'import et les deux gestes admin le posent), `stats_service`, `geocode_service`, `weather_service` (#1370), plus les batches CLI
   (`sheet_source`, `batch`, `bulk_import_service`, `rescrape_service`,
   `progress`), `sse_relay` (le thread de travail et le battement des trois flux
