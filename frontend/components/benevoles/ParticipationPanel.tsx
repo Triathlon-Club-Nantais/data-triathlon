@@ -193,7 +193,7 @@ export function ParticipationPanel({
               onChoisir={(athlete) => modifierEtEffacerErreurRejet({ athlete_cible: athlete })}
               disabled={occupe}
             />
-            <p style={{ margin: 0, fontSize: 13, color: "var(--tcn-text-faint)" }}>
+            <p id="benevole-validation-aide" style={{ margin: 0, fontSize: 13, color: "var(--tcn-text-faint)" }}>
               Une fois validé, ce résultat n&apos;est plus modifié par les relectures du chronométreur, même s&apos;il
               publie ensuite une correction.
             </p>
@@ -289,7 +289,7 @@ export function ParticipationPanel({
           )}
           {!rejetee && (
             <>
-              <Button ref={boutonValider} onClick={validerEnEffacantErreurRejet} disabled={occupe} style={{ width: "100%" }}>
+              <Button ref={boutonValider} aria-describedby="benevole-validation-aide" onClick={validerEnEffacantErreurRejet} disabled={occupe} style={{ width: "100%" }}>
                 {validationEnCours ? "Validation…" : "Valider ce résultat"}
               </Button>
               {sale && (
