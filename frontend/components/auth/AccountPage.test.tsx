@@ -372,6 +372,19 @@ describe("AccountPage: anonymise my results (#1673)", () => {
     );
   });
 
+  it("keeps a lock conflict retryable instead of sending to the club", async () => {
+    const message = "Une autre opération est en cours sur ces données. Réessayez dans un instant.";
+    applyMyOpposition.mockRejectedValue(new ApiError(409, message, null, {}, "lock_conflict"));
+    const dialog = await ouvrirLOpposition();
+    await waitFor(() => expect(confirmerDans(dialog)).toBeEnabled());
+
+    await userEvent.click(confirmerDans(dialog));
+
+    expect(await within(dialog).findByRole("alert")).toHaveTextContent(message);
+    expect(dialog).not.toHaveTextContent(/Écrivez au club/);
+    expect(confirmerDans(dialog)).toBeEnabled();
+  });
+
   it("shows a failed application in the error colour", async () => {
     applyMyOpposition.mockRejectedValue(new ApiError(500, "L'opposition n'a pas pu être appliquée."));
     const dialog = await ouvrirLOpposition();

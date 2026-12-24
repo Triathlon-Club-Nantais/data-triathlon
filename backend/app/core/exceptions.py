@@ -190,5 +190,9 @@ def register_exception_handlers(app: FastAPI) -> None:
         logger.warning("Lock conflict on %s %s", request.method, request.url.path, exc_info=exc)
         return JSONResponse(
             status_code=409,
-            content={"detail": "Une autre opération est en cours sur ces données. Réessayez dans un instant."},
+            # `code` : des écrans donnent un autre sens à un 409 métier.
+            content={
+                "detail": "Une autre opération est en cours sur ces données. Réessayez dans un instant.",
+                "code": "lock_conflict",
+            },
         )
