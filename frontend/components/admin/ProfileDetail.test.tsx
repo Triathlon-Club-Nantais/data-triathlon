@@ -301,6 +301,7 @@ describe("ProfileDetail", () => {
   });
 
   it("demande confirmation quand la fin d'adhésion rend le profil supprimable tout de suite (#1158)", async () => {
+    getSession.mockResolvedValue({ ...AVEC_ECRITURE, permissions: [...AVEC_ECRITURE.permissions, "jeunes:delete"] });
     const utilisateur = userEvent.setup();
     afficher();
     await utilisateur.click(await screen.findByRole("button", { name: /modifier le profil/i }));
@@ -311,6 +312,18 @@ describe("ProfileDetail", () => {
     expect(dialogue).toHaveTextContent(/prochaine purge/i);
     await utilisateur.click(screen.getByRole("button", { name: "Renoncer" }));
     expect(updateProfile).not.toHaveBeenCalled();
+  });
+
+  it("leaves the refusal to the server without the delete right", async () => {
+    updateProfile.mockRejectedValue(new Error("Refusé."));
+    const utilisateur = userEvent.setup();
+    afficher();
+    await utilisateur.click(await screen.findByRole("button", { name: /modifier le profil/i }));
+    await utilisateur.type(screen.getByLabelText(/fin d'adhésion/i), "2016-06-30");
+    await utilisateur.click(screen.getByRole("button", { name: /^enregistrer$/i }));
+
+    await waitFor(() => expect(updateProfile).toHaveBeenCalled());
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
   });
 
   it("renseigne la date de naissance d'un profil qui n'en avait pas", async () => {

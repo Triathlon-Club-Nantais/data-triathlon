@@ -16,7 +16,9 @@ from sqlalchemy.orm import Session
 
 from app.api.deps import require_permission
 from app.core.database import get_db
+from app.core.exceptions import DomainError
 from app.core.permissions import P
+from app.core.time import utcnow
 from app.models.personal_profile import PersonalProfile
 from app.models.user import User
 from app.schemas.ids import DbId
@@ -31,8 +33,17 @@ from app.schemas.profile import (
 )
 from app.services import profile_service
 from app.services.auth import authorization
+from app.services.retention_service import youth_profile_cutoff
 
 router = APIRouter(tags=["admin"])
+
+
+class PurgeDueError(DomainError):
+    status_code = 403
+    message = (
+        "Avec cette fin d'adhésion, le profil serait supprimé à la prochaine purge : "
+        "demandez à un responsable de la saisir."
+    )
 
 
 def _detail_for(db: Session, actor: User, profile: PersonalProfile) -> dict:
@@ -119,6 +130,15 @@ def update_profile(
     actor: User = Depends(require_permission(P.YOUTH_WRITE)),
 ):
     profile = profile_service.get_profile_or_404(db, profile_id)
+    ended = body.membership_ended_on
+    # Une fin déjà échue fait effacer le profil par la purge : c'est une suppression.
+    if (
+        ended is not None
+        and ended != profile.membership_ended_on
+        and ended < youth_profile_cutoff(utcnow().date())
+        and not authorization.has_permission(db, actor, P.YOUTH_DELETE)
+    ):
+        raise PurgeDueError()
     profile_service.update_profile(
         db,
         actor,

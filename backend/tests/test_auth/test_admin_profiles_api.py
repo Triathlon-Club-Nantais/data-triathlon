@@ -135,6 +135,20 @@ def test_the_membership_end_is_set_then_cleared(client, ouvrir_session, profile)
     assert effacee.json()["membership_ended_on"] is None
 
 
+def test_a_membership_end_already_due_for_purge_needs_the_delete_right(client, ouvrir_session, profile):
+    """La purge effacerait le profil : antidater la fin vaut une suppression."""
+    url = f"{BASE}/{profile['id']}"
+    assert client.patch(url, json={"membership_ended_on": "2000-01-01"}).status_code == 403
+    assert client.get(url).json()["membership_ended_on"] is None
+
+    ouvrir_session(P.YOUTH_READ, P.YOUTH_WRITE, P.YOUTH_DELETE)
+    assert client.patch(url, json={"membership_ended_on": "2000-01-01"}).status_code == 200
+
+    ouvrir_session(P.YOUTH_READ, P.YOUTH_WRITE)
+    unchanged = client.patch(url, json={"membership_ended_on": "2000-01-01", "notes": "x"})
+    assert unchanged.status_code == 200
+
+
 def test_updating_an_unknown_profile_returns_404(client, ouvrir_session):
     ouvrir_session(P.YOUTH_WRITE)
 

@@ -93,7 +93,9 @@ export function ProfileDetail({ profileId }: { profileId: number }) {
     if (!prenom.trim() || !nom.trim()) return;
     // La purge est irréversible : une date dont la purge est déjà échue (faute de frappe sur
     // l'année) supprimerait le profil, journal compris, au prochain batch hebdomadaire.
+    // Sans le droit de suppression, le serveur refuse : pas de confirmation à demander.
     const purgeDue =
+      canDeleteProfile &&
       membershipEnd !== "" &&
       membershipEnd !== data?.membership_ended_on &&
       profilePurgeDate(membershipEnd) <= localToday();
