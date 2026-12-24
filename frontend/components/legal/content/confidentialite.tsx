@@ -198,7 +198,7 @@ export const PRIVACY_POLICY: LegalDocument = {
             ["Journal des actions d'administration", "12 mois"],
             [
               "Sauvegardes de la base de données",
-              "21 jours : une donnée effacée (profil d'un jeune, compte, opposition…) y reste au plus ce temps. Si la base est restaurée depuis une sauvegarde, le club rejoue les effacements",
+              "21 jours : une donnée effacée (profil d'un jeune, compte, opposition…) y reste au plus ce temps. Si la base est restaurée depuis une sauvegarde, le club rejoue les effacements dont il a gardé la trace",
             ],
             [
               "Compte",
