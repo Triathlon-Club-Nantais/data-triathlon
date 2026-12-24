@@ -4,6 +4,7 @@ import type { Participation } from "@/lib/types";
 
 const getParticipation = vi.fn();
 const getCourseSummary = vi.fn();
+const getAthlete = vi.fn();
 const notFound = vi.fn();
 
 // Bouton client à session (#1371), éprouvé dans son propre test.
@@ -13,6 +14,7 @@ vi.mock("@/lib/api/server", () => ({
   apiServer: {
     getParticipation: (id: number) => getParticipation(id),
     getCourseSummary: (id: number) => getCourseSummary(id),
+    getAthlete: (id: number) => getAthlete(id),
   },
 }));
 
@@ -87,6 +89,7 @@ beforeEach(() => {
   // Synthèse d'épreuve absente par défaut (#466, US2/US3) : les tests qui ne
   // portent pas sur l'histogramme n'ont pas à la configurer explicitement.
   getCourseSummary.mockResolvedValue(null);
+  getAthlete.mockResolvedValue(fiche([]));
 });
 
 const STATS = {
@@ -314,5 +317,64 @@ describe("ParticipationDetailPage — panne du backend (#923)", () => {
 
     await expect(rendre()).rejects.toBe(coupure);
     expect(notFound).not.toHaveBeenCalled();
+  });
+});
+
+function fiche(participations: Participation[], hidden: string[] = []) {
+  return { athlete: ATHLETE, participations, public_page: { hidden, links: [] } };
+}
+
+describe("ParticipationDetailPage — édition précédente (#1956)", () => {
+  const base = participation();
+  const course = { ...base.course, has_reliable_splits: true };
+  const current = { ...participation({ course }), course_finishers: 340 };
+  const previous = {
+    ...participation({
+      id: 40,
+      rank_overall: 80,
+      total_time: "02:05:00",
+      splits: { swim: "00:22:00", bike: "01:03:00", run: "00:34:00" },
+      course: { ...course, id: 2, name: "Triathlon de Nantes 2025", event_date: "2025-05-17" },
+    }),
+    course_finishers: 310,
+  };
+  const bloc = () => screen.queryByRole("region", { name: "Édition précédente" });
+
+  it("montre les deux noms, les deux dates, les rangs et l'écart par segment", async () => {
+    getAthlete.mockResolvedValue(fiche([current, previous]));
+    await renderPage(current);
+    const texte = bloc()!.textContent;
+    for (const attendu of [
+      "Triathlon de Nantes 2025", "16/05/2026", "17/05/2025", "56e sur 340", "80e sur 310", "+52 s", "−2 min 29 s",
+    ]) {
+      expect(texte).toContain(attendu);
+    }
+  });
+
+  it("écarte les segments d'une épreuve aux temps intermédiaires incomplets", async () => {
+    getAthlete.mockResolvedValue(
+      fiche([current, { ...previous, course: { ...previous.course, has_reliable_splits: false } }]),
+    );
+    await renderPage(current);
+    expect(bloc()!.textContent).not.toContain("Natation");
+    expect(bloc()!.textContent).toContain("−2 min 29 s");
+  });
+
+  it.each([
+    ["aucune édition antérieure", fiche([current])],
+    ["progression masquée par l'athlète", fiche([current, previous], ["progression"])],
+    ["comparaison masquée par l'athlète", fiche([current, previous], ["comparison"])],
+  ])("n'affiche rien : %s", async (_cas, donnees) => {
+    getAthlete.mockResolvedValue(donnees);
+    await renderPage(current);
+    expect(bloc()).not.toBeInTheDocument();
+  });
+
+  it("garde la page quand la fiche athlète est indisponible", async () => {
+    getAthlete.mockRejectedValue(new Error("502"));
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    await renderPage(current);
+    expect(bloc()).not.toBeInTheDocument();
+    expect(screen.getByRole("heading", { level: 1 })).toBeInTheDocument();
   });
 });

@@ -211,7 +211,7 @@ function DeltaSeconds({ mine, theirs }: { mine: number | undefined; theirs: numb
   );
 }
 
-function formatDeltaSeconds(delta: number): string {
+export function formatDeltaSeconds(delta: number): string {
   const sign = delta > 0 ? "+" : delta < 0 ? "−" : "";
   const abs = Math.round(Math.abs(delta));
   const minutes = Math.floor(abs / 60);

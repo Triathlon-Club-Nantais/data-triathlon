@@ -1,0 +1,84 @@
+import type { Participation } from "@/lib/types";
+import { splitColumnsFromKeys } from "@/lib/utils/splits";
+import { comparableSeconds } from "@/lib/utils/time";
+import { formatDeltaSeconds } from "./ComparisonTable";
+
+/**
+ * Deux résultats face à face, segment par segment (#1956, #1959). L'écart va du
+ * résultat de la page vers l'autre : « + » dit qu'il est plus lent. Un segment
+ * n'apparaît que si les deux l'ont publié, et aucun si l'une des épreuves n'a pas
+ * ses temps intermédiaires complets.
+ */
+export function GapTable({
+  mine,
+  other,
+  headings,
+  ranks,
+}: {
+  mine: Participation;
+  other: Participation;
+  headings: [string, string];
+  ranks: [string, string];
+}) {
+  const reliable = mine.course.has_reliable_splits && other.course.has_reliable_splits;
+  const keys = reliable ? (mine.stats?.segments ?? Object.keys(mine.splits ?? {})) : [];
+  const lines = [
+    ...splitColumnsFromKeys(mine.course.event_type, keys).map(({ key, label }) => ({
+      label,
+      times: [mine.splits?.[key], other.splits?.[key]],
+    })),
+    { label: "Temps total", times: [mine.total_time, other.total_time] },
+  ].filter(({ label, times }) => label === "Temps total" || times.every((time) => comparableSeconds(time) != null));
+
+  return (
+    <>
+      <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 13, marginTop: 14 }}>
+        <thead>
+          <tr>
+            <td style={cellStyle} />
+            {[...headings, "Écart"].map((heading) => (
+              <th key={heading} scope="col" style={{ ...cellStyle, overflowWrap: "anywhere" }}>
+                {heading}
+              </th>
+            ))}
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <th scope="row" style={labelStyle}>Classement</th>
+            <td style={cellStyle}>{ranks[0]}</td>
+            <td style={cellStyle}>{ranks[1]}</td>
+            <td style={cellStyle} />
+          </tr>
+          {lines.map(({ label, times }) => {
+            const [a, b] = times.map(comparableSeconds);
+            return (
+              <tr key={label}>
+                <th scope="row" style={labelStyle}>{label}</th>
+                <td style={cellStyle}>{times[0] || "—"}</td>
+                <td style={cellStyle}>{times[1] || "—"}</td>
+                <td style={{ ...cellStyle, fontWeight: 700 }}>
+                  {a != null && b != null ? formatDeltaSeconds(a - b) : "—"}
+                </td>
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
+      <p style={{ marginTop: 10, fontSize: 13, color: "var(--tcn-text-faint)" }}>
+        Écart : « + » quand ce résultat est plus lent, « − » quand il est plus rapide.
+        {!reliable && " Les temps intermédiaires ne sont pas assez complets pour comparer les segments."}
+      </p>
+    </>
+  );
+}
+
+const cellStyle = {
+  padding: "8px 4px",
+  textAlign: "right",
+  fontFamily: "var(--tcn-font-cond)",
+  color: "var(--tcn-text-body)",
+  borderBottom: "1px solid var(--tcn-border-faint)",
+} as const;
+
+const labelStyle = { ...cellStyle, textAlign: "left", fontWeight: 700 } as const;
