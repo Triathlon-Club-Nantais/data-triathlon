@@ -154,6 +154,15 @@ def test_an_http_error_fails(site, path):
     assert "HTTP 500" in result.output
 
 
+def test_a_truncated_page_fails(site):
+    site.server.overrides["/courses/4217"] = (200, PAGES["/courses/4217"], [("Content-Length", "5000")])
+
+    result = site()
+
+    assert result.returncode == 1, result.output
+    assert "HTTP 000" in result.output
+
+
 def test_a_wrong_code_fails_without_retrying(site):
     result = site(code="x9q-faux")
 
