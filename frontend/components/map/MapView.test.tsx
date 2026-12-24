@@ -1,7 +1,8 @@
 import { describe, expect, it, vi, beforeEach, afterEach } from "vitest";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { QueryClient, QueryClientProvider, useQuery } from "@tanstack/react-query";
 import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { queryKeys } from "@/lib/queries/keys";
 import type { GeoEvent } from "@/lib/types";
 import { rendreAvecRelanceSuspendue } from "@/test/requete-suspendue";
 
@@ -130,6 +131,32 @@ describe("MapView", () => {
 
     expect(await screen.findByTestId("carte")).toBeInTheDocument();
     expect(getEventsGeo).toHaveBeenCalledTimes(2);
+  });
+
+  it("retries the season list that failed with the map", async () => {
+    getEventsGeo.mockRejectedValue(new Error("réseau"));
+    const listSeasons = vi.fn().mockRejectedValue(new Error("réseau"));
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    function Seasons() {
+      useQuery({ queryKey: queryKeys.seasons(undefined), queryFn: listSeasons });
+      return null;
+    }
+    render(
+      <QueryClientProvider client={client}>
+        <Seasons />
+        <Carte seasons={[2025]} />
+      </QueryClientProvider>,
+    );
+
+    await userEvent.click(await screen.findByRole("button", { name: "Réessayer" }));
+    await waitFor(() => expect(listSeasons).toHaveBeenCalledTimes(2));
+  });
+
+  // Leaflet est simulé : seule la classe qui enferme ses z-index est vérifiable ici.
+  it("keeps the Leaflet layers under the menus of the page", async () => {
+    getEventsGeo.mockResolvedValue([epreuve()]);
+    render(<MapView />);
+    expect((await screen.findByTestId("carte")).parentElement).toHaveClass("isolate");
   });
 
   it("parle d'épreuves, comme le reste de l'écran, et jamais de courses", async () => {

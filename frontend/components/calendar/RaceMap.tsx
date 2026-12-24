@@ -27,7 +27,7 @@ export function RaceMap({ races }: { races: Race[] }) {
   const colors = COULEURS_CARTE.avecTcn;
 
   return (
-    <div className="relative">
+    <div className="relative isolate">
       {locked && <VoileVerrou onActiver={() => setLocked(false)} />}
       <MapContainer center={[47.3, -0.9]} zoom={8} scrollWheelZoom={false} className="h-[320px] w-full rounded-md sm:h-[480px]">
         <TileLayer {...TUILES_OSM} />
