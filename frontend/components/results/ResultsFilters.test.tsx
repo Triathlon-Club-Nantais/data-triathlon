@@ -66,6 +66,9 @@ describe("ResultsFilters: selected season (#1899)", () => {
     render(<ResultsFilters />);
     await userEvent.click(screen.getByRole("button", { name: "Réinitialiser" }));
     expect(push).toHaveBeenCalledExactlyOnceWith("/resultats?seasons=2024");
+    // Au-delà du délai de la recherche live, sur une navigation encore en cours.
+    await new Promise((resolve) => setTimeout(resolve, 400));
+    expect(replace).not.toHaveBeenCalled();
   });
 
   it("keeps the season when a chip is removed", async () => {

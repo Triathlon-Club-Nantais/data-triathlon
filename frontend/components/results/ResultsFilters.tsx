@@ -156,12 +156,9 @@ export function ResultsFilters() {
     setDateTo(params.get("date_to") ?? "");
   }, [urlCourante]);
 
+  // Les champs se vident quand l'URL change : les vider ici relancerait la
+  // recherche live sur l'ancienne URL, qui annulerait cette navigation.
   function reset() {
-    setName("");
-    setEventName("");
-    setEventType("");
-    setDateFrom("");
-    setDateTo("");
     push({});
   }
 
