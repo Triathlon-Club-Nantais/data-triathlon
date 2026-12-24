@@ -1,6 +1,5 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { ChevronLeft } from "lucide-react";
 import { notFound } from "next/navigation";
 import { apiServer } from "@/lib/api/server";
 import { ApiError } from "@/lib/api/client";
@@ -17,6 +16,8 @@ import {
 import { RankingEvolutionChart } from "@/components/tcn/participation-detail/RankingEvolutionChart";
 import { PageShell } from "@/components/layout/PageShell";
 import { PageHeader } from "@/components/layout/PageHeader";
+import { BackLink } from "@/components/layout/BackLink";
+import { nomEquipe } from "@/components/results/EquipeRelais";
 import { ResultCardDownload } from "@/components/participations/ResultCardDownload";
 import { ResultClaimAction } from "@/components/participations/ResultClaimAction";
 import { formatDate } from "@/lib/utils/date";
@@ -133,6 +134,7 @@ export default async function ParticipationDetailPage({
               startSec={summary.histogram.start_sec}
               bucketSec={summary.histogram.bucket_sec}
               markerSec={markerSec}
+              markerLabel={nomEquipe(participation) ?? [participation.athlete.prenom, participation.athlete.nom].filter(Boolean).join(" ")}
             />
           </Card>
         )}
@@ -175,16 +177,9 @@ function ReturnLinks({ courseId, athleteId }: { courseId: string; athleteId: num
   ];
 
   return (
-    <div className="mb-3 flex flex-wrap items-center gap-x-5 gap-y-2">
+    <div className="mb-3 flex flex-wrap items-center gap-x-5">
       {links.map((link) => (
-        <Link
-          key={link.href}
-          href={link.href}
-          className="inline-flex items-center gap-1 text-sm font-medium text-[var(--tcn-text-faint)] transition-colors hover:text-foreground"
-        >
-          <ChevronLeft className="size-4" />
-          {link.label}
-        </Link>
+        <BackLink key={link.href} {...link} className="tcn-cible-tactile my-0" />
       ))}
     </div>
   );

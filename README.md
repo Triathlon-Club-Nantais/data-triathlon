@@ -7,13 +7,12 @@ Collez une URL de résultat — le backend scrape et stocke les données automat
 
 ## Fonctionnalités
 
-- **Ajout d'un résultat** : coller une URL de chronométrage → les données sont pré-remplies, vérifiables et éditables avant sauvegarde
-- **Import automatique de l'épreuve** : après chaque sauvegarde individuelle, tous les participants de la même épreuve sont importés en arrière-plan avec une barre de progression en temps réel (SSE)
-- **Onglet "Tous les résultats"** : liste complète par épreuve, avec filtres (nom, type, date)
-- **Onglet "Club TCN"** : statistiques et résultats filtrés sur le club — les co-membres présents sur la même épreuve apparaissent automatiquement
-- **Dashboard** : chiffres clés et répartition par discipline, filtrés sur le club
-- **Recherche globale** : barre de recherche dans le header, navigation instantanée vers les résultats
-- **Interface responsive** : navigation mobile, formulaire adaptatif
+- **Consulter** : accueil du club, résultats et classement de chaque épreuve, fiches athlète (historique, progression, comparaison) et calendrier des épreuves à venir.
+- **Ajouter une épreuve** : coller l'URL du chronométrage importe tous les participants, avec la progression en direct. Sans page de résultats, la saisie se fait à la main.
+- **Comptes adhérents** : connexion, demande d'adhésion, rattachement à sa fiche, « Mon espace » (saison, records, objectifs), export et anonymisation de ses données.
+- **Club** : synthèse et podiums, bénévolat, vérification des résultats par les bénévoles.
+- **Encadrement** : profils des jeunes, groupes, calendrier des entraînements, appel, tests chronométrés et crédits bénévoles.
+- **Back-office** : corrections, fusions et doublons, rôles et droits, batches, journal d'administration.
 
 ---
 
@@ -76,8 +75,8 @@ DATABASE_URL=sqlite:///./triathlon.db
 > Le schéma est géré par **Alembic** : appliquer `alembic upgrade head` après
 > avoir configuré `DATABASE_URL` (voir ci-dessous).
 >
-> 📊 **Modèle de données (MCD)** : voir [`docs/modele-donnees.md`](docs/modele-donnees.md)
-> — diagramme Mermaid des entités, relations et contraintes d'unicité.
+> 📊 **Modèle de données** : [`docs/modele-donnees.md`](docs/modele-donnees.md) décrit
+> le cœur résultats, [`docs/models/`](docs/models/) les autres domaines couverts.
 
 ### 3. Backend (FastAPI)
 
@@ -176,9 +175,8 @@ de la garde pour cette raison) :
 
 1. **Créer une application OAuth GitHub locale** (callback
    `http://127.0.0.1:3000/api/v1/auth/github/callback`) :
-   [`specs/20260801-145428-auth-socle-sso/quickstart.md`](specs/20260801-145428-auth-socle-sso/quickstart.md) § 1.
-   Le SSO ne fonctionne que depuis le dépôt principal, frontend sur `:3000`
-   (même guide, avertissement en tête).
+   [`docs/auth/demarrage-local.md`](docs/auth/demarrage-local.md).
+   Le SSO ne fonctionne que depuis le dépôt principal, frontend sur `:3000`.
 2. **Renseigner les variables `AUTH_*`** dans `backend/.env`, puis redémarrer le
    backend : tableau « Configuration » de [`backend/README.md`](backend/README.md).
 3. **Autoriser son adresse** :
@@ -201,12 +199,10 @@ que le site est fermé.
 
 ## Providers supportés
 
-Quatorze chronométreurs sont pris en charge, dont Klikego, Breizh Chrono,
-TimePulse, Wiclax, ProLiveSport, Sport Innovation, RaceResult, Chronoplace et
-T2Area (FFTRI). L'import se fait toujours **par épreuve complète** : il n'existe
-plus d'import athlète par athlète. La liste tenue à jour, avec les formes d'URL
-reconnues, vit dans `backend/app/scrapers/AGENTS.md` (section « Fournisseurs
-supportés »), et le détail de chaque fournisseur dans `docs/scrapers/`.
+L'import se fait toujours **par épreuve complète** : il n'existe plus d'import
+athlète par athlète. Les chronométreurs pris en charge, avec les formes d'URL
+reconnues, sont listés dans [`backend/app/scrapers/AGENTS.md`](backend/app/scrapers/AGENTS.md)
+(section « Fournisseurs supportés »), et le détail de chacun dans `docs/scrapers/`.
 
 ### Types d'épreuves supportés
 
@@ -309,7 +305,7 @@ data-triathlon/
 │   ├── Dockerfile
 │   └── package.json
 ├── docs/
-│   ├── modele-donnees.md       # MCD : diagramme Mermaid + contraintes (entités & migrations)
+│   ├── modele-donnees.md       # cœur résultats : diagramme Mermaid + contraintes
 │   ├── WORKFLOW-IA.md
 │   └── superpowers/            # specs & plans de refonte
 ├── Taskfile.yml                 # raccourcis go-task (b:* / f:*)

@@ -21,6 +21,7 @@ import { ReliabilityMark } from "@/components/results/ReliabilityMark";
 import { SeasonEmptyState } from "@/components/dashboard/SeasonEmptyState";
 import { gridColumns, gridMinWidth, type Track } from "@/lib/utils/table";
 import { CLUB_NAME, CLUB_NAME_SHORT } from "@/lib/club";
+import { seasonAbsenceLabel, serializeSeasons } from "@/lib/utils/season";
 import type { EventOut, EventPage, ParticipationFilters } from "@/lib/types";
 
 const SORT_OPTIONS = [
@@ -46,12 +47,24 @@ const MIN_WIDTH = gridMinWidth(TRACKS, { gap: GAP, paddingX: PADDING_X });
 
 const FILTRES_DE_RECHERCHE = ["name", "event_name", "event_type", "date_from", "date_to"];
 
+/** Compétitions dépliées, notées dans l'adresse pour les retrouver au retour d'une épreuve. */
+const OPEN_GROUPS_PARAM = "ouverts";
+
+/** Fiche de l'épreuve, ouverte sur les lignes de l'athlète cherché : `?q=` accepte les mêmes saisies que `?name=`. */
+function useEventHref(id: number): string {
+  const name = useSearchParams().get("name")?.trim();
+  return name ? `/courses/${id}?${new URLSearchParams({ q: name })}#titre-classement` : `/courses/${id}`;
+}
+
 export function EventList({
   filters,
   initial,
+  availableSeasons = [],
 }: {
   filters: ParticipationFilters;
   initial?: EventPage;
+  /** Saisons qui ont des épreuves, pour élargir une recherche restée vide. */
+  availableSeasons?: number[];
 }) {
   const { data, fetchNextPage, hasNextPage, isFetchingNextPage, isFetchNextPageError, isPending } =
     useInfiniteEvents(filters, initial);
@@ -59,7 +72,9 @@ export function EventList({
   const sp = useSearchParams();
   const sentinel = useRef<HTMLDivElement | null>(null);
 
-  const [ouverts, setOuverts] = useState<ReadonlySet<number>>(new Set());
+  const [ouverts, setOuverts] = useState<ReadonlySet<number>>(
+    () => new Set((sp.get(OPEN_GROUPS_PARAM) ?? "").split(",").map(Number).filter(Boolean)),
+  );
 
   const events = data?.pages.flatMap((p) => p.items) ?? [];
   // #463 : replier les épreuves d'une même compétition sous une ligne parente.
@@ -70,12 +85,24 @@ export function EventList({
   const groups = groupEventsByCompetition(events);
 
   function basculer(id: number) {
-    setOuverts((prev) => {
-      const next = new Set(prev);
-      if (!next.delete(id)) next.add(id);
-      return next;
-    });
+    const next = new Set(ouverts);
+    if (!next.delete(id)) next.add(id);
+    setOuverts(next);
   }
+
+  // Sans tableau de dépendances : filtres, tri, portée et saison reconstruisent l'adresse
+  // sans `ouverts`, et `sp` ne voit pas nos propres écritures.
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const value = [...ouverts].join(",");
+    if ((params.get(OPEN_GROUPS_PARAM) ?? "") === value) return;
+    if (value) params.set(OPEN_GROUPS_PARAM, value);
+    else params.delete(OPEN_GROUPS_PARAM);
+    const qs = params.toString();
+    // Aucun rendu serveur ne lit ce paramètre : pas de `router` (#328). L'état existant, pas
+    // `null` : Next y verrait une navigation, et les champs de filtre reprendraient l'URL.
+    window.history.replaceState(window.history.state, "", `${window.location.pathname}${qs ? `?${qs}` : ""}`);
+  });
 
   const totalEvents = data?.pages[0]?.total_events ?? 0;
   const totalParticipations = data?.pages[0]?.total_participations ?? 0;
@@ -150,19 +177,31 @@ export function EventList({
       const restants = new URLSearchParams(sp.toString());
       FILTRES_DE_RECHERCHE.forEach((cle) => restants.delete(cle));
       const qs = restants.toString();
+      const selected = filters.seasons ?? [];
+      const widen = availableSeasons.some((season) => !selected.includes(season));
+      const allSeasons = new URLSearchParams(sp.toString());
+      allSeasons.set("seasons", serializeSeasons(availableSeasons));
       return (
         <>
           {annonce}
           <EmptyState
             title="Aucune épreuve ne correspond à ces filtres"
+            description={widen ? `Recherche faite sur ${seasonAbsenceLabel(selected)}.` : undefined}
             action={
-              <Button
-                variant="secondary"
-                size="sm"
-                onClick={() => router.push(`/resultats${qs ? `?${qs}` : ""}`)}
-              >
-                Réinitialiser
-              </Button>
+              <div className="flex flex-wrap items-center justify-center gap-2">
+                {widen && (
+                  <Button size="sm" onClick={() => router.push(`/resultats?${allSeasons}`)}>
+                    Chercher dans toutes les saisons
+                  </Button>
+                )}
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  onClick={() => router.push(`/resultats${qs ? `?${qs}` : ""}`)}
+                >
+                  Réinitialiser
+                </Button>
+              </div>
             }
           />
         </>
@@ -393,6 +432,7 @@ function groupDerived(groupe: EventGroup) {
 /** Une épreuve. `label` remplace son nom quand un groupe porte déjà le préfixe. */
 function EventRow({ event: ev, label, indent }: { event: EventOut; label?: string; indent?: boolean }) {
   const { date, nom, relais, type, format, resultats, tcn } = eventDerived(ev, label);
+  const href = useEventHref(ev.id);
   return (
     <tr role="row" className="tcn-rowlink" style={ROW_STYLE}>
       <td
@@ -407,7 +447,7 @@ function EventRow({ event: ev, label, indent }: { event: EventOut; label?: strin
         {date}
       </td>
       <td role="cell" style={{ display: "flex", alignItems: "center", gap: 8, minWidth: 0 }}>
-        <Link href={`/courses/${ev.id}`} className="tcn-rowlink__cible" style={{ fontSize: 15, color: "var(--tcn-ink)", fontWeight: 700 }}>
+        <Link href={href} className="tcn-rowlink__cible" style={{ fontSize: 15, color: "var(--tcn-ink)", fontWeight: 700 }}>
           {nom}
         </Link>
         {relais}
@@ -503,9 +543,10 @@ function CompetitionRows({
 /** Une épreuve, repliée en carte. `label` remplace son nom sous un groupe. */
 function CarteEpreuve({ event: ev, label }: { event: EventOut; label?: string }) {
   const { date, nom, relais, type, format, resultats, tcn } = eventDerived(ev, label);
+  const href = useEventHref(ev.id);
   return (
     <LigneCarte
-      href={`/courses/${ev.id}`}
+      href={href}
       surtitre={date}
       titre={
         <>
