@@ -24,6 +24,8 @@ function lastVisit(path: string): NavigationHistoryEntry | undefined {
  */
 export function BackLink({ href, label, className }: { href: string; label: string; className?: string }) {
   function handleClick(event: MouseEvent) {
+    // Déjà retenu en amont (saisie non enregistrée) : traverser l'historique passerait outre.
+    if (event.defaultPrevented) return;
     if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
     const visit = lastVisit(href);
     if (!visit) return;

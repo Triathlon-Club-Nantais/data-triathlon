@@ -40,6 +40,14 @@ describe("instrumentation-client", () => {
     vi.restoreAllMocks();
   });
 
+  it("listens to the Back button before the router does (#2050)", async () => {
+    const added = vi.spyOn(window, "addEventListener");
+
+    await import("./instrumentation-client");
+
+    expect(added).toHaveBeenCalledWith("popstate", expect.any(Function));
+  });
+
   it("reste silencieux quand les variables PostHog sont absentes", async () => {
     vi.stubEnv("NEXT_PUBLIC_POSTHOG_PROJECT_TOKEN", "");
     vi.stubEnv("NEXT_PUBLIC_POSTHOG_HOST", "");

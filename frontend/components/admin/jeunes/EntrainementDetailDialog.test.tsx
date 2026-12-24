@@ -224,6 +224,15 @@ describe("EntrainementDetailDialog, saisie en cours", () => {
     expect(location.pathname).toBe("/avant");
   });
 
+  it("asks nothing for a jump to an anchor of the page (#2050)", async () => {
+    afficher();
+    await userEvent.type(await screen.findByLabelText("Lieu"), " nord");
+
+    act(() => void window.dispatchEvent(new PopStateEvent("popstate")));
+
+    expect(screen.queryByText("Quitter sans enregistrer ?")).not.toBeInTheDocument();
+  });
+
   it("warns on tab close only with an unsaved change (#2050)", async () => {
     const closing = () => !window.dispatchEvent(new Event("beforeunload", { cancelable: true }));
     afficher();

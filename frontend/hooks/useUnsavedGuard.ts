@@ -2,9 +2,7 @@
 import { useCallback, useEffect, useRef } from "react";
 import { useRouter } from "next/navigation";
 import { useDangerConfirm } from "@/components/admin/DangerConfirm";
-
-// Partagé entre les gardes : un départ accepté ne doit pas être repris par la suivante.
-let departAccepte = false;
+import { allowNextPopState, popStateGuards } from "@/lib/popstate-guard";
 
 /** Le lien interne qu'un clic s'apprête à suivre dans cet onglet, sinon `null`. */
 function destination(e: MouseEvent): string | null {
@@ -45,19 +43,20 @@ export function useUnsavedGuard(enJeu: boolean, description: string) {
     // avant qu'il ne l'apprenne, puis on rejoue le retour s'il est accepté.
     const index = () => window.navigation?.currentEntry?.index;
     const ici = index();
+    const adresse = () => location.pathname + location.search;
+    const page = adresse();
     let retourEnCours = false;
     let ecart = -1;
 
     async function auRetour(e: PopStateEvent) {
-      if (departAccepte) {
-        setTimeout(() => (departAccepte = false));
-        return;
-      }
-      e.stopImmediatePropagation();
       if (retourEnCours) {
+        e.stopImmediatePropagation();
         retourEnCours = false;
         return;
       }
+      // Une ancre de la page émet aussi `popstate`, sans rien quitter.
+      if (adresse() === page) return;
+      e.stopImmediatePropagation();
       const la = index();
       ecart = ici !== undefined && la !== undefined && la !== ici ? la - ici : -1;
       retourEnCours = true;
@@ -67,7 +66,7 @@ export function useUnsavedGuard(enJeu: boolean, description: string) {
       const accord = await peutQuitter();
       demandeOuverte.current = false;
       if (!accord) return;
-      departAccepte = true;
+      allowNextPopState();
       history.go(ecart);
     }
 
@@ -80,11 +79,11 @@ export function useUnsavedGuard(enJeu: boolean, description: string) {
 
     const aLaFermeture = (e: BeforeUnloadEvent) => e.preventDefault();
 
-    window.addEventListener("popstate", auRetour, true);
+    popStateGuards.add(auRetour);
     window.addEventListener("click", auClic, true);
     window.addEventListener("beforeunload", aLaFermeture);
     return () => {
-      window.removeEventListener("popstate", auRetour, true);
+      popStateGuards.delete(auRetour);
       window.removeEventListener("click", auClic, true);
       window.removeEventListener("beforeunload", aLaFermeture);
     };

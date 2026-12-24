@@ -1,4 +1,6 @@
 import { syncConsentCookie } from "@/lib/analytics-consent";
+// Effet de bord : l'écoute du retour navigateur doit précéder celle du routeur (#2050).
+import "@/lib/popstate-guard";
 import { withPostHog } from "@/lib/posthog";
 
 // Analytics opt-in, et aucun avertissement quand les variables manquent : la
