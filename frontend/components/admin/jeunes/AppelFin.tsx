@@ -9,25 +9,27 @@ import { motCompte, plural } from "@/lib/utils/format";
  * L'appel de fin (#869, US2) — reboucle sur les jeunes marqués présents à
  * l'appel de début pour vérifier qu'aucun n'est manquant.
  *
- * **Aucune écriture, aucun appel réseau** (FR-007, research.md D2) : la liste
- * de présents vient des `participants` déjà chargés par l'écran parent
- * (`AppelPresence`, via `GET /admin/training-sessions/{id}`), et l'état des
- * cases cochées ne vit que dans ce composant — il n'existe nulle part côté
- * serveur. Remonter ce composant (bascule d'onglet, réouverture de l'écran)
- * réinitialise l'appel de fin, ce qui **est** le comportement voulu.
+ * **Aucune écriture** (FR-007, research.md D2) : la liste de présents vient des
+ * `participants` de l'écran parent (`AppelPresence`, qui la relit à chaque
+ * passage sur cet onglet), et l'état des cases cochées ne vit que dans ce
+ * composant, il n'existe nulle part côté serveur. Le démonter (sortie de
+ * l'écran) réinitialise l'appel de fin, ce qui **est** le comportement voulu.
  */
 export function AppelFin({
   participants,
   profils,
   nonConfirmes = [],
   aJour = true,
+  motif = "La liste n'est pas encore actualisée : rien n'est confirmé.",
 }: {
   participants: TrainingParticipant[];
   profils: Profile[];
   /** Noms des jeunes dont le pointage n'est pas confirmé par le serveur. */
   nonConfirmes?: string[];
-  /** Faux tant que la liste n'a pas été relue après la dernière écriture. */
+  /** Faux tant que la liste affichée n'est pas confirmée par une lecture récente. */
   aJour?: boolean;
+  /** Pourquoi elle ne l'est pas, affiché quand `aJour` est faux. */
+  motif?: string;
 }) {
   const profilsParId = new Map(profils.map((profil) => [profil.id, profil]));
   const presents = participants.filter((participant) => participant.present === true);
@@ -45,10 +47,19 @@ export function AppelFin({
     });
   }
 
-  const alerte =
-    nonConfirmes.length > 0
-      ? `${plural(nonConfirmes.length, "Pointage")} non ${plural(nonConfirmes.length, "confirmé")} : ${nonConfirmes.join(", ")}.`
-      : !aJour && "La liste n'est pas encore actualisée : rien n'est confirmé.";
+  // Un jeune sorti de la liste des présents puis revenu est à revérifier.
+  const idsPresents = new Set(presents.map((participant) => participant.profile_id));
+  if ([...retrouves].some((id) => !idsPresents.has(id))) {
+    setRetrouves(new Set([...retrouves].filter((id) => idsPresents.has(id))));
+  }
+
+  const alerte = [
+    nonConfirmes.length > 0 &&
+      `${plural(nonConfirmes.length, "Pointage")} non ${plural(nonConfirmes.length, "confirmé")} : ${nonConfirmes.join(", ")}.`,
+    !aJour && motif,
+  ]
+    .filter(Boolean)
+    .join(" ");
 
   if (presents.length === 0) {
     if (alerte) return <p aria-live="polite" className="text-lg font-medium">{alerte}</p>;
@@ -60,8 +71,6 @@ export function AppelFin({
     );
   }
 
-  // `retrouves` n'est jamais réconcilié avec les props : un id qui a quitté
-  // `presents` ne doit pas réduire le compte.
   const manquants = presents.filter((participant) => !retrouves.has(participant.profile_id)).length;
 
   return (

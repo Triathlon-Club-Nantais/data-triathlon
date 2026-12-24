@@ -71,7 +71,8 @@ export const queryKeys = {
   measurementEvents: () => ["admin-measurement-events"] as const,
   // Mémoire seule de l'appel (brouillons, envois en cours), vidée avec la session.
   appelLocal: (...parts: (string | number)[]) => ["appel-local", ...parts] as const,
-  trainingSession: (id: number) => ["admin-training-session", id] as const,
+  trainingSession: (id?: number) =>
+    id === undefined ? (["admin-training-session"] as const) : (["admin-training-session", id] as const),
   trainingGroups: () => ["admin-training-groups"] as const,
   trainingGroup: (id: number) => ["admin-training-group", id] as const,
   trainingRecurrences: () => ["admin-training-recurrences"] as const,

@@ -123,6 +123,32 @@ describe("Providers: roll call memory across accounts", () => {
   });
 });
 
+describe("Providers: cached roll call session", () => {
+  it.each([
+    ["the session ends", null],
+    ["another account takes over", { ...SESSION, id: 2 }],
+  ])("is dropped when %s", (_cas, suivante) => {
+    useSession.mockReturnValue({ data: SESSION });
+    let client: QueryClient | undefined;
+    function Sonde() {
+      client = useQueryClient();
+      return null;
+    }
+    const tree = () => (
+      <Providers>
+        <Sonde />
+      </Providers>
+    );
+    const { rerender } = render(tree());
+    client!.setQueryData(["admin-training-session", 1], { id: 1 });
+
+    useSession.mockReturnValue({ data: suivante });
+    rerender(tree());
+
+    expect(client!.getQueryData(["admin-training-session", 1])).toBeUndefined();
+  });
+});
+
 describe("Providers: rail badges (#1385)", () => {
   it("marks the badge counts stale after any successful mutation", async () => {
     useSession.mockReturnValue({ data: null });

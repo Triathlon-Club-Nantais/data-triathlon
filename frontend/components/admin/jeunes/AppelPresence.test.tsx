@@ -1,7 +1,7 @@
 import { QueryClient, QueryClientProvider, focusManager, onlineManager } from "@tanstack/react-query";
 import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
+import { describe, it, expect, vi, beforeEach, afterEach, onTestFinished } from "vitest";
 import type { TrainingSessionDetail, Profile, SessionUser } from "@/lib/types";
 
 vi.mock("sonner", () => ({ toast: { error: vi.fn(), success: vi.fn() } }));
@@ -13,6 +13,7 @@ const {
   setTrainingParticipantPresence,
   addProfileLogEntry,
   getSession,
+  updateTrainingSession,
 } = vi.hoisted(() => ({
   getTrainingSession: vi.fn(),
   listProfiles: vi.fn(),
@@ -20,6 +21,7 @@ const {
   setTrainingParticipantPresence: vi.fn(),
   addProfileLogEntry: vi.fn(),
   getSession: vi.fn(),
+  updateTrainingSession: vi.fn(),
 }));
 
 vi.mock("@/lib/api/client", async (importOriginal) => {
@@ -33,6 +35,7 @@ vi.mock("@/lib/api/client", async (importOriginal) => {
       setTrainingParticipantPresence,
       addProfileLogEntry,
       getSession,
+      updateTrainingSession,
     },
   };
 });
@@ -394,7 +397,7 @@ describe("AppelPresence", () => {
     });
   });
 
-  it("keeps the unsaved session note across the tabs, and still resets the final roll call (#1900)", async () => {
+  it("keeps the unsaved session note and the final roll call ticks across the tabs (#1900)", async () => {
     getTrainingSession.mockResolvedValue({
       ...DETAIL_UN_PARTICIPANT,
       participants: [{ profile_id: 42, present: true, added_manually: true, category: null, created_at: "2026-09-15T10:00:00Z", emergency_contact: null }],
@@ -412,7 +415,8 @@ describe("AppelPresence", () => {
     expect(screen.getByLabelText("Note de séance")).toHaveValue("Eau froide");
 
     await openTab(/appel de fin/i);
-    expect(await screen.findByText(/1 jeune restant/i)).toBeInTheDocument();
+    expect(screen.getByRole("checkbox", { name: /alix martin/i })).toBeChecked();
+    expect(await screen.findByText(/tous les jeunes présents/i)).toBeInTheDocument();
   });
 
   describe("check-ins while others are saving (#1923)", () => {
@@ -574,7 +578,7 @@ describe("AppelPresence", () => {
       await openTab(/appel de fin/i);
       await userEvent.click(screen.getByRole("checkbox", { name: "Zoé Roux" }));
       expect(screen.queryByText(/ont été retrouvés/)).not.toBeInTheDocument();
-      expect(screen.getByText("Pointage non confirmé : Alix Martin.")).toBeInTheDocument();
+      expect(screen.getByText(/Pointage non confirmé : Alix Martin\./)).toBeInTheDocument();
 
       getTrainingSession.mockResolvedValue(twoYouths(false, true));
       await userEvent.click(screen.getByRole("button", { name: "Réessayer" }));
@@ -782,7 +786,7 @@ describe("AppelPresence", () => {
 
       const panel = await finalCall();
       expect(panel).not.toHaveTextContent("ont été retrouvés");
-      expect(panel).toHaveTextContent("La liste n'est pas encore actualisée : rien n'est confirmé.");
+      expect(panel).toHaveTextContent("La liste n'a pas pu être relue : rien n'est confirmé.");
     });
 
     it("does not call a session empty while its first addition has no answer", async () => {
@@ -813,6 +817,117 @@ describe("AppelPresence", () => {
 
       expect(screen.getByText(/· Non confirmé/)).toBeInTheDocument();
       await neverAllFound();
+    });
+
+    const coach = () => new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: 30_000 } } });
+    const sessionKey = ["admin-training-session", 1];
+    const openTab = (name: RegExp) => userEvent.click(screen.getByRole("tab", { name }));
+    const cached = () => {
+      const client = coach();
+      client.setQueryData(sessionKey, alone, { updatedAt: Date.now() - 120_000 });
+      client.setQueryData(["session"], AVEC_ECRITURE);
+      client.setQueryData(["admin-profiles"], [ALIX, ZOE]);
+      return client;
+    };
+
+    it("does not say all found on a cached list that cannot be read again", async () => {
+      getTrainingSession.mockRejectedValue(offline());
+      afficher(cached());
+
+      await screen.findByText("La liste n'a pas pu être actualisée.");
+      await neverAllFound();
+    });
+
+    it("does not say all found on a cached list while offline, and says why", async () => {
+      onlineManager.setOnline(false);
+      onTestFinished(() => onlineManager.setOnline(true));
+      afficher(cached());
+      await shown();
+
+      const panel = await finalCall();
+      expect(panel).not.toHaveTextContent("ont été retrouvés");
+      expect(panel).toHaveTextContent("Pas de réseau : la liste n'a pas pu être relue");
+    });
+
+    it("withdraws « all found » when a later read of the session fails", async () => {
+      getTrainingSession.mockResolvedValue(alone);
+      const client = coach();
+      afficher(client);
+      await shown();
+      const panel = await finalCall();
+      await waitFor(() => expect(panel).toHaveTextContent("ont été retrouvés"));
+
+      getTrainingSession.mockRejectedValue(offline());
+      await act(() => client.refetchQueries({ queryKey: sessionKey }));
+
+      await waitFor(() => expect(panel).not.toHaveTextContent("ont été retrouvés"));
+    });
+
+    it("reads the list at each visit of the end roll call, keeping the ticks", async () => {
+      getTrainingSession.mockResolvedValue(alone);
+      afficher();
+      await shown();
+      await finalCall();
+      await openTab(/appel de début/i);
+
+      getTrainingSession.mockResolvedValue(both);
+      await openTab(/appel de fin/i);
+
+      expect(await screen.findByRole("checkbox", { name: "Zoé Roux" })).not.toBeChecked();
+      expect(screen.getByRole("checkbox", { name: "Alix Martin" })).toBeChecked();
+      expect(screen.getByRole("tabpanel")).toHaveTextContent("1 jeune restant");
+    });
+
+    it("says the read failed, and leaves the roll call usable", async () => {
+      getTrainingSession.mockResolvedValueOnce(alone).mockRejectedValue(offline());
+      afficher();
+      await shown();
+
+      const panel = await finalCall();
+
+      await waitFor(() => expect(panel).toHaveTextContent("La liste n'a pas pu être relue"));
+      expect(screen.getByRole("checkbox", { name: "Alix Martin" })).toBeChecked();
+      expect(panel).not.toHaveTextContent("ont été retrouvés");
+    });
+
+    it("keeps a session note saved while the read after a check-in is in flight", async () => {
+      const reads: ((s: TrainingSessionDetail) => void)[] = [];
+      const noted = (note: string) => ({ ...session(youth(42, true)), note });
+      getTrainingSession.mockResolvedValueOnce({ ...session(youth(42, null)), note: "avant" });
+      setTrainingParticipantPresence.mockResolvedValue(alone);
+      updateTrainingSession.mockResolvedValue(noted("après"));
+      const client = coach();
+      afficher(client);
+      await shown();
+      getTrainingSession.mockImplementation(() => new Promise((ok) => reads.push(ok)));
+      await userEvent.click(button("Présent"));
+      await waitFor(() => expect(reads).toHaveLength(2));
+
+      await userEvent.clear(screen.getByLabelText("Note de séance"));
+      await userEvent.type(screen.getByLabelText("Note de séance"), "après");
+      await userEvent.click(screen.getByRole("button", { name: "Enregistrer la note" }));
+      await waitFor(() => expect(reads.length).toBeGreaterThan(2));
+      await act(async () => reads.slice(0, 2).forEach((read) => read(noted("avant"))));
+      await act(async () => reads.slice(2).forEach((read) => read(noted("après"))));
+
+      await waitFor(() => expect(client.getQueryData<TrainingSessionDetail>(sessionKey)?.note).toBe("après"));
+      await act(async () => {});
+      expect(client.getQueryData<TrainingSessionDetail>(sessionKey)?.note).toBe("après");
+    });
+
+    it("keeps the reread alert while the next read is under way", async () => {
+      getTrainingSession.mockResolvedValueOnce(session(youth(42, null))).mockRejectedValueOnce(offline());
+      getTrainingSession.mockReturnValue(new Promise(() => {}));
+      setTrainingParticipantPresence.mockRejectedValue(offline());
+      afficher();
+      await shown();
+      await userEvent.click(button("Présent"));
+      await screen.findByText("La liste n'a pas pu être actualisée.");
+
+      await userEvent.click(button("Absent"));
+      await waitFor(() => expect(getTrainingSession).toHaveBeenCalledTimes(3));
+
+      expect(screen.getByText("La liste n'a pas pu être actualisée.")).toBeInTheDocument();
     });
   });
 

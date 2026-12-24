@@ -114,6 +114,8 @@ function AppelMemorySync() {
     // Déconnexion, ou un autre compte sans passer par elle (deux onglets).
     if (compte === null || (precedent.current !== null && precedent.current !== compte)) {
       client.removeQueries({ queryKey: queryKeys.appelLocal() });
+      // La séance affichée a été lue par le compte précédent.
+      void client.resetQueries({ queryKey: queryKeys.trainingSession() });
     }
     precedent.current = compte;
   }, [compte, client]);

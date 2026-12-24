@@ -71,18 +71,19 @@ const avec = (map: ReadonlyMap<number, boolean>, cle: number, valeur?: boolean) 
  * inscrire puis pointer séparément exposerait le geste de l'encadrant à deux
  * requêtes, sur un réseau mobile incertain.
  *
- * Bascule vers l'appel de fin (US2) via `Tabs` : la remontée de ce panneau à chaque
- * activation réinitialise `AppelFin`, ce qui **est** le comportement voulu
- * (FR-007, aucun état conservé côté serveur).
+ * Bascule vers l'appel de fin (US2) via `Tabs` : chaque passage relit la liste,
+ * un autre encadrant a pu y ajouter un jeune. Les coches survivent aux passages,
+ * pas à la sortie de l'écran (FR-007, aucun état conservé côté serveur).
  */
 export function AppelPresence({ sessionId }: { sessionId: number }) {
-  const { data, isPending, isFetching, error, refetch } = useTrainingSession(sessionId);
+  const { data, isPending, isFetching, fetchStatus, error, refetch } = useTrainingSession(sessionId);
   const profils = useProfiles();
   const session = useSession();
   const setPresence = useSetPresence();
   const ajouter = useAddTrainingParticipant();
   const [jeuneNote, setJeuneNote] = useState<{ id: number; nom: string } | null>(null);
   const [onglet, setOnglet] = useState("debut");
+  const [finOuvert, setFinOuvert] = useState(false);
   const [recherche, setRecherche] = useState("");
   const client = useQueryClient();
   const [notes, ecrireNotes] = useMemoire<Record<number, Note>>(queryKeys.appelLocal("notes"), {});
@@ -92,37 +93,50 @@ export function AppelPresence({ sessionId }: { sessionId: number }) {
   const cleChoix = queryKeys.appelLocal("choix", sessionId);
   const [enCours, ecrireChoix] = useMemoire<ReadonlyMap<number, boolean>>(cleChoix, new Map());
   // La règle de l'écran : rien n'est tenu pour à jour sans une lecture du
-  // serveur lancée après la fin de la dernière écriture (pointage ou ajout). Le
-  // nombre d'écritures terminées est dans la clé : la lecture ne peut donc pas
-  // être partie avant.
+  // serveur lancée après la fin de la dernière écriture (pointage, ajout, note)
+  // et le dernier passage sur l'appel de fin. Leur nombre est dans la clé : la
+  // lecture ne peut donc pas être partie avant.
   const cleSeance = queryKeys.trainingSession(sessionId);
-  const cleEcritures = queryKeys.appelLocal("ecritures", sessionId);
-  const [ecritures, compterEcritures] = useMemoire(cleEcritures, 0);
+  const cleDemandes = queryKeys.appelLocal("demandes", sessionId);
+  const [demandes, compterDemandes] = useMemoire(cleDemandes, 0);
+  const relire = () => compterDemandes((n) => n + 1);
+  // Gardé à part : la lecture suivante repart sans erreur, l'alerte doit rester.
+  const [ratee, noterRatee] = useMemoire(queryKeys.appelLocal("ratee", sessionId), false);
   // Jeunes dont l'état n'est pas sûr, levés par cette lecture ou par un envoi réussi.
   const [doutes, ecrireDoutes] = useMemoire<ReadonlySet<number>>(
     queryKeys.appelLocal("doutes", sessionId),
     new Set(),
   );
   const lecture = useQuery({
-    queryKey: queryKeys.appelLocal("lecture", sessionId, ecritures),
-    enabled: ecritures > 0,
+    queryKey: queryKeys.appelLocal("lecture", sessionId, demandes),
+    enabled: demandes > 0,
     staleTime: Infinity,
     gcTime: Infinity,
     queryFn: async () => {
+      const perimee = () => client.getQueryData(cleDemandes) !== demandes;
       const seance = await apiClient.getTrainingSession(sessionId).catch((e) => {
         if (e instanceof ApiError && e.status === 404) return null;
+        if (!perimee()) noterRatee(() => true);
         throw e;
       });
       // Une lecture partie avant n'écrase pas celle-ci.
       await client.cancelQueries({ queryKey: cleSeance });
-      // Une écriture s'est terminée entre-temps : cette lecture est périmée.
-      if (client.getQueryData(cleEcritures) !== ecritures) return false;
+      // Une autre lecture est demandée entre-temps : celle-ci est périmée.
+      if (perimee()) return false;
       client.setQueryData(cleSeance, seance);
       ecrireDoutes(() => new Set());
+      noterRatee(() => false);
       return true;
     },
   });
-  const aJour = ecritures === 0 || lecture.data === true;
+  const aJour = !error && fetchStatus === "idle" && (demandes === 0 || lecture.data === true);
+  const enLecture = isFetching || lecture.isFetching;
+  let motif: string | undefined;
+  if (fetchStatus === "paused" || lecture.fetchStatus === "paused") {
+    motif = "Pas de réseau : la liste n'a pas pu être relue, rien n'est confirmé.";
+  } else if ((error || ratee) && !enLecture) {
+    motif = "La liste n'a pas pu être relue : rien n'est confirmé.";
+  }
   const douteux = (id: number) => doutes.has(id) && !enCours.has(id);
 
   // Confort d'affichage seul : chaque écriture porte sa propre garde côté API.
@@ -198,14 +212,14 @@ export function AppelPresence({ sessionId }: { sessionId: number }) {
           );
           // Pas encore dans la liste (ajout) : en doute jusqu'à la lecture.
           douter(!inscrit);
-          compterEcritures((n) => n + 1);
+          relire();
           if (lire() === envoye) return;
         } catch (e) {
           // Seul un 4xx prouve que rien n'a été écrit : réseau coupé ou 5xx, on
           // ne sait pas. Et il ne lève jamais le doute d'un envoi précédent.
           const refuse = e instanceof ApiError && e.status >= 400 && e.status < 500;
           if (!refuse) douter(true);
-          compterEcritures((n) => n + 1);
+          relire();
           // Un choix différent attend : il part à son tour.
           if (lire() !== envoye) continue;
           const geste = ajout ? "Ajout de" : "Pointage de";
@@ -242,10 +256,10 @@ export function AppelPresence({ sessionId }: { sessionId: number }) {
   } else {
     corps = (
       <>
-        {(error || lecture.isError) && (
+        {(error || ratee) && (
           <div role="alert" className="mb-4 flex flex-wrap items-center gap-2">
             <p className="text-sm">La liste n&apos;a pas pu être actualisée.</p>
-            <Button size="sm" variant="outline" className="tcn-cible-tactile" disabled={isFetching || lecture.isFetching}
+            <Button size="sm" variant="outline" className="tcn-cible-tactile" disabled={enLecture}
               onClick={() => void (lecture.isError ? lecture.refetch() : refetch())}
             >
               Réessayer
@@ -260,13 +274,21 @@ export function AppelPresence({ sessionId }: { sessionId: number }) {
             (incertains > 0 ? `, ${incertains} non ${plural(incertains, "confirmé")}` : "") +
             (aPointer > 0 ? `, ${aPointer} à pointer` : "")}
         </p>
-        {/* Sur l'appel de début seul : y basculer depuis l'appel de fin perdrait ses coches. */}
+        {/* Sur l'appel de début seul : la note n'est pas sous l'appel de fin. */}
         {onglet === "debut" && data.note && (
           <a href="#note-de-seance" className="tcn-cible-tactile mb-4 inline-flex items-center text-sm underline underline-offset-2">
             Voir la note de séance
           </a>
         )}
-        <Tabs value={onglet} onValueChange={setOnglet}>
+        <Tabs
+          value={onglet}
+          onValueChange={(valeur) => {
+            setOnglet(valeur);
+            if (valeur !== "fin") return;
+            setFinOuvert(true);
+            relire();
+          }}
+        >
           <TabsList className="w-full max-md:group-data-horizontal/tabs:h-[52px]">
             <TabsTrigger value="debut">Appel de début</TabsTrigger>
             <TabsTrigger value="fin">Appel de fin</TabsTrigger>
@@ -408,12 +430,13 @@ export function AppelPresence({ sessionId }: { sessionId: number }) {
             )}
 
             <div id="note-de-seance" className="scroll-mt-20">
-              <NoteSeanceForm sessionId={sessionId} note={data.note} peutEcrire={peutEcrire} />
+              <NoteSeanceForm sessionId={sessionId} note={data.note} peutEcrire={peutEcrire} onEnregistree={relire} />
             </div>
           </TabsContent>
 
-          <TabsContent value="fin" className="pt-4">
-            <AppelFin participants={participants} profils={profils.data ?? []} nonConfirmes={nonConfirmes} aJour={aJour} />
+          {/* Gardé une fois ouvert : ses coches survivent au passage par l'appel de début. */}
+          <TabsContent value="fin" keepMounted={finOuvert} className="pt-4">
+            <AppelFin participants={participants} profils={profils.data ?? []} nonConfirmes={nonConfirmes} aJour={aJour} motif={motif} />
           </TabsContent>
         </Tabs>
 
