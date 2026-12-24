@@ -1,6 +1,7 @@
 "use client";
 import { useState } from "react";
 import { toast } from "sonner";
+import { useDangerConfirm } from "@/components/admin/DangerConfirm";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -42,6 +43,7 @@ export function BatchLauncher() {
   const { data: runs } = useBatchRuns(peutLire);
   const { data: providers } = useProviders();
   const lancer = useLaunchBatch();
+  const confirmer = useDangerConfirm();
 
   const [provider, setProvider] = useState(TOUS);
   const [olderThan, setOlderThan] = useState("");
@@ -52,7 +54,7 @@ export function BatchLauncher() {
     ["pending", "running"].includes(run.state),
   );
 
-  const soumettre = (evenement: React.FormEvent) => {
+  const soumettre = async (evenement: React.FormEvent) => {
     evenement.preventDefault();
     // Les champs vides ne partent pas : `older_than: 0` serait refusé par la
     // borne, et « Tous » n'est pas un fournisseur.
@@ -60,6 +62,21 @@ export function BatchLauncher() {
     if (provider !== TOUS) options.provider = provider;
     if (olderThan.trim()) options.older_than = Number(olderThan);
     if (limit.trim()) options.limit = Number(limit);
+
+    const sansLimite = !options.provider && !options.older_than && !options.limit;
+    if (
+      sansLimite &&
+      !dryRun &&
+      !(await confirmer({
+        titre: "Reprendre toutes les épreuves ?",
+        description:
+          "Aucun filtre n'est posé : la reprise porte sur toutes les épreuves ayant une source active, relues auprès de leur fournisseur pour mettre à jour leurs résultats. Elle s'interrompt au bout de deux heures, même s'il en reste : un filtre permet de la borner. Les épreuves sans source active (saisies à la main, par exemple) ne sont pas concernées.",
+        libelleAction: "Lancer la reprise",
+        actionNeutre: true,
+      }))
+    ) {
+      return;
+    }
 
     lancer.mutate(options, {
       onSuccess: (reponse) =>
