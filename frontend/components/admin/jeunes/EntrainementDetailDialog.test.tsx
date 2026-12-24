@@ -1,7 +1,7 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { render, screen, waitFor, within } from "@testing-library/react";
+import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { describe, it, expect, vi, beforeEach } from "vitest";
+import { describe, it, expect, vi, beforeEach, onTestFinished } from "vitest";
 import type { Profile, TrainingSession, TrainingSessionDetail } from "@/lib/types";
 
 vi.mock("sonner", () => ({ toast: { error: vi.fn(), success: vi.fn() } }));
@@ -200,5 +200,45 @@ describe("EntrainementDetailDialog, saisie en cours", () => {
 
     expect(await confirmation()).toBeInTheDocument();
     expect(onOpenChange).not.toHaveBeenCalled();
+  });
+
+  it("asks before the browser Back button discards a change, and keeps what was typed (#2050)", async () => {
+    history.pushState(null, "", "/avant");
+    history.pushState(null, "", "/calendrier");
+    const router = vi.fn();
+    window.addEventListener("popstate", router);
+    onTestFinished(() => window.removeEventListener("popstate", router));
+    afficher();
+    await userEvent.type(await screen.findByLabelText("Lieu"), " nord");
+
+    act(() => history.back());
+    const dialog = await confirmation();
+    await waitFor(() => expect(location.pathname).toBe("/calendrier"));
+    await userEvent.click(within(dialog).getByRole("button", { name: "Continuer la modification" }));
+    expect(screen.getByLabelText("Lieu")).toHaveValue("Piscine nord");
+    expect(router).not.toHaveBeenCalled();
+
+    act(() => history.back());
+    await userEvent.click(within(await confirmation()).getByRole("button", { name: "Quitter sans enregistrer" }));
+    await waitFor(() => expect(router).toHaveBeenCalledTimes(1));
+    expect(location.pathname).toBe("/avant");
+  });
+
+  it("asks nothing for a jump to an anchor of the page (#2050)", async () => {
+    afficher();
+    await userEvent.type(await screen.findByLabelText("Lieu"), " nord");
+
+    act(() => void window.dispatchEvent(new PopStateEvent("popstate")));
+
+    expect(screen.queryByText("Quitter sans enregistrer ?")).not.toBeInTheDocument();
+  });
+
+  it("warns on tab close only with an unsaved change (#2050)", async () => {
+    const closing = () => !window.dispatchEvent(new Event("beforeunload", { cancelable: true }));
+    afficher();
+    const place = await screen.findByLabelText("Lieu");
+    expect(closing()).toBe(false);
+    await userEvent.type(place, " nord");
+    expect(closing()).toBe(true);
   });
 });

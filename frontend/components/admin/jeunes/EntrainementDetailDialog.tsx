@@ -1,7 +1,6 @@
 "use client";
 import { useState } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { Button, buttonVariants } from "@/components/ui/button";
 import {
@@ -19,6 +18,7 @@ import {
   useTrainingGroups,
   useUpdateTrainingSession,
 } from "@/lib/queries/admin/youth";
+import { useUnsavedGuard } from "@/hooks/useUnsavedGuard";
 import { formatDate } from "@/lib/utils/date";
 import type { TrainingSession } from "@/lib/types";
 
@@ -42,24 +42,12 @@ export function EntrainementDetailDialog({
   const supprimer = useDeleteTrainingSession();
   const confirmer = useDangerConfirm();
   const groupes = useTrainingGroups();
-  const router = useRouter();
   const [modifiee, setModifiee] = useState(false);
   const lienAppel = `/encadrement/jeunes/appel/${entrainement.id}`;
 
   // Un enregistrement en cours peut encore échouer : la saisie reste à protéger.
   const saisieEnJeu = modifiee || modifier.isPending;
-
-  async function peutQuitter() {
-    return (
-      !saisieEnJeu ||
-      confirmer({
-        titre: "Quitter sans enregistrer ?",
-        description: "Les modifications de cette séance seront perdues.",
-        libelleAction: "Quitter sans enregistrer",
-        libelleAnnulation: "Continuer la modification",
-      })
-    );
-  }
+  const peutQuitter = useUnsavedGuard(saisieEnJeu, "Les modifications de cette séance seront perdues.");
 
   async function enregistrer(champs: {
     date: string;
@@ -115,16 +103,7 @@ export function EntrainementDetailDialog({
         {/* Appel de présence (#869) — route dédiée, mobile-first : ce détail
             reste le point d'entrée le plus court depuis le calendrier, donc
             avant le formulaire. */}
-        <Link
-          href={lienAppel}
-          className={buttonVariants({ className: "tcn-cible-tactile w-fit" })}
-          onClick={async (e) => {
-            // Un nouvel onglet laisse cette fenêtre, donc la saisie, en place.
-            if (!saisieEnJeu || e.ctrlKey || e.metaKey || e.shiftKey) return;
-            e.preventDefault();
-            if (await peutQuitter()) router.push(lienAppel);
-          }}
-        >
+        <Link href={lienAppel} className={buttonVariants({ className: "tcn-cible-tactile w-fit" })}>
           Ouvrir l&apos;appel
         </Link>
 

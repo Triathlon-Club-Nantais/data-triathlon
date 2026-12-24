@@ -1,8 +1,11 @@
 import { QueryClient, QueryClientProvider, focusManager } from "@tanstack/react-query";
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
+import { describe, it, expect, vi, beforeEach, afterEach, onTestFinished } from "vitest";
 import type { ProfileDetail as ProfileDetailType, SessionUser } from "@/lib/types";
+
+const { push } = vi.hoisted(() => ({ push: vi.fn() }));
+vi.mock("next/navigation", () => ({ useRouter: () => ({ push }) }));
 
 vi.mock("sonner", () => ({ toast: { error: vi.fn(), success: vi.fn() } }));
 
@@ -392,6 +395,61 @@ describe("ProfileDetail", () => {
       expect(await screen.findByText("Benjamins mercredi")).toBeInTheDocument();
       expect(screen.queryByLabelText("Ajouter à un groupe")).not.toBeInTheDocument();
       expect(screen.queryByRole("button", { name: /retirer du groupe/i })).not.toBeInTheDocument();
+    });
+  });
+
+  describe("unsaved edits (#2050)", () => {
+    const followMenuLink = async () => {
+      const link = document.body.appendChild(document.createElement("a"));
+      link.href = "/encadrement/benevolat";
+      link.textContent = "Lien du menu";
+      link.addEventListener("click", (e) => e.preventDefault());
+      onTestFinished(() => link.remove());
+      await userEvent.click(link);
+    };
+
+    it("asks before a menu link drops the edited emergency contact", async () => {
+      getProfile.mockResolvedValue(PROFIL);
+      afficher();
+      await userEvent.click(await screen.findByRole("button", { name: "Modifier le profil" }));
+      // Listener added after the link's own would run too late: it must capture.
+      const link = document.body.appendChild(document.createElement("a"));
+      link.href = "/encadrement/benevolat";
+      link.textContent = "Lien du menu";
+      onTestFinished(() => link.remove());
+      await userEvent.type(screen.getByLabelText("Contact d'urgence"), "1");
+
+      await userEvent.click(link);
+      await userEvent.click(await screen.findByRole("button", { name: "Continuer la modification" }));
+      expect(push).not.toHaveBeenCalled();
+      expect(screen.getByLabelText("Contact d'urgence")).toHaveValue(`${PROFIL.emergency_contact}1`);
+
+      await userEvent.click(link);
+      await userEvent.click(await screen.findByRole("button", { name: "Quitter sans enregistrer" }));
+      await waitFor(() => expect(push).toHaveBeenCalledWith("/encadrement/benevolat"));
+    });
+
+    it("asks nothing when the edit form is open but unchanged", async () => {
+      getProfile.mockResolvedValue(PROFIL);
+      afficher();
+      await userEvent.click(await screen.findByRole("button", { name: "Modifier le profil" }));
+
+      await followMenuLink();
+
+      expect(screen.queryByText("Quitter sans enregistrer ?")).not.toBeInTheDocument();
+    });
+
+    it.each([
+      ["Nouvelle entrée", "Séance calme"],
+      ["Durée", "1:12"],
+    ])("asks before dropping what was typed in « %s »", async (field, typed) => {
+      getProfile.mockResolvedValue(PROFIL);
+      afficher();
+      await userEvent.type(await screen.findByLabelText(new RegExp(`^${field}`)), typed);
+
+      await followMenuLink();
+
+      expect(await screen.findByText("Quitter sans enregistrer ?")).toBeInTheDocument();
     });
   });
 });

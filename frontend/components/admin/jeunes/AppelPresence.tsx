@@ -28,6 +28,7 @@ import { useSession } from "@/lib/queries/auth";
 import { ApiError, apiClient } from "@/lib/api/client";
 import { messageDeRefus } from "@/lib/api/refus";
 import { queryKeys } from "@/lib/queries/keys";
+import { useMemoire } from "@/lib/queries/useMemoire";
 import type { TrainingSessionDetail } from "@/lib/types";
 import { formatDate } from "@/lib/utils/date";
 import { motCompte, plural } from "@/lib/utils/format";
@@ -38,20 +39,14 @@ const REFUS = { sujet: "relevés de présence", action: "consulter l'appel" };
 
 const parNom = (a: string, b: string) => a.localeCompare(b, "fr", { sensitivity: "base" });
 
-type Note = { texte?: string; envoi?: boolean };
+type Note = { texte?: string; envoi?: boolean; douteux?: string };
 
 /**
- * État qui survit à la sortie de l'écran, dans le cache React Query : en mémoire
- * seule (appareils partagés, données de mineurs), vidé avec la session.
+ * Ce qu'une lecture doit contenir pour lever un doute : la valeur envoyée sans réponse ;
+ * `null` si deux valeurs différentes sont parties (seul un envoi réussi tranche) ;
+ * `"ecrit"` si le serveur a confirmé un ajout pas encore relu.
  */
-function useMemoire<T>(queryKey: readonly unknown[], initiale: T) {
-  const client = useQueryClient();
-  const { data } = useQuery({ queryKey, queryFn: () => initiale, initialData: initiale, enabled: false, gcTime: Infinity });
-  // Rien n'est recréé une fois la mémoire vidée : un envoi en vol n'y réécrit pas.
-  const ecrire = (modifier: (actuelle: T) => T) =>
-    client.setQueryData<T>(queryKey, (actuelle) => (actuelle === undefined ? undefined : modifier(actuelle)));
-  return [data ?? initiale, ecrire] as const;
-}
+type Doute = boolean | "ecrit" | null;
 
 const avec = (map: ReadonlyMap<number, boolean>, cle: number, valeur?: boolean) => {
   const copie = new Map(map);
@@ -102,10 +97,10 @@ export function AppelPresence({ sessionId }: { sessionId: number }) {
   const relire = () => compterDemandes((n) => n + 1);
   // Gardé à part : la lecture suivante repart sans erreur, l'alerte doit rester.
   const [ratee, noterRatee] = useMemoire(queryKeys.appelLocal("ratee", sessionId), false);
-  // Jeunes dont l'état n'est pas sûr, levés par cette lecture ou par un envoi réussi.
-  const [doutes, ecrireDoutes] = useMemoire<ReadonlySet<number>>(
+  // Jeunes dont l'état n'est pas sûr, levés par un envoi réussi ou par une lecture qui le contient.
+  const [doutes, ecrireDoutes] = useMemoire<ReadonlyMap<number, Doute>>(
     queryKeys.appelLocal("doutes", sessionId),
-    new Set(),
+    new Map(),
   );
   const lecture = useQuery({
     queryKey: queryKeys.appelLocal("lecture", sessionId, demandes),
@@ -126,7 +121,16 @@ export function AppelPresence({ sessionId }: { sessionId: number }) {
       // Une autre lecture est demandée entre-temps : celle-ci est périmée.
       if (perimee()) return false;
       client.setQueryData(cleSeance, seance);
-      ecrireDoutes(() => new Set());
+      // Le serveur peut encore écrire après une réponse perdue : une lecture sans la valeur ne prouve rien.
+      const lus = new Map(seance?.participants.map((participant) => [participant.profile_id, participant.present]));
+      ecrireDoutes(
+        (actuels) =>
+          new Map(
+            [...actuels].filter(
+              ([id, doute]) => seance && doute !== "ecrit" && (doute === null || lus.get(id) !== doute),
+            ),
+          ),
+      );
       noterRatee(() => false);
       return true;
     },
@@ -157,13 +161,13 @@ export function AppelPresence({ sessionId }: { sessionId: number }) {
   const absents = participants.filter((participant) => participant.present === false).length;
   const aPointer = participants.filter((participant) => participant.present === null && !douteux(participant.profile_id)).length;
   // Jeunes en doute, présents dans la liste ou non (ajout resté sans réponse).
-  const incertains = [...doutes].filter((id) => !enCours.has(id)).length;
+  const incertains = [...doutes.keys()].filter((id) => !enCours.has(id)).length;
 
   const nomDe = (id: number) => {
     const profil = profilsParId.get(id);
     return profil ? `${profil.first_name} ${profil.last_name}` : `Jeune n° ${id}`;
   };
-  const nonConfirmes = [...new Set([...enCours.keys(), ...doutes])].map(nomDe);
+  const nonConfirmes = [...new Set([...enCours.keys(), ...doutes.keys()])].map(nomDe);
 
   // Tri et filtre côté client : l'API rend l'ordre d'inscription (#1610).
   const terme = foldAccents(recherche.trim());
@@ -185,11 +189,15 @@ export function AppelPresence({ sessionId }: { sessionId: number }) {
     // Un seul envoi à la fois par jeune, sinon deux réponses croisées
     // laisseraient au serveur le premier choix : la boucle enverra celui-ci.
     if (envoiEnCours) return;
-    const douter = (douter: boolean) =>
+    // Posé hors de React, un par envoi : il tient aussi quand l'écran a été quitté.
+    const retenir = (e: BeforeUnloadEvent) => e.preventDefault();
+    window.addEventListener("beforeunload", retenir);
+    const douter = (suivant: (actuel?: Doute) => Doute | undefined) =>
       ecrireDoutes((actuels) => {
-        const copie = new Set(actuels);
-        if (douter) copie.add(profileId);
-        else copie.delete(profileId);
+        const copie = new Map(actuels);
+        const doute = suivant(copie.get(profileId));
+        if (doute === undefined) copie.delete(profileId);
+        else copie.set(profileId, doute);
         return copie;
       });
     try {
@@ -213,14 +221,16 @@ export function AppelPresence({ sessionId }: { sessionId: number }) {
               },
           );
           // Pas encore dans la liste (ajout) : en doute jusqu'à la lecture.
-          douter(!inscrit);
+          douter(() => (inscrit ? undefined : "ecrit"));
           relire();
           if (lire() === envoye) return;
         } catch (e) {
           // Seul un 4xx prouve que rien n'a été écrit : réseau coupé ou 5xx, on
           // ne sait pas. Et il ne lève jamais le doute d'un envoi précédent.
           const refuse = e instanceof ApiError && e.status >= 400 && e.status < 500;
-          if (!refuse) douter(true);
+          if (!refuse) {
+            douter((actuel) => (actuel === undefined || actuel === "ecrit" || actuel === envoye ? envoye : null));
+          }
           relire();
           // Un choix différent attend : il part à son tour.
           if (lire() !== envoye) continue;
@@ -234,6 +244,7 @@ export function AppelPresence({ sessionId }: { sessionId: number }) {
         }
       }
     } finally {
+      window.removeEventListener("beforeunload", retenir);
       ecrireChoix((choix) => avec(choix, profileId));
     }
   }
@@ -258,6 +269,18 @@ export function AppelPresence({ sessionId }: { sessionId: number }) {
   } else {
     corps = (
       <>
+        {/* Session illisible : ce n'est pas une session sans pouvoirs, les boutons manquent sur une panne. */}
+        {session.data === undefined && (
+          <div role="alert" className="mb-4 flex flex-wrap items-center gap-2">
+            <p className="text-sm">Le pointage est indisponible : vos droits n&apos;ont pas pu être lus.</p>
+            <Button size="sm" variant="outline" className="tcn-cible-tactile" disabled={session.isFetching}
+              aria-label="Réessayer de lire vos droits"
+              onClick={() => void session.refetch()}
+            >
+              Réessayer
+            </Button>
+          </div>
+        )}
         {(error || ratee) && (
           <div role="alert" className="mb-4 flex flex-wrap items-center gap-2">
             <p className="text-sm">La liste n&apos;a pas pu être actualisée.</p>
@@ -447,6 +470,8 @@ export function AppelPresence({ sessionId }: { sessionId: number }) {
             onTexteChange={(texte) => noter(jeuneNote.id, { texte })}
             envoi={notes[jeuneNote.id]?.envoi ?? false}
             onEnvoi={(envoi) => noter(jeuneNote.id, { envoi })}
+            douteux={notes[jeuneNote.id]?.douteux}
+            onDoute={(douteux) => noter(jeuneNote.id, { douteux })}
             open
             // Par jeune : un envoi qui aboutit tard ne ferme pas la note d'un autre.
             onOpenChange={(ouvert) =>

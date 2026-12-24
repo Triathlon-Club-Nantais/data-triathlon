@@ -463,9 +463,27 @@ describe("AppelPresence", () => {
 
       await waitFor(() => expect(button("Alix Martin", "Présent")).toHaveAttribute("aria-pressed", "false"));
       expect(button("Zoé Roux", "Présent")).toHaveAttribute("aria-pressed", "true");
-      await waitFor(() => expect(screen.getByText("1 présent sur 2, 0 absent, 1 à pointer")).toBeInTheDocument());
+      // La relecture ne contient pas l'envoi d'Alix : le doute reste (#2063).
+      await waitFor(() => expect(screen.getByText("1 présent sur 2, 0 absent, 1 non confirmé")).toBeInTheDocument());
       expect(screen.queryByText(/Enregistrement…/)).not.toBeInTheDocument();
       expect(toast.error).toHaveBeenCalledWith("Pointage de Alix Martin (présent) non confirmé. Erreur réseau");
+    });
+
+    it("warns on tab close while a check-in is in flight, even off screen (#2062)", async () => {
+      const closing = () => !window.dispatchEvent(new Event("beforeunload", { cancelable: true }));
+      const alix = deferred();
+      getTrainingSession.mockResolvedValue(twoYouths(null, null));
+      setTrainingParticipantPresence.mockReturnValue(alix.promise);
+      const view = afficher();
+      await screen.findByText("Alix Martin");
+      expect(closing()).toBe(false);
+
+      await userEvent.click(button("Alix Martin", "Présent"));
+      view.unmount();
+      expect(closing()).toBe(true);
+
+      await act(async () => alix.resolve());
+      await waitFor(() => expect(closing()).toBe(false));
     });
 
     it("sends a correction after the check-in it corrects, never alongside", async () => {
@@ -522,7 +540,11 @@ describe("AppelPresence", () => {
       } finally {
         act(() => onlineManager.setOnline(true));
       }
-      await waitFor(() => expect(button("Zoé Roux", "Absent")).toHaveAttribute("aria-pressed", "true"));
+      // Les relectures du retour en ligne ne contiennent pas l'envoi : le doute reste (#2063).
+      await waitFor(() => expect(getTrainingSession).toHaveBeenCalledTimes(3));
+      await act(async () => {});
+      expect(screen.getByText(/· Non confirmé/)).toBeInTheDocument();
+      expect(button("Zoé Roux", "Absent")).toHaveAttribute("aria-pressed", "false");
     });
 
     const paint = async () => {
@@ -818,6 +840,35 @@ describe("AppelPresence", () => {
       await neverAllFound();
     });
 
+    it.each([
+      ["keeps the doubt on a read older than the write", null, true],
+      ["lifts it once a read contains the write", true, false],
+    ])("%s (#2063)", async (_, read, doubtful) => {
+      getTrainingSession.mockResolvedValueOnce(session(youth(42, null))).mockResolvedValue(session(youth(42, read)));
+      setTrainingParticipantPresence.mockRejectedValue(new ApiError(504, "Délai dépassé"));
+      afficher();
+      await shown();
+      await userEvent.click(button("Présent"));
+      await waitFor(() => expect(getTrainingSession).toHaveBeenCalledTimes(2));
+      await act(async () => {});
+
+      expect(screen.queryByText(/· Non confirmé/) !== null).toBe(doubtful);
+    });
+
+    it("keeps the doubt of two different lost sends, whatever the read says (#2063)", async () => {
+      getTrainingSession.mockResolvedValue(session(youth(42, false)));
+      setTrainingParticipantPresence.mockRejectedValue(offline());
+      afficher();
+      await shown();
+      await userEvent.click(button("Présent"));
+      await screen.findByText(/· Non confirmé/);
+      await userEvent.click(button("Absent"));
+      await waitFor(() => expect(getTrainingSession).toHaveBeenCalledTimes(3));
+      await act(async () => {});
+
+      expect(screen.getByText(/· Non confirmé/)).toBeInTheDocument();
+    });
+
     const coach = () => new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: 30_000 } } });
     const sessionKey = ["admin-training-session", 1];
     const openTab = (name: RegExp) => userEvent.click(screen.getByRole("tab", { name }));
@@ -978,6 +1029,33 @@ describe("AppelPresence", () => {
     });
   });
 
+  it("says why the buttons are missing when the session cannot be read, and retries (#2061)", async () => {
+    getSession.mockRejectedValueOnce(new ApiError(503, "Indisponible"));
+    getTrainingSession.mockResolvedValue({
+      ...DETAIL_UN_PARTICIPANT,
+      participants: [{ ...DETAIL_UN_PARTICIPANT.participants[0], emergency_contact: "Mère 06 00 00 00 00" }],
+    });
+    afficher();
+
+    expect(await screen.findByText(/Le pointage est indisponible/)).toBeInTheDocument();
+    expect(screen.getByText("Alix Martin")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "06 00 00 00 00" })).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Réessayer de lire vos droits" }));
+
+    expect(await screen.findByRole("button", { name: "Présent" })).toBeInTheDocument();
+    expect(screen.queryByText(/Le pointage est indisponible/)).not.toBeInTheDocument();
+  });
+
+  it("does not mention an unavailable roll call to a reader without jeunes:write (#2061)", async () => {
+    getSession.mockResolvedValue(LECTURE_SEULE);
+    getTrainingSession.mockResolvedValue(DETAIL_UN_PARTICIPANT);
+    afficher();
+
+    await screen.findByText("Alix Martin");
+
+    expect(screen.queryByText(/Le pointage est indisponible/)).not.toBeInTheDocument();
+  });
+
   it("keeps the final roll call ticks while an unreadable session is read again (#954)", async () => {
     getSession.mockRejectedValueOnce(new ApiError(503, "Indisponible")).mockReturnValue(new Promise(() => {}));
     getTrainingSession.mockResolvedValue({
@@ -993,6 +1071,24 @@ describe("AppelPresence", () => {
     await waitFor(() => expect(getSession).toHaveBeenCalledTimes(2));
 
     expect(screen.getByRole("checkbox", { name: "Alix Martin" })).toBeChecked();
+  });
+
+  it("keeps the unsaved session note when the screen is left and reopened (#2050)", async () => {
+    getTrainingSession.mockResolvedValue(DETAIL_UN_PARTICIPANT);
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const first = afficher(client);
+    await userEvent.type(await screen.findByLabelText("Note de séance"), "Bassin partagé");
+    first.unmount();
+
+    const second = afficher(client);
+    expect(await screen.findByLabelText("Note de séance")).toHaveValue("Bassin partagé");
+    second.unmount();
+
+    // Ce que fait `AppelMemorySync` à la fin de session ou au changement de compte.
+    client.removeQueries({ queryKey: ["appel-local"] });
+    afficher(client);
+    expect(await screen.findByLabelText("Note de séance")).toHaveValue("");
+    expect(updateTrainingSession).not.toHaveBeenCalled();
   });
 
   it("keeps the note drafts and the pending choice when the screen is left and reopened", async () => {

@@ -38,6 +38,18 @@ describe("BackLink", () => {
     expect(traverseTo).toHaveBeenCalledExactlyOnceWith("k1");
   });
 
+  it("stays put when the click was already held upstream (#2050)", () => {
+    visit("/resultats?seasons=2025", "/courses/42");
+    render(<BackLink href="/resultats" label="Résultats" />);
+    const hold = (e: Event) => e.preventDefault();
+    window.addEventListener("click", hold, true);
+
+    fireEvent.click(screen.getByRole("link", { name: "Résultats" }));
+    window.removeEventListener("click", hold, true);
+
+    expect(traverseTo).not.toHaveBeenCalled();
+  });
+
   it("keeps a real href, untouched by the history", () => {
     visit("/resultats?seasons=2025", "/courses/42");
     render(<BackLink href="/resultats" label="Résultats" />);

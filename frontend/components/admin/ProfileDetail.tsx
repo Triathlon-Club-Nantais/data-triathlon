@@ -16,6 +16,7 @@ import {
   useTrainingGroups,
   useUpdateProfile,
 } from "@/lib/queries/admin/youth";
+import { useUnsavedGuard } from "@/hooks/useUnsavedGuard";
 import { useSession } from "@/lib/queries/auth";
 import { messageDeRefus } from "@/lib/api/refus";
 import { formatDate, localToday } from "@/lib/utils/date";
@@ -51,6 +52,23 @@ export function ProfileDetail({ profileId }: { profileId: number }) {
   const [nouvelleEntree, setNouvelleEntree] = useState("");
 
   const peutEcrire = session.data?.permissions.includes("jeunes:write") ?? false;
+
+  const ficheModifiee =
+    edition &&
+    (
+      [
+        [prenom, data?.first_name],
+        [nom, data?.last_name],
+        [naissance, data?.birth_date],
+        [contact, data?.emergency_contact],
+        [notes, data?.notes],
+        [membershipEnd, data?.membership_ended_on],
+      ] as const
+    ).some(([saisi, enregistre]) => saisi !== (enregistre ?? ""));
+  useUnsavedGuard(
+    ficheModifiee || nouvelleEntree.trim() !== "",
+    "La saisie non enregistrée sur cette fiche sera perdue.",
+  );
 
   function ouvrirEdition() {
     setPrenom(data?.first_name ?? "");
