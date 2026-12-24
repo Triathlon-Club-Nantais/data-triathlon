@@ -1,5 +1,5 @@
 "use client";
-import { useRef, useState } from "react";
+import { useRef, useState, type RefObject } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import {
@@ -13,6 +13,7 @@ import {
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { describeQualityIssues } from "@/lib/quality";
+import { queueFinalFocus } from "@/components/admin/queue-cards";
 import { useSetCourseReliability } from "@/lib/queries/admin";
 import type { CourseBrief } from "@/lib/types";
 
@@ -40,7 +41,7 @@ export type Verdict = "fiable" | "douteuse" | "calcule";
  */
 const TEXTES: Record<
   Verdict,
-  { titre: string; corps: string; valeur: boolean | null; cta: string; toast: string }
+  { titre: string; corps: string; valeur: boolean | null; cta: string; toast: (name: string) => string }
 > = {
   fiable: {
     titre: "Marquer cette épreuve comme fiable",
@@ -48,7 +49,7 @@ const TEXTES: Record<
       "Elle sortira de la file de revalidation. L'indice calculé, lui, est conservé : il reparaîtra si vous revenez à l'avis de la machine.",
     valeur: true,
     cta: "Marquer fiable",
-    toast: "Épreuve marquée fiable.",
+    toast: (name) => `Épreuve « ${name} » marquée fiable.`,
   },
   douteuse: {
     titre: "Marquer cette épreuve comme douteuse",
@@ -56,7 +57,7 @@ const TEXTES: Record<
       "Elle restera dans la file de revalidation, même si la machine ne relève plus rien après un re-scrape.",
     valeur: false,
     cta: "Marquer douteuse",
-    toast: "Épreuve marquée douteuse.",
+    toast: (name) => `Épreuve « ${name} » marquée douteuse.`,
   },
   calcule: {
     titre: "Revenir à l'avis calculé",
@@ -64,7 +65,7 @@ const TEXTES: Record<
       "Votre décision est retirée et l'épreuve reprend le dernier verdict de la machine en date — pas celui qui valait au moment de votre décision.",
     valeur: null,
     cta: "Revenir à l'avis calculé",
-    toast: "Avis calculé rétabli.",
+    toast: (name) => `Avis calculé rétabli pour « ${name} ».`,
   },
 };
 
@@ -73,19 +74,23 @@ export function ReliabilityVerdictDialog({
   verdict,
   onOpenChange,
   onDecided,
+  focusAfterDecision,
 }: {
   course: CourseBrief;
   /** `null` = fermé. */
   verdict: Verdict | null;
   onOpenChange: (ouvert: boolean) => void;
   onDecided?: () => void;
+  /** Où rendre le focus après un verdict, quand la ligne et son bouton disparaissent. */
+  focusAfterDecision?: RefObject<HTMLElement | null>;
 }) {
+  const decided = useRef(false);
   const textes = verdict ? TEXTES[verdict] : null;
   const anomalies = describeQualityIssues(course.quality_issues);
 
   return (
     <Dialog open={verdict !== null} onOpenChange={onOpenChange}>
-      <DialogContent>
+      <DialogContent finalFocus={() => queueFinalFocus(decided.current ? focusAfterDecision?.current : null)}>
         <DialogHeader>
           <DialogTitle>{textes?.titre}</DialogTitle>
           <DialogDescription>
@@ -111,9 +116,12 @@ export function ReliabilityVerdictDialog({
             courseId={course.id}
             valeur={textes.valeur}
             cta={textes.cta}
-            toast={textes.toast}
+            toast={textes.toast(course.name)}
             onOpenChange={onOpenChange}
-            onDecided={onDecided}
+            onDecided={() => {
+              decided.current = true;
+              onDecided?.();
+            }}
           />
         )}
       </DialogContent>
@@ -134,7 +142,7 @@ function Corps({
   cta: string;
   toast: string;
   onOpenChange: (ouvert: boolean) => void;
-  onDecided?: () => void;
+  onDecided: () => void;
 }) {
   const [motif, setMotif] = useState("");
   const decision = useSetCourseReliability();
@@ -156,8 +164,9 @@ function Corps({
         notes: motif.trim() || undefined,
       });
       toast.success(toastMessage);
+      // Avant la fermeture : `finalFocus` se lit à ce moment-là.
+      onDecided();
       onOpenChange(false);
-      onDecided?.();
     } catch (erreur) {
       toast.error(erreur instanceof Error ? erreur.message : "Décision refusée.");
     } finally {

@@ -95,7 +95,9 @@ points qui se re-cassent séparément :
 ## Files de décision
 
 Rattachements, résultats réclamés, fournisseurs signalés et demandes
-d'adhésion partagent quatre règles :
+d'adhésion partagent quatre règles. La revalidation qualité, les cas d'identité
+et les rôles suivent les deux premières ; la revalidation, les comptes
+rattachés et les rôles prennent aussi la carte sous `sm` :
 
 - **Le focus va à la file après une décision** : la ligne qui le portait
   disparaît. Il n'est repris que s'il est perdu ou resté dans la file, sans
