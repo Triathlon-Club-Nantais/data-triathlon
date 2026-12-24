@@ -994,3 +994,51 @@ def test_a_pending_resubmission_takes_the_official_relay_and_leaves_the_composed
     assert (composed.total_time, composed.club) == ("00:19:00", "TCN")
     assert (again.total_time, again.club, again.is_pending_validation) == ("00:20:00", TCN, False)
     assert db_session.query(Participation).count() == 2
+
+
+def _namesake_entry(db, composed, **fields):
+    """A second entry of the typed person for the same race, still pending."""
+    person = athlete_repository.get_or_create(db, nom="SAISIE", prenom="Sam", gender="")
+    row = participation_repository.create(
+        db, athlete_id=person.id, course_id=composed.course_id, club="TCN", category="PO",
+        total_time="00:18:00", is_pending_validation=True,
+    )
+    participation_repository.update(db, row, **fields)
+    return row
+
+
+@pytest.mark.parametrize("state", ["pending", "validated"])
+def test_a_reassigned_entry_does_not_send_its_line_to_the_composed_relay(db_session, state):
+    _composed_entry(db_session, state, ("SAISIE", "Sam"))
+    composed = db_session.query(Participation).one()
+    _namesake_entry(db_session, composed, athlete_locked=True)
+
+    _persist(db_session, _row("", "SAISIE", "Sam", club=TCN, is_relay=True))
+
+    assert (composed.total_time, composed.club) == ("00:19:00", "TCN")
+
+
+@pytest.mark.parametrize("team", [None, "LES REQUINS"], ids=["default-name", "team-name"])
+def test_two_official_lines_beside_a_composed_relay_add_no_third_result(db_session, team):
+    _composed_entry(db_session, "pending", ("SAISIE", "Sam"))
+    composed = db_session.query(Participation).one()
+    if team:
+        participation_repository.update(db_session, composed, team_name=team)
+    _namesake_entry(db_session, composed)
+    line = _row("", "SAISIE", "Sam", club=TCN, is_relay=True)
+
+    for _ in range(2):
+        _persist(db_session, line, line)
+
+    assert db_session.query(Participation).count() == 2
+
+
+def test_outside_a_youth_heat_a_composed_relay_still_follows_the_source(db_session):
+    _composed_entry(db_session, "pending", ("SAISIE", "Sam"))
+    composed = db_session.query(Participation).one()
+    db_session.query(Course).one().name = "Tri A"
+    again = _namesake_entry(db_session, composed, category="S1")
+
+    _persist(db_session, _row("", "SAISIE", "Sam", club="BLAIN TRI", category="S1", event_name="Tri A", is_relay=True))
+
+    assert (composed.total_time, again.total_time, again.is_pending_validation) == ("00:20:00", "00:18:00", True)
