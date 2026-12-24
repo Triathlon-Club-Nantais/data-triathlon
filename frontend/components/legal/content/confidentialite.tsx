@@ -10,7 +10,7 @@ export const PRIVACY_POLICY: LegalDocument = {
   title: "Politique de confidentialité",
   description:
     "Ce que le Triathlon Club Nantais fait des données de ce site, pourquoi, combien de temps, et comment faire valoir vos droits.",
-  updatedAt: "2026-12-23",
+  updatedAt: "2026-12-24",
   sections: [
     {
       id: "responsable",
@@ -226,7 +226,7 @@ export const PRIVACY_POLICY: LegalDocument = {
               ],
               [
                 "Slack Technologies, LLC",
-                "Messagerie du bureau : récapitulatif des résultats du week-end, avec le prénom, le nom et la place des athlètes du club sur un podium",
+                "Messagerie du bureau : récapitulatif hebdomadaire des résultats, avec le prénom, le nom et la place des athlètes du club sur un podium",
                 "Non précisé (société américaine)",
               ],
             ]}
