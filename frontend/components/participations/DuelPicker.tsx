@@ -105,9 +105,10 @@ export function DuelPicker({
                 <Link
                   href={`${pathname}?vs=${p.id}`}
                   scroll={false}
-                  onClick={() => {
+                  // `onNavigate` et non `onClick` : un clic qui ouvre un autre onglet ne change rien ici.
+                  onNavigate={() => {
                     setSaisie("");
-                    if (p.id !== selected) setChoice({ from: vs });
+                    if (String(p.id) !== vs) setChoice({ from: vs });
                     focusField();
                   }}
                   aria-current={p.id === selected ? "true" : undefined}
