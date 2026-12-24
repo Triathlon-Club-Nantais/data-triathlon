@@ -418,7 +418,8 @@ puis événement réimporté moins de 30 jours après (les manches en cache ne s
 pas relues), ou manches publiées sous une autre URL. Relire tout l'événement en
 un lot (`rescrape-db --url <url de l'événement>`) enregistre le Challenge et
 retire cette épreuve. `requalify-challenges` ne la reconnaît pas (noms
-anonymisés). Un Challenge déjà enregistré est conservé tel quel.
+anonymisés). Un Challenge déjà enregistré est conservé tel quel s'il porte
+au moins une ligne anonyme.
 
 ## Hors de cette décision, signalé
 

@@ -870,3 +870,40 @@ def test_a_pending_manual_entry_stays_protected_without_clear_labels(db_session,
     row = _by_bib(db_session, "2")
     assert (row.athlete.nom, row.total_time, row.is_pending_validation) == ("SAISIE", "00:19:00", True)
     assert not row.teammate_links
+
+
+def test_a_replaced_entry_leaves_no_record_without_a_result(db_session):
+    _manual_entry(db_session, "pending")
+
+    _persist(db_session, _row("2", "AUTRE", "Bo", club=TCN))
+
+    assert _names(db_session) == ["AUTRE|Bo"]
+
+
+def test_a_renamed_first_teammate_leaves_no_anonymous_record(db_session):
+    db_session.autoflush = False  # as `SessionLocal`
+    _licensee(db_session, "Licencie", "Sam")
+    rows = [
+        _row("1", "NANTAIS", "Noa", club=TCN, is_relay=True),
+        _row("7", "NOUVEAU Nil / LICENCIE Sam", "", club="", is_relay=True),
+    ]
+    _persist(db_session, *rows)
+    _licensee(db_session, "Nouveau", "Nil")
+
+    _persist(db_session, *rows)
+
+    assert _teammate_names(db_session, "7") == ["NOUVEAU", "LICENCIE"]
+    assert not [name for name in _names(db_session) if name.startswith("Anonyme ")]
+
+
+def test_a_known_challenge_of_named_people_does_not_absorb_a_race_of_others(db_session):
+    def adults(prefix):
+        return [(str(i), f"{prefix}{letter}", "BLAIN TRI", "SEM") for i, letter in enumerate("ABCDE", start=1)]
+
+    _persist(db_session, *_challenge(adults("ADULTE")))
+    others = [r for r in _challenge(adults("AUTRE")) if r.event_name == "Challenge Poussins"]
+
+    _persist(db_session, *others)
+
+    race = db_session.query(Course).filter_by(name="Challenge Poussins").one()
+    assert len(race.participations) == 5

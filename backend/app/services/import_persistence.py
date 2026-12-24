@@ -374,6 +374,7 @@ class _Persister:
         self._youth = youth_anonymity.ClubYouth(db)
         #: (course, bib, published key) of the rows anonymised as youth (#1906).
         self.masked_youth: list[tuple[int, str, str]] = []
+        self._replaced_records: set[int] = set()
         #: Names the scrape gave each race, which may say youth when the stored one does not.
         self._heat_names: defaultdict[int, set[str]] = defaultdict(set)
 
@@ -616,6 +617,7 @@ class _Persister:
                 if decision.replaces:
                     # Nothing typed by hand may outlive the official result.
                     participation_repository.update(self.db, existing, **_TYPED_BY_HAND)
+                    self._replaced_records.add(existing.athlete_id)
                 if scraped.youth_masked:
                     self._previous_athlete_ids.update(
                         youth_anonymity.anonymise_published(self.db, existing, decision)
@@ -1319,6 +1321,12 @@ class _Persister:
         pending = self._athlete_updates.get(athlete.id)
         return pending[1].get("gender", athlete.gender) if pending else athlete.gender
 
+    def drop_replaced_records(self) -> None:
+        """Deletes the records of replaced manual entries that nothing else holds (#1906):
+        an empty one shows in the search."""
+        self.db.flush()
+        athlete_repository.delete_orphans_among(self.db, list(self._replaced_records))
+
     def recompute_verdicts(self) -> None:
         """Verdict et compteur club (#1206), dont la portée s'étend aux autres
         résultats des athlètes importés.
@@ -1826,7 +1834,13 @@ def _persist_challenges(
         if found is None:
             # A Challenge already known, read again without its heats: its masked youth can
             # no longer be matched by name (#1906). Keep it rather than making a race of it.
-            if challenge_repository.find(db, name=name, event_date=event_date, source_url=rows[0].source_url or url):
+            # Without a masked line, a failed match says these are other people: a race.
+            known = challenge_repository.find(
+                db, name=name, event_date=event_date, source_url=rows[0].source_url or url
+            )
+            if known and any(
+                opposition_service.is_anonymous(r.athlete.prenom, r.athlete.nom) for r in known.results
+            ):
                 persisted.challenges += 1
             else:
                 leftovers.extend(rows)
@@ -1923,6 +1937,7 @@ def persist_steps(
         for scraped in leftovers:
             persisted.add(scraped)
         persisted.finalize()
+    persisted.drop_replaced_records()
     persisted.recompute_verdicts()
     persisted.write_courses()
     # Après `write_courses`, qui horodate : il défairait la péremption.

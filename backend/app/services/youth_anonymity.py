@@ -314,6 +314,7 @@ def anonymise_row(
 
 
 def _purge(db: Session, replaced: list[int]) -> tuple[int, int]:
+    db.flush()  # sessions are `autoflush=False`: the queries below must see the new teammates
     emptied = athlete_repository.release_emptied(db, replaced)
     deleted = athlete_repository.delete_orphans_among(db, replaced)
     return len(deleted), len(emptied) - len(deleted)
@@ -412,17 +413,21 @@ def anonymise_stored(db: Session, *, dry_run: bool = False) -> YouthOutcome:
         if _youth_race([name, *published.get(course_id, ())], category, event_date)
     }
     courses = results = deleted = retained = 0
+    changed_courses, touched = [], []
     for course_id in sorted(candidates):
         course = course_repository.get(db, course_id)
         changed, orphans, kept, replaced = anonymise_course(
             db, course, participation_repository.list_for_course(db, course_id)
         )
         if changed:
-            tcn_count_repository.recompute_counts_for_tcn(db, course_ids=[course_id], athlete_ids=replaced)
+            changed_courses.append(course_id)
+            touched += replaced
         courses += bool(changed)
         results += changed
         deleted += orphans
         retained += kept
+    # Once, after the last row write: it takes the club lock an import waits for.
+    tcn_count_repository.recompute_counts_for_tcn(db, course_ids=changed_courses, athlete_ids=touched)
     short_lists = _short_lists(db, candidates.values())
     if dry_run:
         db.rollback()
