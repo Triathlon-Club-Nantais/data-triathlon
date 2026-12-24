@@ -72,8 +72,8 @@ export const PRIVACY_POLICY: LegalDocument = {
             « TCN » et sa fiche est déjà rattachée au club (autre résultat validé sous son nom complet, ou
             licence) ; un administrateur a attribué le résultat à sa fiche ou composé son relais ; le résultat a
             été saisi à la main sous le sigle « TCN » et n&apos;a pas été refusé (tant que cette saisie attend sa
-            validation, un résultat officiel publié sur le même dossard sous le nom du club, sans ambiguïté, la
-            remplace). Si aucune liste n&apos;existe
+            validation, un résultat officiel publié sur le même dossard, ou sous le même nom quand il n&apos;y a pas de
+            dossard, avec le nom du club, sans ambiguïté, la remplace). Si aucune liste n&apos;existe
             pour la saison de l&apos;épreuve, ou si l&apos;épreuve n&apos;a pas de date, les listes de toutes les
             saisons servent. Dans un relais, seuls les équipiers qui remplissent l&apos;une de ces conditions
             restent nommés. Un jeune enregistré avant cette règle est anonymisé quand l&apos;épreuve est relue, ou

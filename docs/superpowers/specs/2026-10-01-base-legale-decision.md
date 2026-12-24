@@ -383,7 +383,8 @@ source le dit. Un relais se juge
 l'un ne s'étend pas à l'autre. Sans dossard, un relais ne garde que ses jeunes
 du club. Une ligne déjà anonyme n'est renommée que sur l'une de ces preuves.
 
-**Saisie manuelle.** Sur le dossard d'une saisie « TCN », la relecture n'écrit
+**Saisie manuelle.** Sur le dossard d'une saisie « TCN » (sans dossard, sur la
+ligne de même nom), la relecture n'écrit
 rien, sauf dans deux cas. Saisie en attente : un résultat dont toutes les
 personnes portent un libellé non ambigu du club la remplace (la fiche choisie ou
 le relais composé par un administrateur restent protégés). Saisie ni en attente

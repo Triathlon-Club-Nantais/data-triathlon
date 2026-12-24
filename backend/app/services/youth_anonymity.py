@@ -139,14 +139,14 @@ class ClubYouth:
         wanted = canonical_club_key(club, self._club_aliases)
         return any(wanted in known for known in keys.values())
 
-    def _club_entry(self, row: Participation) -> bool:
+    def club_entry(self, row: Participation) -> bool:
         """Typed by hand under a TCN label, and not rejected."""
         return (
             self.labels.counts_by_label(row.club) or normalize_club(row.club) in self.labels.ambiguous
         ) and participation_repository.is_manual_entry(self.db, row.id)
 
     def _protected(self, row: Participation) -> bool:
-        return participation_repository.is_human_attributed(self.db, row.id) or self._club_entry(row)
+        return participation_repository.is_human_attributed(self.db, row.id) or self.club_entry(row)
 
     def _records(self, pairs) -> list[set[int]]:
         """The records a later resolution would reach for each published pair."""
@@ -212,7 +212,7 @@ class ClubYouth:
         keeps = self._verdicts(course.event_date, pairs, self._records(pairs), clubs, row_id)
         proven = tuple(pair if keep else None for pair, keep in zip(pairs, keeps, strict=True))
         kept_ids: frozenset[int] = frozenset()
-        if existing and self._club_entry(existing):
+        if existing and self.club_entry(existing):
             clear = all(map(self.labels.counts_by_label, clubs))
             # The official result of club members takes the place of a still pending entry.
             if clear and existing.is_pending_validation and not participation_repository.is_human_attributed(

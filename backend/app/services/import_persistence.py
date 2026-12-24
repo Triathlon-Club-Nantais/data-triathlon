@@ -567,11 +567,25 @@ class _Persister:
         bib = scraped.bib_number or None
         decision = youth_anonymity.Decision(scraped)
         if not opposed:
-            stored = self._by_bib[course.id].get(bib) if bib else None
+            stored = (
+                self._by_bib[course.id].get(bib) if bib
+                else self._entry_without_bib(course.id, _source_key(scraped))
+            )
             decision = self._youth.apply(
                 course, scraped, stored,
                 same_line=stored is not None and _stored_source_key(stored) == _source_key(scraped),
             )
+            if bib is None and stored is not None:
+                if decision.untouched:
+                    if scraped.rank_overall:
+                        self._excluded_ranks[course.id].add(scraped.rank_overall)
+                    # This line was the entry's own: a second namesake still gets its row.
+                    if self._youth.labels.counts_by_label(scraped.club):
+                        self._match_without_bib(course.id, _source_key(scraped))
+                    self.skipped += 1
+                    return
+                if decision.replaces:
+                    participation_repository.update(self.db, stored, **_TYPED_BY_HAND)
             if decision.row.youth_masked:
                 if bib is None:
                     if scraped.rank_overall:
@@ -1274,6 +1288,13 @@ class _Persister:
             return None
         self._updated_single[course_id].add(source_key)
         self._credits[course_id][source_key] -= 1
+        return rows[0]
+
+    def _entry_without_bib(self, course_id: int, source_key: str | None) -> Participation | None:
+        """The hand-typed club entry a bibless row would be matched to by name (#1906)."""
+        rows = self._without_bib[course_id].get(source_key, [])
+        if len(rows) != 1 or source_key in self._updated_single[course_id] or not self._youth.club_entry(rows[0]):
+            return None
         return rows[0]
 
     def _locked_without_bib(self, course_id: int, source_key: str | None) -> Participation | None:
