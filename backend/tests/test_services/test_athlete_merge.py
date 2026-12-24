@@ -46,13 +46,13 @@ def _athlete(db, nom: str, prenom: str, **fields) -> Athlete:
 
 
 @pytest.fixture
-def admin(db_session_fk):
-    return user_repository.create(db_session_fk, email="admin@exemple.fr")
+def admin(db_session):
+    return user_repository.create(db_session, email="admin@exemple.fr")
 
 
-def test_a_merge_carries_a_pending_claim_to_the_kept_record(db_session_fk, admin):
+def test_a_merge_carries_a_pending_claim_to_the_kept_record(db_session, admin):
     """#1325: `athlete_claims` points to `athletes.id`, the claim follows the person."""
-    db = db_session_fk
+    db = db_session
     kept, absorbed = _athlete(db, "DUPONT", "Jean"), _athlete(db, "DUPOMT", "Jean")
     claimant = user_repository.create(db, email="jean@exemple.fr")
     athlete_claim_repository.replace_pending(db, user_id=claimant.id, athlete_id=absorbed.id)
@@ -62,8 +62,8 @@ def test_a_merge_carries_a_pending_claim_to_the_kept_record(db_session_fk, admin
     assert athlete_claim_repository.get_for_user(db, claimant.id).athlete_id == kept.id
 
 
-def test_a_merge_moves_every_reference_and_deletes_the_absorbed_record(db_session_fk, admin):
-    db = db_session_fk
+def test_a_merge_moves_every_reference_and_deletes_the_absorbed_record(db_session, admin):
+    db = db_session
     kept, absorbed = _athlete(db, "DUPONT", "Jean"), _athlete(db, "DUPOMT", "Jean")
     result = _result(db, absorbed, _course(db, "Tri A"), "1")
     relay = _result(db, _athlete(db, "AUTRE", "Equipier"), _course(db, "Relais", is_relay=True), "9")
@@ -86,8 +86,8 @@ def test_a_merge_moves_every_reference_and_deletes_the_absorbed_record(db_sessio
     assert member.athlete_id == kept.id
 
 
-def test_a_season_validated_on_both_records_keeps_one_validation(db_session_fk, admin):
-    db = db_session_fk
+def test_a_season_validated_on_both_records_keeps_one_validation(db_session, admin):
+    db = db_session
     kept, absorbed = _athlete(db, "DUPONT", "Jean"), _athlete(db, "DUPOMT", "Jean")
     season_validation_repository.create(db, athlete_id=kept.id, season=2026, validated_by_user_id=admin.id)
     season_validation_repository.create(db, athlete_id=absorbed.id, season=2026, validated_by_user_id=admin.id)
@@ -100,8 +100,8 @@ def test_a_season_validated_on_both_records_keeps_one_validation(db_session_fk, 
     ]
 
 
-def test_the_kept_record_takes_what_it_lacks_from_the_absorbed_one(db_session_fk, admin):
-    db = db_session_fk
+def test_the_kept_record_takes_what_it_lacks_from_the_absorbed_one(db_session, admin):
+    db = db_session
     kept = _athlete(db, "DUPONT", "Jean", club="CLUB IMPORT")
     absorbed = _athlete(
         db, "DUPOMT", "Jean", club="Triathlon Club Nantais", club_locked=True, gender="M", birth_date=date(1990, 1, 1)
@@ -114,8 +114,8 @@ def test_the_kept_record_takes_what_it_lacks_from_the_absorbed_one(db_session_fk
     )
 
 
-def test_a_merge_remembers_the_absorbed_spelling_as_a_variant(db_session_fk, admin):
-    db = db_session_fk
+def test_a_merge_remembers_the_absorbed_spelling_as_a_variant(db_session, admin):
+    db = db_session
     kept, absorbed = _athlete(db, "DUPONT", "Jean"), _athlete(db, "DUPOMT", "Jean")
     older = _athlete(db, "DUPONTT", "Jean")
     athlete_merge.merge_athletes(db, kept_id=absorbed.id, absorbed_id=older.id, user_id=admin.id)
@@ -127,8 +127,8 @@ def test_a_merge_remembers_the_absorbed_spelling_as_a_variant(db_session_fk, adm
     ]
 
 
-def test_merging_a_homonym_into_its_principal_keeps_rank_zero(db_session_fk, admin):
-    db = db_session_fk
+def test_merging_a_homonym_into_its_principal_keeps_rank_zero(db_session, admin):
+    db = db_session
     principal = _athlete(db, "MARTIN", "Thomas")
     homonym = _athlete(db, "MARTIN", "Thomas", homonym_rank=1)
 
@@ -149,8 +149,8 @@ def test_merging_a_homonym_into_its_principal_keeps_rank_zero(db_session_fk, adm
         ("team", "team_and_person"),
     ],
 )
-def test_a_refused_merge_writes_nothing(db_session_fk, admin, setup, reason):
-    db = db_session_fk
+def test_a_refused_merge_writes_nothing(db_session, admin, setup, reason):
+    db = db_session
     kept, absorbed = _athlete(db, "DUPONT", "Jean"), _athlete(db, "DUPOMT", "Jean")
     absorbed_id = kept.id if setup == "same" else absorbed.id
     if setup == "users":
@@ -179,32 +179,32 @@ def test_a_refused_merge_writes_nothing(db_session_fk, admin, setup, reason):
     assert db.query(AdminActionLog).count() == 0
 
 
-def test_a_person_never_merges_into_a_team_record(db_session_fk, admin):
+def test_a_person_never_merges_into_a_team_record(db_session, admin):
     """#1192 : la reprise des doublons a versé « ARNAUD & VINCENT » dans ARNAUD Vincent."""
-    team, person = _athlete(db_session_fk, "ARNAUD", "& VINCENT ."), _athlete(db_session_fk, "ARNAUD", "Vincent")
+    team, person = _athlete(db_session, "ARNAUD", "& VINCENT ."), _athlete(db_session, "ARNAUD", "Vincent")
 
     with pytest.raises(DomainError) as refused:
-        athlete_merge.merge_athletes(db_session_fk, kept_id=team.id, absorbed_id=person.id, user_id=admin.id)
+        athlete_merge.merge_athletes(db_session, kept_id=team.id, absorbed_id=person.id, user_id=admin.id)
 
     assert refused.value.code == "team_and_person"
 
 
-def test_two_spellings_of_one_team_still_merge(db_session_fk, admin):
-    kept = _athlete(db_session_fk, "ARNAUD", "& VINCENT .")
-    absorbed = _athlete(db_session_fk, "ARNAUD /", "VINCENT", homonym_rank=1)
+def test_two_spellings_of_one_team_still_merge(db_session, admin):
+    kept = _athlete(db_session, "ARNAUD", "& VINCENT .")
+    absorbed = _athlete(db_session, "ARNAUD /", "VINCENT", homonym_rank=1)
 
-    assert athlete_merge.merge_impact(db_session_fk, kept_id=kept.id, absorbed_id=absorbed.id)["blocking_reason"] is None
+    assert athlete_merge.merge_impact(db_session, kept_id=kept.id, absorbed_id=absorbed.id)["blocking_reason"] is None
 
 
-def test_a_merge_with_an_unknown_record_is_a_404(db_session_fk, admin):
-    kept = _athlete(db_session_fk, "DUPONT", "Jean")
+def test_a_merge_with_an_unknown_record_is_a_404(db_session, admin):
+    kept = _athlete(db_session, "DUPONT", "Jean")
 
     with pytest.raises(NotFoundError):
-        athlete_merge.merge_athletes(db_session_fk, kept_id=kept.id, absorbed_id=999, user_id=admin.id)
+        athlete_merge.merge_athletes(db_session, kept_id=kept.id, absorbed_id=999, user_id=admin.id)
 
 
-def test_the_merge_is_logged_once_without_birth_date(db_session_fk, admin):
-    db = db_session_fk
+def test_the_merge_is_logged_once_without_birth_date(db_session, admin):
+    db = db_session
     kept = _athlete(db, "DUPONT", "Jean")
     absorbed = _athlete(db, "DUPOMT", "Jean", birth_date=date(1990, 1, 1), club="TCN")
     _result(db, absorbed, _course(db, "Tri A"), "1")
@@ -219,8 +219,8 @@ def test_the_merge_is_logged_once_without_birth_date(db_session_fk, admin):
     assert "birth_date" not in str(entry.payload)
 
 
-def test_the_impact_announces_what_the_merge_does(db_session_fk, admin):
-    db = db_session_fk
+def test_the_impact_announces_what_the_merge_does(db_session, admin):
+    db = db_session
     kept, absorbed = _athlete(db, "DUPONT", "Jean"), _athlete(db, "DUPOMT", "Jean")
     _result(db, absorbed, _course(db, "Tri A"), "1")
     season_validation_repository.create(db, athlete_id=absorbed.id, season=2025, validated_by_user_id=admin.id)
@@ -234,10 +234,10 @@ def test_the_impact_announces_what_the_merge_does(db_session_fk, admin):
     assert db.get(Athlete, absorbed.id) is not None
 
 
-def test_a_homonym_spelling_is_never_recorded_as_a_variant(db_session_fk, admin):
+def test_a_homonym_spelling_is_never_recorded_as_a_variant(db_session, admin):
     """Un homonyme distingué n'est jamais visé par l'import : sa clé, portée par une
     autre personne, ne doit pas devenir une variante de la fiche conservée."""
-    db = db_session_fk
+    db = db_session
     kept = _athlete(db, "DURAND", "Paul")
     _athlete(db, "MARTIN", "Luc")
     homonym = _athlete(db, "MARTIN", "Luc", homonym_rank=1)
@@ -247,8 +247,8 @@ def test_a_homonym_spelling_is_never_recorded_as_a_variant(db_session_fk, admin)
     assert db.query(AthleteAlias).count() == 0
 
 
-def test_a_record_without_identity_merges_into_a_homonym_without_error(db_session_fk, admin):
-    db = db_session_fk
+def test_a_record_without_identity_merges_into_a_homonym_without_error(db_session, admin):
+    db = db_session
     _athlete(db, "DUPONT", "Jean")
     homonym = _athlete(db, "DUPONT", "Jean", homonym_rank=1)
     nameless = _athlete(db, "?", "")
@@ -259,29 +259,29 @@ def test_a_record_without_identity_merges_into_a_homonym_without_error(db_sessio
     assert db.query(AthleteAlias).count() == 0
 
 
-def test_a_pair_set_aside_follows_the_absorbed_record(db_session_fk, admin):
+def test_a_pair_set_aside_follows_the_absorbed_record(db_session, admin):
     """Un admin a jugé l'absorbée distincte d'une autre fiche : la fiche conservée hérite
     de ce jugement, sans quoi la revue et la reprise rouvriraient la paire."""
-    kept = _athlete(db_session_fk, "DUPONT", "Jean")
-    absorbed = _athlete(db_session_fk, "DUPONT", "Jéan", homonym_rank=1)
-    other = _athlete(db_session_fk, "JEAN", "Dupont")
-    already = _athlete(db_session_fk, "DUPOND", "Jean")
+    kept = _athlete(db_session, "DUPONT", "Jean")
+    absorbed = _athlete(db_session, "DUPONT", "Jéan", homonym_rank=1)
+    other = _athlete(db_session, "JEAN", "Dupont")
+    already = _athlete(db_session, "DUPOND", "Jean")
     for first, second in [(absorbed, other), (absorbed, kept), (absorbed, already), (kept, already)]:
         ignored_athlete_pair_repository.create(
-            db_session_fk, athlete_id_a=first.id, athlete_id_b=second.id, user_id=admin.id
+            db_session, athlete_id_a=first.id, athlete_id_b=second.id, user_id=admin.id
         )
-    db_session_fk.flush()
+    db_session.flush()
 
-    athlete_merge.merge_athletes(db_session_fk, kept_id=kept.id, absorbed_id=absorbed.id, user_id=admin.id)
+    athlete_merge.merge_athletes(db_session, kept_id=kept.id, absorbed_id=absorbed.id, user_id=admin.id)
 
-    assert ignored_athlete_pair_repository.all_pairs(db_session_fk) == {
+    assert ignored_athlete_pair_repository.all_pairs(db_session) == {
         ignored_athlete_pair_repository.normalized(kept.id, other.id),
         ignored_athlete_pair_repository.normalized(kept.id, already.id),
     }
 
 
-def test_a_merge_moves_challenge_rows_to_the_kept_record(db_session_fk, admin):
-    db = db_session_fk
+def test_a_merge_moves_challenge_rows_to_the_kept_record(db_session, admin):
+    db = db_session
     kept = _athlete(db, "DUPONT", "Jean")
     absorbed = _athlete(db, "DUPOND", "Jean")
     challenge = challenge_repository.upsert(db, name="C", event_date=date(2026, 5, 16), source_url="u")
@@ -295,8 +295,8 @@ def test_a_merge_moves_challenge_rows_to_the_kept_record(db_session_fk, admin):
     assert db.query(ChallengeResult).one().athlete_id == kept.id
 
 
-def test_a_merge_keeps_the_licence_link(db_session_fk):
-    db = db_session_fk
+def test_a_merge_keeps_the_licence_link(db_session):
+    db = db_session
     kept, absorbed = _athlete(db, "DUPONT", "Jean"), _athlete(db, "DUPOMT", "Jean")
     member = ClubMember(
         season=2026, licence_id="C1", nom="DUPOMT", prenom="Jean", athlete_id=absorbed.id,
@@ -328,11 +328,11 @@ def test_a_merge_drops_the_dismissed_case_of_the_absorbed_record(db_session, adm
     assert db_session.query(IgnoredIdentityCase).count() == 0
 
 
-def test_a_merge_carries_the_confirmed_clubs(db_session_fk, admin):
-    kept = _athlete(db_session_fk, "MARTIN", "Thomas")
-    absorbed = _athlete(db_session_fk, "MARTIN", "Tom")
-    athlete_known_club_repository.add(db_session_fk, athlete_id=absorbed.id, club_key="asptt", user_id=None)
+def test_a_merge_carries_the_confirmed_clubs(db_session, admin):
+    kept = _athlete(db_session, "MARTIN", "Thomas")
+    absorbed = _athlete(db_session, "MARTIN", "Tom")
+    athlete_known_club_repository.add(db_session, athlete_id=absorbed.id, club_key="asptt", user_id=None)
 
-    athlete_merge.merge_athletes(db_session_fk, kept_id=kept.id, absorbed_id=absorbed.id, user_id=admin.id)
+    athlete_merge.merge_athletes(db_session, kept_id=kept.id, absorbed_id=absorbed.id, user_id=admin.id)
 
-    assert athlete_known_club_repository.keys_by_athlete(db_session_fk) == {kept.id: {"asptt"}}
+    assert athlete_known_club_repository.keys_by_athlete(db_session) == {kept.id: {"asptt"}}

@@ -65,8 +65,8 @@ def _entered(db, course, nom="DUPONT", bib="1"):
 
 
 @pytest.fixture
-def db(db_session_fk):
-    return db_session_fk
+def db(db_session):
+    return db_session
 
 
 @pytest.fixture
