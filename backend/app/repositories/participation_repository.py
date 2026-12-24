@@ -855,7 +855,7 @@ def list_ranking_for_course(db: Session, course_id: int) -> list[Participation]:
             Participation.course_id == course_id,
             validated_clause(Participation.is_pending_validation),
         )
-        .order_by(Participation.rank_overall.is_(None), Participation.rank_overall)
+        .order_by(Participation.rank_overall.is_(None), Participation.rank_overall, Participation.id)
         .all()
     )
 
