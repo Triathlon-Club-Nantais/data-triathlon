@@ -332,7 +332,7 @@ class _Persister:
         self._ignored: dict[tuple[str, int], tuple[PassiveSource, Course]] = {}
         # Résolution par lot (#706) : lignes en attente et participations
         # connues d'une course, par `course_id` — `_participations` remplace
-        # le second `list_for_course` de `finalize()` (cf. `_index_course`).
+        # le second `list_for_course` de `write_courses()` (cf. `_index_course`).
         self._pending: dict[int, list[_PendingResolution]] = {}
         self._participations: dict[int, list[Participation]] = {}
         self.imported = 0
@@ -432,7 +432,7 @@ class _Persister:
         self._without_bib[course_id] = without
         self._credits[course_id] = {key: len(rs) for key, rs in without.items()}
         self._updated_single[course_id] = set()
-        # `finalize()` réutilise cette liste (#706) au lieu d'un second
+        # `write_courses()` réutilise cette liste (#706) au lieu d'un second
         # `list_for_course` : les créations de ce scrape s'y ajoutent au fil de
         # `_resolve_pending`, les mises à jour mutent les objets déjà dedans.
         self._participations[course_id] = list(rows)
@@ -1281,6 +1281,13 @@ class _Persister:
                 self.db, [self._athlete_updates[aid] for aid in sorted(self._athlete_updates)]
             )
             self._athlete_updates.clear()
+
+    def write_courses(self) -> None:
+        """Horodatage, qualité et compteurs des épreuves atteintes.
+
+        Après `recompute_verdicts` : écrire la ligne d'une épreuve avant le verrou
+        club croiserait un geste d'administration qui tient ce verrou et la recompte.
+        """
         for course_id, course in self._courses.items():
             # Une source passive ne ranime pas un cache périmé par un import incomplet (#1910).
             if course_id in self._reached_by_active or course.scraped_at != course_repository.EXPIRED:
@@ -1303,6 +1310,7 @@ class _Persister:
             )
             course_repository.recount(self.db, course)
             _flag_fallback(self.db, course, rows)
+        self.db.flush()
 
 
 def _flag_fallback(db: Session, course: Course, rows: list[Participation]) -> None:
@@ -1615,7 +1623,7 @@ def _renumber_relay_split_ranks(db: Session, results: list[ScrapedResult]) -> No
     dans le même lot) est plus étroite que le cas mesuré (#764, une ligne qui
     disparaît simplement), et `participation_count` ne peut que **descendre**
     par suppression manuelle explicite (jamais par un rescrape qui omet une
-    ligne, cf. `finalize()` plus bas) — la garde reste donc sûre dans le cas
+    ligne, cf. `write_courses()` plus bas) — la garde reste donc sûre dans le cas
     dominant.
     """
     # La scission se lit sur l'identité publiée : un seul des deux côtés peut avoir
@@ -1810,7 +1818,7 @@ def persist_steps(
 
     Rend `(lignes écrites, persister)` : une première fois à 0, puis après chaque
     ligne, pour qu'un flux SSE rapporte sa progression. Le persister est finalisé,
-    et le verdict club recalculé, une fois le générateur épuisé.
+    le verdict club recalculé et les épreuves écrites, une fois le générateur épuisé.
     """
     published_identity.name_heats(db, url, results)
     published = {(r.source_url or url, published_identity.published_of(r)) for r in results}
@@ -1830,8 +1838,10 @@ def persist_steps(
         for scraped in leftovers:
             persisted.add(scraped)
         persisted.finalize()
-    _expire_partial_batch(db, url, scraped_all, persisted)
     persisted.recompute_verdicts()
+    persisted.write_courses()
+    # Après `write_courses`, qui horodate : il défairait la péremption.
+    _expire_partial_batch(db, url, scraped_all, persisted)
 
 
 def _expire_partial_batch(
