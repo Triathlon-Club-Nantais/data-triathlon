@@ -94,8 +94,32 @@ describe("AthletePicker — aucune correspondance (ETAT-3)", () => {
     expect(
       await screen.findByText("Aucun athlète trouvé", { ignore: "script, style, [role=status]" }),
     ).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Effacer la recherche" })).toHaveClass("tcn-cible-tactile");
     await user.click(screen.getByRole("button", { name: "Effacer la recherche" }));
     expect(screen.getByPlaceholderText("Rechercher un nom…")).toHaveValue("");
+  });
+
+  it.each([
+    ["select", true],
+    ["search", false],
+  ] as const)("en mode %s, dit d'où vient la fiche : %s", async (mode, attendu) => {
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+    const onClose = vi.fn();
+    render(<AthletePicker mode={mode} onClose={onClose} onPick={vi.fn()} />);
+    await user.type(screen.getByRole("combobox"), "zzz");
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(250);
+    });
+
+    const lien = screen.queryByRole("link", { name: /Ajouter une épreuve/ });
+    expect(!!screen.queryByText("Votre fiche apparaîtra avec votre premier résultat publié.")).toBe(attendu);
+    expect(!!lien).toBe(attendu);
+    if (lien) {
+      expect(lien).toHaveAttribute("href", "/ajouter");
+      lien.addEventListener("click", (e) => e.preventDefault());
+      await user.click(lien);
+      expect(onClose).toHaveBeenCalled();
+    }
   });
 });
 
@@ -346,6 +370,64 @@ describe("AthletePicker — ARIA combobox and listbox (#996)", () => {
     await user.keyboard("{ArrowDown}{ArrowDown}{Enter}");
 
     expect(onPick).toHaveBeenCalledWith({ id: 2, prenom: "Yves", nom: "HERRY" });
+  });
+
+  it("picks the only result on Enter, without an arrow key", async () => {
+    searchAthletes.mockResolvedValue([DEUX[1]]);
+    const onPick = vi.fn();
+    const user = await chercher("herry", onPick);
+    await screen.findByRole("listbox");
+
+    await user.keyboard("{Enter}");
+
+    expect(onPick).toHaveBeenCalledExactlyOnceWith({ id: 2, prenom: "Yves", nom: "HERRY" });
+  });
+
+  it("makes a single result active as soon as it shows", async () => {
+    searchAthletes.mockResolvedValue([DEUX[1]]);
+    const user = await chercher("herry");
+    const option = await screen.findByRole("option");
+    const champ = screen.getByRole("combobox");
+
+    expect(option).toHaveAttribute("aria-selected", "true");
+    expect(champ).toHaveAttribute("aria-activedescendant", option.id);
+
+    // Stale while the next query loads: Enter would not pick it, so it is not shown active.
+    await user.keyboard("z");
+    expect(option).toHaveAttribute("aria-selected", "false");
+    expect(champ).not.toHaveAttribute("aria-activedescendant");
+  });
+
+  it("leaves a single result inactive when a screen matches too", async () => {
+    searchAthletes.mockResolvedValue([DEUX[1]]);
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+    render(<AthletePicker mode="search" onClose={vi.fn()} onPick={vi.fn()} screens={[{ label: "Résultats", href: "/resultats", context: "Club" }]} />);
+    await user.type(screen.getByRole("combobox"), "resu");
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(250);
+    });
+
+    expect(await screen.findByRole("option")).toHaveAttribute("aria-selected", "false");
+    expect(screen.getByRole("combobox")).not.toHaveAttribute("aria-activedescendant");
+  });
+
+  it("ignores Enter while several results are listed or a new search is loading", async () => {
+    searchAthletes.mockResolvedValue(DEUX);
+    const onPick = vi.fn();
+    const user = await chercher("herr", onPick);
+    await screen.findByRole("listbox");
+    await user.keyboard("{Enter}");
+    expect(onPick).not.toHaveBeenCalled();
+
+    searchAthletes.mockResolvedValue([DEUX[1]]);
+    await user.keyboard("y");
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(250);
+    });
+    expect(screen.getAllByRole("option")).toHaveLength(1);
+    // The row on screen still answers the previous query.
+    await user.keyboard("z{Enter}");
+    expect(onPick).not.toHaveBeenCalled();
   });
 
   it("announces each search state in a status region", async () => {

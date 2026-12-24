@@ -154,7 +154,9 @@ describe("CategoryBars", () => {
     );
 
     const lien = screen.getByRole("link");
-    expect(lien).toHaveAccessibleName(/PoM — Poussin, hommes/);
+    expect(lien).toHaveAccessibleName(
+      "PoM 34,0\u202f% : Poussin, hommes. Voir ces participants dans le classement.",
+    );
     expect(lien).toHaveAttribute("title", "PoM — Poussin, hommes");
   });
 
@@ -178,6 +180,10 @@ describe("CategoryBars", () => {
 
     expect(screen.getAllByRole("link")).toHaveLength(1);
     expect(screen.getByText("Autres (60)")).toBeInTheDocument();
+    // Un `aria-label` est interdit sur un `div` sans rôle : le nom est du texte.
+    const reste = screen.getAllByRole("listitem")[1];
+    expect(reste.querySelector("[aria-label]")).toBeNull();
+    expect(reste.querySelector(".sr-only")).toHaveTextContent("Autres, 60,0\u202f%", { normalizeWhitespace: false });
   });
 
   it("reste une image quand aucun lien n'est fourni", () => {

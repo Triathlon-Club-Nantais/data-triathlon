@@ -2,7 +2,7 @@ import Link from "next/link";
 import { scaleLinear } from "d3-scale";
 import { pctFr } from "@/lib/utils/format";
 import { EmptyState } from "@/components/ui/empty-state";
-import { categoryTitle } from "@/lib/categories";
+import { categoryLabel, categoryTitle } from "@/lib/categories";
 
 /** « Autres (500) » se dit « Autres » à l'oreille : le compte suit déjà en pourcentage. */
 function nomCourt(name: string): string {
@@ -149,14 +149,12 @@ export function CategoryBars({
 
         if (!href) {
           // La barre « Autres » n'est pas activable, mais elle porte du sens : ses
-          // trois spans sont `aria-hidden`, donc son nom accessible vient d'ici —
-          // sans quoi elle serait un élément de liste muet.
+          // trois spans sont `aria-hidden`, donc son texte lu vient d'ici — sans quoi
+          // elle serait un élément de liste muet. Un texte et non un `aria-label`,
+          // interdit sur un `div` sans rôle.
           const contenu = (
-            <div
-              aria-label={hrefFor ? `${nomCourt(c.name)}, ${pctFr(pct)}` : undefined}
-              data-highlighted={isHighlighted ? "true" : undefined}
-              style={ligne}
-            >
+            <div data-highlighted={isHighlighted ? "true" : undefined} style={ligne}>
+              {hrefFor && <span className="sr-only">{`${nomCourt(c.name)}, ${pctFr(pct)}`}</span>}
               {barre}
             </div>
           );
@@ -168,6 +166,7 @@ export function CategoryBars({
         // « V2 — Vétéran 2 », là où une infobulle de survol seule n'existerait
         // ni pour l'un ni pour l'autre (FR-028).
         const titre = categoryTitle(c.name);
+        const libelle = categoryLabel(c.name);
         // Un `<li>` réel, jamais `role="listitem"` posé sur le `Link` — le rôle
         // explicite écraserait `link` et le contrôle disparaîtrait de l'arbre. Et
         // pas de conteneur en `display: contents` non plus : selon le moteur il
@@ -177,11 +176,14 @@ export function CategoryBars({
           <Link
             href={href}
             title={titre}
-            aria-label={`${titre} — ${pctFr(pct)}. Voir ces participants dans le classement.`}
             className="tcn-rowlink"
             data-highlighted={isHighlighted ? "true" : undefined}
             style={{ ...ligne, color: "inherit", textDecoration: "none" }}
           >
+            {/* Commence par le texte visible, dans l'ordre (WCAG 2.5.3). */}
+            <span className="sr-only">
+              {`${c.name} ${pctFr(pct)}${libelle ? ` : ${libelle}` : ""}. Voir ces participants dans le classement.`}
+            </span>
             {barre}
             {/* Affordance : `.tcn-rowlink` ne pose qu'un survol à 1,05:1 sur une
                 carte blanche — « littéralement invisible » selon globals.css — et
