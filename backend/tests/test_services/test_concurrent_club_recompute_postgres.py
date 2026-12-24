@@ -14,9 +14,13 @@ from app.core import counter_scope
 from app.repositories import (
     athlete_repository,
     course_repository,
+    lock_repository,
     participation_repository,
     tcn_count_repository,
+    user_repository,
 )
+from app.scrapers.base import ScrapedResult
+from app.services import admin_actions, import_persistence
 
 
 @pytest.fixture
@@ -101,3 +105,82 @@ def test_concurrent_recomputes_keep_the_counter_of_a_third_course(db_session, ot
 
     db_session.expire_all()
     assert course_repository.get(db_session, shared).tcn_count == 2
+
+
+@pytest.mark.parametrize("gesture", ["delete", "validate"])
+def test_an_admin_gesture_and_an_import_recounting_its_course_do_not_deadlock(db_session, other_session, gesture):
+    athlete_id = athlete_repository.get_or_create(db_session, nom="MARTIN", prenom="Anne").id
+    course_id, imported = _course(db_session, "X").id, _course(db_session, "Y").id
+    result_id = participation_repository.create(
+        db_session, athlete_id=athlete_id, course_id=course_id, club="Autre club",
+        is_pending_validation=gesture == "validate",
+    ).id
+    user_id = user_repository.create(db_session, email="admin@exemple.fr", display_name="Admin").id
+    db_session.commit()
+    act = admin_actions.delete_participation if gesture == "delete" else admin_actions.validate_participation
+
+    # L'import de Y tient le verrou club, puis change le `tcn_count` de X.
+    lock_repository.lock_club_verdict(db_session)
+    errors = []
+
+    def run():
+        try:
+            act(other_session, participation_id=result_id, user_id=user_id)
+            other_session.commit()
+        except Exception as exc:  # noqa: BLE001 — relayé au test
+            errors.append(exc)
+
+    thread = threading.Thread(target=run)
+    thread.start()
+    thread.join(timeout=1)
+    try:
+        _import(db_session, athlete_id, imported, "Triathlon Club Nantais")
+        course_repository.get(db_session, course_id).tcn_count = 7
+        db_session.commit()
+    finally:
+        db_session.rollback()
+        thread.join(timeout=10)
+    assert not thread.is_alive()
+    assert not errors
+
+
+def _row(heat, nom, event_name=None):
+    url = "https://www.klikego.com/resultats/carcans-2026/1354050643080-23"
+    return ScrapedResult(
+        source_url=f"{url}?heat={heat}", provider="klikego", athlete_name=nom, athlete_firstname="Jean",
+        bib_number="1", event_name=event_name or f"CARCANS - {heat}", event_date=date(2026, 5, 13),
+        event_type="triathlon-m", total_time="02:00:00", rank_overall=1,
+    )
+
+
+def test_an_import_waiting_for_a_course_does_not_hold_the_club_lock(db_session, other_session):
+    """Le heat « Challenge » non apparié repasse en épreuve après la première finalisation."""
+    leftover = _row("CHALLENGE", "SEUL", event_name="CARCANS - La Baule - Challenge")
+    busy = course_repository.get_or_create(
+        db_session, name=leftover.event_name, event_date=leftover.event_date, event_type="triathlon-m"
+    ).id
+    db_session.commit()
+    lock_repository.lock_course(other_session, busy)  # un re-scrape tient l'épreuve
+    errors = []
+    importer = sessionmaker(autoflush=False, bind=db_session.get_bind())()
+
+    def run():
+        try:
+            import_persistence.persist_results(importer, leftover.source_url, [_row("M", "AUTRE"), leftover])
+            importer.commit()
+        except Exception as exc:  # noqa: BLE001 — relayé au test
+            errors.append(exc)
+
+    thread = threading.Thread(target=run)
+    thread.start()
+    thread.join(timeout=1)
+    assert thread.is_alive()
+    try:
+        lock_repository.bound_lock_waits(db_session, "2s")
+        lock_repository.lock_club_verdict(db_session)  # un geste sans rapport avec l'import
+    finally:
+        db_session.rollback()
+        other_session.rollback()
+        thread.join(timeout=10)
+        importer.close()
+    assert not errors

@@ -5,8 +5,14 @@ Les services lèvent ces exceptions métier ; les handlers les convertissent en
 réponses HTTP JSON cohérentes. Les routers n'ont plus à manipuler `HTTPException`
 pour les cas métier.
 """
+import logging
+
+import psycopg.errors
 from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
+from sqlalchemy.exc import OperationalError
+
+logger = logging.getLogger(__name__)
 
 
 class DomainError(Exception):
@@ -173,4 +179,16 @@ def register_exception_handlers(app: FastAPI) -> None:
             status_code=exc.status_code,
             content=content,
             headers=exc.headers or None,
+        )
+
+    @app.exception_handler(OperationalError)
+    async def _lock_conflict(request: Request, exc: OperationalError):
+        """Deux écritures se croisent (#2000) : un interblocage ou une attente
+        expirée s'annule sans rien écrire, et se réessaie. Tout le reste reste un 500."""
+        if not isinstance(exc.orig, (psycopg.errors.DeadlockDetected, psycopg.errors.LockNotAvailable)):
+            raise exc
+        logger.warning("Lock conflict on %s %s", request.method, request.url.path, exc_info=exc)
+        return JSONResponse(
+            status_code=409,
+            content={"detail": "Une autre opération est en cours sur ces données. Réessayez dans un instant."},
         )
