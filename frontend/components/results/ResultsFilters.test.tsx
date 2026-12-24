@@ -57,6 +57,17 @@ describe("ResultsFilters: selected season (#1899)", () => {
     expect(push).toHaveBeenCalledExactlyOnceWith(url);
   });
 
+  it("clears every filter but the season at once, from two filters on", async () => {
+    const { unmount } = render(<ResultsFilters />);
+    expect(screen.queryByRole("button", { name: "Réinitialiser" })).not.toBeInTheDocument();
+    unmount();
+
+    searchParams = new URLSearchParams("seasons=2024&name=marie&event_type=triathlon-m");
+    render(<ResultsFilters />);
+    await userEvent.click(screen.getByRole("button", { name: "Réinitialiser" }));
+    expect(push).toHaveBeenCalledExactlyOnceWith("/resultats?seasons=2024");
+  });
+
   it("keeps the season when a chip is removed", async () => {
     render(<ResultsFilters />);
     await userEvent.click(screen.getByRole("button", { name: /^Retirer/ }));

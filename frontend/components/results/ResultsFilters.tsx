@@ -156,6 +156,15 @@ export function ResultsFilters() {
     setDateTo(params.get("date_to") ?? "");
   }, [urlCourante]);
 
+  function reset() {
+    setName("");
+    setEventName("");
+    setEventType("");
+    setDateFrom("");
+    setDateTo("");
+    push({});
+  }
+
   // Réinitialisation **partielle** : seuls les quatre champs du
   // volet, l'athlète restant hors de son périmètre (#M2 revue finale).
   function resetVolet() {
@@ -289,6 +298,11 @@ export function ResultsFilters() {
                 </Button>
               </Badge>
             ))}
+            {active.length > 1 && (
+              <Button variant="ghost" size="sm" className="tcn-cible-tactile" onClick={reset}>
+                Réinitialiser
+              </Button>
+            )}
           </div>
         )}
 
