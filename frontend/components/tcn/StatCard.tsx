@@ -114,8 +114,8 @@ export function StatCard({
     );
   }
 
-  // `<a>` natif pour une ancre : le navigateur y déplace aussi le point de départ du focus.
-  const Root = !href ? "div" : href.startsWith("#") ? "a" : Link;
+  // `Link` même pour une ancre : après un `<a href="#…">` natif, Next ignore le bouton Retour.
+  const Root = href ? Link : "div";
   return (
     <Root
       href={href as string}
