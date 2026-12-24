@@ -72,6 +72,83 @@ describe("Providers: session query policy (#954)", () => {
   });
 });
 
+describe("Providers: roll call memory", () => {
+  it("is emptied once the session is gone, whatever ended it", () => {
+    useSession.mockReturnValue({ data: SESSION });
+    let client: QueryClient | undefined;
+    function Sonde() {
+      client = useQueryClient();
+      return null;
+    }
+    const tree = () => (
+      <Providers>
+        <Sonde />
+      </Providers>
+    );
+    const { rerender } = render(tree());
+    client!.setQueryData(["appel-local", "notes"], { 42: { texte: "Bon crawl" } });
+
+    useSession.mockReturnValue({ data: null });
+    rerender(tree());
+
+    expect(client!.getQueryData(["appel-local", "notes"])).toBeUndefined();
+  });
+});
+
+describe("Providers: roll call memory across accounts", () => {
+  it("is emptied when another account takes over without a signed-out moment", () => {
+    useSession.mockReturnValue({ data: SESSION });
+    let client: QueryClient | undefined;
+    function Sonde() {
+      client = useQueryClient();
+      return null;
+    }
+    const tree = () => (
+      <Providers>
+        <Sonde />
+      </Providers>
+    );
+    const { rerender } = render(tree());
+    client!.setQueryData(["appel-local", "notes"], { 42: { texte: "Bon crawl" } });
+    useSession.mockReturnValue({ data: undefined });
+    rerender(tree());
+    useSession.mockReturnValue({ data: SESSION });
+    rerender(tree());
+    expect(client!.getQueryData(["appel-local", "notes"])).toBeDefined();
+
+    useSession.mockReturnValue({ data: { ...SESSION, id: 2 } });
+    rerender(tree());
+
+    expect(client!.getQueryData(["appel-local", "notes"])).toBeUndefined();
+  });
+});
+
+describe("Providers: cached roll call session", () => {
+  it.each([
+    ["the session ends", null],
+    ["another account takes over", { ...SESSION, id: 2 }],
+  ])("is dropped when %s", (_cas, suivante) => {
+    useSession.mockReturnValue({ data: SESSION });
+    let client: QueryClient | undefined;
+    function Sonde() {
+      client = useQueryClient();
+      return null;
+    }
+    const tree = () => (
+      <Providers>
+        <Sonde />
+      </Providers>
+    );
+    const { rerender } = render(tree());
+    client!.setQueryData(["admin-training-session", 1], { id: 1 });
+
+    useSession.mockReturnValue({ data: suivante });
+    rerender(tree());
+
+    expect(client!.getQueryData(["admin-training-session", 1])).toBeUndefined();
+  });
+});
+
 describe("Providers: rail badges (#1385)", () => {
   it("marks the badge counts stale after any successful mutation", async () => {
     useSession.mockReturnValue({ data: null });

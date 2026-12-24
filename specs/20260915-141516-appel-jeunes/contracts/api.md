@@ -88,7 +88,8 @@ FR-007 et D2 de `research.md` : l'appel de fin ne porte aucune route. Le
 front recalcule, à partir de la réponse déjà rendue par
 `GET /admin/jeunes/entrainements/{id}`, le sous-ensemble des participants dont
 `present === true`, et garde son propre pointage de vérification en mémoire.
-Aucune écriture réseau n'est associée à ce flux.
+Aucune écriture réseau n'est associée à ce flux. Depuis #1923, il relit cette
+même route à chaque passage sur l'onglet.
 
 ## Note sur un jeune pendant l'appel : route existante réutilisée telle quelle
 

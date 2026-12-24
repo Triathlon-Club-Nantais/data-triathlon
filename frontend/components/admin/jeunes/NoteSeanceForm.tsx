@@ -19,10 +19,12 @@ export function NoteSeanceForm({
   sessionId,
   note,
   peutEcrire,
+  onEnregistree,
 }: {
   sessionId: number;
   note: string;
   peutEcrire: boolean;
+  onEnregistree?: () => void;
 }) {
   // Seule la saisie vit ici : un champ laissé tel quel suit la note du serveur,
   // qu'un autre encadrant a pu écrire entre-temps.
@@ -39,6 +41,7 @@ export function NoteSeanceForm({
     if (rienAEnregistrer) return;
     try {
       await modifier.mutateAsync({ id: sessionId, champs: { note: vide ? "" : valeur } });
+      onEnregistree?.();
       toast.success("Note de séance enregistrée.");
     } catch (e) {
       toast.error((e as Error).message);

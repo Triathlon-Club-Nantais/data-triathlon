@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -14,18 +15,29 @@ vi.mock("@/lib/api/client", async (importOriginal) => {
 
 import { AjouterNoteJeuneDialog } from "./AjouterNoteJeuneDialog";
 
+function WithDraft({ onOpenChange }: { onOpenChange: (open: boolean) => void }) {
+  const [texte, setTexte] = useState("");
+  return (
+    <AjouterNoteJeuneDialog
+      profileId={42}
+      jeuneNom="Alix Martin"
+      texte={texte}
+      onTexteChange={setTexte}
+      envoi={false}
+      onEnvoi={() => {}}
+      open
+      onOpenChange={onOpenChange}
+    />
+  );
+}
+
 function afficher(onOpenChange = vi.fn()) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return {
     onOpenChange,
     ...render(
       <QueryClientProvider client={client}>
-        <AjouterNoteJeuneDialog
-          profileId={42}
-          jeuneNom="Alix Martin"
-          open
-          onOpenChange={onOpenChange}
-        />
+        <WithDraft onOpenChange={onOpenChange} />
       </QueryClientProvider>,
     ),
   };

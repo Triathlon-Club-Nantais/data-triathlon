@@ -1,5 +1,5 @@
 "use client";
-import { MutationCache, QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { MutationCache, QueryClient, QueryClientProvider, useQueryClient } from "@tanstack/react-query";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { toast } from "sonner";
@@ -102,6 +102,27 @@ function PostLoginReturn() {
   return null;
 }
 
+/** Appareils partagés : les notes sur les jeunes ne survivent pas à la session, quelle qu'en soit la fin. */
+function AppelMemorySync() {
+  const { data: session } = useSession();
+  const client = useQueryClient();
+  const compte = session === null ? null : session?.id;
+  const precedent = useRef<number | null>(null);
+
+  useEffect(() => {
+    if (compte === undefined) return;
+    // Déconnexion, ou un autre compte sans passer par elle (deux onglets).
+    if (compte === null || (precedent.current !== null && precedent.current !== compte)) {
+      client.removeQueries({ queryKey: queryKeys.appelLocal() });
+      // La séance affichée a été lue par le compte précédent.
+      void client.resetQueries({ queryKey: queryKeys.trainingSession() });
+    }
+    precedent.current = compte;
+  }, [compte, client]);
+
+  return null;
+}
+
 /**
  * La fiche rattachée au compte (#1325) devient l'athlète retenu du stock local :
  * toutes les surfaces qui lisent `useSelectedAthlete` la suivent sans rien
@@ -170,6 +191,7 @@ export function Providers({ children }: { children: ReactNode }) {
       <PostHogSessionSync />
       <PostLoginReturn />
       <SessionAthleteSync />
+      <AppelMemorySync />
       <ImportStreamProvider>{children}</ImportStreamProvider>
     </QueryClientProvider>
   );

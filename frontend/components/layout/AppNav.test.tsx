@@ -90,7 +90,11 @@ import { readAthlete } from "./AthletePicker";
 function afficher(session: SessionUser | null, { initialExpanded = false }: { initialExpanded?: boolean } = {}) {
   if (session) getSession.mockResolvedValue(session);
   else getSession.mockRejectedValue(new ApiError(401, "anonyme"));
+  return renderNav(initialExpanded);
+}
 
+/** Le test pose lui-même la réponse de `getSession`. */
+function renderNav(initialExpanded = false) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
     <QueryClientProvider client={client}>
@@ -1159,6 +1163,26 @@ describe("AppNav — barre basse mobile (#482, NAV-4, #1012)", () => {
     await userEvent.click(within(barre()).getByRole("button", { name: "Plus" }));
     const tiroir = await screen.findByRole("dialog");
     expect(within(tiroir).getByRole("link", { name: /Crédits bénévoles/ })).toHaveAttribute("href", "/encadrement/benevolat");
+  });
+
+  it.each(["/encadrement/jeunes/appel", "/admin/courses"])("offers no tab on %s until the session is known", async (path) => {
+    chemin.courant = path;
+    let resolveSession: (s: SessionUser) => void = () => {};
+    getSession.mockReturnValue(new Promise<SessionUser>((resolve) => (resolveSession = resolve)));
+    renderNav();
+    expect(within(barre()).queryAllByRole("link")).toEqual([]);
+    expect(within(barre()).getByRole("button", { name: "Plus" })).toBeInTheDocument();
+    expect(within(rail()).queryByRole("link", { name: "Résultats" })).not.toBeInTheDocument();
+
+    await act(async () => resolveSession(admin("jeunes:read", "courses:write")));
+    await waitFor(() => expect(liens()).toContain(path));
+  });
+
+  it("falls back to the public tabs in a private space when the session cannot be read", async () => {
+    chemin.courant = "/encadrement/jeunes";
+    getSession.mockRejectedValue(new ApiError(503, "Service indisponible"));
+    renderNav();
+    await waitFor(() => expect(liens()).toEqual(["/", "/resultats", "/club", "/benevoles"]));
   });
 
   it("garde les mêmes onglets avant et après la lecture de la session", async () => {
