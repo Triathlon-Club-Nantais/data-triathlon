@@ -1022,11 +1022,11 @@ ne dépend d'aucune étape précédente, et un échec Slack rougit le run (donc
 Elle ne lance
 **ni** `rescrape-db` **ni** le géocodage (#1271) : les étapes « Run batch » et
 « Geocode new courses » portent `github.event_name != 'schedule'`, et le résumé
-comme les artefacts du batch sont sautés avec elles. La reprise ne réconcilie
-que l'identité d'athlète (temps, rangs et splits restent intouchés), sept runs
-planifiés du 17/08 au 28/09/2026 ont échoué sans manquer à personne, et le
-lancement manuel depuis `/admin/batches` (modes `rescrape` et `urls`) la
-couvre à la demande.
+comme les artefacts du batch sont sautés avec elles. Sept runs planifiés du
+17/08 au 28/09/2026 ont échoué sans manquer à personne, et le lancement manuel
+depuis `/admin/batches` (modes `rescrape` et `urls`) couvre la reprise à la
+demande. Elle met à jour les participations existantes, temps, rangs et splits
+compris (détail et protections : `backend/app/cli/AGENTS.md`).
 
 Une occurrence planifiée ne porte **aucune entrée** : c'est la raison du repli
 `|| 'production'` sur `environment` et `concurrency`. Sans lui, le cron

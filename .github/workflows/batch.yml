@@ -37,9 +37,9 @@ on:
   # relecture des licenciés, balayage des orphelins et point de la semaine sur
   # Slack (#1363), en production. Aucune entrée n'accompagne un
   # `schedule` : c'est ce qui rend le repli `|| 'production'` indispensable plus
-  # bas. Il ne lance **ni** `rescrape-db` **ni** le géocodage (#1271) : la
-  # reprise ne réconcilie que l'identité d'athlète, sept runs planifiés ont
-  # échoué sans manquer à personne, et `/admin/batches` la couvre à la demande.
+  # bas. Il ne lance **ni** `rescrape-db` **ni** le géocodage (#1271) :
+  # sept runs planifiés ont échoué sans manquer à personne, et `/admin/batches`
+  # couvre la reprise à la demande.
   #
   # **Une planification muette est une panne invisible** : GitHub désactive les
   # workflows planifiés d'un dépôt sans activité depuis 60 jours (D13), sans
