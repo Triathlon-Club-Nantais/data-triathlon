@@ -35,6 +35,7 @@ from app.scrapers.base import (
 )
 from app.services import (
     admin_actions,
+    course_rescrape_service,
     deadlock,
     import_dispatch,
     import_persistence,
@@ -3097,3 +3098,34 @@ def test_bare_value_error_is_logged_with_its_traceback(db_session, monkeypatch, 
         list(import_service.iter_import_event(db_session, URL, _settings()))
 
     assert [r.exc_info[1] for r in caplog.records if r.exc_info] == [bug]
+
+
+def test_a_partial_import_keeps_its_counter_and_stays_expired(db_session, patch_scraper):
+    """The counters are written after the club verdict, and before the expiry (#1910)."""
+    rows = [_result("1", "PREMIER"), _result("2", "SECOND")]
+    rows[0].missed_heats = [("s", URL + "&heat=s")]
+    patch_scraper(rows)
+
+    course_id = import_service.import_event(db_session, URL, _settings())["courses"][0]["id"]
+
+    db_session.expire_all()
+    course = course_repository.get(db_session, course_id)
+    assert (course.participation_count, course.scraped_at) == (2, course_repository.EXPIRED)
+
+
+def test_a_source_switch_keeps_the_counter_of_the_course(db_session, patch_scraper):
+    patch_scraper([_result("1", "PREMIER")])
+    course_id = import_service.import_event(db_session, URL, _settings())["courses"][0]["id"]
+    source = course_source_repository.add(
+        db_session, course=course_repository.get(db_session, course_id), url=URL + "&heat=s", provider="klikego"
+    )
+    db_session.commit()
+    patch_scraper([_result("1", "PREMIER"), _result("2", "SECOND")])
+
+    events = list(course_rescrape_service.iter_switch_course_source(
+        db_session, course_id=course_id, source_id=source.id, user_id=1, settings=_settings()
+    ))
+
+    assert events[-1]["phase"] == "done", events[-1]
+    db_session.expire_all()
+    assert course_repository.get(db_session, course_id).participation_count == 2

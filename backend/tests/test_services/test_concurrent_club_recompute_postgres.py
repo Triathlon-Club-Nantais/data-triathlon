@@ -184,3 +184,49 @@ def test_an_import_waiting_for_a_course_does_not_hold_the_club_lock(db_session, 
         thread.join(timeout=10)
         importer.close()
     assert not errors
+
+
+def test_a_reimport_and_a_validation_of_the_same_runner_elsewhere_do_not_deadlock(db_session, other_session):
+    """La validation sur Z fait compter la ligne ambiguë de Y, donc écrit la ligne de Y."""
+    counter_scope.load(
+        disciplines=counter_scope.non_federal_disciplines(),
+        club_labels=counter_scope.tcn_club_labels(),
+        ambiguous_club_labels={"tcn"},
+    )
+    row = _row("M", "MARTIN")
+    row.athlete_firstname, row.club = "Anne", "TCN"
+    import_persistence.persist_results(db_session, row.source_url, [row])
+    db_session.commit()
+    athlete_id = athlete_repository.get_or_create(db_session, nom="MARTIN", prenom="Anne").id
+    result_id = participation_repository.create(
+        db_session, athlete_id=athlete_id, course_id=_course(db_session, "Z").id,
+        club="Triathlon Club Nantais", is_pending_validation=True,
+    ).id
+    user_id = user_repository.create(db_session, email="admin@exemple.fr", display_name="Admin").id
+    db_session.commit()
+
+    def reimport(db):
+        import_persistence.persist_results(db, row.source_url, [row])
+
+    lock_repository.lock_club_verdict(db_session)  # la validation passe la première
+    errors = []
+
+    def run():
+        try:
+            reimport(other_session)
+            other_session.commit()
+        except Exception as exc:  # noqa: BLE001 — relayé au test
+            errors.append(exc)
+
+    thread = threading.Thread(target=run)
+    thread.start()
+    thread.join(timeout=1)
+    assert thread.is_alive()
+    try:
+        admin_actions.validate_participation(db_session, participation_id=result_id, user_id=user_id)
+        db_session.commit()
+    finally:
+        db_session.rollback()
+        thread.join(timeout=10)
+    assert not thread.is_alive()
+    assert not errors
