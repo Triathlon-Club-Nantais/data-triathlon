@@ -463,7 +463,8 @@ describe("AppelPresence", () => {
 
       await waitFor(() => expect(button("Alix Martin", "Présent")).toHaveAttribute("aria-pressed", "false"));
       expect(button("Zoé Roux", "Présent")).toHaveAttribute("aria-pressed", "true");
-      await waitFor(() => expect(screen.getByText("1 présent sur 2, 0 absent, 1 à pointer")).toBeInTheDocument());
+      // La relecture ne contient pas l'envoi d'Alix : le doute reste (#2063).
+      await waitFor(() => expect(screen.getByText("1 présent sur 2, 0 absent, 1 non confirmé")).toBeInTheDocument());
       expect(screen.queryByText(/Enregistrement…/)).not.toBeInTheDocument();
       expect(toast.error).toHaveBeenCalledWith("Pointage de Alix Martin (présent) non confirmé. Erreur réseau");
     });
@@ -539,7 +540,11 @@ describe("AppelPresence", () => {
       } finally {
         act(() => onlineManager.setOnline(true));
       }
-      await waitFor(() => expect(button("Zoé Roux", "Absent")).toHaveAttribute("aria-pressed", "true"));
+      // Les relectures du retour en ligne ne contiennent pas l'envoi : le doute reste (#2063).
+      await waitFor(() => expect(getTrainingSession).toHaveBeenCalledTimes(3));
+      await act(async () => {});
+      expect(screen.getByText(/· Non confirmé/)).toBeInTheDocument();
+      expect(button("Zoé Roux", "Absent")).toHaveAttribute("aria-pressed", "false");
     });
 
     const paint = async () => {
@@ -833,6 +838,35 @@ describe("AppelPresence", () => {
 
       expect(screen.getByText(/· Non confirmé/)).toBeInTheDocument();
       await neverAllFound();
+    });
+
+    it.each([
+      ["keeps the doubt on a read older than the write", null, true],
+      ["lifts it once a read contains the write", true, false],
+    ])("%s (#2063)", async (_, read, doubtful) => {
+      getTrainingSession.mockResolvedValueOnce(session(youth(42, null))).mockResolvedValue(session(youth(42, read)));
+      setTrainingParticipantPresence.mockRejectedValue(new ApiError(504, "Délai dépassé"));
+      afficher();
+      await shown();
+      await userEvent.click(button("Présent"));
+      await waitFor(() => expect(getTrainingSession).toHaveBeenCalledTimes(2));
+      await act(async () => {});
+
+      expect(screen.queryByText(/· Non confirmé/) !== null).toBe(doubtful);
+    });
+
+    it("keeps the doubt of two different lost sends, whatever the read says (#2063)", async () => {
+      getTrainingSession.mockResolvedValue(session(youth(42, false)));
+      setTrainingParticipantPresence.mockRejectedValue(offline());
+      afficher();
+      await shown();
+      await userEvent.click(button("Présent"));
+      await screen.findByText(/· Non confirmé/);
+      await userEvent.click(button("Absent"));
+      await waitFor(() => expect(getTrainingSession).toHaveBeenCalledTimes(3));
+      await act(async () => {});
+
+      expect(screen.getByText(/· Non confirmé/)).toBeInTheDocument();
     });
 
     const coach = () => new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: 30_000 } } });
