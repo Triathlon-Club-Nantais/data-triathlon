@@ -173,6 +173,40 @@ def test_une_ressource_protegee_refuse_l_anonyme(client, methode, chemin):
     )
 
 
+#: Les ressources gardées qui ne refusent **pas** une session sans pouvoir par un
+#: 403 : le statut attendu et sa raison, une par une.
+EXCEPTIONS_SANS_POUVOIR = {
+    # Les pastilles du rail (#1385) : aucun pouvoir exigé, chacune filtrée par le
+    # sien. Sans pouvoir, la réponse doit donc être vide.
+    ("GET", "/api/v1/admin/badge-counts"): 200,
+    # Mot de passe partagé des bénévoles (#271), sans identité individuelle : sans
+    # son cookie, un compte sans pouvoir est un visiteur comme un autre.
+    **dict.fromkeys(ROUTES_BENEVOLES_FERMEES, 401),
+}
+
+
+@pytest.mark.parametrize(
+    ("methode", "chemin"),
+    _routes_gardees(),
+    ids=lambda valeur: valeur.replace("/", "_") if isinstance(valeur, str) else valeur,
+)
+def test_une_ressource_protegee_refuse_une_session_sans_pouvoir(
+    client, ouvrir_session, methode, chemin
+):
+    """#1947 : une session ne suffit pas, chaque ressource gardée exige un pouvoir."""
+    ouvrir_session()
+    attendu = EXCEPTIONS_SANS_POUVOIR.get((methode, chemin), 403)
+
+    reponse = client.request(methode, chemin_concret(chemin), json=CORPS_VIDE)
+
+    assert reponse.status_code == attendu, (
+        f"{methode} {chemin} répond {reponse.status_code} à une session sans pouvoir : "
+        "posez-lui `require_permission`, ou nommez l'exception et sa raison"
+    )
+    if attendu == 200:
+        assert reponse.json() == {}
+
+
 def test_le_signalement_anonyme_reste_ouvert(client):
     """FR-022 — le fait de terrain qui interdit toute garde par préfixe.
 
