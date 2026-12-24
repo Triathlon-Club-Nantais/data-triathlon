@@ -25,7 +25,7 @@ from app.api.deps import (
     team_search_rate_limit,
 )
 from app.core import permissions
-from app.core.analytics import capture_event, set_person_properties
+from app.core.analytics import ANONYMOUS_DISTINCT_ID, capture_event, set_person_properties
 from app.core.config import Settings, get_settings
 from app.core.database import get_db
 from app.core.exceptions import AuthUnavailableError, NotFoundError, TooManyRequestsError
@@ -226,6 +226,8 @@ def authorize(provider: str, settings: Settings = Depends(get_settings)):
             raise _not_found() from rejection
         raise AuthUnavailableError(headers=NO_STORE_HEADERS) from rejection
 
+    capture_event("login_started", distinct_id=ANONYMOUS_DISTINCT_ID, properties={"provider": provider})
+
     response = _redirect_to(url)
     _set_auth_cookie(
         response,
@@ -278,10 +280,12 @@ def callback(
     except LoginError as rejection:
         db.rollback()
         response = _failure_redirect(rejection.code, settings)
+        _capture_login_failure(provider, _public_error(rejection.code))
     except Exception:
         db.rollback()
         logger.exception("Unexpected failure during the %s callback", provider)
         response = _failure_redirect("provider_error", settings)
+        _capture_login_failure(provider, "provider_error")
     else:
         # Capturer avant la redirection, avec l'utilisateur déjà en main.
         # `User` ne porte aucun rôle global (FR-041) : `is_superuser` est la
@@ -318,6 +322,19 @@ def callback(
     return response
 
 
+def _public_error(code: str) -> str:
+    """Un code hors contrat (`not_configured`) se replie sur `provider_unavailable`."""
+    return code if code in ERROR_CODES else "provider_unavailable"
+
+
+def _capture_login_failure(provider: str, reason: str) -> None:
+    capture_event(
+        "user_login_failed",
+        distinct_id=ANONYMOUS_DISTINCT_ID,
+        properties={"provider": provider, "reason": reason},
+    )
+
+
 def _failure_redirect(code: str, settings: Settings) -> RedirectResponse:
     """Ramène sur la page de connexion avec un code de l'**ensemble fermé**.
 
@@ -325,8 +342,7 @@ def _failure_redirect(code: str, settings: Settings) -> RedirectResponse:
     jamais la frontière : il se replie sur `provider_unavailable`, faute de quoi
     une valeur interne se retrouverait dans une URL publique.
     """
-    if code not in ERROR_CODES:
-        code = "provider_unavailable"
+    code = _public_error(code)
     return _redirect_to(f"{settings.auth_redirect_base_url}/login?error={code}")
 
 
