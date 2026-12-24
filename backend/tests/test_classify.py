@@ -2,6 +2,7 @@
 import pytest
 
 from app.scrapers.classify import (
+    CANONICAL_TYPES,
     classify_event_type,
     extract_distance_km,
     is_fallback_type,
@@ -203,6 +204,18 @@ def test_classify_contexte_absent_ne_change_rien():
     """Le paramètre est optionnel : sans lui, le classement d'hier est intact."""
     assert classify_event_type("Format M individuel") == "triathlon-m"
     assert classify_event_type("Format M individuel", context="") == "triathlon-m"
+
+
+# --- Disciplines de la saisie manuelle (#270) : absentes de la liste, elles seraient refusées ---
+@pytest.mark.parametrize("slug", [
+    "duathlon-xl",
+    "aquathlon-xs", "aquathlon-s", "aquathlon-m", "aquathlon-l", "aquathlon-xl",
+    "swim-bike", "swim-bike-xs", "swim-bike-s", "swim-bike-m", "swim-bike-l", "swim-bike-xl",
+    "cross-triathlon",
+    "raid-multisport",
+])
+def test_manual_entry_disciplines_are_canonical(slug):
+    assert slug in CANONICAL_TYPES
 
 
 def test_bike_run_pas_de_faux_positif():

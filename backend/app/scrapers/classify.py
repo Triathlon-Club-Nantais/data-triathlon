@@ -2,8 +2,7 @@
 Classifieur unique de disciplines — **seule source de vérité**.
 
 Remplace les `_detect_event_type` jadis dupliqués dans chaque scraper. Les
-scrapers délèguent ici ; la migration de re-classement réutilise les mêmes
-fonctions. Voir la note `registry.py` sur la factorisation.
+scrapers délèguent ici. Voir la note `registry.py` sur la factorisation.
 
 Forme canonique d'un `event_type` : minuscules, tirets, sport en base +
 suffixe de taille optionnel. Le kilométrage exact n'entre jamais dans le slug
