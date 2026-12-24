@@ -27,38 +27,38 @@ def _challenger(db, nom="DUPONT"):
     return athlete
 
 
-def test_athlete_with_challenge_rows_is_not_an_orphan(db_session_fk):
-    athlete = _challenger(db_session_fk)
-    assert athlete_repository.delete_orphans_among(db_session_fk, [athlete.id]) == []
+def test_athlete_with_challenge_rows_is_not_an_orphan(db_session):
+    athlete = _challenger(db_session)
+    assert athlete_repository.delete_orphans_among(db_session, [athlete.id]) == []
 
 
-def test_wipe_all_courses_removes_challenges_first(db_session_fk):
-    admin = _admin(db_session_fk)
-    _challenger(db_session_fk)
-    admin_actions.wipe_all_courses(db_session_fk, user_id=admin.id)
-    assert db_session_fk.query(ChallengeResult).count() == 0
-    assert db_session_fk.query(Athlete).count() == 0
+def test_wipe_all_courses_removes_challenges_first(db_session):
+    admin = _admin(db_session)
+    _challenger(db_session)
+    admin_actions.wipe_all_courses(db_session, user_id=admin.id)
+    assert db_session.query(ChallengeResult).count() == 0
+    assert db_session.query(Athlete).count() == 0
 
 
-def test_wipe_all_participations_removes_challenges_too(db_session_fk):
-    admin = _admin(db_session_fk)
-    _challenger(db_session_fk)
-    admin_actions.wipe_all_participations(db_session_fk, user_id=admin.id)
-    assert db_session_fk.query(ChallengeResult).count() == 0
+def test_wipe_all_participations_removes_challenges_too(db_session):
+    admin = _admin(db_session)
+    _challenger(db_session)
+    admin_actions.wipe_all_participations(db_session, user_id=admin.id)
+    assert db_session.query(ChallengeResult).count() == 0
 
 
-def test_opposition_anonymises_challenge_rows(db_session_fk):
-    admin = _admin(db_session_fk)
-    athlete = _challenger(db_session_fk)
-    assert opposition_service.preview(db_session_fk, athlete_id=athlete.id).results == 1
-    opposition_service.apply(db_session_fk, admin, athlete_id=athlete.id, requested_on=DAY)
-    row = db_session_fk.query(ChallengeResult).one()
+def test_opposition_anonymises_challenge_rows(db_session):
+    admin = _admin(db_session)
+    athlete = _challenger(db_session)
+    assert opposition_service.preview(db_session, athlete_id=athlete.id).results == 1
+    opposition_service.apply(db_session, admin, athlete_id=athlete.id, requested_on=DAY)
+    row = db_session.query(ChallengeResult).one()
     assert row.athlete.nom.startswith("Anonyme")
     assert row.raw_data == {}
 
 
-def test_opposition_gives_bibless_rows_their_own_anonymous_record(db_session_fk):
-    db = db_session_fk
+def test_opposition_gives_bibless_rows_their_own_anonymous_record(db_session):
+    db = db_session
     admin = _admin(db)
     athlete = Athlete(nom="DUPONT", prenom="Jean")
     other = Athlete(nom="MARTIN", prenom="Paul")

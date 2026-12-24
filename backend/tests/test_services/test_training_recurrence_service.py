@@ -210,8 +210,8 @@ def test_a_date_added_to_the_period_is_not_doubled(db_session, actor):
     assert len(dates) == len(set(dates))
 
 
-def test_deleting_a_group_then_its_recurrence_holds_with_enforced_foreign_keys(db_session_fk):
-    db = db_session_fk
+def test_deleting_a_group_then_its_recurrence_holds_with_enforced_foreign_keys(db_session):
+    db = db_session
     club = Organisation(slug="tcn", name="Triathlon Club Nantais")
     db.add(club)
     db.flush()

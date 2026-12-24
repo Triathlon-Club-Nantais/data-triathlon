@@ -322,7 +322,7 @@ def _objectif_sur(db_session, course):
 
 
 def test_delete_detache_les_objectifs_de_saison(db_session):
-    """`ON DELETE SET NULL` est inerte en SQLite : le détachement est explicite."""
+    """`ON DELETE SET NULL` est inerte sur la base SQLite de dev : le détachement est explicite."""
     course = _epreuve_peuplee(db_session, "Cible", 1)
     goal = _objectif_sur(db_session, course)
 
@@ -720,8 +720,10 @@ def _two_sessions(tmp_path):
 
     import app.models  # noqa: F401
     from app.core.database import Base
+    from tests.conftest import enforce_foreign_keys
 
     engine = create_engine(f"sqlite:///{tmp_path / 'counts.db'}")
+    enforce_foreign_keys(engine)
     Base.metadata.create_all(engine)
     factory = sessionmaker(bind=engine, autoflush=False)
     return engine, factory(), factory()

@@ -69,8 +69,8 @@ def test_a_slug_collision_under_concurrency_returns_409_not_500(
 
 
 def test_an_unknown_organisation_is_refused(client, ouvrir_session):
-    """Sans `PRAGMA foreign_keys=ON`, SQLite accepterait la ligne et PostgreSQL
-    la refuserait en 500 : le contrôle est fait en Python, pas laissé au moteur."""
+    """Le contrôle est fait en Python, pas laissé au moteur : PostgreSQL refuserait
+    la ligne en 500."""
     ouvrir_session(P.GROUPS_WRITE)
 
     response = client.post(

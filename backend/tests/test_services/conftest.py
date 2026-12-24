@@ -5,6 +5,8 @@ import pytest
 from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 
+from tests.conftest import enforce_foreign_keys
+
 
 @pytest.fixture
 def db_session_concurrent(tmp_path):
@@ -24,6 +26,7 @@ def db_session_concurrent(tmp_path):
         f"sqlite:///{tmp_path / 'test-concurrent.db'}",
         connect_args={"check_same_thread": False},
     )
+    enforce_foreign_keys(engine)
     Base.metadata.create_all(bind=engine)
     session_factory = sessionmaker(autocommit=False, autoflush=False, bind=engine)
     session = session_factory()

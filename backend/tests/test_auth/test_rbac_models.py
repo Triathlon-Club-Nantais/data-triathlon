@@ -156,7 +156,7 @@ def test_supprimer_un_utilisateur_emporte_ses_attributions(db_session, organisat
     """FR-013, par la **cascade ORM** et non par un `ondelete`.
 
     `core/database.py` n'émet aucun `PRAGMA foreign_keys=ON` : une contrainte de
-    base serait inerte en SQLite et active en PostgreSQL. La cascade ORM couvre
+    base serait inerte en SQLite de dev et active en PostgreSQL. La cascade ORM couvre
     les deux moteurs, sur le patron exact de `User.identities` (#114).
     """
     tcn, _ = organisations

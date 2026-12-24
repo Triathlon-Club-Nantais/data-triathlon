@@ -475,9 +475,8 @@ def delete(db: Session, course: Course) -> None:
 
     La cascade est portée par la relation (`cascade="all, delete-orphan"`), donc
     par l'**ORM** et non par la base. C'est délibéré : `database.py` n'émet aucun
-    `PRAGMA foreign_keys=ON`, un `ondelete="CASCADE"` serait inerte en SQLite
-    (développement et tests) et actif en PostgreSQL — un comportement que la
-    suite de tests ne verrait jamais.
+    `PRAGMA foreign_keys=ON`, un `ondelete="CASCADE"` serait inerte sur la base
+    SQLite de développement et actif en PostgreSQL.
 
     ponytail: la cascade ORM charge les participations et émet un DELETE par
     ligne — quelques secondes pour une épreuve de 3 000 finishers, sur un geste
