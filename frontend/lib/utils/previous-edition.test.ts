@@ -11,7 +11,6 @@ describe("editionKey", () => {
     "12ème édition du Triathlon de Exempleville",
     "XIIe Triathlon de Exempleville",
     "Triathlon de Exempleville 2025",
-    "Triathlon de Exempleville #12",
     "Triathlon de Exempleville - Édition 2025",
     "Triathlon de Exempleville (12e)",
     "Triathlon de Exempleville, XII édition",
@@ -22,6 +21,8 @@ describe("editionKey", () => {
 
   it.each([
     ["Corrida 10 km", "corrida 10 km"],
+    // « #N » et « n°N » seuls numérotent aussi bien une manche qu'une édition.
+    ["Triathlon de Exempleville #12", "triathlon de exempleville 12"],
     ["Triathlon 70.3 Exempleville", "triathlon 70.3 exempleville"],
     ["Triathlon du 13e arrondissement", "triathlon du 13e arrondissement"],
     ["1er Mai à Exempleville", "1er mai a exempleville"],
@@ -31,6 +32,21 @@ describe("editionKey", () => {
     ["Trail 1914", "trail 1914"],
   ])("garde le chiffre qui fait partie de « %s »", (name, expected) => {
     expect(key(name)).toBe(expected);
+  });
+
+  it.each([
+    ["1ère étape Challenge", "2e étape Challenge"],
+    ["1re manche Aquathlon de Exempleville", "3e manche Aquathlon de Exempleville"],
+    ["1er round Exempleville", "2e round Exempleville"],
+    ["1er tour Exempleville", "2e tour Exempleville"],
+    ["1re journée Exempleville", "2e journée Exempleville"],
+    ["1er acte Exempleville", "2e acte Exempleville"],
+    ["1re course Exempleville", "2e course Exempleville"],
+    ["Exempleville course n°1", "Exempleville course n°2"],
+    ["Challenge Exempleville #1", "Challenge Exempleville #3"],
+    ["Challenge Exempleville étape (1re)", "Challenge Exempleville étape (2e)"],
+  ])("ne confond pas « %s » et « %s »", (first, second) => {
+    expect(key(first)).not.toBe(key(second));
   });
 
   it("ne rend rien quand il ne reste aucun nom", () => {
