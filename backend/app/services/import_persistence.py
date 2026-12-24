@@ -405,6 +405,14 @@ class _Persister:
                 self._by_bib[course.id].get(bib) if bib
                 else self._entry_without_bib(course.id, import_fields.source_key(scraped))
             )
+            # A composed relay is keyed by its first teammate: only its team name finds it (#2085).
+            team_rows = None
+            if bib is None and stored is None and (scraped.is_relay or course.is_relay):
+                team_rows = self._teams_without_bib[course.id].get(
+                    import_fields.team_key(import_fields.published_name(scraped))
+                )
+                if team_rows and team_rows[-1] is not None and self._youth.club_entry(team_rows[-1]):
+                    stored = team_rows[-1]
             decision = self._youth.apply(
                 course, scraped, stored,
                 same_line=stored is not None and import_fields.stored_source_key(stored) == import_fields.source_key(scraped),
@@ -415,7 +423,12 @@ class _Persister:
                         self._excluded_ranks[course.id].add(scraped.rank_overall)
                     # This line was the entry's own: a second namesake still gets its row.
                     if self._youth.labels.counts_by_label(scraped.club):
-                        self._match_without_bib(course.id, import_fields.source_key(scraped))
+                        # A composed entry found by its first teammate frees its team slot too.
+                        own_team = self._teams_without_bib[course.id].get(import_fields.team_key(stored.team_name))
+                        if own_team and own_team[-1] is stored:
+                            own_team.pop()
+                        if team_rows is None:
+                            self._match_without_bib(course.id, import_fields.source_key(scraped))
                     self.skipped += 1
                     return
                 if decision.replaces:
@@ -515,7 +528,8 @@ class _Persister:
             # `course.is_relay` : l'épreuve peut avoir été marquée relais à la
             # main, et `set_teammates` compose alors ses résultats.
             team_rows = self._teams_without_bib[course.id].get(import_fields.team_key(import_fields.published_name(scraped)))
-            if team_rows:
+            # A line that just replaced a pending entry is that entry's, not the composed relay's.
+            if team_rows and not (decision.replaces and team_rows[-1] is not stored):
                 team_row = team_rows.pop()
                 if team_row is not None:
                     self._upsert(team_row, scraped)
