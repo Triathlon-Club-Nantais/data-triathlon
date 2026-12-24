@@ -317,7 +317,7 @@ def scrape_event_all(
         if heat:
             heat_page = _fetch_event_page(client, slug_id, heat) or ""
             event_date = parse_page_date(heat_page)
-            heat_label = ""
+            heat_label = nominal_label = ""
             if not slug:
                 # URL `coureur.jsp` (ou sa forme à slug vide) : la page du heat
                 # donne le slug et le libellé qu'elle ne porte pas (#1140). La
@@ -325,6 +325,8 @@ def scrape_event_all(
                 # ses épreuves déjà en base sont retrouvées par leur nom.
                 slug, heat_label = _parse_heat_identity(heat_page, event_id, heat)
                 event_name = event_name or slug.replace("-", " ").title()
+            else:
+                nominal_label = _parse_heat_identity(heat_page, event_id, heat)[1]
             heats_to_import = [(heat, heat_label)]
         else:
             event_date = _fetch_event_date(client, slug_id, heat)
@@ -337,6 +339,13 @@ def scrape_event_all(
                 event_id, heat_slug, heat_label, event_name, slug, event_date, client
             )
             results.extend(heat_results)
+
+        # Le fan-out a pu nommer cette épreuve avec le libellé : la base tranche.
+        if heat and nominal_label:
+            for r in results:
+                r.heat_qualified = (
+                    course_name(r.event_name, nominal_label), _detect_relay(nominal_label, heat),
+                )
 
         _fetch_tcn_fine_splits(BASE, event_id, heat, results, client)
 

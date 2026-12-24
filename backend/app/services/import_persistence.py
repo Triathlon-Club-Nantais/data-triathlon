@@ -1805,6 +1805,7 @@ def persist_steps(
     ligne, pour qu'un flux SSE rapporte sa progression. Le persister est finalisé
     une fois le générateur épuisé.
     """
+    published_identity.name_heats(db, url, results)
     published = {(r.source_url or url, published_identity.published_of(r)) for r in results}
     scraped_all = results
     held = [r for r in results if heat_is_challenge(r.event_name)]

@@ -54,9 +54,13 @@ et route sur le sous-domaine :
   page du heat, que le site sert même sous un slug vide
   (`/resultats-courses/-{event-id}/{heat}`, mesuré à Dinard 2026). La
   `source_url` est donc la canonique, et le nom porte le heat comme au fan-out
-  (#1140). Seul ce chemin à slug vide lit le libellé : une URL nominale qui fixe
-  un heat garde son nom d'avant, sans libellé, pour que ses épreuves déjà en base
-  restent retrouvées par leur nom. Si la page ne lie pas ce heat, repli sur le
+  (#1140). Une URL nominale qui fixe un heat garde son nom d'avant, sans libellé,
+  pour que ses épreuves déjà en base restent retrouvées par leur nom. C'est aussi
+  l'adresse que le fan-out donne à ses épreuves « Événement - Heat » : le scraper
+  propose donc le nom qualifié à côté du nom nu (`ScrapedResult.heat_qualified`),
+  et `published_identity.name_heats` le retient quand la base connaît l'épreuve de
+  cette adresse sous ce nom, correction d'un admin comprise (#2055). Sans cela son
+  re-scrape et la bascule de source étaient refusés. Si la page ne lie pas ce heat, repli sur le
   slug vide, sans libellé. Une épreuve importée avant #1140 garde en source
   active la forme à slug vide : au rescrape suivant, la forme canonique prend la
   main et l'ancienne passe passive (`course_reconciliation.supersedes_active_source`),
