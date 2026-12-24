@@ -8,6 +8,7 @@ from app.core import analytics
 from app.core.analytics import ANALYTICS_CONSENT_COOKIE, ANONYMOUS_DISTINCT_ID
 from app.models.user import User
 from app.services.auth import state
+from app.services.auth.errors import LoginError
 
 
 @pytest.fixture
@@ -61,3 +62,46 @@ def test_capture_outside_a_request_stays_anonymous(posthog):
 def test_the_frontend_writes_the_cookie_the_backend_reads():
     constants = Path(__file__).resolve().parents[3] / "frontend" / "lib" / "constants.ts"
     assert f'"{ANALYTICS_CONSENT_COOKIE}"' in constants.read_text(encoding="utf-8")
+
+
+def _events(posthog):
+    return [(c.kwargs["event"], c.kwargs["distinct_id"], c.kwargs["properties"]) for c in posthog.capture.call_args_list]
+
+
+def _anonymous(**properties):
+    return (ANONYMOUS_DISTINCT_ID, {**properties, "$process_person_profile": False})
+
+
+def test_the_funnel_records_the_start_then_the_success(client, doublure, posthog):
+    """#1866."""
+    _login(client)
+
+    assert _events(posthog)[0] == ("login_started", *_anonymous(provider="doublure"))
+    assert [event for event, *_ in _events(posthog)] == ["login_started", "user_logged_in"]
+
+
+@pytest.mark.parametrize(
+    ("failure", "reason"),
+    [
+        (LoginError("account_not_allowed"), "account_not_allowed"),
+        (LoginError("not_configured"), "provider_unavailable"),
+        (RuntimeError("secret detail"), "provider_error"),
+    ],
+)
+def test_a_failed_callback_records_a_closed_reason(client, doublure, posthog, monkeypatch, failure, reason):
+    def fail(*args, **kwargs):
+        raise failure
+
+    monkeypatch.setattr(doublure, "fetch_identity", fail)
+
+    _login(client)
+
+    assert _events(posthog)[-1] == ("user_login_failed", *_anonymous(provider="doublure", reason=reason))
+
+
+def test_a_broken_measurement_never_breaks_the_login(client, doublure, db_session, posthog):
+    posthog.capture.side_effect = RuntimeError("PostHog down")
+
+    _login(client)
+
+    assert db_session.query(User).count() == 1

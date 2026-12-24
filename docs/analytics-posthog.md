@@ -162,7 +162,9 @@ Premier jet d'instrumentation — la liste des événements métier à suivre re
 
 | Événement | Où | Props |
 |---|---|---|
+| `login_started` | `auth.py` | `provider` |
 | `user_logged_in` | `auth.py` | `provider` |
+| `user_login_failed` | `auth.py` | `provider`, `reason` |
 | `user_logged_out` | `auth.py` | — |
 | `feedback_submitted` | `feedback.py` | `feedback_type`, `has_page_url`, `is_authenticated` |
 | `event_scraped` | `scrape.py` | `provider`, `imported`, `updated`, `skipped`, `cached` |
@@ -200,6 +202,14 @@ doublon ou ignoré compris (#1868) : `cached` y signale le doublon tel que l'éc
 le dit (`estDoublon`, cache du serveur ou participants tous déjà en base), alors
 que celui d'`event_scraped` ne signale que le cache.
 
+**Entonnoir de connexion** (#1866) : `login_started` part de `GET /auth/{provider}/authorize`
+quand le départ vers le fournisseur aboutit, puis le retour émet `user_logged_in` ou
+`user_login_failed`. `reason` est une valeur fermée d'`ERROR_CODES`
+(`services/auth/errors.py`), `provider_error` pour une exception inattendue ; un retour
+refusé par le plafond de débit n'émet rien. Le départ et l'échec n'ont pas de compte :
+ils partent sous `ANONYMOUS_DISTINCT_ID`, donc l'entonnoir se lit en nombres
+d'événements par fournisseur, pas personne par personne.
+
 `feedback_submitted` et `user_logged_out` partaient aussi du front : chaque
 envoi et chaque déconnexion comptaient double. Seul l'émetteur serveur reste
 (#1033).
@@ -211,7 +221,7 @@ porter une query string, le message d'erreur citer une URL ou un nom.
 rien), `results_import_failed` une cause fermée, `reason`, qui vaut `lecture`,
 `plafond` ou `service` (`motifEchec` de `lib/import-outcome.ts`, la cause qui
 choisit déjà le toast). Le détail par type d'erreur serveur vit dans
-`event_scrape_failed.error_kind`. Aucune PII athlète dans ces 22 événements : le scraping
+`event_scrape_failed.error_kind`. Aucune PII athlète dans ces 24 événements : le scraping
 mono-athlète a été retiré, seul l'import d'épreuve complète existe, et
 `athlete_updated` ne porte que les **noms** des champs modifiés.
 
