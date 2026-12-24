@@ -1,11 +1,18 @@
 # Modèle de données — data-triathlon
 
-Documentation du modèle conceptuel et physique de la base. Généré à partir des
-entités SQLAlchemy (`backend/app/models/`) et des migrations Alembic
-(`backend/alembic/versions/`).
+Cette page décrit le **cœur résultats** de la base : athlètes, épreuves, sources
+de chronométrage et participations. Elle ne couvre pas toutes les tables. Des
+compléments vivent dans `models/` :
 
-> Source de vérité du schéma : les migrations Alembic. Ce document est une vue
-> de synthèse ; en cas de divergence, se référer aux modèles et migrations.
+- [identité d'athlète et challenges](models/athletes-et-challenges.md) ;
+- [courses et participations](models/courses-et-participations.md) ;
+- [sources d'une épreuve](models/sources-epreuve.md) ;
+- [membres et données possédées par un compte](models/membres-et-comptes.md) ;
+- [rôles et droits](models/rbac.md).
+
+> Source de vérité du schéma : les entités SQLAlchemy (`backend/app/models/`) et
+> les migrations Alembic (`backend/alembic/versions/`). L'historique des
+> migrations se lit avec `uv run alembic history`, depuis `backend/`.
 
 ## Vue d'ensemble
 
@@ -216,16 +223,3 @@ tests) et active en PostgreSQL. Les tests qui en dépendent passent par la
 fixture `db_session_fk`. Une fusion de fiches n'en dépend pas : elle reporte
 variantes et paires écartées sur la fiche conservée avant de supprimer
 l'absorbée.
-
-## Historique des migrations Alembic
-
-| Ordre | Révision           | Description                                                |
-| ----- | ------------------ | ---------------------------------------------------------- |
-| 1     | `e4211f35a275`     | Schéma initial (4 tables, contraintes d'unicité, index)    |
-| 2     | `e734b8c5c962`     | Ajout `courses.distance_km` + reclassement `event_type`    |
-| 3     | `723259e01cdd`     | Ajout `participations.is_relay`                            |
-| 4     | `a1b2c3d4e5f6`     | Extension `pg_trgm` + index trigram sur `courses.name`     |
-| 5     | `b2c3d4e5f6a7`     | Ajout `courses.is_relay` dans l'identité de course         |
-
-> L'ordre ci-dessus suit la chaîne `down_revision` ; lancer
-> `alembic history` pour la liste à jour.

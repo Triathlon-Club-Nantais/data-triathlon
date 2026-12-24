@@ -109,9 +109,9 @@ uv run python -m app.cli allow-email --email <adresse>
 ```
 
 La liste des adresses autorisées à ouvrir une session vit **en base**, éditable
-depuis `/admin/acces` sans redéploiement. Cette commande est la voie d'amorçage : sur
-une base neuve la liste est vide, donc personne ne peut se connecter, donc
-personne ne peut ouvrir l'écran qui inscrirait la première adresse.
+depuis `/admin/acces` sans redéploiement. Cette commande l'alimente sans session,
+sur une base neuve. La liste ne conditionne plus la connexion (#1322) : une adresse
+hors liste ouvre un compte sans rôle.
 
 Idempotente, elle sort en `0` (inscrite ou déjà présente) et en `2` sur une
 adresse mal formée. Elle **ne retire pas** — le retrait vit dans l'écran, où il
@@ -195,7 +195,7 @@ uv run ruff check .                  # lint
 
 Une installation **sans** ces variables démarre normalement : le site public est
 intact et `GET /api/v1/auth/methods` rend `[]`. Mise en route locale complète
-(application OAuth comprise) : `specs/20260801-145428-auth-socle-sso/quickstart.md`.
+(application OAuth comprise) : [`docs/auth/demarrage-local.md`](../docs/auth/demarrage-local.md).
 
 ## Points clés du modèle
 

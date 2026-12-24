@@ -1,7 +1,7 @@
 // frontend/components/results/RaceFinishers.test.tsx
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { StrictMode, type ReactNode } from "react";
-import { render, screen, within } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { CourseSummary, Participation } from "@/lib/types";
 import { SCOPE_CLUB, SCOPE_PARAM } from "@/lib/scope";
@@ -195,8 +195,8 @@ describe("RaceFinishers", () => {
     const champ = screen.getByLabelText("Aller à la page");
     expect(champ).toHaveValue(3);
     expect(screen.getByText("sur 5")).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: /Précédent/ })).toHaveAttribute("href", "/courses/1?page=2");
-    expect(screen.getByRole("link", { name: /Suivant/ })).toHaveAttribute("href", "/courses/1?page=4");
+    expect(screen.getByRole("link", { name: /Précédent/ })).toHaveAttribute("href", "/courses/1?page=2#titre-classement");
+    expect(screen.getByRole("link", { name: /Suivant/ })).toHaveAttribute("href", "/courses/1?page=4#titre-classement");
 
     // Par aria-describedby, pas seulement par proximité visuelle.
     const idDescription = champ.getAttribute("aria-describedby");
@@ -204,9 +204,40 @@ describe("RaceFinishers", () => {
     expect(document.getElementById(idDescription!)).toHaveTextContent("sur 5");
   });
 
+  it("vise le titre du classement, dégagé de l'en-tête mobile collant", () => {
+    afficher({ total: 100, pageSize: 20, page: 2 });
+    expect(screen.getByRole("heading", { name: "Classement" })).toHaveAttribute("id", "titre-classement");
+    expect(screen.getByRole("heading", { name: "Classement" })).toHaveClass("scroll-mt-20");
+  });
+
+  it.each([
+    ["#titre-classement", 1],
+    ["", 0],
+  ])("arrivée sur « %s » : défile %i fois, puis retire l'ancre de l'adresse", (hash, defilements) => {
+    const scrollIntoView = vi.fn();
+    const original = Element.prototype.scrollIntoView;
+    Element.prototype.scrollIntoView = scrollIntoView;
+    window.history.replaceState(null, "", `/courses/1?page=2${hash}`);
+    try {
+      afficher();
+      expect(scrollIntoView).toHaveBeenCalledTimes(defilements);
+      fireEvent.scroll(window);
+      expect(window.location.search + window.location.hash).toBe("?page=2");
+    } finally {
+      window.history.replaceState(null, "", "/");
+      Element.prototype.scrollIntoView = original;
+    }
+  });
+
+  it("garde le classement à l'écran quand on filtre par sexe", async () => {
+    afficher({ total: 100, pageSize: 20, page: 2 });
+    await userEvent.click(screen.getByRole("button", { name: "Femmes" }));
+    expect(push).toHaveBeenCalledWith("/courses/1?sexe=F#titre-classement");
+  });
+
   it("omet le paramètre page pour revenir à la première : l'URL par défaut reste propre", () => {
     afficher({ total: 100, pageSize: 20, page: 2 });
-    expect(screen.getByRole("link", { name: /Précédent/ })).toHaveAttribute("href", "/courses/1");
+    expect(screen.getByRole("link", { name: /Précédent/ })).toHaveAttribute("href", "/courses/1#titre-classement");
   });
 
   it("désactive « Précédent » en première page et « Suivant » en dernière", () => {
@@ -233,8 +264,8 @@ describe("RaceFinishers", () => {
   it("rend des liens vers la première et la dernière page", () => {
     afficher({ total: 860, pageSize: 20, page: 21 });
 
-    expect(screen.getByRole("link", { name: /Première/ })).toHaveAttribute("href", "/courses/1");
-    expect(screen.getByRole("link", { name: /Dernière/ })).toHaveAttribute("href", "/courses/1?page=43");
+    expect(screen.getByRole("link", { name: /Première/ })).toHaveAttribute("href", "/courses/1#titre-classement");
+    expect(screen.getByRole("link", { name: /Dernière/ })).toHaveAttribute("href", "/courses/1?page=43#titre-classement");
   });
 
   it("saute à la page saisie sans perdre la recherche ni le filtre", async () => {
@@ -255,8 +286,8 @@ describe("RaceFinishers", () => {
   // « 99 » sur 43 pages veut dire « la fin » : ramenée dans le classement
   // plutôt que refusée.
   it.each([
-    ["ramène une saisie hors bornes à la dernière page", 1, "99", "/courses/1?page=43"],
-    ["omet le paramètre page quand on saute à la première", 5, "1", "/courses/1"],
+    ["ramène une saisie hors bornes à la dernière page", 1, "99", "/courses/1?page=43#titre-classement"],
+    ["omet le paramètre page quand on saute à la première", 5, "1", "/courses/1#titre-classement"],
   ])("%s", async (_cas, page, saisie, url) => {
     afficher({ total: 860, pageSize: 20, page });
 
@@ -304,8 +335,8 @@ describe("RaceFinishers", () => {
   });
 
   it.each([
-    ["pousse la taille choisie dans l'URL et revient à la première page", "page=7", 20, 7, "200", "/courses/1?page_size=200"],
-    ["retire le paramètre quand on revient à la taille par défaut", "page_size=200", 200, 1, "20", "/courses/1"],
+    ["pousse la taille choisie dans l'URL et revient à la première page", "page=7", 20, 7, "200", "/courses/1?page_size=200#titre-classement"],
+    ["retire le paramètre quand on revient à la taille par défaut", "page_size=200", 200, 1, "20", "/courses/1#titre-classement"],
   ])("%s", async (_cas, parametres, pageSize, page, taille, url) => {
     searchParams = new URLSearchParams(parametres);
     afficher({ total: 900, pageSize, page });
@@ -332,7 +363,7 @@ describe("RaceFinishers", () => {
     await userEvent.type(screen.getByRole("searchbox"), "lemee");
     await userEvent.click(screen.getByRole("button", { name: "Chercher" }));
 
-    expect(push).toHaveBeenCalledWith("/courses/1?q=lemee");
+    expect(push).toHaveBeenCalledWith("/courses/1?q=lemee#titre-classement");
   });
 
   it("retire la recherche de l'URL quand le champ est vidé", async () => {
@@ -342,7 +373,7 @@ describe("RaceFinishers", () => {
     await userEvent.clear(screen.getByRole("searchbox"));
     await userEvent.click(screen.getByRole("button", { name: "Chercher" }));
 
-    expect(push).toHaveBeenCalledWith("/courses/1");
+    expect(push).toHaveBeenCalledWith("/courses/1#titre-classement");
   });
 
   it("nomme le segment « tous » avec le même mot que le reste de l'écran : participants (#343)", () => {
@@ -356,7 +387,7 @@ describe("RaceFinishers", () => {
 
     await userEvent.click(screen.getByRole("button", { name: /Triathlon Club Nantais/ }));
 
-    expect(push).toHaveBeenCalledWith("/courses/1?scope=club");
+    expect(push).toHaveBeenCalledWith("/courses/1?scope=club#titre-classement");
   });
 
   it("propose le retour au début sur une page hors bornes, plutôt qu'un cul-de-sac", () => {
@@ -367,12 +398,12 @@ describe("RaceFinishers", () => {
     expect(screen.getByText(/le classement s'arrête à la page 5/)).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Revenir au début" })).toHaveAttribute(
       "href",
-      "/courses/1",
+      "/courses/1#titre-classement",
     );
     // « Précédent » ramène à la dernière page réelle, pas à la page 99 998.
     expect(screen.getByRole("link", { name: /Précédent/ })).toHaveAttribute(
       "href",
-      "/courses/1?page=5",
+      "/courses/1?page=5#titre-classement",
     );
   });
 
@@ -415,7 +446,7 @@ describe("RaceFinishers", () => {
 
     await userEvent.click(screen.getByRole("button", { name: "Effacer la recherche" }));
 
-    expect(push).toHaveBeenCalledWith(`/courses/1?${SCOPE_PARAM}=${SCOPE_CLUB}`);
+    expect(push).toHaveBeenCalledWith(`/courses/1?${SCOPE_PARAM}=${SCOPE_CLUB}#titre-classement`);
   });
 
   it("ne parle pas de recherche quand seul le filtre club est actif, et offre d'en sortir", async () => {
@@ -431,7 +462,7 @@ describe("RaceFinishers", () => {
 
     await userEvent.click(screen.getByRole("button", { name: "Voir tous les participants" }));
 
-    expect(push).toHaveBeenCalledWith("/courses/1");
+    expect(push).toHaveBeenCalledWith("/courses/1#titre-classement");
   });
 
   // ── Colonnes de splits ─────────────────────────────────────────────────────
@@ -822,7 +853,7 @@ describe("RaceFinishers", () => {
 
     await userEvent.click(screen.getByRole("button", { name: "Tout effacer" }));
 
-    expect(push).toHaveBeenCalledWith("/courses/1");
+    expect(push).toHaveBeenCalledWith("/courses/1#titre-classement");
   });
 
   it("grise l'onglet club quand l'épreuve ne compte aucun athlète TCN", () => {
@@ -1094,7 +1125,7 @@ describe("RaceFinishers — ma ligne dans le classement (NAV-10, #503)", () => {
 
     await userEvent.click(screen.getByRole("button", { name: "Aller à ma ligne — Thomas DNFGUY" }));
 
-    expect(push).toHaveBeenCalledWith("/courses/1?q=Thomas+DNFGUY");
+    expect(push).toHaveBeenCalledWith("/courses/1?q=Thomas+DNFGUY#titre-classement");
   });
 
   // « Voir tous les participants » ramène à l'épreuve nue, portée club retirée.
@@ -1108,7 +1139,7 @@ describe("RaceFinishers — ma ligne dans le classement (NAV-10, #503)", () => {
 
     expect(screen.getByText("Marie GAUDIN ne figure pas sur cette épreuve")).toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: "Voir tous les participants" }));
-    expect(push).toHaveBeenCalledWith("/courses/1");
+    expect(push).toHaveBeenCalledWith("/courses/1#titre-classement");
   });
 
   it("garde l'état vide générique pour une recherche qui n'est pas la mienne", () => {
@@ -1256,7 +1287,7 @@ describe("RaceFinishers — filtres club et catégorie", () => {
 
     await userEvent.click(screen.getByRole("button", { name: "Voir tous les participants" }));
 
-    expect(push).toHaveBeenCalledWith("/courses/1");
+    expect(push).toHaveBeenCalledWith("/courses/1#titre-classement");
   });
 
   it("explique le croisement vide par construction avec la portée TCN", () => {
@@ -1354,7 +1385,7 @@ describe("rendu carte sous lg", () => {
       />,
     );
     const carte = cartes();
-    expect(carte.texte("Inters")).toBeInTheDocument();
+    expect(carte.texte("Temps intermédiaires")).toBeInTheDocument();
     // `getByRole` n'est pas concerné par `defaultIgnore`, mais reste scopé aux
     // cartes : le même ⚠ existe dans l'arbre grille.
     expect(carte.getByRole("img", { name: /illisible/i })).toBeInTheDocument();
@@ -1616,7 +1647,7 @@ describe("RaceFinishers par sexe (#1645)", () => {
 
     await userEvent.click(screen.getByRole("button", { name: /Aller à ma ligne/ }));
 
-    expect(push).toHaveBeenCalledWith("/courses/1?q=Thomas+DNFGUY");
+    expect(push).toHaveBeenCalledWith("/courses/1?q=Thomas+DNFGUY#titre-classement");
   });
 
   it("keeps the current place column without gender", () => {
@@ -1667,7 +1698,7 @@ describe("RaceFinishers par sexe (#1645)", () => {
 
     await userEvent.click(screen.getByRole("button", { name: "Tout effacer" }));
 
-    expect(push).toHaveBeenCalledWith("/courses/1");
+    expect(push).toHaveBeenCalledWith("/courses/1#titre-classement");
   });
 
   it("names the sex in the empty state and offers to drop only the sex", async () => {
@@ -1677,7 +1708,7 @@ describe("RaceFinishers par sexe (#1645)", () => {
 
     await userEvent.click(screen.getByRole("button", { name: "Voir tous les participants" }));
 
-    expect(push).toHaveBeenCalledWith("/courses/1");
+    expect(push).toHaveBeenCalledWith("/courses/1#titre-classement");
   });
 
   it("names the sex when a club filter also empties the list, and the reset clears the sex", async () => {
@@ -1687,7 +1718,7 @@ describe("RaceFinishers par sexe (#1645)", () => {
 
     await userEvent.click(screen.getByRole("button", { name: "Voir tous les participants" }));
 
-    expect(push).toHaveBeenCalledWith("/courses/1");
+    expect(push).toHaveBeenCalledWith("/courses/1#titre-classement");
   });
 
   it("names the sex in the club scope empty state, and the reset clears the sex", async () => {
@@ -1697,7 +1728,7 @@ describe("RaceFinishers par sexe (#1645)", () => {
 
     await userEvent.click(screen.getByRole("button", { name: "Voir tous les participants" }));
 
-    expect(push).toHaveBeenCalledWith("/courses/1");
+    expect(push).toHaveBeenCalledWith("/courses/1#titre-classement");
   });
 
   it("announces unknown-sex rows", () => {

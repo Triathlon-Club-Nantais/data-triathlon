@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { ChevronDown } from "lucide-react";
 import type { CSSProperties, ReactNode } from "react";
 
 /** Ce que toute carte porte, cliquable ou non. */
@@ -118,8 +119,11 @@ export function LigneCarte({
         </button>
       )}
       {depliant ? (
-        <details style={{ padding: "0 16px 8px" }}>
-          <summary style={STYLE_RESUME}>{depliant.libelle}</summary>
+        <details className="group" style={{ padding: "0 16px 8px" }}>
+          <summary style={STYLE_RESUME}>
+            {depliant.libelle}
+            <ChevronDown aria-hidden className="size-4 transition-transform group-open:rotate-180" />
+          </summary>
           <div style={{ paddingBottom: 8 }}>{depliant.contenu}</div>
         </details>
       ) : null}
@@ -139,6 +143,7 @@ const STYLE_CLIC = {
 const STYLE_RESUME = {
   display: "flex",
   alignItems: "center",
+  gap: 6,
   minHeight: 44,
   fontSize: 13,
   fontWeight: 700,

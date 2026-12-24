@@ -76,7 +76,7 @@ describe("RecentCourses", () => {
     render(<RecentCourses events={[EVENT]} />);
 
     expect(screen.getByRole("table")).toBeInTheDocument();
-    for (const nom of ["Date", "Épreuve", "Format", "Dossards"]) {
+    for (const nom of ["Date", "Épreuve", "Format", "TCN"]) {
       expect(screen.getByRole("columnheader", { name: nom })).toBeInTheDocument();
     }
     expect(screen.getAllByRole("row")).toHaveLength(2);

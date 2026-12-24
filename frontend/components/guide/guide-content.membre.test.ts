@@ -12,12 +12,20 @@ const IDS_GESTES = [
   { id: "reclamer-resultat", libelle: "« Ce résultat est à moi »" },
   { id: "supprimer-compte", libelle: "« Supprimer mon compte »" },
   { id: "calendrier", libelle: "« Exporter (.ics) »" },
+  { id: "me-comparer", libelle: "« Me comparer »" },
+  { id: "fiche-publique", libelle: "« Ma fiche publique »" },
+  { id: "mes-donnees", libelle: "« Télécharger mes données (JSON) »" },
+  { id: "anonymiser", libelle: "« Anonymiser mes résultats »" },
 ];
-const IDS_COMPLETS = [...IDS_ATTENDUS, ...IDS_GESTES.map((geste) => geste.id)];
+const IDS_DANS_L_ORDRE = [
+  "dashboard", "club", "resultats", "fiche-athlete", "comparaison", "me-comparer", "ajouter", "benevolat",
+  "rattachement", "objectifs", "recap-saison", "carte-resultat", "reclamer-resultat", "fiche-publique",
+  "mes-donnees", "anonymiser", "supprimer-compte", "calendrier",
+];
 
 describe("GUIDE_MEMBRE", () => {
-  it("expose exactement les 14 ids attendus, dans l'ordre", () => {
-    expect(GUIDE_MEMBRE.map((section) => section.id)).toEqual(IDS_COMPLETS);
+  it("expose exactement les 18 ids attendus, dans l'ordre", () => {
+    expect(GUIDE_MEMBRE.map((section) => section.id)).toEqual(IDS_DANS_L_ORDRE);
   });
 
   it.each(IDS_ATTENDUS)("la section « %s » a des étapes, un cas d'usage et une capture", (id) => {
@@ -82,5 +90,27 @@ describe("GUIDE_MEMBRE claim a result (#1773)", () => {
   it("states what the claim button reads on a relay", () => {
     expect(texte).toContain("« Je faisais partie de cette équipe »");
     expect(texte).not.toContain("ni sur un relais");
+  });
+});
+
+describe("GUIDE_MEMBRE account, data and public page (#1934)", () => {
+  const etapes = (id: string) => GUIDE_MEMBRE.find((s) => s.id === id)!.etapes;
+
+  it("starts the claim section with the membership condition and request", () => {
+    expect(etapes("rattachement")[0]).toMatch(/adhérent/);
+    expect(etapes("rattachement").join(" ")).toContain("« Demander à rejoindre le TCN »");
+  });
+
+  it("says a goal can be shown publicly, and covers major and target event", () => {
+    const texte = etapes("objectifs").join(" ");
+    expect(texte).not.toContain("Vos objectifs sont privés, et");
+    expect(texte).toContain("« Afficher sur ma fiche publique »");
+    expect(texte).toContain("« Une épreuve cible »");
+    expect(texte).toContain("« Objectif majeur de la saison »");
+  });
+
+  it("covers the career export and says anonymising is irreversible", () => {
+    expect(etapes("mes-donnees").join(" ")).toContain("« Télécharger toute la carrière (CSV) »");
+    expect(etapes("anonymiser").join(" ")).toMatch(/définitif/);
   });
 });

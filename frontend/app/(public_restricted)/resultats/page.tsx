@@ -106,9 +106,10 @@ export default async function ResultatsPage({
           />
           <SeasonTags seasons={seasons} className="justify-start sm:justify-end" />
         </div>
-        <CoverageTimeline months={coverage} />
+        {/* Sans épreuve trouvée, la frise repousserait la sortie de l'état vide. */}
+        {total_events > 0 && <CoverageTimeline months={coverage} />}
         <ResultsFilters />
-        <EventList filters={filters} initial={firstPage} />
+        <EventList filters={filters} initial={firstPage} availableSeasons={seasons.map((s) => s.start_year)} />
       </div>
     </PageShell>
   );

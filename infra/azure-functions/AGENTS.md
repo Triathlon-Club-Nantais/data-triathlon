@@ -52,6 +52,10 @@ déclenchent donc `render-sleep.yml` par `workflow_dispatch` (API GitHub,
 | `Render-wake` | `0 15 2 * * *` | `action: resume`, `target: production`, `alert: true` |
 | `Render-sleep-preview` | `0 45 * * * *` | `action: suspend`, `target: preview`, `alert: true` |
 
+`frontend/lib/nightly-sleep.ts` recopie les heures de `Render-sleep` et
+`Render-wake` pour annoncer le retour du site sur l'écran de panne : les changer
+ensemble.
+
 `alert` fait ouvrir l'issue `ops` sur un échec (`notify-failure.yml`, #922) :
 personne ne suit ces runs, contrairement à un lancement manuel.
 

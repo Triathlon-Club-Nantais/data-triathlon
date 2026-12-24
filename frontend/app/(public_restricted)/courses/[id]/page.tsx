@@ -1,11 +1,12 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { notFound } from "next/navigation";
 import { apiServer } from "@/lib/api/server";
 import { rendreNullSi404 } from "@/lib/api/null-si-404";
 import { idDeRoute } from "@/lib/utils/id-de-route";
 import { Card, Eyebrow, MetaPill } from "@/components/tcn";
 import { PageShell } from "@/components/layout/PageShell";
-import { BackLink } from "@/components/layout/PageHeader";
+import { BackLink } from "@/components/layout/BackLink";
 import { RaceFinishers } from "@/components/results/RaceFinishers";
 import { ReliabilityMark, SplitCoverageNote } from "@/components/results/ReliabilityMark";
 import { CourseSourcesPanel } from "@/components/courses/CourseSourcesPanel";
@@ -103,7 +104,7 @@ export default async function CoursePage({
     // Une sélection réduite atterrirait sinon sur une page vide.
     params.delete("page");
     const query = params.toString();
-    return `/courses/${id}${query ? `?${query}` : ""}`;
+    return `/courses/${id}${query ? `?${query}` : ""}#titre-classement`;
   }
 
   /**
@@ -184,6 +185,12 @@ export default async function CoursePage({
           <ReliabilityMark isReliable={course.is_reliable} issues={course.quality_issues} />
           <CourseSourcesPanel courseId={course.id} initialSources={sources ?? []} />
         </div>
+        {/* Le classement suit trois écrans de synthèse sur mobile. */}
+        <Link href="#titre-classement" className="tcn-cible-tactile mt-2 inline-flex items-center text-sm font-semibold text-accent-ink hover:underline">
+          <span>
+            Voir le classement <span aria-hidden="true">↓</span>
+          </span>
+        </Link>
         <SplitCoverageNote median={summary.split_gap_median} rows={summary.split_gap_rows} />
         <CourseAdminActions course={course} total={total} tcnCount={tcnCount} />
       </div>

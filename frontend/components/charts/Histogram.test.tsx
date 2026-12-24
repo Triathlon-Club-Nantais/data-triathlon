@@ -68,4 +68,15 @@ describe("isMarkerInRange (#1586)", () => {
     expect(isMarkerInRange(null, bars.length, startSec, bucketSec)).toBe(false);
     expect(isMarkerInRange(45 * 60, 0, startSec, bucketSec)).toBe(false);
   });
+
+  it("nomme le repère d'après l'athlète, jamais « Vous »", () => {
+    const { container } = render(<Histogram bars={[1, 2, 3]} max={3} startSec={0} bucketSec={1800} markerSec={45 * 60} markerLabel="Zoé Martin" />);
+    expect(container).toHaveTextContent("Zoé Martin");
+    expect(container).not.toHaveTextContent("Vous");
+  });
+
+  it("tronque un nom plus large que le tracé", () => {
+    const { getByText } = render(<Histogram bars={[1, 2, 3]} max={3} startSec={0} bucketSec={1800} markerSec={45 * 60} markerLabel="Relais des Longs Noms" />);
+    expect(getByText("Relais des Longs Noms")).toHaveStyle({ maxWidth: "100%", overflow: "hidden", textOverflow: "ellipsis" });
+  });
 });
