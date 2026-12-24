@@ -14,7 +14,6 @@ from app.core.exceptions import DomainError, DuplicateError
 from app.core.youth import is_youth
 from app.models.course import Course
 from app.repositories import participation_repository
-from app.schemas.participation import ParticipationOut
 from app.scrapers.base import ScrapedResult
 from app.services import mapping, opposition_service
 
@@ -60,9 +59,9 @@ def ensure_rename_keeps_rows_adult(db: Session, course: Course, new_name: str) -
             raise YouthResultError()
 
 
-def save_public_entry(db: Session, scraped: ScrapedResult) -> ParticipationOut:
+def save_public_entry(db: Session, scraped: ScrapedResult) -> None:
     """Saisie publique (`POST /participations`) : une identité opposée passe par les mêmes
-    contrôles et reçoit la même réponse qu'une autre, puis rien n'est gardé (#1514).
+    contrôles qu'une autre, puis rien n'est gardé (#1514).
 
     Un refus distinct dirait à n'importe qui qu'une personne s'est opposée. Pour la
     même raison, un dossard déjà pris par une saisie en attente ne rend pas `409` :
@@ -84,19 +83,10 @@ def save_public_entry(db: Session, scraped: ScrapedResult) -> ParticipationOut:
         )
     athlete = mapping.get_or_create_athlete(db, scraped, event_date=course.event_date)
     fields = mapping.participation_fields(scraped, athlete_id=athlete.id, course_id=course.id)
-    # shortcut: the answer only feeds tests/conftest.py::save_entry; once epic #1704 frees conftest, return None and drop the bib-less insert and the bib_number patch.
     seen = holder is not None or (
         not scraped.bib_number and participation_repository.has_identical_bibless_entry(db, fields)
     )
-    participation = None if seen else participation_repository.create_unless_bib_taken(db, **fields)
-    taken = participation is None
-    if taken:
-        # Sans dossard le temps d'écrire la réponse : il heurterait `uq_participation_bib`.
-        participation = participation_repository.create(db, **fields | {"bib_number": None})
-    answer = ParticipationOut.model_validate(participation_repository.get(db, participation.id))
-    answer.bib_number = fields["bib_number"]
-    if opposed or taken:
+    if opposed or seen or participation_repository.create_unless_bib_taken(db, **fields) is None:
         db.rollback()
     else:
         db.commit()
-    return answer
