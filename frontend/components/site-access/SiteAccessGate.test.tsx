@@ -1,10 +1,12 @@
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { StrictMode } from "react";
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { ApiError } from "@/lib/api/client";
 import { RETOUR_CONNEXION_KEY } from "@/lib/constants";
 
-const { siteAccessLogin, push, refresh } = vi.hoisted(() => ({
+const { siteAccessLogin, push, refresh, captureEvent } = vi.hoisted(() => ({
+  captureEvent: vi.fn(),
   siteAccessLogin: vi.fn(),
   push: vi.fn(),
   refresh: vi.fn(),
@@ -16,6 +18,8 @@ vi.mock("@/lib/api/client", async (importOriginal) => {
 });
 
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push, refresh }) }));
+
+vi.mock("@/lib/posthog", () => ({ captureEvent }));
 
 import { SiteAccessGate } from "./SiteAccessGate";
 
@@ -238,3 +242,49 @@ describe("SiteAccessGate, mobile gutter (#1564)", () => {
   });
 });
 
+
+describe("SiteAccessGate, analytics (#1871)", () => {
+  beforeEach(() => {
+    siteAccessLogin.mockReset();
+    captureEvent.mockReset();
+  });
+
+  it.each([
+    ["rafraichir", "sur_place"],
+    ["accueil", "page"],
+  ] as const)("counts one display per mount, even in strict mode (%s)", (apres, mode) => {
+    render(
+      <StrictMode>
+        <SiteAccessGate apres={apres} />
+      </StrictMode>,
+    );
+
+    expect(captureEvent.mock.calls).toEqual([["site_access_gate_shown", { mode }]]);
+  });
+
+  it("reports an accepted code, without the code itself", async () => {
+    siteAccessLogin.mockResolvedValue(null);
+    render(<SiteAccessGate />);
+
+    await seConnecter("secret-du-club");
+
+    expect(captureEvent).toHaveBeenLastCalledWith("site_access_granted");
+    expect(JSON.stringify(captureEvent.mock.calls)).not.toContain("secret-du-club");
+  });
+
+  it.each([
+    [new ApiError(401, "Code d'accès incorrect."), "invalid_code"],
+    [new ApiError(429, "Trop de tentatives."), "rate_limited"],
+    [new ApiError(503, "Indisponible."), "other"],
+    [new Error("network"), "other"],
+  ])("reports a failed attempt with a closed reason (%s)", async (error, reason) => {
+    siteAccessLogin.mockRejectedValue(error);
+    render(<SiteAccessGate />);
+
+    await seConnecter("mauvais-code");
+
+    expect(captureEvent).toHaveBeenLastCalledWith("site_access_failed", { reason });
+    expect(captureEvent).not.toHaveBeenCalledWith("site_access_granted");
+    expect(JSON.stringify(captureEvent.mock.calls)).not.toContain("mauvais-code");
+  });
+});
