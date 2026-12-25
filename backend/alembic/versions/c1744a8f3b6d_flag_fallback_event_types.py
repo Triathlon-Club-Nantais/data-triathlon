@@ -15,8 +15,6 @@ from typing import Sequence, Union
 from alembic import op
 import sqlalchemy as sa
 
-from app.scrapers.classify import is_fallback_type, names_a_sport
-
 
 revision: str = 'c1744a8f3b6d'
 down_revision: Union[str, None] = 'b1743c5d9e2f'
@@ -47,6 +45,9 @@ def _has_swim_and_bike(splits) -> bool:
 
 
 def upgrade() -> None:
+    # Importé ici : en tête, tous les scrapers se chargeraient à chaque démarrage (#2132).
+    from app.scrapers.classify import is_fallback_type, names_a_sport
+
     bind = op.get_bind()
     candidates = [
         row

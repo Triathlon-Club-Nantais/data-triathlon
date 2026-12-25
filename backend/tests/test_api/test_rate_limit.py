@@ -154,7 +154,7 @@ def test_le_sse_trace_qui_l_appelle(client, caplog, monkeypatch):
         import_service,
         "iter_import_event",
         lambda db, url, settings, force=False, persist=True, **kwargs: iter(
-            [{"phase": "done", "imported": 0, "total": 0}]
+            [{"phase": "done", "imported": 0, "updated": 0, "skipped": 0, "total": 0}]
         ),
     )
 

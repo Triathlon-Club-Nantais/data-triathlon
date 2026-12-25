@@ -1,7 +1,15 @@
-import { fireEvent, render, screen } from "@testing-library/react";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { fireEvent, render as renderBare, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { parseFeed } from "@/lib/calendar/races";
+
+const { getSession } = vi.hoisted(() => ({ getSession: vi.fn() }));
+vi.mock("@/lib/api/client", async (importOriginal) => {
+  const original = await importOriginal<typeof import("@/lib/api/client")>();
+  return { ...original, apiClient: { ...original.apiClient, getSession } };
+});
+
 import { RaceCalendar } from "./RaceCalendar";
 
 vi.mock("./RaceMap", () => ({ RaceMap: () => <div data-testid="map" /> }));
@@ -30,6 +38,16 @@ const races = parseFeed({
     race({ id: "b", name: "Swimrun de Pornic", date: "2027-06-01", coords: null }),
   ],
 })!;
+
+function render(ui: React.ReactElement) {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  return renderBare(<QueryClientProvider client={client}>{ui}</QueryClientProvider>);
+}
+
+beforeEach(() => {
+  document.cookie = "tcn_logged_in=1; path=/";
+  getSession.mockReset().mockResolvedValue({ athlete: null, permissions: [], roles: [], groups: [] });
+});
 
 describe("RaceCalendar", () => {
   it("groups by month and offers registration only when verified open", () => {
@@ -103,5 +121,41 @@ describe("RaceCalendar", () => {
     vi.useRealTimers();
     click.mockRestore();
     vi.unstubAllGlobals();
+  });
+});
+
+describe("RaceCalendar goal link (#2174)", () => {
+  const LINK = { name: /^En faire mon objectif/ };
+  const feed = parseFeed({
+    events: [
+      race({ id: "tri/nantes#s", name: "Triathlon de Nantes", date: "2027-05-15" }),
+      race({ id: "next", name: "Saison suivante", date: "2027-09-12" }),
+      race({
+        id: "off", name: "Annulée", date: "2027-06-01", registrationStatus: "annule",
+        registrationEvidence: "preuve", lastCheckedAt: "2026-12-18", officialUrl: "https://example.org/",
+      }),
+    ],
+  })!;
+  const attached = { athlete: { id: 42, prenom: "Léa", nom: "Martin" }, permissions: [], roles: [], groups: [] };
+
+  beforeEach(() => vi.useFakeTimers({ toFake: ["Date"], now: new Date("2026-12-25T10:00:00Z") }));
+  afterEach(() => vi.useRealTimers());
+
+  it("leads a member to the goal form, only from a race of the season that still stands", async () => {
+    getSession.mockResolvedValue(attached);
+    render(<RaceCalendar races={feed} />);
+
+    expect(await screen.findByRole("link", { name: "En faire mon objectif : Triathlon de Nantes" })).toHaveAttribute(
+      "href",
+      "/mon-espace?onglet=objectifs&epreuve=tri%2Fnantes%23s",
+    );
+    expect(screen.getAllByRole("link", LINK)).toHaveLength(1);
+  });
+
+  it("stays hidden from an account without an athlete page", async () => {
+    render(<RaceCalendar races={feed} />);
+    await vi.waitFor(() => expect(getSession).toHaveBeenCalled());
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(screen.queryByRole("link", LINK)).toBeNull();
   });
 });

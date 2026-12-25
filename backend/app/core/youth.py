@@ -73,6 +73,13 @@ def is_youth_birth_year(birth_year: int, event_year: int) -> bool:
     return birth_year >= event_year - _YOUTH_MAX_AGE
 
 
+def is_family_duo(event_name: str | None) -> bool:
+    """Vrai si le nom annonce des parents avec leurs enfants : pas une épreuve jeune (#2168),
+    mais un équipier peut être un enfant sans que rien d'autre ne le dise."""
+    words = set(_WORD_SPLIT_RE.split((deaccent(event_name) or "").lower()))
+    return not words.isdisjoint({"parent", "parents"}) and not words.isdisjoint({"enfant", "enfants"})
+
+
 def is_youth(event_name: str | None, category: str | None, *, event_year: int | None = None) -> bool:
     """Vrai si la ligne appartient à une épreuve jeune, à ne pas importer.
 
