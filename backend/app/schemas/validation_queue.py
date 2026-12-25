@@ -22,3 +22,16 @@ class ValidationQueueHistory(BaseModel):
     backlog_by_day: list[ValidationQueueBacklogPoint]
     #: `None` tant qu'aucune résolution n'a de timestamp exploitable.
     average_resolution_seconds: int | None = None
+
+
+class PublishedMatch(BaseModel):
+    """Résultat publié de même rang et de même temps qu'une saisie en attente (#2153)."""
+
+    #: La saisie en attente.
+    participation_id: int
+    #: L'épreuve du résultat publié.
+    course_id: int
+    event_name: str
+    event_date: date | None = None
+    #: La personne de la saisie porte déjà ce résultat, ou en est équipière.
+    includes_athlete: bool

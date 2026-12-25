@@ -265,6 +265,7 @@ export default function BenevolesPage() {
     <ParticipationPanel
       key={file.selectionnee.id}
       participation={file.selectionnee}
+      publishedMatch={file.publishedMatches?.find((match) => match.participation_id === file.selectionnee?.id)}
       onChanged={surChangement}
       onSessionExpired={file.surSessionExpiree}
       onBrouillonSale={surBrouillonSale}
@@ -310,6 +311,7 @@ export default function BenevolesPage() {
           <ValidationQueue
             participations={file.participations}
             rejected={file.rejetees}
+            publishedMatches={file.publishedMatches}
             selectedId={file.selectedId}
             onSelect={selectionner}
             traitees={file.traitees}

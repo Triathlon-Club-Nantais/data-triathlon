@@ -1,8 +1,72 @@
 """Arriéré de la file bénévole et délai moyen de résolution (US13, #466)."""
 from datetime import date, timedelta
 
+from sqlalchemy.orm import Session
+
+from app.models.participation import Participation
+from app.repositories import participation_repository
 from app.repositories.participation_repository import ValidationQueueTimestamps
-from app.schemas.validation_queue import ValidationQueueBacklogPoint, ValidationQueueHistory
+from app.schemas.validation_queue import (
+    PublishedMatch,
+    ValidationQueueBacklogPoint,
+    ValidationQueueHistory,
+)
+from app.scrapers.utils import fmt_seconds, to_seconds
+
+#: Une épreuve sur un week-end est publiée à l'un ou l'autre de ses jours.
+_CLOSE_DATE = timedelta(days=3)
+
+
+def find_published_matches(db: Session) -> list[PublishedMatch]:
+    """Pour chaque saisie en attente, le résultat publié de même rang et de même temps (#2153).
+
+    Le nom d'épreuve ne compte pas : le chronométreur en publie souvent un autre. Rang et
+    temps peuvent coïncider entre deux épreuves, d'où une date proche ou la même personne.
+    """
+    entries = []
+    for entry in participation_repository.list_pending(db):
+        seconds = to_seconds(entry.total_time, strict=True)
+        if entry.rank_overall and seconds:
+            entries.append((entry, seconds))
+    if not entries:
+        return []
+
+    published = {}
+    # Une saisie admet « 1:02:03 », les imports écrivent « 01:02:03 ».
+    times = {form for _, seconds in entries for form in (fmt_seconds(seconds), fmt_seconds(seconds).removeprefix("0"))}
+    for row in participation_repository.list_published_at(
+        db, ranks={entry.rank_overall for entry, _ in entries}, times=times
+    ):
+        published.setdefault((row.rank_overall, to_seconds(row.total_time)), []).append(row)
+
+    matches = []
+    for entry, seconds in entries:
+        candidates = [
+            (not _includes_athlete(row, entry.athlete_id), gap, row.id, row)
+            for row in published.get((entry.rank_overall, seconds), [])
+            for gap in [_date_gap(entry, row)]
+            if gap <= _CLOSE_DATE or _includes_athlete(row, entry.athlete_id)
+        ]
+        if candidates:
+            someone_else, _, _, row = min(candidates)
+            matches.append(PublishedMatch(
+                participation_id=entry.id,
+                course_id=row.course_id,
+                event_name=row.course.name,
+                event_date=row.course.event_date,
+                includes_athlete=not someone_else,
+            ))
+    return matches
+
+
+def _includes_athlete(row: Participation, athlete_id: int) -> bool:
+    return athlete_id == row.athlete_id or any(link.athlete_id == athlete_id for link in row.teammate_links)
+
+
+def _date_gap(entry: Participation, row: Participation) -> timedelta:
+    if entry.course.event_date is None or row.course.event_date is None:
+        return timedelta.max
+    return abs(entry.course.event_date - row.course.event_date)
 
 
 def build_history(timestamps: ValidationQueueTimestamps, *, today: date) -> ValidationQueueHistory:

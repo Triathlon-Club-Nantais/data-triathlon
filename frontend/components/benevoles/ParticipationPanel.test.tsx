@@ -536,3 +536,38 @@ describe("ParticipationPanel — remontée de l'état sale", () => {
     await waitFor(() => expect(onBrouillonSale).toHaveBeenLastCalledWith(true));
   });
 });
+
+describe("ParticipationPanel, already published result (#2153)", () => {
+  const match = {
+    participation_id: 10,
+    course_id: 7,
+    event_name: "Triathlon officiel",
+    event_date: "2026-07-11",
+    includes_athlete: true,
+  };
+
+  it("links to the published event and warns about counting the result twice", () => {
+    render(<ParticipationPanel participation={participation()} publishedMatch={match} onChanged={vi.fn()} />);
+
+    expect(screen.getByRole("link", { name: "Triathlon officiel" })).toHaveAttribute("href", "/courses/7");
+    expect(screen.getByText(/compterait le résultat deux fois/)).toBeInTheDocument();
+  });
+
+  it("says when the published result belongs to another profile", () => {
+    render(
+      <ParticipationPanel
+        participation={participation()}
+        publishedMatch={{ ...match, includes_athlete: false }}
+        onChanged={vi.fn()}
+      />,
+    );
+
+    expect(screen.getByText(/au nom d'une autre fiche/)).toBeInTheDocument();
+  });
+
+  it("shows nothing without a match", () => {
+    render(<ParticipationPanel participation={participation()} onChanged={vi.fn()} />);
+
+    expect(screen.queryByText("Résultat peut-être déjà publié")).not.toBeInTheDocument();
+  });
+});

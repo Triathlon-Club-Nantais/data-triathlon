@@ -6,6 +6,7 @@ export const queryKeys = {
   seasons: (scope: string | undefined) => ["seasons", scope ?? null] as const,
   pendingProviders: () => ["pending-providers"] as const,
   allowedEmails: () => ["allowed-emails"] as const,
+  publishedMatches: () => ["benevole-published-matches"] as const,
   benevoleAccessConfig: () => ["benevole-access-config"] as const,
   siteAccessConfig: () => ["site-access-config"] as const,
   adminCourses: (page = 1, filtres: Record<string, string> = {}) =>

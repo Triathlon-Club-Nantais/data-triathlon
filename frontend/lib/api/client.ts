@@ -113,6 +113,7 @@ import type {
   SiteAccessGenerated,
   SeasonQuota,
   SeasonValidation,
+  PublishedMatch,
   ValidationQueueHistory,
   MyVolunteerActionOut,
   MyVolunteerDeclarationOut,
@@ -1089,6 +1090,7 @@ export const apiClient = {
     request<null>("/benevoles/session", { method: "POST", body: JSON.stringify({ password }) }),
   benevoleLogout: () => request<null>("/benevoles/session", { method: "DELETE" }),
   getBenevoleQueue: () => request<Participation[]>("/benevoles/queue"),
+  getPublishedMatches: () => request<PublishedMatch[]>("/benevoles/queue/published"),
   getValidationQueueHistory: () => request<ValidationQueueHistory>("/benevoles/queue/history"),
   validateParticipationBenevole: (participationId: number) =>
     request<Participation>(`/benevoles/participations/${participationId}/validate`, {

@@ -234,6 +234,15 @@ export interface ValidationQueueHistory {
   average_resolution_seconds: number | null;
 }
 
+/** Résultat déjà publié d'une saisie en attente (#2153). */
+export interface PublishedMatch {
+  participation_id: number;
+  course_id: number;
+  event_name: string;
+  event_date: string | null;
+  includes_athlete: boolean;
+}
+
 export interface GeoEvent {
   course_id: number;
   event_name: string;
