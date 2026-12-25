@@ -230,8 +230,9 @@ Les liens Challenge de l'absorbée passent à la cible, sans doublon (#1979).
 relecture d'une épreuve (`backend/app/cli/AGENTS.md`), appliquées aux résultats de
 la cible : sans jumeau, la saisie est reportée avec équipiers, preuve et état ; une
 saisie validée remplace le résultat publié de même dossard ou de même personne ; une
-saisie en attente lui cède. Un report ambigu refuse la fusion (400), et l'aperçu le
-dit d'avance dans `blockers`. `manual_entries_carried`, `manual_entries_ceding` et
+saisie en attente lui cède. Un report ambigu, ou un temps en attente face à un
+résultat sans temps ni rang (abandon, non partant, disqualification), refuse la
+fusion (400), et l'aperçu le dit d'avance dans `blockers`. `manual_entries_carried`, `manual_entries_ceding` et
 `results_replaced` chiffrent le reste. La bascule de source, elle, ne supprime plus
 les saisies manuelles.
 

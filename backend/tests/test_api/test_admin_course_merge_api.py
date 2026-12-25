@@ -856,6 +856,9 @@ def test_a_validated_entry_replaces_the_published_line_of_the_same_person(client
 def test_a_pending_entry_cedes_to_the_published_result(client, db_session, pair):
     target_id = pair["target"].id
     _entry(db_session, pair["absorbed"], nom="CIBLE-SEULE", bib="60", validated=False, club="ASPTT Nantes")
+    published = next(p for p in _rows(db_session, target_id).values() if p.bib_number == "2")
+    participation_repository.update(db_session, published, total_time="01:00:00")
+    db_session.commit()
 
     impact = _impact(client, pair).json()
     assert (impact["manual_entries_ceding"], impact["participations_without_match"]) == (1, 4)
@@ -864,6 +867,22 @@ def test_a_pending_entry_cedes_to_the_published_result(client, db_session, pair)
     assert sorted(p.bib_number for p in _rows(db_session, target_id).values()) == ["1", "2"]
     [merge] = _fusions(db_session, target_id)
     assert [line["nom"] for line in merge.payload["manual_entries"]] == ["CIBLE-SEULE"]
+
+
+@pytest.mark.parametrize("status", ["DNF", "DNS", "DSQ"])
+def test_a_pending_time_does_not_cede_to_a_line_without_time_nor_rank(client, db_session, pair, status):
+    target_id, absorbed_id = pair["target"].id, pair["absorbed"].id
+    _entry(db_session, pair["absorbed"], nom="CIBLE-SEULE", bib="60", validated=False, club="ASPTT Nantes")
+    published = next(p for p in _rows(db_session, target_id).values() if p.bib_number == "2")
+    participation_repository.update(db_session, published, status=status, total_time=None, rank_overall=None)
+    db_session.commit()
+    before = len(_rows(db_session, target_id)), len(_rows(db_session, absorbed_id))
+
+    assert "ni temps ni rang" in _impact(client, pair).json()["blockers"][0]
+    answer = _fusionne(client, pair)
+
+    assert answer.status_code == 400 and "ni temps ni rang" in answer.json()["detail"]
+    assert (len(_rows(db_session, target_id)), len(_rows(db_session, absorbed_id))) == before
 
 
 @pytest.mark.parametrize("case", ["pending-other-person", "two-twins", "entry-on-both-sides", "same-athlete-other-club", "claim", "homonym", "stranded-season"])
@@ -943,7 +962,7 @@ def test_a_relay_entry_meets_its_own_published_team(client, db_session, pair, va
     entry = participation_repository.get(db_session, entry_id)
     entry.team_name, entry.is_relay = "Les Bleus", True
     team = _result(db_session, pair["target"], nom="DECLARANT" if composed else "LES BLEUS", bib="70")
-    team.is_relay = True
+    team.is_relay, team.total_time = True, "01:00:00"
     if not composed:
         team.athlete.prenom = ""
     if composed:

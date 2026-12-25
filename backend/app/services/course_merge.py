@@ -159,6 +159,8 @@ def _plan_entries(db: Session, *, target: Course, absorbed: Course) -> _Carry:
             == (twin.athlete.last_name_key, twin.athlete.first_name_key)
         ):
             reason = "deux fiches homonymes distinctes sont en présence"
+        elif not held and entry.total_time and not (twin.total_time or twin.rank_overall):
+            reason = "le résultat publié en face n'a ni temps ni rang, le temps saisi serait perdu"
         # The row that goes takes its pending claims with it.
         elif result_claim_repository.has_pending(db, twin.id if held else entry.id):
             reason = "une réclamation est en attente sur le résultat qui disparaîtrait"

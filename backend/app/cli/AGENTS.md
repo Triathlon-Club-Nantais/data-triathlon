@@ -143,6 +143,8 @@ Sans statut publié, le statut est déduit du temps conservé (finisher ou DNF).
   indifférent, mais l'ordre enregistré l'emporte s'il est publié ; jamais un
   autre club, « Non licencié » ou un club absent n'en étant pas un hors des
   manches jeunes, au risque de ne pas enregistrer un homonyme non licencié ;
+  une ligne sans club cède toutefois à la ligne de même nom publiée sous le club
+  de la saisie, quel que soit leur ordre ;
   pour un relais, le nom d'équipe ou la composition entière). Sous
   un autre dossard, seulement si le nom n'est publié que sous un dossard sur
   l'épreuve : deux homonymes ont chacun leur résultat. Un relais
@@ -152,7 +154,9 @@ Sans statut publié, le statut est déduit du temps conservé (finisher ou DNF).
   (compte seul, sans nom). Pour l'enregistrer : supprimer la saisie, puis
   relire l'épreuve ;
 - une saisie **en attente** est remplacée par la ligne publiée de même dossard
-  (sans dossard, de même nom) dès qu'elle porte un temps, un rang ou un statut : rien de ce qui a été tapé ne survit (rangs,
+  (sans dossard, de même nom) dès qu'elle porte un temps ou un rang, ou un statut
+  quand la saisie n'a pas de temps (un DNF, DNS ou DSQ publié n'efface donc pas un
+  temps tapé, hors manches jeunes anonymisées) : rien de ce qui a été tapé ne survit (rangs,
   temps, splits, catégorie, équipe, lien de preuve) et l'attente est levée. Sa
   fiche change si le nom publié est autre ;
 - dans une **manche jeunes** (#1906), seules les saisies sous un libellé TCN (ou
@@ -169,7 +173,8 @@ de la même personne.
 La **fusion d'épreuves** reporte les saisies de l'épreuve absorbée sur la
 conservée, avec les mêmes règles. Elle est refusée quand le report est ambigu
 (plusieurs résultats possibles, saisie des deux côtés, autre personne ou équipe
-sous le dossard d'une saisie, équipe en partie commune, même fiche sous un autre
+sous le dossard d'une saisie, temps en attente face à un résultat sans temps ni
+rang, équipe en partie commune, même fiche sous un autre
 club, fiches homonymes, résultat d'en face rattaché ou composé à la main,
 réclamation en attente sur le résultat qui disparaîtrait, fiche qui resterait
 sans résultat avec une validation de saison, manche jeunes hors résultat officiel
