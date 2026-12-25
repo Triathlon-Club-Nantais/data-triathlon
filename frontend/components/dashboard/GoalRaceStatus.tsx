@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useRef } from "react";
 import { AnnonceStatut, Badge, Button } from "@/components/tcn";
 import { statusLabel } from "@/lib/calendar/races";
-import { useSaveSeasonGoal } from "@/lib/queries/auth";
+import { useUpdateGoalDate } from "@/lib/queries/auth";
 import { useCalendarRaces } from "@/lib/queries/calendar";
 import type { SeasonGoal } from "@/lib/types";
 import { formatDate } from "@/lib/utils/date";
@@ -28,7 +28,7 @@ export function GoalRaceStatus({ goal }: { goal: SeasonGoal }) {
 /** Calendrier en panne ou épreuve retirée : rien, l'objectif se lit sans lui. */
 function CalendarStatus({ goal }: { goal: SeasonGoal }) {
   const race = useCalendarRaces(true).data?.find((r) => r.id === goal.calendar_race_id);
-  const save = useSaveSeasonGoal();
+  const save = useUpdateGoalDate();
   const block = useRef<HTMLDivElement>(null);
   if (!race) return null;
 
@@ -37,12 +37,8 @@ function CalendarStatus({ goal }: { goal: SeasonGoal }) {
 
   function updateDate(date: string) {
     if (save.isPending) return;
-    const { kind, event_type, target, major, public: isPublic, shared_with_club, calendar_race_id, race_name } = goal;
-    save.mutate(
-      { id: goal.id, body: { kind, event_type, target, major, public: isPublic, shared_with_club, calendar_race_id, race_name, race_date: date } },
-      // Le bouton quitte le DOM avec le focus, qui retomberait sur `<body>`.
-      { onSuccess: () => block.current?.focus() },
-    );
+    // Le bouton quitte le DOM avec le focus, qui retomberait sur `<body>`.
+    save.mutate({ goal, date }, { onSuccess: () => block.current?.focus() });
   }
 
   return (
