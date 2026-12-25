@@ -17,6 +17,7 @@ import { currentSeason, seasonLabel } from "@/lib/utils/season";
 import { formatDate } from "@/lib/utils/date";
 import { hms, libelle, progression } from "@/lib/utils/season-goal";
 import { secondsFromHms } from "@/lib/utils/time";
+import { GoalRaceStatus } from "./GoalRaceStatus";
 import { ReadFailure, readFailed } from "./ReadFailure";
 
 const WRAP = { whiteSpace: "normal", textAlign: "left", height: "auto" } as const;
@@ -171,6 +172,7 @@ function CarteObjectifs({ saison, plusieurs }: { saison: number; plusieurs: bool
                 <div style={{ flex: "1 1 220px", minWidth: 0 }}>
                   <div style={{ fontWeight: 700 }}>{libelle(goal)}</div>
                   <div style={{ fontSize: 13, color: "var(--tcn-text-muted)" }}>{progression(goal)}</div>
+                  <GoalRaceStatus goal={goal} />
                 </div>
                 {goal.major && <MetaPill accent>Majeur</MetaPill>}
                 {goal.public && <MetaPill>Public</MetaPill>}

@@ -873,6 +873,18 @@ describe("SeasonGoals opened from a calendar race (#2174)", () => {
     expect(screen.getByLabelText("Nombre d'épreuves visé")).toHaveValue("6");
   });
 
+  it("shows the registrations of an upcoming goal taken from the calendar (#2173)", async () => {
+    calendrier(race({ status: "ouvert", registrationUrl: "https://example.org/inscription" }));
+    getSeasonGoals.mockResolvedValue([{
+      ...TEMPS, kind: "race", season: 2026, target: null, best_time: null, outcome: "upcoming",
+      calendar_race_id: "tri/nantes#s", race_name: "Triathlon de l’Erdre", race_date: AUJOURDHUI,
+    }]);
+    afficher();
+
+    const row = (await screen.findByText("Inscriptions ouvertes")).closest("li") as HTMLElement;
+    expect(within(row).getByRole("link", { name: /S'inscrire/ })).toHaveAttribute("href", "https://example.org/inscription");
+  });
+
   it("never reads the calendar without a race in the address", async () => {
     afficher();
     await screen.findByText("6 épreuves");
