@@ -263,6 +263,10 @@ Sept points à ne pas défaire :
   homonymes de clubs différents restent la même personne. « Sans club » s'écrit
   `null` ; la chaîne vide est refusée (422), sans quoi elle se rangerait comme un
   libellé de club à part entière.
+- **Un renommage vers un nom qui ne désigne personne** (nom masqué `Anonyme …`,
+  `?DOSSARD …`, ou sans lettre ni chiffre) est refusé (409) quand un compte, une
+  demande de rattachement ou une déclaration de bénévolat désigne la fiche
+  (#2170). Seul un changement de nom ou de prénom est jugé.
 - **Le rapport d'import signale les identités ambiguës** (#908) : la clé
   `ambiguous_identities` (`[{course_id, athlete_id, candidate_ids}]`, présente sur
   tous les chemins de `done`, vide par défaut) liste les lignes dont le repli
