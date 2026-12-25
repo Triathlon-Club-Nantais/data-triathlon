@@ -234,6 +234,16 @@ export interface ValidationQueueHistory {
   average_resolution_seconds: number | null;
 }
 
+/** Résultat déjà publié d'une saisie en attente (#2153). */
+export interface PublishedMatch {
+  participation_id: number;
+  course_id: number;
+  event_name: string;
+  event_date: string | null;
+  is_relay: boolean;
+  includes_athlete: boolean;
+}
+
 export interface GeoEvent {
   course_id: number;
   event_name: string;
@@ -691,6 +701,14 @@ export interface TrainingSession {
   /** Récurrence d'origine ; `detached` = modifiée seule, plus suivie par sa récurrence. */
   recurrence_id: number | null;
   detached: boolean;
+  /** Encadrants (#1957) ; vide, la séance est à encadrer. */
+  coaches: Coach[];
+}
+
+/** Un compte encadrant, son nom seul. */
+export interface Coach {
+  id: number;
+  name: string;
 }
 
 /**

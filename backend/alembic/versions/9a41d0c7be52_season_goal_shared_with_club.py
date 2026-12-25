@@ -1,7 +1,7 @@
 """season goal shared with club
 
 Revision ID: 9a41d0c7be52
-Revises: 7cbce16ff77c
+Revises: 1f8c49946a4f
 Create Date: 2026-12-25 21:10:00.000000
 """
 from typing import Sequence, Union
@@ -11,7 +11,7 @@ import sqlalchemy as sa
 
 
 revision: str = '9a41d0c7be52'
-down_revision: Union[str, None] = '7cbce16ff77c'
+down_revision: Union[str, None] = '1f8c49946a4f'
 branch_labels: Union[str, Sequence[str], None] = None
 depends_on: Union[str, Sequence[str], None] = None
 

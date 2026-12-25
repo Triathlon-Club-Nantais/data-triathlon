@@ -55,6 +55,19 @@ describe("captureEvent", () => {
     });
   });
 
+  it("fait attendre le chargement sans le déclencher (#2027)", async () => {
+    vi.stubEnv("NEXT_PUBLIC_POSTHOG_PROJECT_TOKEN", "test-token");
+    const { captureEvent, whenPostHogLoaded } = await freshModule();
+    const call = vi.fn();
+
+    whenPostHogLoaded(call);
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(init).not.toHaveBeenCalled();
+
+    captureEvent("warmup");
+    await vi.waitFor(() => expect(call).toHaveBeenCalledTimes(1));
+  });
+
   it("appelle posthog.capture sans attendre une fois la bibliothèque chargée (sendBeacon avant navigation)", async () => {
     vi.stubEnv("NEXT_PUBLIC_POSTHOG_PROJECT_TOKEN", "test-token");
     const { captureEvent } = await freshModule();

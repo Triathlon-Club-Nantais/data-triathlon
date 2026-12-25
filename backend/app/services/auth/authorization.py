@@ -12,6 +12,7 @@ Voir sa docstring pour la borne exacte de cette exception.
 """
 import logging
 from contextlib import contextmanager
+from datetime import date
 
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
@@ -26,6 +27,7 @@ from app.models.user_role import UserRole
 from app.repositories import (
     allowed_email_repository,
     role_repository,
+    training_session_repository,
     user_repository,
     user_role_repository,
 )
@@ -530,6 +532,7 @@ def update_role(
             for code in dict.fromkeys(codes):
                 role.permissions.append(RolePermission(permission_code=code))
 
+    drop_ineligible_coaches(db)
     logger.info(
         "Role updated: actor=%s role=%s codes=%s superuser=%s",
         actor.id,
@@ -622,12 +625,27 @@ def revoke_role(
         user_role_repository.revoke(
             db, user_id=user.id, role_id=role.id, organisation_id=organisation_id
         )
+    drop_ineligible_coaches(db)
     logger.info(
         "Role revoked: actor=%s target_user=%s role=%s", actor.id, user.id, role.slug
     )
     audit.record(
         db, actor.id, action="role.revoke", entity_type="user", entity_id=user.id,
         payload={"role": role.slug, "email": user.email, "organisation_id": organisation_id},
+    )
+
+
+def drop_ineligible_coaches(db: Session) -> None:
+    """Après tout geste qui peut retirer `jeunes:write` (#1957) : les séances du jour et
+    à venir perdent l'encadrant qui ne l'a plus, les séances passées le gardent.
+
+    Rôle retiré, rôle modifié, compte désactivé. La suppression d'un rôle porté
+    est refusée, et celle d'un compte emporte déjà ses encadrements.
+    """
+    db.flush()
+    eligible = user_role_repository.list_active_holders(db, permissions.P.YOUTH_WRITE.code)
+    training_session_repository.remove_coaches_except(
+        db, [user.id for user in eligible], since=date.today()
     )
 
 

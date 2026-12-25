@@ -39,6 +39,7 @@ const SEANCE: TrainingSession = {
   group_ids: [7],
   recurrence_id: null,
   detached: false,
+  coaches: [],
 };
 
 const ALIX: Profile = {
