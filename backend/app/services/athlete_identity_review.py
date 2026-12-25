@@ -8,14 +8,15 @@ Six motifs, dans cet ordre de priorité (une paire n'est listée qu'une fois,
 sous le premier motif qui la retient) :
 
 - `same_course_bibs` : une fiche du club porte deux dossards sur une même
-  épreuve individuelle (deux personnes fusionnées avant #967) ;
+  épreuve individuelle (deux personnes fusionnées avant #967), un `DNS` sans
+  temps ni rang mis à part ;
 - `multi_club` : une fiche de membre dont les résultats portent un autre club,
   non confirmé, que les siens (#1209) ; l'admin sépare la fiche ou confirme le club ;
 - `club_homonym` : une paire d'homonymes distingués dont l'un relève du club
   (Q1 : hors club, la mention au rapport d'import suffit) ;
 - `swapped`, `concatenated` : nom et prénom inversés, ou nom complet face à une
-  fiche découpée, que la reprise ne fusionnerait pas d'elle-même
-  (`recovery_would_merge`, Q3) ;
+  fiche découpée, dont l'une relève du club et que la reprise ne fusionnerait
+  pas d'elle-même (`recovery_would_merge`, Q3) ;
 - `alias_collision` : une fiche recréée sur une graphie qu'une fusion avait
   rattachée à une autre.
 
@@ -31,6 +32,7 @@ from app.core.cached_value import CachedValue
 from app.core.club import (
     TCN_CANONICAL_NAME,
     canonical_club_key,
+    is_placeholder_club,
     is_significant_club,
     normalize_club,
 )
@@ -83,8 +85,8 @@ def _significant_clubs(labels: dict[str, int], aliases: dict[str, str]) -> dict[
     la requête ne trie pas, le nom doit rester stable d'une lecture à l'autre."""
     by_key: dict[str, dict] = {}
     for label, results in sorted(labels.items(), key=lambda item: (-item[1], item[0])):
-        if not is_significant_club(label):
-            continue  # ville, libellé vide ou portée TCN : pas un autre club
+        if not is_significant_club(label) or is_placeholder_club(label):
+            continue  # ville, libellé sans club ou portée TCN : pas un autre club
         key = canonical_club_key(label, aliases)
         entry = by_key.setdefault(key, {"club": label, "club_key": key, "results": 0})
         entry["results"] += results
@@ -164,6 +166,12 @@ def _cases(db: Session) -> list[tuple[str, list[int], list[int], list[dict]]]:
         "concatenated": athlete_repository.concatenated_pairs(db),
         "alias_collision": athlete_repository.alias_collisions(db),
     }
+    # Comme `club_homonym` : hors club, rien à trancher (#2154). Filtré ici, la reprise lit les mêmes paires.
+    related = athlete_repository.club_related_ids(
+        db, {i for reason in ("swapped", "concatenated") for pair in pairs[reason] for i in pair}
+    )
+    for reason in ("swapped", "concatenated"):
+        pairs[reason] = [pair for pair in pairs[reason] if related.intersection(pair)]
     all_pairs = [pair for found in pairs.values() for pair in found]
     facts = athlete_repository.pair_facts(db, all_pairs)
     athletes = athlete_repository.get_many(db, [i for pair in all_pairs for i in pair])

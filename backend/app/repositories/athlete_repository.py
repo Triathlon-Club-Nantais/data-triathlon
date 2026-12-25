@@ -50,7 +50,7 @@ from app.models.user import User
 from app.models.volunteer_action import VolunteerAction
 from app.repositories.dialect import dialect_insert
 from app.repositories.tcn_count_repository import linked_member
-from app.scrapers.base import STATUS_FINISHER
+from app.scrapers.base import STATUS_DNS, STATUS_FINISHER
 
 
 def escape_like(word: str) -> str:
@@ -540,6 +540,14 @@ def get_or_create(
         db, nom=nom, prenom=prenom, gender=gender, birth_date=birth_date, club=club
     )
     return athlete
+
+
+# Un temps vide ou `00:00:00` vaut temps absent — sémantique partagée avec le front.
+MISSING_TIME = or_(
+    Participation.total_time.is_(None),
+    Participation.total_time == "",
+    Participation.total_time == "00:00:00",
+)
 
 
 def _club_record(seasons: Collection[int] = ()) -> ColumnElement[bool]:
@@ -1233,12 +1241,18 @@ def delete_by_id(db: Session, athlete_id: int) -> None:
 def club_records_with_two_bibs_on_a_race(db: Session) -> list[tuple[int, int]]:
     """`(athlete_id, course_id)` : une fiche portant deux dossards distincts sur une
     même épreuve individuelle, quand la fiche ou l'un de ces résultats relève du
-    club. Deux lignes sans dossard ne comptent pas : rien ne prouve deux coureurs."""
+    club. Deux lignes sans dossard ne comptent pas : rien ne prouve deux coureurs.
+    Un dossard `DNS` sans temps ni rang non plus : une inscription refaite (#2154)."""
+    never_started = and_(
+        func.upper(func.coalesce(Participation.status, "")) == STATUS_DNS,
+        Participation.rank_overall.is_(None),
+        MISSING_TIME,
+    )
     rows = db.execute(
         select(Athlete.id, Participation.course_id)
         .join(Course, Course.id == Participation.course_id)
         .join(Athlete, Athlete.id == Participation.athlete_id)
-        .where(Course.is_relay.is_(False), Participation.is_relay.is_(False))
+        .where(Course.is_relay.is_(False), Participation.is_relay.is_(False), ~never_started)
         # Grouper sur `Athlete.id` (clé primaire) laisse `_club_record` hors agrégat :
         # il ne s'évalue que sur les groupes candidats, pas sur chaque résultat.
         .group_by(Athlete.id, Participation.course_id)
@@ -1251,6 +1265,15 @@ def club_records_with_two_bibs_on_a_race(db: Session) -> list[tuple[int, int]]:
         )
     )
     return [tuple(row) for row in rows]
+
+
+def club_related_ids(db: Session, athlete_ids: Collection[int]) -> set[int]:
+    """Parmi `athlete_ids`, les fiches qui relèvent du club : la fiche ou l'un de ses résultats."""
+    return set(db.scalars(
+        select(Participation.athlete_id)
+        .where(Participation.athlete_id.in_(athlete_ids), Participation.counts_for_tcn.is_(True))
+        .distinct()
+    )) | set(db.scalars(select(Athlete.id).where(Athlete.id.in_(athlete_ids), _club_record())))
 
 
 def homonym_groups(db: Session) -> list[tuple[list[int], set[int]]]:
@@ -1271,12 +1294,7 @@ def homonym_groups(db: Session) -> list[tuple[list[int], set[int]]]:
     ).all()
     if not members:
         return []
-    ids = [member.id for member in members]
-    touching = set(db.scalars(
-        select(Participation.athlete_id)
-        .where(Participation.athlete_id.in_(ids), Participation.counts_for_tcn.is_(True))
-        .distinct()
-    )) | set(db.scalars(select(Athlete.id).where(Athlete.id.in_(ids), _club_record())))
+    touching = club_related_ids(db, [member.id for member in members])
     groups: dict[tuple[str, str], list[int]] = {}
     for member in members:
         groups.setdefault((member.last_name_key, member.first_name_key), []).append(member.id)
