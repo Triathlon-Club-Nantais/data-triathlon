@@ -97,6 +97,6 @@ class BatchRunRead(BaseModel):
     outcome: Literal["success", "failure", "cancelled"] | None
     started_at: datetime
     duration_s: int | None
-    triggered_by: Literal["ui", "schedule", "manual"]
+    triggered_by: Literal["ui", "visitor", "schedule", "manual"]
     report_available: bool
     external_url: str

@@ -88,3 +88,9 @@ export function seasonAbsenceLabel(years: number[]): string {
   }
   return `les ${years.length} saisons sélectionnées`;
 }
+
+/** Année de fin de la saison FFTri en cours (1er novembre au 31 octobre), miroir de
+ *  `backend/app/services/fftri_category.py`. */
+export function currentFftriSeason(now: Date = new Date()): number {
+  return now.getUTCFullYear() + (now.getUTCMonth() + 1 >= 11 ? 1 : 0);
+}

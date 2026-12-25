@@ -30,7 +30,7 @@ _FORMULA_START = ("=", "+", "@", "\t", "\r")
 _NUMERIC_TAIL = re.compile(r"[\d:.,\s-]*")
 
 
-def _text(value: str) -> str:
+def safe_text(value: str) -> str:
     risky = value.startswith(_FORMULA_START) or (
         value.startswith("-") and not _NUMERIC_TAIL.fullmatch(value)
     )
@@ -54,7 +54,7 @@ def _cell(value) -> str:
     if isinstance(value, float):
         return f"{value:g}".replace(".", ",")
     if isinstance(value, str):
-        return _text(value)
+        return safe_text(value)
     return str(value)
 
 

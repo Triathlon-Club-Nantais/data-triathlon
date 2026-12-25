@@ -1113,3 +1113,24 @@ describe("TcnScrapeForm — import ignoré ou en doublon", () => {
     expect(screen.getByText("… et 2 autres explications.")).toBeInTheDocument();
   });
 });
+
+describe("TcnScrapeForm — épreuve trop grande pour le site (#2001)", () => {
+  it.each([
+    ["deferred", "Épreuve disponible plus tard", "results_import_deferred"],
+    ["updating", "Épreuve déjà en ligne", "results_import_deferred"],
+    ["deferral_failed", "Épreuve trop grande pour être importée maintenant", "results_import_failed"],
+  ])("%s : dit pourquoi, sans proposer de réessayer ni de saisir", async (errorKind, titre, evenement) => {
+    const { rerenderForm } = renderForm();
+    await userEvent.type(champUrl(), "https://www.klikego.com/resultats/x{Enter}");
+    importMock.set({ phase: "error", error: "Message du serveur.", errorKind });
+    rerenderForm();
+
+    expect(screen.getByText(titre)).toBeInTheDocument();
+    expect(screen.getByText("Message du serveur.")).toBeInTheDocument();
+    // Aucun refus ne passe en réessayant tout de suite.
+    expect(screen.queryByRole("button", { name: "Réessayer" })).not.toBeInTheDocument();
+    expect(captureEvent.mock.calls.map(([nom]) => nom).filter((nom) => nom.startsWith("results_import_"))).toEqual([evenement]);
+    expect(screen.queryByText("Saisie manuelle de votre participation")).not.toBeInTheDocument();
+    expect(apiClient.reportPendingProvider).not.toHaveBeenCalled();
+  });
+});

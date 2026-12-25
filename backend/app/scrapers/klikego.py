@@ -17,7 +17,7 @@ import httpx
 from bs4 import BeautifulSoup
 
 from app.core import http
-from app.core.exceptions import ScraperError
+from app.core.exceptions import ImportTooLargeError, ScraperError
 
 from .base import (
     STATUS_DNF,
@@ -406,13 +406,26 @@ def _scrape_single_heat(
     event_id: str, heat: str, heat_label: str, event_name: str, slug: str,
     event_date: object, client: httpx.Client,
     *, on_detail_progress: Callable[[int, int], None] | None = None,
+    max_participants: int | None = None,
 ) -> list["ScrapedResult"]:
-    """Scrape un heat Klikego (finishers + DNF/DNS/DSQ) — extraction du corps original.
+    """Scrape un heat Klikego : sa liste, puis ses pages de détail.
+
+    `max_participants` s'applique entre les deux, avant la phase coûteuse."""
+    results = _list_heat(event_id, heat, heat_label, event_name, slug, event_date, client)
+    if max_participants is not None and len(results) > max_participants:
+        raise ImportTooLargeError()
+    _fetch_details(event_id, heat, results, on_detail_progress=on_detail_progress)
+    return results
+
+
+def _list_heat(
+    event_id: str, heat: str, heat_label: str, event_name: str, slug: str,
+    event_date: object, client: httpx.Client,
+) -> list["ScrapedResult"]:
+    """Les participants d'un heat (finishers + DNF/DNS/DSQ), sans page de détail.
 
     Phase A' — HTML de la page heat (options inter).
     Phase B — liste complète + splits inter pour tous (moteur partagé).
-    Phase C — splits fins via page détail pour tous les participants, priment
-    sur les splits grossiers de la phase B.
 
     `heat_label` (libellé publié, ex. « Triathlon Pupilles (10-11 ans) ») suffixe
     `event_name` via `klikego_platform.course_name` — la même fonction que Breizh
@@ -448,7 +461,13 @@ def _scrape_single_heat(
     for r in results:
         r.event_name = plat.course_name(r.event_name, heat_label)
     _mark_duo_heat(results)
+    return results
 
+
+def _fetch_details(
+    event_id: str, heat: str, results: list["ScrapedResult"],
+    *, on_detail_progress: Callable[[int, int], None] | None = None,
+) -> None:
     # Phase C — splits fins via la page détail pour TOUS les participants.
     # La page détail (natation/T1/vélo/T2/course) est la source fine ; elle
     # prime sur les splits inter grossiers de la phase B quand elle en fournit.
@@ -488,8 +507,6 @@ def _scrape_single_heat(
             r.event_type, has_swim=bool(r.swim_time), has_bike=bool(r.bike_time),
         )
 
-    return results
-
 
 def _mark_duo_heat(results: list["ScrapedResult"]) -> None:
     """Type relais un heat de duos que son nom ne désigne pas (#1263).
@@ -510,6 +527,7 @@ def _mark_duo_heat(results: list["ScrapedResult"]) -> None:
 def scrape_event_all(
     event_id: str, heat: str, event_name: str, slug: str,
     *, on_detail_progress: Callable[[int, int], None] | None = None,
+    max_participants: int | None = None,
 ) -> list["ScrapedResult"]:
     """Scrape un seul heat Klikego — contrat historique.
 
@@ -530,7 +548,7 @@ def scrape_event_all(
         event_date = _fetch_event_date(event_id, slug, client)
         return _scrape_single_heat(
             event_id, heat, "", event_name, slug, event_date, client,
-            on_detail_progress=on_detail_progress,
+            on_detail_progress=on_detail_progress, max_participants=max_participants,
         )
 
 
@@ -539,6 +557,7 @@ def scrape_event_fanout(
     *, cache_probe: Callable[[str], bool] | None = None,
     on_heat_start: Callable[[str, str, int, int], None] | None = None,
     on_detail_progress: Callable[[str, str, int, int, int, int], None] | None = None,
+    max_participants: int | None = None,
 ) -> tuple[list["ScrapedResult"], FanoutTrace]:
     """Scrape tous les heats publiés d'un événement Klikego (issue #156).
 
@@ -587,9 +606,28 @@ def scrape_event_fanout(
             heats_to_scrape.append((heat_slug, heat_label))
 
         total_to_scrape = len(heats_to_scrape)
+        # Toutes les listes avant le premier détail : le plafond porte sur l'événement.
+        listed: list[tuple] = []
+        participants = 0
         for index, (heat_slug, heat_label) in enumerate(heats_to_scrape, start=1):
             if on_heat_start is not None:
                 on_heat_start(heat_slug, heat_label, index, total_to_scrape)
+            try:
+                heat_date = dates_by_heat.get(norm_heat_label(heat_label))
+                heat_results = _list_heat(
+                    event_id, heat_slug, heat_label, event_name, slug,
+                    heat_date or event_date, client,
+                )
+            except Exception as exc:
+                logger.warning("Heat %s de %s en échec : %s", heat_slug, event_id, exc)
+                trace.failures.append({"heat_slug": heat_slug, "reason": str(exc)})
+                continue
+            participants += len(heat_results)
+            if max_participants is not None and participants > max_participants:
+                raise ImportTooLargeError()
+            listed.append((index, heat_slug, heat_label, heat_date, heat_results))
+
+        for index, heat_slug, heat_label, heat_date, heat_results in listed:
             detail_progress = None
             if on_detail_progress is not None:
                 def detail_progress(
@@ -598,18 +636,14 @@ def scrape_event_fanout(
                 ) -> None:
                     on_detail_progress(_slug, _label, _index, total_to_scrape, done, total)
             try:
-                heat_date = dates_by_heat.get(norm_heat_label(heat_label))
-                heat_results = _scrape_single_heat(
-                    event_id, heat_slug, heat_label, event_name, slug,
-                    heat_date or event_date, client,
-                    on_detail_progress=detail_progress,
-                )
-                for scraped in heat_results:
-                    scraped.heat_dated = heat_date is not None
-                all_results.extend(heat_results)
+                _fetch_details(event_id, heat_slug, heat_results, on_detail_progress=detail_progress)
             except Exception as exc:
                 logger.warning("Heat %s de %s en échec : %s", heat_slug, event_id, exc)
                 trace.failures.append({"heat_slug": heat_slug, "reason": str(exc)})
+                continue
+            for scraped in heat_results:
+                scraped.heat_dated = heat_date is not None
+            all_results.extend(heat_results)
 
     return all_results, trace
 

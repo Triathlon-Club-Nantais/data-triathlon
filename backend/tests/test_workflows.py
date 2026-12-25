@@ -221,3 +221,19 @@ def test_render_api_does_not_retry_definitive_http_errors(render_sleep_script):
 def test_resume_noop_check_reads_the_last_body(render_sleep_script):
     """#919 : la comparaison du no-op tient même si plusieurs corps arrivent."""
     assert "jq -rs 'last.message // empty'" in render_sleep_script
+
+
+def test_single_heat_reaches_the_cli_in_urls_mode(workflow):
+    """#2001 : un gros import d'un seul heat ne doit pas devenir un import de l'événement."""
+    batch = next(
+        step for job in _step_jobs(workflow) for step in job["steps"] if step.get("id") == "batch"
+    )
+    assert batch["env"]["SINGLE_HEAT"] == "${{ inputs.single_heat }}"
+    assert '[ "$SINGLE_HEAT" = "true" ]; then args+=(--single-heat)' in batch["run"]
+
+
+def test_a_failed_visitor_launch_alerts_the_team(workflow):
+    """#2001 : personne ne suit ce run, contrairement à un lancement admin."""
+    condition = workflow["jobs"]["notify"]["if"]
+    assert "startsWith(inputs.correlation_id, 'web-')" in condition
+    assert "github.event_name == 'schedule'" in condition

@@ -41,8 +41,8 @@ l'arborescence, et chaque dossier qui a ses propres pièges porte son
   `security_headers.py` (en-têtes de sécurité sur **toute** réponse — jumeau du
   `headers()` de `frontend/next.config.ts`, parce que les backends Render sont
   joignables directement ; sans la CSP, traitée à part — #396),
-  `origin_guard.py` (403 sur toute écriture same-site ou cross-site, et sur l'export d'un
-  profil jeune, `GET` qui écrit au journal :
+  `origin_guard.py` (403 sur toute écriture same-site ou cross-site, et sur les exports d'un
+  profil jeune et de l'assiduité d'un groupe, `GET` qui écrivent au journal :
   `Sec-Fetch-Site` d'abord, `Origin` à défaut, confronté à `CORS_ORIGINS` et à
   `AUTH_REDIRECT_BASE_URL` — #946).
 - `app/models/` — SQLAlchemy **normalisé** ; l'inventaire tenu à jour vit dans
@@ -62,7 +62,8 @@ l'arborescence, et chaque dossier qui a ses propres pièges porte son
   lu) et `import_persistence` (`persist_steps`, seul point d'entrée de l'écriture,
   avec `import_fields` pour la fusion des champs et les clés d'identité, et
   `import_passes` pour les passes de lot), `course_rescrape_service` (re-scrape admin et bascule de
-  source, #118, #285), `scrape_marker` (#2000 : une épreuve n'est scrapée qu'une
+  source, #118, #285), `large_import` (#2001 : au-delà de 1000 participants Klikego, les routes
+  d'import confient l'épreuve au batch et répondent `error_kind` `deferred`, ou `deferral_failed`), `scrape_marker` (#2000 : une épreuve n'est scrapée qu'une
   fois à la fois **dans le process**, au formulaire de recherche et au fragment près, `heat=` compris chez Klikego hors
   import d'un seul heat ; la route
   d'import et les deux gestes admin le posent), `stats_service`, `geocode_service`, `weather_service` (#1370), plus les batches CLI

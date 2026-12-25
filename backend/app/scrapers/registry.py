@@ -23,6 +23,7 @@ NOTE — La classification du type d'épreuve est centralisée dans
 directement. Le mapping des splits, lui, reste propre à chaque provider.
 """
 import logging
+import re
 from collections.abc import Callable
 from typing import Any, Protocol
 from urllib.parse import parse_qs, urlparse
@@ -258,6 +259,15 @@ class KlikegoProvider(FanoutProvider):
         event_name = slug.replace("-", " ").title() if slug else ""
         return event_id, heat, slug, event_name
 
+    def canonical_url(self, url: str, *, single_heat: bool) -> str:
+        """L'URL du heat demandé, sinon celle de l'événement, sans rien de la query saisie."""
+        event_id, heat, slug, _name = self._parse_url(url)
+        # Un heat est un identifiant : du texte libre partirait dans le journal public.
+        if not re.fullmatch(r"[A-Za-z0-9._-]+", heat):
+            heat = ""
+        heat_url = klikego._heat_source_url(event_id, slug, heat)
+        return heat_url if single_heat and heat else heat_url.partition("?")[0]
+
     def targets_single_heat(self, url: str) -> bool:
         """Vrai si l'URL porte déjà un `?heat=` non vide (#698)."""
         _, heat_query, _, _ = self._parse_url(url)
@@ -270,6 +280,7 @@ class KlikegoProvider(FanoutProvider):
         on_heat_start: Callable[[str, str, int, int], None] | None = None,
         on_detail_progress: Callable[[str, str, int, int, int, int], None] | None = None,
         single_heat: bool = False,
+        max_participants: int | None = None,
     ) -> tuple[list[ScrapedResult], FanoutTrace]:
         """Fan-out par défaut ; `single_heat=True` cible le `?heat=X` de l'URL.
 
@@ -294,6 +305,7 @@ class KlikegoProvider(FanoutProvider):
             results = klikego.scrape_event_all(
                 event_id, heat_query, event_name, slug,
                 on_detail_progress=detail_progress,
+                max_participants=max_participants,
             )
             return results, FanoutTrace(heats_enumerated=1)
 
@@ -302,6 +314,7 @@ class KlikegoProvider(FanoutProvider):
             event_id, event_name, slug,
             cache_probe=cache_probe, on_heat_start=on_heat_start,
             on_detail_progress=on_detail_progress,
+            max_participants=max_participants,
         )
 
 

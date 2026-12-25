@@ -220,4 +220,21 @@ describe("GroupesList", () => {
     expect(within(dialog).queryByRole("button", { name: /supprimer|retirer|renommer/i })).not.toBeInTheDocument();
     expect(within(dialog).queryByLabelText("Ajouter un jeune")).not.toBeInTheDocument();
   });
+
+  it("exporte l'assiduité d'une saison choisie, lecture seule comprise (#1958)", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2026-12-25T12:00:00Z"));
+    getSession.mockResolvedValue({ ...AVEC_ECRITURE, permissions: ["jeunes:read"] });
+    afficher();
+    const dialog = await ouvrirLeGroupe();
+
+    const lien = () => within(dialog).getByRole("link", { name: "Exporter l'assiduité (CSV)" });
+    expect(lien()).toHaveAttribute("href", "/api/v1/admin/training-groups/7/attendance-export?season=2027");
+    // La saison d'avant est entamée par la purge de rétention : seules deux sont proposées.
+    expect(within(within(dialog).getByLabelText("Saison")).getAllByRole("option")).toHaveLength(2);
+    expect(within(dialog).getByText(/la saison précédente peut être incomplète/i)).toBeInTheDocument();
+    await userEvent.selectOptions(within(dialog).getByLabelText("Saison"), "2025-2026");
+    expect(lien()).toHaveAttribute("href", "/api/v1/admin/training-groups/7/attendance-export?season=2026");
+    vi.useRealTimers();
+  });
 });

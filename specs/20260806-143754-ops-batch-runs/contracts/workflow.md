@@ -15,9 +15,10 @@ demande. Il se relit comme tel.
 | `limit` | texte | vide, ou un entier |
 | `urls` | texte | une URL par ligne (mode `urls` seulement) |
 | `dry_run` | booléen | défaut `false` |
-| `correlation_id` | texte | identifiant fourni par l'appelant, repris dans `run-name` |
+| `single_heat` | booléen | défaut `false`, Klikego en mode `urls` seulement ; envoyée par l'API au besoin seulement (#2001) |
+| `correlation_id` | texte | identifiant fourni par l'appelant, repris dans `run-name` ; préfixé `web-` pour un import demandé par un visiteur (#2001), dont l'échec alerte comme une planification |
 
-Huit entrées, sous la limite de 25 propriétés de premier niveau. Les valeurs
+Neuf entrées, sous la limite de 25 propriétés de premier niveau. Les valeurs
 arrivent déjà validées par l'API (D11) — la validation côté workflow serait un
 second inventaire à tenir aligné, et le lancement manuel depuis l'onglet Actions
 reste réservé à qui a déjà les droits d'écriture sur le dépôt.

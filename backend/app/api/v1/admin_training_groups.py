@@ -1,6 +1,6 @@
 """Router des groupes d'entraînement (#1291). Chaque route porte sa garde,
 `jeunes:read` pour lire, `jeunes:write` pour écrire, patron `admin_training_sessions.py`."""
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, Query, Response
 from sqlalchemy.orm import Session
 
 from app.api.deps import require_permission
@@ -36,6 +36,30 @@ def get_training_group(
 ):
     group = training_group_service.get_group_or_404(db, training_group_id)
     return training_group_service.group_detail_view(db, group)
+
+
+@router.get(
+    BASE + "/{training_group_id}/attendance-export",
+    response_class=Response,
+    responses={200: {"content": {"text/csv": {}}}},
+)
+def export_training_group_attendance(
+    training_group_id: DbId,
+    season: int = Query(ge=2000, le=2100, description="Année de fin de la saison FFTri."),
+    db: Session = Depends(get_db),
+    actor: User = Depends(require_permission(P.YOUTH_READ)),
+):
+    """L'assiduité du groupe sur une saison, en CSV (#1958). Ni le nom de fichier ni le
+    journal ne portent le nom d'un jeune."""
+    group = training_group_service.get_group_or_404(db, training_group_id)
+    content = training_group_service.export_attendance(db, actor, group, season=season)
+    db.commit()
+    filename = f"assiduite-groupe-{training_group_id}-{season - 1}-{season}.csv"
+    return Response(
+        content=content,
+        media_type="text/csv; charset=utf-8",
+        headers={"Content-Disposition": f'attachment; filename="{filename}"', "Cache-Control": "no-store"},
+    )
 
 
 @router.post(BASE, response_model=TrainingGroupDetailRead, status_code=201)

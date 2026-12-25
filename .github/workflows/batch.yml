@@ -80,6 +80,10 @@ on:
         description: "Une URL par ligne (mode urls)"
         type: string
         default: ""
+      single_heat:
+        description: "Klikego : le seul heat désigné par ?heat= (mode urls)"
+        type: boolean
+        default: false
       dry_run:
         description: "Simulation : ne scrape rien, ne persiste rien"
         type: boolean
@@ -370,6 +374,7 @@ jobs:
           OLDER_THAN: ${{ inputs.older_than }}
           LIMIT: ${{ inputs.limit }}
           URLS: ${{ inputs.urls }}
+          SINGLE_HEAT: ${{ inputs.single_heat }}
           DRY_RUN: ${{ inputs.dry_run }}
         run: |
           set -uo pipefail
@@ -383,6 +388,7 @@ jobs:
           # suivi pas-à-pas se fait dans l'écran d'administration, pas ici.
           set +e
           if [ "$MODE" = "urls" ]; then
+            if [ "$SINGLE_HEAT" = "true" ]; then args+=(--single-heat); fi
             printf '%s\n' "$URLS" \
               | uv run python -m app.cli rescrape-db "${args[@]}" --urls-from - \
                   > bilan.json 2> rapport.txt
@@ -506,11 +512,12 @@ jobs:
     with:
       count: ${{ needs.run.outputs.entra_pending }}
 
-  # Alerte d'équipe sur un échec planifié (#922). Les lancements manuels en sont
-  # exclus : leur auteur suit le run, depuis l'écran ou l'onglet Actions.
+  # Alerte d'équipe sur un échec planifié (#922), ou d'un lancement demandé par un
+  # visiteur (#2001, préfixe `web-`), que personne ne suit. Les lancements manuels
+  # sont exclus : leur auteur suit le run, depuis l'écran ou l'onglet Actions.
   notify:
     needs: [run]
-    if: failure() && github.event_name == 'schedule'
+    if: failure() && (github.event_name == 'schedule' || startsWith(inputs.correlation_id, 'web-'))
     permissions:
       contents: read
       issues: write
