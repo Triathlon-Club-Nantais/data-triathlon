@@ -50,7 +50,7 @@ def list_athletes(
 def list_athletes_season_activity(
     scope: str | None = Query(None, description="« club » restreint aux membres du TCN."),
     seasons: str | None = Query(None),
-    federal_only: bool = Query(False, description="Retire trail, course à pied et cyclisme."),
+    federal_only: bool = Query(False, description="Retire les disciplines hors fédération triathlon (liste réglée en admin)."),
     db: Session = Depends(get_db),
     _: User = Depends(require_permission(P.PAGES_PREVIEW, P.ATHLETES_SEASON_VALIDATE)),
 ):
@@ -130,7 +130,7 @@ def get_athlete(
     seasons: str | None = Query(None),
     federal_only: bool = Query(
         False,
-        description="Exclut les disciplines hors fédération triathlon (trail, course à pied, cyclisme).",
+        description="Exclut les disciplines hors fédération triathlon (liste réglée en admin).",
     ),
     db: Session = Depends(get_db),
     volunteer: bool = Depends(is_volunteer),

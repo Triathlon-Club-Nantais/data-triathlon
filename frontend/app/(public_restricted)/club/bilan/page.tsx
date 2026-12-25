@@ -9,7 +9,7 @@ import { CLUB_NAME } from "@/lib/club";
 import { eventTypeLabel } from "@/lib/constants";
 import { podiumScopeLabel } from "@/lib/labels";
 import { SPORTS_ALL, SPORTS_PARAM, federalOnlyFromParam } from "@/lib/scope";
-import type { ClubSeasonFigures } from "@/lib/club-season-report";
+import type { ClubSeasonFigures, ClubSeasonReport } from "@/lib/club-season-report";
 import { formatDate } from "@/lib/utils/date";
 import { disciplineOf, formatCount, motCompte, ordinalFr } from "@/lib/utils/format";
 import { currentSeason, parseSeasonsParam, seasonLabel } from "@/lib/utils/season";
@@ -31,6 +31,33 @@ function byDiscipline(figures: ClubSeasonFigures): Map<string, number> {
     totals.set(discipline, (totals.get(discipline) ?? 0) + count);
   }
   return totals;
+}
+
+// Podiums qui accompagnent la note de bas de page d'une page à l'autre.
+const TAIL = 2;
+
+function PodiumList({ podiums }: { podiums: ClubSeasonReport["podiums"] }) {
+  return (
+    <ul className="text-sm">
+      {podiums.map((p, index) => (
+        <li key={index} className="break-inside-avoid border-b py-1">
+          <span className="font-semibold">{p.names.join(", ")}</span>
+          {` · ${ordinalFr(p.rank)} ${podiumScopeLabel(p.scope).toLowerCase()} · ${p.event_name} (${formatDate(p.event_date)})`}
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+// Une variante dont la famille est déjà exclue n'est pas répétée.
+function scopeSentence(excluded: string[]): string {
+  const labels = excluded
+    .filter((type) => disciplineOf(type) === type || !excluded.includes(disciplineOf(type)))
+    .map(eventTypeLabel)
+    .sort((a, b) => a.localeCompare(b, "fr"));
+  if (labels.length === 0) return "Toutes les disciplines sont comptées.";
+  const list = new Intl.ListFormat("fr", { type: "conjunction" }).format(labels);
+  return `${labels.length > 1 ? "Disciplines exclues" : "Discipline exclue"} : ${list}.`;
 }
 
 function ComparisonTable({
@@ -97,20 +124,21 @@ export default async function SeasonReportPage({
   const disciplines = [...new Set([...now.keys(), ...before.keys()])].sort(
     (a, b) => (now.get(b) ?? 0) - (now.get(a) ?? 0),
   );
-  const scope = federal_only
-    ? "Disciplines de la fédération de triathlon seulement : trail, course à pied et cyclisme sont exclus."
-    : "Toutes les disciplines, trail, course à pied et cyclisme compris.";
+  const scope = scopeSentence(federal_only ? report.excluded_disciplines : []);
   // Une saison entamée se compare à une saison complète : le document le dit.
   const asOf =
     season === currentSeason()
       ? ` Saison en cours, chiffres au ${new Date().toLocaleDateString("fr-FR", { timeZone: "Europe/Paris", day: "2-digit", month: "2-digit", year: "numeric" })}.`
       : "";
   const unnamed = current.podiums - podiums.length;
+  const noList = [current, previous]
+    .filter((figures) => figures.licensees_raced === null)
+    .map((figures) => `la ${seasonLabel(figures.season).toLowerCase()}`);
   const sportsSuffix = federal_only ? "" : `&${SPORTS_PARAM}=${SPORTS_ALL}`;
 
   return (
     <PageShell>
-      <div className="space-y-8">
+      <div className="space-y-8 print:space-y-5">
         <PageHeader
           backHref="/club"
           backLabel="Espace club"
@@ -137,41 +165,46 @@ export default async function SeasonReportPage({
           ))}
         </nav>
 
-        <ComparisonTable
-          caption="En chiffres"
-          seasons={seasons}
-          rows={FIGURES.map(([key, label]) => [label, current[key], previous[key]])}
-        />
-        <ComparisonTable
-          caption="Participations par discipline"
-          seasons={seasons}
-          rows={disciplines.map((d) => [eventTypeLabel(d), now.get(d) ?? 0, before.get(d) ?? 0])}
-        />
-
-        <section className="space-y-2">
-          <h2 className="text-base font-bold">Podiums de la saison</h2>
-          {podiums.length > 0 && (
-            <ul className="text-sm">
-              {podiums.map((p, index) => (
-                <li key={index} className="break-inside-avoid border-b py-1">
-                  <span className="font-semibold">{p.names.join(", ")}</span>
-                  {` · ${ordinalFr(p.rank)} ${podiumScopeLabel(p.scope).toLowerCase()} · ${p.event_name} (${formatDate(p.event_date)})`}
-                </li>
-              ))}
-            </ul>
+        <div className="space-y-2">
+          <ComparisonTable
+            caption="En chiffres"
+            seasons={seasons}
+            rows={FIGURES.map(([key, label]) => [label, current[key], previous[key]])}
+          />
+          {noList.length > 0 && (
+            <p className="text-xs text-muted-foreground">Aucune liste de licenciés pour {noList.join(" et ")}.</p>
           )}
-          {current.podiums === 0 && <p className="text-sm">Aucun podium sur cette saison.</p>}
-          {unnamed > 0 && (
-            <p className="text-sm">
-              {podiums.length > 0 ? `Et ${motCompte(unnamed, "autre")} ${unnamed > 1 ? "podiums" : "podium"}` : motCompte(unnamed, "podium")}
-              {" sans nom publié (mineurs, oppositions, âge non établi)."}
+        </div>
+        {disciplines.length > 0 ? (
+          <ComparisonTable
+            caption="Participations par discipline"
+            seasons={seasons}
+            rows={disciplines.map((d) => [eventTypeLabel(d), now.get(d) ?? 0, before.get(d) ?? 0])}
+          />
+        ) : (
+          <p className="text-sm">Aucune participation sur ces deux saisons.</p>
+        )}
+
+        {/* Chromium ignore `break-before: avoid` : la note reste avec les derniers podiums en partageant leur bloc. */}
+        <div>
+          <section>
+            <h2 className="break-after-avoid pb-2 text-base font-bold">Podiums de la saison</h2>
+            {podiums.length > TAIL && <PodiumList podiums={podiums.slice(0, -TAIL)} />}
+          </section>
+          <div className="break-inside-avoid">
+            {podiums.length > 0 && <PodiumList podiums={podiums.slice(-TAIL)} />}
+            {current.podiums === 0 && <p className="text-sm">Aucun podium sur cette saison.</p>}
+            {unnamed > 0 && (
+              <p className="pt-2 text-sm">
+                {podiums.length > 0 ? `Et ${motCompte(unnamed, "autre")} ${unnamed > 1 ? "podiums" : "podium"}` : motCompte(unnamed, "podium")}
+                {" sans nom publié (mineurs, oppositions, âge non établi)."}
+              </p>
+            )}
+            <p className="pt-8 text-xs text-muted-foreground print:pt-5">
+              Résultats validés portant le nom du club, ou d&apos;un licencié rattaché à sa fiche, même sans le nom du club. Les licenciés ayant couru suivent le même périmètre de disciplines, équipiers de relais compris.
             </p>
-          )}
-        </section>
-
-        <p className="text-xs text-muted-foreground">
-          Résultats validés portant le nom du club, ou d&apos;un licencié rattaché à sa fiche, même sans le nom du club. Les licenciés ayant couru suivent le même périmètre de disciplines, équipiers de relais compris.
-        </p>
+          </div>
+        </div>
       </div>
     </PageShell>
   );

@@ -2980,6 +2980,13 @@
           "current": {
             "$ref": "#/components/schemas/ClubSeasonFigures"
           },
+          "excluded_disciplines": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Excluded Disciplines",
+            "type": "array"
+          },
           "podiums": {
             "items": {
               "$ref": "#/components/schemas/ClubSeasonPodium"
@@ -2994,7 +3001,8 @@
         "required": [
           "current",
           "previous",
-          "podiums"
+          "podiums",
+          "excluded_disciplines"
         ],
         "title": "ClubSeasonReport",
         "type": "object"
@@ -18533,13 +18541,13 @@
             }
           },
           {
-            "description": "Retire trail, course à pied et cyclisme.",
+            "description": "Retire les disciplines hors fédération triathlon (liste réglée en admin).",
             "in": "query",
             "name": "federal_only",
             "required": false,
             "schema": {
               "default": false,
-              "description": "Retire trail, course à pied et cyclisme.",
+              "description": "Retire les disciplines hors fédération triathlon (liste réglée en admin).",
               "title": "Federal Only",
               "type": "boolean"
             }
@@ -18610,13 +18618,13 @@
             }
           },
           {
-            "description": "Exclut les disciplines hors fédération triathlon (trail, course à pied, cyclisme).",
+            "description": "Exclut les disciplines hors fédération triathlon (liste réglée en admin).",
             "in": "query",
             "name": "federal_only",
             "required": false,
             "schema": {
               "default": false,
-              "description": "Exclut les disciplines hors fédération triathlon (trail, course à pied, cyclisme).",
+              "description": "Exclut les disciplines hors fédération triathlon (liste réglée en admin).",
               "title": "Federal Only",
               "type": "boolean"
             }
@@ -20238,13 +20246,13 @@
             }
           },
           {
-            "description": "Exclut les disciplines hors fédération triathlon (trail, course à pied, cyclisme).",
+            "description": "Exclut les disciplines hors fédération triathlon (liste réglée en admin).",
             "in": "query",
             "name": "federal_only",
             "required": false,
             "schema": {
               "default": false,
-              "description": "Exclut les disciplines hors fédération triathlon (trail, course à pied, cyclisme).",
+              "description": "Exclut les disciplines hors fédération triathlon (liste réglée en admin).",
               "title": "Federal Only",
               "type": "boolean"
             }
@@ -20311,13 +20319,13 @@
         "operationId": "get_club_last_outing_api_v1_club_last_outing_get",
         "parameters": [
           {
-            "description": "Exclut les disciplines hors fédération triathlon (trail, course à pied, cyclisme).",
+            "description": "Exclut les disciplines hors fédération triathlon (liste réglée en admin).",
             "in": "query",
             "name": "federal_only",
             "required": false,
             "schema": {
               "default": false,
-              "description": "Exclut les disciplines hors fédération triathlon (trail, course à pied, cyclisme).",
+              "description": "Exclut les disciplines hors fédération triathlon (liste réglée en admin).",
               "title": "Federal Only",
               "type": "boolean"
             }
@@ -20383,13 +20391,13 @@
         "operationId": "get_club_podiums_api_v1_club_podiums_get",
         "parameters": [
           {
-            "description": "Exclut les disciplines hors fédération triathlon (trail, course à pied, cyclisme).",
+            "description": "Exclut les disciplines hors fédération triathlon (liste réglée en admin).",
             "in": "query",
             "name": "federal_only",
             "required": false,
             "schema": {
               "default": false,
-              "description": "Exclut les disciplines hors fédération triathlon (trail, course à pied, cyclisme).",
+              "description": "Exclut les disciplines hors fédération triathlon (liste réglée en admin).",
               "title": "Federal Only",
               "type": "boolean"
             }
@@ -20480,13 +20488,13 @@
             }
           },
           {
-            "description": "Exclut les disciplines hors fédération triathlon (trail, course à pied, cyclisme).",
+            "description": "Exclut les disciplines hors fédération triathlon (liste réglée en admin).",
             "in": "query",
             "name": "federal_only",
             "required": false,
             "schema": {
               "default": false,
-              "description": "Exclut les disciplines hors fédération triathlon (trail, course à pied, cyclisme).",
+              "description": "Exclut les disciplines hors fédération triathlon (liste réglée en admin).",
               "title": "Federal Only",
               "type": "boolean"
             }
@@ -20579,13 +20587,13 @@
             }
           },
           {
-            "description": "Exclut les disciplines hors fédération triathlon (trail, course à pied, cyclisme).",
+            "description": "Exclut les disciplines hors fédération triathlon (liste réglée en admin).",
             "in": "query",
             "name": "federal_only",
             "required": false,
             "schema": {
               "default": false,
-              "description": "Exclut les disciplines hors fédération triathlon (trail, course à pied, cyclisme).",
+              "description": "Exclut les disciplines hors fédération triathlon (liste réglée en admin).",
               "title": "Federal Only",
               "type": "boolean"
             }
@@ -20636,13 +20644,13 @@
             }
           },
           {
-            "description": "Exclut les disciplines hors fédération triathlon (trail, course à pied, cyclisme).",
+            "description": "Exclut les disciplines hors fédération triathlon (liste réglée en admin).",
             "in": "query",
             "name": "federal_only",
             "required": false,
             "schema": {
               "default": false,
-              "description": "Exclut les disciplines hors fédération triathlon (trail, course à pied, cyclisme).",
+              "description": "Exclut les disciplines hors fédération triathlon (liste réglée en admin).",
               "title": "Federal Only",
               "type": "boolean"
             }
@@ -20700,13 +20708,13 @@
         "operationId": "get_club_summary_api_v1_club_summary_get",
         "parameters": [
           {
-            "description": "Exclut les disciplines hors fédération triathlon (trail, course à pied, cyclisme).",
+            "description": "Exclut les disciplines hors fédération triathlon (liste réglée en admin).",
             "in": "query",
             "name": "federal_only",
             "required": false,
             "schema": {
               "default": false,
-              "description": "Exclut les disciplines hors fédération triathlon (trail, course à pied, cyclisme).",
+              "description": "Exclut les disciplines hors fédération triathlon (liste réglée en admin).",
               "title": "Federal Only",
               "type": "boolean"
             }
@@ -21321,13 +21329,13 @@
             }
           },
           {
-            "description": "Exclut les disciplines hors fédération triathlon (trail, course à pied, cyclisme).",
+            "description": "Exclut les disciplines hors fédération triathlon (liste réglée en admin).",
             "in": "query",
             "name": "federal_only",
             "required": false,
             "schema": {
               "default": false,
-              "description": "Exclut les disciplines hors fédération triathlon (trail, course à pied, cyclisme).",
+              "description": "Exclut les disciplines hors fédération triathlon (liste réglée en admin).",
               "title": "Federal Only",
               "type": "boolean"
             }
@@ -21879,13 +21887,13 @@
             }
           },
           {
-            "description": "Exclut les disciplines hors fédération triathlon (trail, course à pied, cyclisme).",
+            "description": "Exclut les disciplines hors fédération triathlon (liste réglée en admin).",
             "in": "query",
             "name": "federal_only",
             "required": false,
             "schema": {
               "default": false,
-              "description": "Exclut les disciplines hors fédération triathlon (trail, course à pied, cyclisme).",
+              "description": "Exclut les disciplines hors fédération triathlon (liste réglée en admin).",
               "title": "Federal Only",
               "type": "boolean"
             }
@@ -22349,13 +22357,13 @@
             }
           },
           {
-            "description": "Exclut les disciplines hors fédération triathlon (trail, course à pied, cyclisme).",
+            "description": "Exclut les disciplines hors fédération triathlon (liste réglée en admin).",
             "in": "query",
             "name": "federal_only",
             "required": false,
             "schema": {
               "default": false,
-              "description": "Exclut les disciplines hors fédération triathlon (trail, course à pied, cyclisme).",
+              "description": "Exclut les disciplines hors fédération triathlon (liste réglée en admin).",
               "title": "Federal Only",
               "type": "boolean"
             }
@@ -22453,13 +22461,13 @@
             }
           },
           {
-            "description": "Exclut les disciplines hors fédération triathlon (trail, course à pied, cyclisme).",
+            "description": "Exclut les disciplines hors fédération triathlon (liste réglée en admin).",
             "in": "query",
             "name": "federal_only",
             "required": false,
             "schema": {
               "default": false,
-              "description": "Exclut les disciplines hors fédération triathlon (trail, course à pied, cyclisme).",
+              "description": "Exclut les disciplines hors fédération triathlon (liste réglée en admin).",
               "title": "Federal Only",
               "type": "boolean"
             }
@@ -22521,13 +22529,13 @@
             }
           },
           {
-            "description": "Exclut les disciplines hors fédération triathlon (trail, course à pied, cyclisme).",
+            "description": "Exclut les disciplines hors fédération triathlon (liste réglée en admin).",
             "in": "query",
             "name": "federal_only",
             "required": false,
             "schema": {
               "default": false,
-              "description": "Exclut les disciplines hors fédération triathlon (trail, course à pied, cyclisme).",
+              "description": "Exclut les disciplines hors fédération triathlon (liste réglée en admin).",
               "title": "Federal Only",
               "type": "boolean"
             }

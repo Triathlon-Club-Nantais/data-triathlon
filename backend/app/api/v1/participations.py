@@ -118,7 +118,7 @@ def list_participations(
     course_id: DbId | None = Query(None),
     federal_only: bool = Query(
         False,
-        description="Exclut les disciplines hors fédération triathlon (trail, course à pied, cyclisme).",
+        description="Exclut les disciplines hors fédération triathlon (liste réglée en admin).",
     ),
     page: int = Query(1, ge=1, le=MAX_PAGE),
     page_size: int = Query(20, ge=1, le=5000),
