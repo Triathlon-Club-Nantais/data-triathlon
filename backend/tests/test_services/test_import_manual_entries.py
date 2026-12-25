@@ -827,3 +827,38 @@ def test_a_validated_entry_keeps_its_time_and_proof_beside_a_youth_namesake(db_s
 
     assert (row.total_time, row.club, bool(row.evidence_url)) == ("00:59:00", club, True)
     assert row.athlete.nom == "SAISIE" and counts == [2, 2, 2]
+
+
+def _team_line(time, club):
+    return _line(None, "LES REQUINS", "", club=club, category="S1", is_relay=True, total_time=time)
+
+
+def _composed_requins(db, club):
+    """An official bibless relay given to its teammates by an admin."""
+    _persist(db, _team_line("01:00:00", club))
+    db.query(Course).one().is_relay = True
+    admin = user_repository.create(db, email="admin@example.org", display_name="Admin")
+    team = [athlete_repository.get_or_create(db, nom=nom, prenom="Al", gender="").id for nom in ("UN", "DEUX")]
+    composed = db.query(Participation).one()
+    admin_actions.set_teammates(db, participation_id=composed.id, teammates=team, user_id=admin.id)
+    db.expire_all()
+    return db.query(Participation).one()
+
+
+@pytest.mark.parametrize("club", ["Non licencié", ""], ids=["unlicensed", "clubless"])
+def test_a_second_team_of_the_name_leaves_the_composed_relay_beside_a_pending_entry(db_session, club):
+    composed = _composed_requins(db_session, club)
+    _entry(db_session, bib=None, state="pending", nom="LES REQUINS", prenom="")
+
+    _persist(db_session, _team_line("01:00:00", club), _team_line("01:10:00", club))
+
+    assert composed.total_time == "01:00:00"
+
+
+def test_a_homonymous_team_does_not_overwrite_a_composed_club_relay(db_session):
+    composed = _composed_requins(db_session, "TCN")
+
+    _persist(db_session, _team_line("01:00:00", "TCN"), _team_line("01:10:00", "BLAIN TRI"))
+
+    assert composed.total_time == "01:00:00"
+    assert db_session.query(Participation).count() == 2

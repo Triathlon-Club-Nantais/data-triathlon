@@ -740,6 +740,7 @@ class _Persister:
             if team_rows and not (youth_entry is not None and team_rows[-1] is not youth_entry):
                 team_row = team_rows.pop()
                 if team_row is not None:
+                    self._used.add(team_row.id)  # a second team of the name never takes it back
                     self._upsert(team_row, scraped)
                 else:
                     self.skipped += 1

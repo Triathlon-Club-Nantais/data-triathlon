@@ -1558,8 +1558,7 @@ def test_a_relay_left_whole_needs_every_teammate_listed_to_keep_its_name(db_sess
 
 @pytest.mark.parametrize("bib, label", [
     ("", "Fém"), ("", "Homme"), ("5", "Fém"), ("5", "Homme"),
-    # Without a bib « - » stays an empty club column, hence a departure (#2142).
-    ("5", "-"),
+    ("", "-"), ("5", "-"), ("", "."), ("5", "."),
 ])
 def test_a_label_naming_no_club_never_anonymises_a_youth_already_recognised(db_session, bib, label):
     _persist(db_session, _row(bib, "PARTI", "Lou", club=TCN))
@@ -1573,6 +1572,27 @@ def test_a_label_naming_no_club_never_anonymises_a_youth_already_recognised(db_s
 
     assert "parti" in _stored_text(db_session)
     assert "temoin" not in _stored_text(db_session)
+
+
+@pytest.mark.parametrize("label", ["-", "."])
+def test_a_bibless_youth_given_a_bib_and_a_blank_looking_club_keeps_the_name(db_session, label):
+    _persist(db_session, _row("", "PARTI", "Lou", club=TCN), _bystander())
+
+    for _ in range(2):
+        _persist(db_session, _row("5", "PARTI", "Lou", club=label), _bystander())
+
+    assert db_session.query(Participation).filter(Participation.bib_number.is_(None)).one().athlete.nom == "PARTI"
+
+
+@pytest.mark.parametrize("other_club", ["BLAIN TRI", "Non licencié"], ids=["other-club", "unlicensed"])
+def test_a_line_already_stored_under_its_bib_proves_no_departure(db_session, other_club):
+    namesake = _row("5", "PARTI", "Lou", club=other_club)
+    _persist(db_session, _row("", "PARTI", "Lou", club=TCN), namesake, _bystander())
+
+    for _ in range(2):
+        _persist(db_session, namesake, _bystander())
+
+    assert db_session.query(Participation).filter(Participation.bib_number.is_(None)).one().athlete.nom == "PARTI"
 
 
 @pytest.mark.parametrize("label", ["Fém", "Homme"])
