@@ -346,7 +346,7 @@ describe("SeasonGoals, épreuve cible (#1694)", () => {
       page_size: 8,
     });
     await waitFor(() =>
-      expect(createSeasonGoal).toHaveBeenCalledWith({ kind: "race", event_type: "triathlon-m", target: null, major: false, public: false, course_id: 7 }),
+      expect(createSeasonGoal).toHaveBeenCalledWith({ kind: "race", event_type: "triathlon-m", target: null, major: false, public: false, shared_with_club: false, course_id: 7 }),
     );
   });
 
@@ -364,7 +364,7 @@ describe("SeasonGoals, épreuve cible (#1694)", () => {
 
     await waitFor(() =>
       expect(createSeasonGoal).toHaveBeenCalledWith({
-        kind: "race", event_type: null, target: null, major: true, public: false,
+        kind: "race", event_type: null, target: null, major: true, public: false, shared_with_club: false,
         race_name: "Run du coin", race_date: `${currentSeason() + 1}-05-02`,
       }),
     );
@@ -621,7 +621,7 @@ describe("SeasonGoals, épreuve du calendrier (#2036)", () => {
 
     await waitFor(() =>
       expect(createSeasonGoal).toHaveBeenCalledWith({
-        kind: "race", event_type: "triathlon-s", target: null, major: false, public: false,
+        kind: "race", event_type: "triathlon-s", target: null, major: false, public: false, shared_with_club: false,
         race_name: "Triathlon de l’Erdre", race_date: AUJOURDHUI, calendar_race_id: "tri/nantes#s",
       }),
     );
@@ -670,7 +670,7 @@ describe("SeasonGoals, épreuve du calendrier (#2036)", () => {
 
     await waitFor(() =>
       expect(updateSeasonGoal).toHaveBeenCalledWith(1, {
-        kind: "race", event_type: "triathlon-s", target: 4200, major: false, public: false,
+        kind: "race", event_type: "triathlon-s", target: 4200, major: false, public: false, shared_with_club: false,
         race_name: "Triathlon de l’Erdre", race_date: AUJOURDHUI, calendar_race_id: "tri/nantes#s",
       }),
     );
@@ -788,7 +788,7 @@ describe("SeasonGoals opened from a calendar race (#2174)", () => {
     await userEvent.click(screen.getByRole("button", { name: "Enregistrer" }));
     await waitFor(() =>
       expect(createSeasonGoal).toHaveBeenCalledWith({
-        kind: "race", event_type: "triathlon-s", target: null, major: false, public: false,
+        kind: "race", event_type: "triathlon-s", target: null, major: false, public: false, shared_with_club: false,
         calendar_race_id: VISEE, race_name: "Triathlon de l’Erdre", race_date: AUJOURDHUI,
       }),
     );
@@ -877,5 +877,42 @@ describe("SeasonGoals opened from a calendar race (#2174)", () => {
     afficher();
     await screen.findByText("6 épreuves");
     expect(fetchCalendrier).not.toHaveBeenCalled();
+  });
+});
+
+describe("SeasonGoals, showing a target race to the club (#1955)", () => {
+  const CIBLE_CLUB: SeasonGoal = {
+    ...NOMBRE, id: 9, season: currentSeason(), kind: "race", target: null, count: null, reached: false,
+    race_name: "Tri de Nantes", race_date: AUJOURDHUI, outcome: "upcoming", shared_with_club: false,
+  };
+  const CASE = "Montrer au club que je prépare cette épreuve";
+
+  beforeEach(() => {
+    getSession.mockResolvedValue(session(LEA));
+    getSeasonGoals.mockResolvedValue([CIBLE_CLUB]);
+    updateSeasonGoal.mockResolvedValue(CIBLE_CLUB);
+  });
+
+  it("is off by default, distinct from the public page, and says who is left out", async () => {
+    afficher();
+    await userEvent.click(await screen.findByRole("button", { name: /^Modifier l'objectif/ }));
+
+    const box = screen.getByRole("checkbox", { name: CASE });
+    expect(box).not.toBeChecked();
+    expect(box).toHaveAccessibleDescription(/Réservé aux\s+majeurs/);
+    await userEvent.click(box);
+    await userEvent.click(screen.getByRole("button", { name: "Enregistrer" }));
+
+    await waitFor(() =>
+      expect(updateSeasonGoal).toHaveBeenCalledWith(9, expect.objectContaining({ shared_with_club: true, public: false })),
+    );
+  });
+
+  it("is only offered for a target race", async () => {
+    afficher();
+    await userEvent.click(await screen.findByRole("button", { name: /^Modifier l'objectif/ }));
+    await userEvent.click(screen.getByRole("radio", { name: "Nombre d'épreuves" }));
+
+    expect(screen.queryByRole("checkbox", { name: CASE })).toBeNull();
   });
 });

@@ -46,6 +46,7 @@ class ExportedSeasonGoal(BaseModel):
     calendar_race_id: str | None
     major: bool
     public: bool
+    shared_with_club: bool
     created_at: UtcDatetime
 
 

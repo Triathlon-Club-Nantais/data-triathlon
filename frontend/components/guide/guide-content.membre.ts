@@ -121,7 +121,7 @@ export const GUIDE_MEMBRE: GuideSection[] = [
       "Pour une épreuve cible, la rechercher par son nom parmi les épreuves à venir du calendrier et les épreuves importées de la saison, ou utiliser « Saisir l'épreuve à la main » (nom et date). Le temps visé est facultatif.",
       "Cocher « Objectif majeur de la saison » pour l'afficher en tête de « Mon espace », avec le nombre de jours restants avant une épreuve cible à venir.",
       "Cliquer sur « Enregistrer » : la progression se calcule sur vos résultats validés de la saison, et « Atteint » s'affiche une fois l'objectif tenu.",
-      "Utiliser « Modifier » ou « Supprimer » sur la ligne d'un objectif : « Supprimer » demande d'abord une confirmation (« Supprimer cet objectif ? »). Les objectifs ne se fixent que sur la saison en cours (les saisons passées sont en lecture seule). Un objectif reste privé, sauf si vous cochez « Afficher sur ma fiche publique ».",
+      "Utiliser « Modifier » ou « Supprimer » sur la ligne d'un objectif : « Supprimer » demande d'abord une confirmation (« Supprimer cet objectif ? »). Les objectifs ne se fixent que sur la saison en cours (les saisons passées sont en lecture seule). Un objectif reste privé, sauf si vous cochez « Afficher sur ma fiche publique » ou, pour une épreuve cible, « Montrer au club que je prépare cette épreuve » : votre nom et l'épreuve s'affichent alors sous « Ils préparent », sur la page Club (adultes seulement).",
     ],
     captures: [],
   },
