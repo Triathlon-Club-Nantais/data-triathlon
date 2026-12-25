@@ -862,3 +862,16 @@ def test_a_homonymous_team_does_not_overwrite_a_composed_club_relay(db_session):
 
     assert composed.total_time == "01:00:00"
     assert db_session.query(Participation).count() == 2
+
+
+@pytest.mark.parametrize("order", [1, -1])
+@pytest.mark.parametrize("pending", [False, True], ids=["no-entry", "pending-entry"])
+@pytest.mark.parametrize("other", ["BLAIN TRI", "Non licencié", ""], ids=["other-club", "unlicensed", "clubless"])
+def test_a_composed_relay_is_left_to_the_line_of_its_club(db_session, other, pending, order):
+    composed = _composed_requins(db_session, "TCN")
+    if pending:
+        _entry(db_session, bib=None, state="pending", nom="LES REQUINS", prenom="")
+
+    _persist(db_session, *[_team_line("01:02:00", other), _team_line("01:01:00", "TCN")][::order])
+
+    assert (composed.total_time, composed.club) == ("01:01:00", "TCN")

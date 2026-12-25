@@ -1639,3 +1639,25 @@ def test_an_anonymised_youth_namesake_published_the_other_way_round_stays_anonym
 
         row = db_session.query(Participation).filter_by(bib_number="6").one()
         assert row.athlete.nom.startswith("Anonyme ")
+
+
+@pytest.mark.parametrize("club, bib", [
+    ("", ""), ("", "2"), ("Non licencié", "2"), ("BLAIN TRI", "2"), ("BLAIN TRI", ""), (".", "2"),
+])
+def test_a_homonymous_team_does_not_make_a_whole_relay_depart(db_session, club, bib):
+    def team(number, name, *members, club=TCN):
+        return _row(number, name, "", club=club, is_relay=True, teammates=members)
+
+    mine = (("DUPONT", "Alix"), ("MARTIN", "Bo"))
+    lines = [
+        team("4", "LES LOUPS", ("MARTIN", "Bo"), ("PETIT", "Dany")), team("", "LES REQUINS", *mine),
+        _row(bib, "LES REQUINS", "", club=club, is_relay=True), _bystander(),
+    ]
+    counts = []
+
+    for _ in range(5):
+        _persist(db_session, *lines)
+        counts.append(db_session.query(Participation).count())
+
+    assert len(set(counts[1:])) == 1, counts
+    assert "LES REQUINS" in _stored_text(db_session).upper()

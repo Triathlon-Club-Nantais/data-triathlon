@@ -297,6 +297,9 @@ class ClubYouth:
         licensees, linked = self._licensees(course.event_date)
         # A line already stored under its bib proves no departure: its namesake is another person.
         departs = active and not (scraped.bib_number and existing)
+        if scraped.teammates and any(keeps):
+            # Left whole, the row is stored under its team name: a homonymous team does not move it.
+            self._named[course.id] |= identity_hashes(scraped.athlete_name, scraped.athlete_firstname)
         for pair, keep, ids, club in zip(pairs, keeps, records, clubs, strict=True):
             if keep:
                 self._named[course.id] |= identity_hashes(*pair)

@@ -392,6 +392,18 @@ class _Persister:
             return True
         return stored != key[-1] and self._namesakes[(*key[:-1], stored)] > 0
 
+    def _left_to_its_club(self, row: Participation | None, scraped: ScrapedResult) -> bool:
+        """Another line of the name is published under the composed relay's club, this one is not."""
+        if row is None:
+            return False
+
+        def own(club: str | None) -> bool:
+            return import_fields.is_clubless(club) == import_fields.is_clubless(row.club) and not (
+                import_fields.is_other_club(row.club, club, self._club_aliases, youth=False)
+            )
+
+        return not own(scraped.club) and any(map(own, self._namesake_clubs.get(import_fields.namesake_key(scraped), ())))
+
     def _spare_club_duplicates(self, course: Course, scraped: ScrapedResult) -> None:
         """A line without a club never rewrites the member's club row already stored beside a
         validated entry (an earlier duplicate), when the one club line of that name is the entry's."""
@@ -737,7 +749,9 @@ class _Persister:
             # main, et `set_teammates` compose alors ses résultats.
             team_rows = self._teams_without_bib[course.id].get(import_fields.team_key(import_fields.published_name(scraped)))
             # A line that belongs to a youth entry is not the composed relay's.
-            if team_rows and not (youth_entry is not None and team_rows[-1] is not youth_entry):
+            if team_rows and self._left_to_its_club(team_rows[-1], scraped):
+                self._used.add(team_rows[-1].id)
+            elif team_rows and not (youth_entry is not None and team_rows[-1] is not youth_entry):
                 team_row = team_rows.pop()
                 if team_row is not None:
                     self._used.add(team_row.id)  # a second team of the name never takes it back
