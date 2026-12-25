@@ -186,8 +186,9 @@ Sans statut publié, le statut est déduit du temps conservé (finisher ou DNF).
   ville à la place du club, un libellé qui n'en nomme aucun (« Fém », « Homme » ; il
   n'est pas non plus écrit sur le résultat jeune et ne prouve pas qu'un vrai club est
   publié, #2184), ou une lecture de la source active qui ne publie aucun
-  vrai club sur l'épreuve (colonne perdue) ne disent rien ; une source passive ne
-  fait pas tenir un jeune pour parti.
+  vrai club sur l'épreuve (colonne perdue) ne disent rien, pas plus que « - » ou
+  « . » (une colonne vide, elle, compte) ; une source passive ne fait pas tenir un
+  jeune pour parti, ni une ligne dont le dossard était déjà en base avant la lecture.
 
 La **bascule de source** garde les saisies manuelles, en attente ou validées :
 les règles ci-dessus s'appliquent aux résultats de la nouvelle source. Elle est

@@ -285,15 +285,20 @@ class ClubYouth:
         keeps = self._verdicts(course.event_date, pairs, records, clubs, row_id)
         proven = tuple(pair if keep else None for pair, keep in zip(pairs, keeps, strict=True))
         licensees, linked = self._licensees(course.event_date)
+        # A line already stored under its bib proves no departure: its namesake is another person.
+        departs = active and not (scraped.bib_number and existing)
         for pair, keep, ids, club in zip(pairs, keeps, records, clubs, strict=True):
             if keep:
                 self._named[course.id] |= identity_hashes(*pair)
                 self._named_records[course.id] |= ids
-            elif is_unlicensed(club) and not (ids & linked or identity_hashes(*pair) & licensees):
-                if active:
+            # « - » or « . » is unlicensed to `is_unlicensed` but says nothing, unlike an empty column.
+            elif is_unlicensed(club) and not (
+                (club and is_placeholder_club(club)) or ids & linked or identity_hashes(*pair) & licensees
+            ):
+                if departs:
                     self._unclubbed[course.id] |= identity_hashes(*pair)
             elif is_significant_club(club) and not (is_unlicensed(club) or is_placeholder_club(club)):
-                if active:
+                if departs:
                     self._moved[course.id] |= identity_hashes(*pair)
             else:
                 # A city, a label naming no club, or an ambiguous TCN label says nothing.
