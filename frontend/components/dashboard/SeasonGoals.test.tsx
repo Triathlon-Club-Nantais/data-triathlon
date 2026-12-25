@@ -1,7 +1,7 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Race } from "@/lib/calendar/races";
 import type { SeasonGoal, SessionUser } from "@/lib/types";
 
@@ -24,8 +24,8 @@ vi.mock("@/lib/api/client", async (importOriginal) => {
 let searchParams = new URLSearchParams();
 vi.mock("next/navigation", () => ({ usePathname: () => "/mon-espace", useSearchParams: () => searchParams }));
 
-import { parisDay } from "@/lib/calendar/races";
 import { eventTypeLabel } from "@/lib/constants";
+import { queryKeys } from "@/lib/queries/keys";
 import { formatDate } from "@/lib/utils/date";
 import { currentSeason, seasonLabel } from "@/lib/utils/season";
 import { SeasonGoals } from "./SeasonGoals";
@@ -48,8 +48,8 @@ function session(athlete: SessionUser["athlete"]): SessionUser {
 
 const fetchCalendrier = vi.fn();
 
-// Today: upcoming and in the current season whenever the suite runs.
-const AUJOURDHUI = parisDay(new Date());
+// Pinned: on 1 September, Paris changes season two hours before `currentSeason`.
+const AUJOURDHUI = "2026-12-25";
 
 function race(over: Partial<Race> = {}): Race {
   return {
@@ -64,8 +64,9 @@ function calendrier(...races: Race[]) {
   fetchCalendrier.mockImplementation(async () => Response.json(races));
 }
 
-function afficher(seasons: number[] = [currentSeason()]) {
-  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+const nouveauClient = () => new QueryClient({ defaultOptions: { queries: { retry: false } } });
+
+function afficher(seasons: number[] = [currentSeason()], client = nouveauClient()) {
   return render(
     <QueryClientProvider client={client}>
       <SeasonGoals seasons={seasons} />
@@ -73,7 +74,9 @@ function afficher(seasons: number[] = [currentSeason()]) {
   );
 }
 
+afterEach(() => vi.useRealTimers());
 beforeEach(() => {
+  vi.useFakeTimers({ toFake: ["Date"], now: new Date(`${AUJOURDHUI}T10:00:00Z`) });
   vi.clearAllMocks();
   document.cookie = "tcn_logged_in=1; path=/";
   getSession.mockResolvedValue(session(LEA));
@@ -709,9 +712,9 @@ describe("SeasonGoals opened from a calendar race (#2174)", () => {
   const VISEE = "tri/nantes#s";
   const NON_REPRISE = "Cette épreuve n'a pas pu être reprise du calendrier. Cherchez-la ou saisissez-la à la main.";
 
-  function arriver(id = VISEE) {
+  function arriver(id = VISEE, client = nouveauClient()) {
     searchParams = new URLSearchParams({ onglet: "objectifs", epreuve: id });
-    return afficher();
+    return afficher(undefined, client);
   }
 
   it("opens the form on that race, takes the id out of the address and saves nothing by itself", async () => {
@@ -735,14 +738,22 @@ describe("SeasonGoals opened from a calendar race (#2174)", () => {
     );
   });
 
-  it("shows the goal that already targets the race instead of a second form", async () => {
+  it.each([
+    ["on a first visit", false],
+    ["when the cached goals predate it", true],
+  ])("shows the goal that already targets the race instead of a second form, %s", async (_case, stale) => {
     calendrier(race());
     getSeasonGoals.mockResolvedValue([
       NOMBRE,
       { ...NOMBRE, id: 3, kind: "race", target: null, count: null, reached: false, outcome: "upcoming",
         race_name: "Triathlon de l’Erdre", race_date: AUJOURDHUI, calendar_race_id: VISEE },
     ]);
-    arriver();
+    const client = nouveauClient();
+    if (stale) {
+      client.setQueryData(queryKeys.calendarRaces(), [race()]);
+      client.setQueryData(queryKeys.seasonGoals(currentSeason()), [NOMBRE], { updatedAt: Date.now() - 120_000 });
+    }
+    arriver(VISEE, client);
 
     expect(await screen.findByText("Cette épreuve est déjà dans vos objectifs.", { ignore: "[role=status]" })).toBeVisible();
     expect(screen.getByText(`Triathlon de l’Erdre, ${formatDate(AUJOURDHUI)}`).closest("li")).toHaveFocus();
