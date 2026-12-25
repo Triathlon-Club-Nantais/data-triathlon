@@ -114,10 +114,10 @@ class ClubYouth:
         self._named: defaultdict[int, set[str]] = defaultdict(set)
         self._moved: defaultdict[int, set[str]] = defaultdict(set)
 
-    def moved(self, course_id: int) -> set[str]:
-        """Fingerprints of the youth a bibless line puts under another club, and that no line
-        of the scrape keeps: their stored line, which no bib points to, is not rewritten."""
-        return self._moved[course_id] - self._named[course_id]
+    def moved(self, course_id: int) -> tuple[set[str], set[str]]:
+        """Fingerprints of the youth a bibless line puts under another club, and those a line
+        of the scrape keeps: the stored line of the former, which no bib points to, is not rewritten."""
+        return self._moved[course_id] - self._named[course_id], self._named[course_id]
 
     def race_names(self, course: Course) -> list[str]:
         """The stored name, and those the sources publish for a race an admin renamed."""
@@ -374,10 +374,11 @@ def _hashes_of(course: Course, row: Participation, athlete: Athlete) -> set[str]
 
 def anonymise_course(
     db: Session, course: Course, rows: list[Participation], published: Collection[str] = (),
-    moved: Collection[str] = frozenset(),
+    moved: Collection[str] = frozenset(), named: Collection[str] = frozenset(),
 ) -> tuple[int, int, int, list[int]]:
     """Anonymises the stored youth rows of a race. `published`: the names a scrape gave it.
-    `moved`: the youth its bibless lines put under another club (`ClubYouth.moved`).
+    `moved`, `named`: the youth its bibless lines put under another club, and those it keeps
+    (`ClubYouth.moved`).
 
     Returns (results changed, records deleted, emptied records kept, replaced record ids).
     The caller recomputes the club verdicts: it takes the club lock, which an import may
@@ -389,7 +390,10 @@ def anonymise_course(
         if not judge.is_youth_row(course, row.category, published):
             continue
         gone = set()
-        if moved and not row.bib_number and not judge._protected(row):
+        # A solo line the scrape keeps under its published name stays, whatever its record is called.
+        key = (row.source_identity_key or "").split("|", 1)
+        published_kept = not row.teammate_links and len(key) == 2 and not identity_hashes(*key).isdisjoint(named)
+        if moved and not row.bib_number and not published_kept and not judge._protected(row):
             gone = {a.id for a in _persons(row) if not _hashes_of(course, row, a).isdisjoint(moved)}
         clear = judge.labels.counts_by_label(row.club)
         if clear and not gone:
@@ -399,7 +403,7 @@ def anonymise_course(
         ) | dict.fromkeys(gone, False)
         ids = anonymise_row(
             db, row, lambda athlete, kept=verdicts: kept[athlete.id],
-            club=row.club if any(verdicts.values()) else None,
+            club=row.club if any(verdicts[a.id] and not _anonymous(a) for a in _persons(row)) else None,
         )
         if ids is not None:
             changed += 1

@@ -1344,9 +1344,10 @@ class _Persister:
             self._athlete_updates.clear()
         # Stored youth of other clubs that no line of this scrape settled lose their name (#1906).
         for course_id, course in self._courses.items():
+            # A passive source does not say who changed club.
+            moved = self._youth.moved(course_id) if course_id in self._reached_by_active else ()
             *_, replaced = youth_anonymity.anonymise_course(
-                self.db, course, self._participations[course_id], self._heat_names[course_id],
-                self._youth.moved(course_id),
+                self.db, course, self._participations[course_id], self._heat_names[course_id], *moved,
             )
             self._previous_athlete_ids.update(replaced)
 

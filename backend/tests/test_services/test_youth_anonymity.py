@@ -6,6 +6,7 @@ from datetime import date
 import pytest
 
 from app.core import counter_scope
+from app.core.athlete_identity import athlete_identity_keys
 from app.core.club import canonical_club_key
 from app.core.time import utcnow
 from app.models.athlete import Athlete
@@ -21,6 +22,7 @@ from app.models.user import User
 from app.models.volunteer_action import VolunteerAction
 from app.repositories import (
     athlete_repository,
+    course_source_repository,
     participation_repository,
     tcn_count_repository,
     user_repository,
@@ -1168,3 +1170,50 @@ def test_a_bibless_relay_of_separate_teammates_is_not_added_at_every_reread(db_s
         counts.append(db_session.query(Participation).count())
 
     assert counts == [3, 3, 3]
+
+
+@pytest.mark.parametrize("club", [TCN, "TCN"], ids=["clear", "ambiguous"])
+def test_a_bibless_youth_kept_under_a_variant_spelling_is_not_taken_for_the_one_who_moved(db_session, club):
+    """The record bears the name of the namesake, the source publishes its merged variant."""
+    athlete = athlete_repository.get_or_create(db_session, nom="DUPONT", prenom="Jean", gender="")
+    _linked(db_session, athlete)
+    last_name_key, first_name_key = athlete_identity_keys("DUPONT", "Jean-Marie")
+    db_session.add(AthleteAlias(last_name_key=last_name_key, first_name_key=first_name_key, athlete_id=athlete.id))
+    db_session.flush()
+    rows = [_row("", "DUPONT", "Jean-Marie", club=club), _row("", "DUPONT", "Jean", club="BLAIN TRI")]
+
+    for _ in range(3):
+        _persist(db_session, *rows)
+
+    assert db_session.query(Participation).one().athlete_id == athlete.id
+
+
+def test_a_passive_source_does_not_move_a_bibless_youth(db_session):
+    _licensee(db_session, "Parti", "Lou")
+    other = "https://exemple.fr/autre-chrono"
+    _persist(db_session, _row("", "PARTI", "Lou", club=TCN))
+    course_source_repository.add(
+        db_session, course=db_session.query(Course).one(), url=other, provider="timepulse", is_active=False,
+    )
+
+    for _ in range(2):
+        _persist(db_session, _row("", "PARTI", "Lou", club="NANTES TRI", source_url=other), url=other)
+        _persist(db_session, _row("", "PARTI", "Lou", club=TCN))
+
+    assert db_session.query(Participation).one().athlete.nom == "PARTI"
+
+
+def test_a_bibless_relay_whose_teammates_all_left_counts_for_no_club(db_session):
+    for nom in ("Parti", "Ailleurs"):
+        _licensee(db_session, nom, "Lou")
+
+    def line(first, second):
+        return _row("", "PARTI Lou / AILLEURS Lou", "", club="", is_relay=True,
+                    teammates=(("PARTI", "Lou"), ("AILLEURS", "Lou")), teammate_clubs=(first, second))
+
+    _persist(db_session, line(TCN, TCN))
+    _persist(db_session, line("BLAIN TRI", TCN))
+    _persist(db_session, line("BLAIN TRI", "BLAIN TRI"))
+
+    old = db_session.query(Participation).order_by(Participation.id).first()
+    assert not old.club and not old.counts_for_tcn
