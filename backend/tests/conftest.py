@@ -6,6 +6,8 @@ transaction annulée (#1706) + TestClient FastAPI avec la dépendance `get_db`
 surchargée pour pointer sur cette base.
 """
 import atexit
+import gc
+import hashlib
 import os
 import shutil
 import tempfile
@@ -52,6 +54,14 @@ def pytest_collection_modifyitems(config, items):
     if deselected:
         config.hook.pytest_deselected(items=deselected)
         items[:] = [item for item in items if item not in deselected]
+
+
+def pytest_collection_finish():
+    """Sort du ramasse-miettes ce que la collecte a chargé (application, SQLAlchemy,
+    tests) : ces objets vivent jusqu'à la fin du process, et chaque passe complète
+    les reparcourait pour rien."""
+    gc.collect()
+    gc.freeze()
 
 
 def load_klikego_fixture(name: str) -> str:
@@ -136,6 +146,17 @@ def _rejeux_klikego_sans_attente(request, monkeypatch):
     from app.scrapers import klikego_platform
 
     monkeypatch.setattr(klikego_platform, "_sleep", lambda _seconds: None)
+
+
+@pytest.fixture(autouse=True)
+def _scrypt_a_cout_reduit(monkeypatch):
+    """Le coût de production de scrypt (~50 ms par appel) ne sert à aucun test hors
+    `test_shared_password.py`, qui redéfinit cette fixture pour le garder. Algorithme,
+    sel et comparaison restent réels : seul `n` baisse."""
+    reel = hashlib.scrypt
+    monkeypatch.setattr(
+        hashlib, "scrypt", lambda password, **kwargs: reel(password, **{**kwargs, "n": 2})
+    )
 
 
 @pytest.fixture(autouse=True)
@@ -314,17 +335,24 @@ def db_session(request, _postgres_engine, _sqlite_engine):
 
 
 @pytest.fixture
-def client(db_session):
+def client(db_session, monkeypatch):
     """TestClient avec `get_db` surchargé pour utiliser la base de test.
 
     Neutralise aussi `require_site_access` (#509) : la garde s'applique à
     quasiment tous les routers, et la quasi-totalité de la suite ne teste
     pas ce mécanisme — `test_site_access_gate.py` la retire explicitement
     pour l'éprouver.
+
+    La portée des compteurs n'est pas lue au démarrage : `unit.db` n'a pas de
+    schéma, et chaque client journalisait la pile de l'échec (la moitié de son
+    coût). `test_main.py` éprouve ce démarrage-là.
     """
+    from app import main
     from app.api.deps import require_site_access
     from app.core.database import get_db
-    from app.main import app
+
+    app = main.app
+    monkeypatch.setattr(main, "_load_counter_scope", lambda: None)
 
     def _override_get_db():
         try:

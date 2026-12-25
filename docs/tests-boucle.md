@@ -33,6 +33,26 @@ l'autre. Un test `node` ne doit donc pas compter sur un module ou un global
 remis à neuf entre fichiers. Mesures : sondage de #1713
 (`docs/superpowers/specs/2026-10-21-vitest-profil-sondage.md`) et #1797.
 
+`NODE_COMPILE_CACHE` est posé par `vitest.config.ts` : chaque fichier jsdom tourne
+dans un process neuf, qui relit le bytecode de jsdom et de React dans
+`frontend/node_modules/.cache/node-compile` au lieu de les recompiler (-11 % de
+CPU sur une tranche du projet `jsdom`). Coupé sous `--coverage`. L'effacer ne
+coûte qu'une recompilation.
+
+## Coût fixe d'un test backend
+
+`backend/tests/conftest.py` tient trois réglages, mesurés le 25/12/2026 en bras
+entrelacés sur un huitième de la suite (663 tests) : -23 % de CPU, -19 % de
+mémoire par rapport à la version sans eux.
+
+- `gc.freeze()` en fin de collecte : le ramasse-miettes ne reparcourt plus
+  l'application et les tests déjà chargés.
+- scrypt à coût réduit (`n=2`). `test_shared_password.py` garde le coût de
+  production et le vérifie.
+- la fixture `client` ne lit pas la portée des compteurs au démarrage : `unit.db`
+  n'a pas de schéma, et chaque client formatait la pile de l'échec.
+  `test_main.py` éprouve ce démarrage dégradé.
+
 ## Une suite complète par branche
 
 Avant `finishing-a-development-branch`, lancer la suite complète de

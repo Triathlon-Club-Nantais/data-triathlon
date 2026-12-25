@@ -41,6 +41,19 @@ export default defineConfig({
         project.provide("coverage", vitest.config.coverage.enabled);
       },
     },
+    {
+      // Chaque fichier jsdom tourne dans un process neuf, qui recompilait jsdom et
+      // React : V8 relit leur bytecode sur disque, l'isolation ne change pas.
+      // Pas sous couverture, que ce cache rend moins précise (doc de Node).
+      name: "tcn-compile-cache",
+      configureVitest({ vitest }) {
+        if (vitest.config.coverage.enabled) return;
+        process.env.NODE_COMPILE_CACHE ??= path.resolve(
+          __dirname,
+          "node_modules/.cache/node-compile",
+        );
+      },
+    },
   ],
   resolve: {
     alias: { "@": path.resolve(__dirname, ".") },

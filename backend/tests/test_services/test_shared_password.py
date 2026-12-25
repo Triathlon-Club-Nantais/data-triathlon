@@ -1,8 +1,25 @@
 """Socle HMAC, scrypt et génération de secrets partagé par volunteer_access (#271)
 et site_access (#509)."""
+import hashlib
 import time
 
+import pytest
+
 from app.services import shared_password
+
+
+@pytest.fixture(autouse=True)
+def _scrypt_a_cout_reduit():
+    """Ici, scrypt tourne à son coût de production (cf. `tests/conftest.py`)."""
+
+
+def test_hash_password_uses_the_production_scrypt_cost():
+    password_hash, password_salt = shared_password.hash_password("secret-du-club")
+
+    expected = hashlib.scrypt(
+        b"secret-du-club", salt=bytes.fromhex(password_salt), n=2**14, r=8, p=1
+    )
+    assert password_hash == expected.hex()
 
 
 def test_round_trip_avec_la_meme_cle():
