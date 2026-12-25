@@ -228,9 +228,10 @@ Une seconde requête ne le constate plus non plus (#1519, section suivante).
 Les gestes des bénévoles gardent le
 refus explicite (`ensure_not_opposed`).
 
-## Texte invalide : `text_guard.py`
+## Valeurs inécrivables : `text_guard.py`
 
-NUL et surrogate isolé sont refusés en 422 par `reject_invalid_text`, montée sur
+NUL, surrogate isolé et, dans un corps JSON, `NaN` ou l'infini (`1e400` compris)
+sont refusés en 422 par `reject_invalid_text`, montée sur
 toute l'API dans `main.py` : **pas de validateur par schéma**. Elle relit les
 caches de Starlette (`_json`, `_form`, `_body`), jamais le flux. Le **contenu**
 d'un fichier téléversé lui échappe : `sheet_source` retire le NUL à la lecture.

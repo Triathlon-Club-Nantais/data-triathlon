@@ -89,3 +89,19 @@ def test_literal_escape_and_surrogate_pair_are_legitimate_text(client):
     response = client.post("/api/v1/participations", content=body, headers=_JSON)
     assert response.status_code == 201
     assert response.json()["club"] == "\\u0000 \U0001f3ca"
+
+
+@pytest.mark.parametrize("literal", ["NaN", "Infinity", "-Infinity", "1e400"])
+@pytest.mark.parametrize(
+    ("template", "loc"),
+    [
+        ('{"athlete_name": %s}', ["body", "athlete_name"]),
+        ('{"segments": [["swim", %s]]}', ["body", "segments", 0, 1]),
+        ("%s", ["body"]),
+    ],
+)
+def test_non_finite_json_number_is_refused(client, literal, template, loc):
+    response = client.post("/api/v1/participations", content=template % literal, headers=_JSON)
+    assert response.status_code == 422
+    [error] = response.json()["detail"]
+    assert (error["type"], error["loc"], error["msg"]) == ("value_error", loc, "Value error, Nombre non autorisé.")
