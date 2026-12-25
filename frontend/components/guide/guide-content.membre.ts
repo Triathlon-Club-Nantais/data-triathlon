@@ -215,7 +215,7 @@ export const GUIDE_MEMBRE: GuideSection[] = [
       "Ouvrir « Calendrier » depuis la navigation (sur mobile, sous « Plus »).",
       "Filtrer par nom ou commune, département, discipline ou état des inscriptions, en « Liste » ou en « Carte ».",
       "Cliquer sur « Exporter (.ics) » pour ajouter la sélection à votre agenda.",
-      "Pour viser une de ces épreuves, la choisir depuis « Mon espace », onglet « Objectifs », avec « Une épreuve cible » (compte rattaché à votre fiche).",
+      "Pour viser une épreuve de la saison en cours, cliquer sur « En faire mon objectif » (compte rattaché à votre fiche) : le formulaire s'ouvre prérempli dans « Mon espace », il reste à l'enregistrer.",
       "Le calendrier est tenu par Clément, et son suivi n'est pas exhaustif : « Fiche et signalement » ouvre la page où signaler un changement.",
     ],
     captures: [],

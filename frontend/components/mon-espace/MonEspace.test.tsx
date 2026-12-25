@@ -18,6 +18,7 @@ vi.mock("./OngletsMonEspace", () => ({
 
 vi.mock("./ColonneDroite", () => ({ ColonneDroite: () => <div data-testid="colonne-droite" /> }));
 
+import { currentSeason } from "@/lib/utils/season";
 import { MonEspace } from "./MonEspace";
 
 const LEA = { id: 42, prenom: "Léa", nom: "Martin" };
@@ -207,7 +208,7 @@ describe("MonEspace access", () => {
   it("offers to add a race to an athlete with an empty career", async () => {
     getSession.mockResolvedValue(session({ athlete: LEA }));
     getAthlete.mockResolvedValue(detail([]));
-    afficher([2026], false);
+    afficher([currentSeason()], false);
 
     await screen.findByText("Pas d'épreuve cette saison.");
     expect(screen.queryByRole("link", { name: "Inclure les autres disciplines" })).toBeNull();

@@ -1986,7 +1986,7 @@ export interface ClubMember {
   athlete_id: number | null;
   link_status: ClubMemberLinkStatus;
   source: "fftri" | "file";
-  /** Vide sauf pour un licencié `ambiguous`. */
+  /** Vide sauf pour un licencié `ambiguous`, ou `unlinked` avec une fiche possible. */
   candidates: ClubMemberCandidate[];
 }
 

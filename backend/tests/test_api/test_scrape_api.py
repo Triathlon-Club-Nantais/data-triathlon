@@ -259,6 +259,7 @@ def test_import_event_stream_serializes_reassignments(client, monkeypatch):
         yield {
             "phase": "done",
             "imported": 1,
+            "updated": 0,
             "skipped": 0,
             "reconciled": 1,
             "reassignments": [

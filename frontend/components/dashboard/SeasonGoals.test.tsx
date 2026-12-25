@@ -1,7 +1,7 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Race } from "@/lib/calendar/races";
 import type { SeasonGoal, SessionUser } from "@/lib/types";
 
@@ -21,8 +21,11 @@ vi.mock("@/lib/api/client", async (importOriginal) => {
   };
 });
 
-import { parisDay } from "@/lib/calendar/races";
+let searchParams = new URLSearchParams();
+vi.mock("next/navigation", () => ({ usePathname: () => "/mon-espace", useSearchParams: () => searchParams }));
+
 import { eventTypeLabel } from "@/lib/constants";
+import { queryKeys } from "@/lib/queries/keys";
 import { formatDate } from "@/lib/utils/date";
 import { currentSeason, seasonLabel } from "@/lib/utils/season";
 import { SeasonGoals } from "./SeasonGoals";
@@ -45,8 +48,8 @@ function session(athlete: SessionUser["athlete"]): SessionUser {
 
 const fetchCalendrier = vi.fn();
 
-// Today: upcoming and in the current season whenever the suite runs.
-const AUJOURDHUI = parisDay(new Date());
+// Pinned: on 1 September, Paris changes season two hours before `currentSeason`.
+const AUJOURDHUI = "2026-12-25";
 
 function race(over: Partial<Race> = {}): Race {
   return {
@@ -61,8 +64,9 @@ function calendrier(...races: Race[]) {
   fetchCalendrier.mockImplementation(async () => Response.json(races));
 }
 
-function afficher(seasons: number[] = [currentSeason()]) {
-  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+const nouveauClient = () => new QueryClient({ defaultOptions: { queries: { retry: false } } });
+
+function afficher(seasons: number[] = [currentSeason()], client = nouveauClient()) {
   return render(
     <QueryClientProvider client={client}>
       <SeasonGoals seasons={seasons} />
@@ -70,13 +74,20 @@ function afficher(seasons: number[] = [currentSeason()]) {
   );
 }
 
+afterEach(() => vi.useRealTimers());
 beforeEach(() => {
+  vi.useFakeTimers({ toFake: ["Date"], now: new Date(`${AUJOURDHUI}T10:00:00Z`) });
   vi.clearAllMocks();
   document.cookie = "tcn_logged_in=1; path=/";
   getSession.mockResolvedValue(session(LEA));
   getSeasonGoals.mockResolvedValue([TEMPS, NOMBRE]);
   calendrier();
   vi.stubGlobal("fetch", fetchCalendrier);
+  searchParams = new URLSearchParams();
+  // Next reflects replaceState in useSearchParams; the mock does the same.
+  vi.spyOn(window.history, "replaceState").mockImplementation((_s, _t, url) => {
+    searchParams = new URLSearchParams(String(url).split("?")[1]);
+  });
 });
 
 describe("SeasonGoals (#1373)", () => {
@@ -178,6 +189,22 @@ describe("SeasonGoals (#1373)", () => {
     // Le dialogue ne reprend pas le focus après coup.
     await new Promise((r) => setTimeout(r, 100));
     expect(titre).toHaveFocus();
+  });
+
+  it.each([
+    ["closes the form of the goal it deletes", NOMBRE, false],
+    ["leaves another goal's form open", TEMPS, true],
+  ])("%s", async (_case, edited, stays) => {
+    deleteSeasonGoal.mockResolvedValue(null);
+    getSeasonGoals.mockResolvedValueOnce([TEMPS, NOMBRE]).mockResolvedValue([TEMPS]);
+    afficher();
+
+    await userEvent.click(await screen.findByRole("button", { name: `Modifier l'objectif « ${libelle(edited)} »` }));
+    await userEvent.click(screen.getByRole("button", { name: "Supprimer l'objectif « 6 épreuves »" }));
+    await userEvent.click(await screen.findByRole("button", { name: "Supprimer l'objectif" }));
+
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(screen.queryAllByRole("button", { name: "Enregistrer" })).toHaveLength(stays ? 1 : 0);
   });
 
   it("gives the focus back to the trigger when a deletion is abandoned", async () => {
@@ -678,5 +705,95 @@ describe("SeasonGoals, épreuve du calendrier (#2036)", () => {
     afficher([currentSeason() - 1]);
     await screen.findByText(/Aucun objectif sur cette saison/);
     expect(screen.queryByRole("link", { name: "Voir les épreuves à venir" })).toBeNull();
+  });
+});
+
+describe("SeasonGoals opened from a calendar race (#2174)", () => {
+  const VISEE = "tri/nantes#s";
+  const NON_REPRISE = "Cette épreuve n'a pas pu être reprise du calendrier. Cherchez-la ou saisissez-la à la main.";
+
+  function arriver(id = VISEE, client = nouveauClient()) {
+    searchParams = new URLSearchParams({ onglet: "objectifs", epreuve: id });
+    return afficher(undefined, client);
+  }
+
+  it("opens the form on that race, takes the id out of the address and saves nothing by itself", async () => {
+    calendrier(race({ formats: "S" }));
+    createSeasonGoal.mockResolvedValue(NOMBRE);
+    arriver();
+
+    expect(await screen.findByText(`Triathlon de l’Erdre, ${formatDate(AUJOURDHUI)}`)).toBeInTheDocument();
+    expect(screen.getByRole("radio", { name: "Une épreuve cible" })).toBeChecked();
+    expect(screen.getByRole("radio", { name: "Une épreuve cible" })).toHaveFocus();
+    expect(screen.getByLabelText("Discipline")).toHaveValue("triathlon-s");
+    await waitFor(() => expect(window.history.replaceState).toHaveBeenCalledWith(null, "", "/mon-espace?onglet=objectifs"));
+    expect(createSeasonGoal).not.toHaveBeenCalled();
+
+    await userEvent.click(screen.getByRole("button", { name: "Enregistrer" }));
+    await waitFor(() =>
+      expect(createSeasonGoal).toHaveBeenCalledWith({
+        kind: "race", event_type: "triathlon-s", target: null, major: false, public: false,
+        calendar_race_id: VISEE, race_name: "Triathlon de l’Erdre", race_date: AUJOURDHUI,
+      }),
+    );
+  });
+
+  it.each([
+    ["on a first visit", false],
+    ["when the cached goals predate it", true],
+  ])("shows the goal that already targets the race instead of a second form, %s", async (_case, stale) => {
+    calendrier(race());
+    getSeasonGoals.mockResolvedValue([
+      NOMBRE,
+      { ...NOMBRE, id: 3, kind: "race", target: null, count: null, reached: false, outcome: "upcoming",
+        race_name: "Triathlon de l’Erdre", race_date: AUJOURDHUI, calendar_race_id: VISEE },
+    ]);
+    const client = nouveauClient();
+    if (stale) {
+      client.setQueryData(queryKeys.calendarRaces(), [race()]);
+      client.setQueryData(queryKeys.seasonGoals(currentSeason()), [NOMBRE], { updatedAt: Date.now() - 120_000 });
+    }
+    arriver(VISEE, client);
+
+    expect(await screen.findByText("Cette épreuve est déjà dans vos objectifs.", { ignore: "[role=status]" })).toBeVisible();
+    expect(screen.getByText(`Triathlon de l’Erdre, ${formatDate(AUJOURDHUI)}`).closest("li")).toHaveFocus();
+    expect(screen.queryByRole("button", { name: "Enregistrer" })).toBeNull();
+
+    await userEvent.click(screen.getByRole("button", { name: /^Supprimer l'objectif « Triathlon/ }));
+    expect(screen.queryByText("Cette épreuve est déjà dans vos objectifs.")).toBeNull();
+  });
+
+  it.each([
+    ["an unknown id", () => calendrier(race({ id: "autre" }))],
+    ["a cancelled race", () => calendrier(race({ status: "annule" }))],
+    ["a calendar out of order", () => fetchCalendrier.mockImplementation(async () => new Response(null, { status: 503 }))],
+  ])("opens an empty race form with a message on %s", async (_case, prepare) => {
+    prepare();
+    arriver();
+
+    expect(await screen.findByText(NON_REPRISE, { ignore: "[role=status]" })).toBeVisible();
+    expect(screen.getByRole("status")).toHaveTextContent(NON_REPRISE);
+    expect(screen.getByRole("radio", { name: "Une épreuve cible" })).toBeChecked();
+    expect(screen.getByLabelText("Rechercher une épreuve")).toHaveValue("");
+    await waitFor(() => expect(searchParams.has("epreuve")).toBe(false));
+  });
+
+  it("does not replace a form the member opened while the calendar was being read", async () => {
+    let answer: (r: Response) => void = () => {};
+    fetchCalendrier.mockImplementation(() => new Promise<Response>((resolve) => { answer = resolve; }));
+    arriver();
+
+    expect(await screen.findByText("Lecture du calendrier…")).toBeVisible();
+    await userEvent.click(screen.getByRole("button", { name: "Modifier l'objectif « 6 épreuves »" }));
+    answer(Response.json([race()]));
+
+    await waitFor(() => expect(searchParams.has("epreuve")).toBe(false));
+    expect(screen.getByLabelText("Nombre d'épreuves visé")).toHaveValue("6");
+  });
+
+  it("never reads the calendar without a race in the address", async () => {
+    afficher();
+    await screen.findByText("6 épreuves");
+    expect(fetchCalendrier).not.toHaveBeenCalled();
   });
 });

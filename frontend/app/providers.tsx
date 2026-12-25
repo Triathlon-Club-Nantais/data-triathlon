@@ -3,8 +3,8 @@ import { MutationCache, QueryClient, QueryClientProvider, useQueryClient } from 
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { toast } from "sonner";
-import { useAnalyticsConsent } from "@/lib/analytics-consent";
-import { withPostHog } from "@/lib/posthog";
+import { readConsent, useAnalyticsConsent } from "@/lib/analytics-consent";
+import { whenPostHogLoaded, withPostHog } from "@/lib/posthog";
 import { RETOUR_CONNEXION_KEY } from "@/lib/constants";
 import { SESSION_QUERY_DEFAULTS, useSession } from "@/lib/queries/auth";
 import { queryKeys } from "@/lib/queries/keys";
@@ -20,10 +20,11 @@ import { clearAthlete, readAthlete, writeAthlete } from "@/components/layout/Ath
  * pas une réaction à une action utilisateur.
  *
  * posthog.reset() se déclenche ici, pas dans le handler de clic « se
- * déconnecter » — cet effet est le seul endroit où « une session identifiée
- * vient de disparaître » est observable quelle qu'en soit la cause
- * (déconnexion explicite, 401, expiration, révocation admin), donc le seul
- * qui les couvre toutes.
+ * déconnecter » : cet effet voit toutes les fins de session (déconnexion,
+ * expiration, révocation, compte supprimé). La mémoire de l'identification est
+ * celle de PostHog (`$user_state`), qui survit au rechargement : un autre
+ * appareil oublie un compte supprimé à sa visite suivante (#2027). Une panne
+ * de `/auth/me` laisse la session `undefined` ou en l'état, jamais `null`.
  *
  * L'identification n'a lieu qu'avec l'accord à la mesure détaillée (#1159) :
  * sans lui, la mesure reste anonyme et sans cookie.
@@ -31,14 +32,8 @@ import { clearAthlete, readAthlete, writeAthlete } from "@/components/layout/Ath
 function PostHogSessionSync() {
   const { data: session } = useSession();
   const consent = useAnalyticsConsent();
-  // Garde reset() : ne se déclenche que sur une vraie transition
-  // connecté → déconnecté, jamais au premier chargement anonyme (session
-  // === null sans qu'on ait jamais identifié personne).
-  const identifiedRef = useRef(false);
-
   useEffect(() => {
     if (session && consent === "granted") {
-      identifiedRef.current = true;
       const properties = {
         email: session.email,
         name: session.display_name,
@@ -48,9 +43,14 @@ function PostHogSessionSync() {
         has_claimed_athlete: session.athlete !== null,
       };
       withPostHog((posthog) => posthog.identify(String(session.id), properties));
-    } else if (session === null && identifiedRef.current) {
-      identifiedRef.current = false;
-      withPostHog((posthog) => posthog.reset());
+    } else if (session === null) {
+      whenPostHogLoaded((posthog) => {
+        if (posthog.get_property("$user_state") !== "identified") return;
+        posthog.reset();
+        // `reset()` efface aussi le choix gardé par PostHog : on repose celui du site.
+        if (readConsent() === "granted") posthog.opt_in_capturing({ captureEventName: false });
+        else posthog.opt_out_capturing();
+      });
     }
   }, [session, consent]);
 

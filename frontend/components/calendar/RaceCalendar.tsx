@@ -1,5 +1,6 @@
 "use client";
 import dynamic from "next/dynamic";
+import Link from "next/link";
 import { useState } from "react";
 import { ChevronDown } from "lucide-react";
 import { Alert, AnnonceStatut, Badge, Button, Card, Input, SegmentedControl } from "@/components/tcn";
@@ -10,6 +11,7 @@ import {
   checkedLabel,
   DEPARTMENT_NAMES,
   filterRaces,
+  goalCandidates,
   NO_FILTERS,
   STATUS_LABELS,
   statusLabel,
@@ -17,6 +19,7 @@ import {
   type RaceFilters,
   type RegistrationStatus,
 } from "@/lib/calendar/races";
+import { useHydratedSession } from "@/lib/queries/auth";
 import { formatDate, formatMonth } from "@/lib/utils/date";
 import { motCompte } from "@/lib/utils/format";
 
@@ -79,7 +82,7 @@ function downloadIcs(races: Race[]) {
 
 const externalLink = { target: "_blank", rel: "noopener noreferrer" };
 
-function RaceCard({ race }: { race: Race }) {
+function RaceCard({ race, canTarget }: { race: Race; canTarget: boolean }) {
   const checked = checkedLabel(race);
   return (
     <Card padding={16} style={{ height: "100%", minWidth: 0 }}>
@@ -131,6 +134,16 @@ function RaceCard({ race }: { race: Race }) {
           >
             Fiche et signalement
           </a>
+          {canTarget && (
+            <Link
+              prefetch={false}
+              href={`/mon-espace?onglet=objectifs&epreuve=${encodeURIComponent(race.id)}`}
+              aria-label={`En faire mon objectif : ${race.name}`}
+              className="tcn-lien-action tcn-lien-action--tactile"
+            >
+              En faire mon objectif
+            </Link>
+          )}
         </div>
       </div>
     </Card>
@@ -141,6 +154,8 @@ function RaceCard({ race }: { race: Race }) {
 export function RaceCalendar({ races }: { races: Race[] }) {
   const [filters, setFilters] = useState<RaceFilters>(NO_FILTERS);
   const [view, setView] = useState("list");
+  const attached = Boolean(useHydratedSession().data?.athlete);
+  const targets = new Set(attached ? goalCandidates(races, "", new Date()).map((r) => r.id) : []);
   const set = (key: keyof RaceFilters) => (value: string) => setFilters((f) => ({ ...f, [key]: value }));
 
   if (races.length === 0) {
@@ -239,7 +254,7 @@ export function RaceCalendar({ races }: { races: Race[] }) {
             <ul className="grid gap-3 md:grid-cols-2">
               {list.map((race) => (
                 <li key={race.id} className="min-w-0">
-                  <RaceCard race={race} />
+                  <RaceCard race={race} canTarget={targets.has(race.id)} />
                 </li>
               ))}
             </ul>
