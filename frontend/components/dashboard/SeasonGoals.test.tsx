@@ -21,6 +21,9 @@ vi.mock("@/lib/api/client", async (importOriginal) => {
   };
 });
 
+let searchParams = new URLSearchParams();
+vi.mock("next/navigation", () => ({ usePathname: () => "/mon-espace", useSearchParams: () => searchParams }));
+
 import { parisDay } from "@/lib/calendar/races";
 import { eventTypeLabel } from "@/lib/constants";
 import { formatDate } from "@/lib/utils/date";
@@ -77,6 +80,11 @@ beforeEach(() => {
   getSeasonGoals.mockResolvedValue([TEMPS, NOMBRE]);
   calendrier();
   vi.stubGlobal("fetch", fetchCalendrier);
+  searchParams = new URLSearchParams();
+  // Next reflects replaceState in useSearchParams; the mock does the same.
+  vi.spyOn(window.history, "replaceState").mockImplementation((_s, _t, url) => {
+    searchParams = new URLSearchParams(String(url).split("?")[1]);
+  });
 });
 
 describe("SeasonGoals (#1373)", () => {
@@ -694,5 +702,87 @@ describe("SeasonGoals, épreuve du calendrier (#2036)", () => {
     afficher([currentSeason() - 1]);
     await screen.findByText(/Aucun objectif sur cette saison/);
     expect(screen.queryByRole("link", { name: "Voir les épreuves à venir" })).toBeNull();
+  });
+});
+
+describe("SeasonGoals opened from a calendar race (#2174)", () => {
+  const VISEE = "tri/nantes#s";
+  const NON_REPRISE = "Cette épreuve n'a pas pu être reprise du calendrier. Cherchez-la ou saisissez-la à la main.";
+
+  function arriver(id = VISEE) {
+    searchParams = new URLSearchParams({ onglet: "objectifs", epreuve: id });
+    return afficher();
+  }
+
+  it("opens the form on that race, takes the id out of the address and saves nothing by itself", async () => {
+    calendrier(race({ formats: "S" }));
+    createSeasonGoal.mockResolvedValue(NOMBRE);
+    arriver();
+
+    expect(await screen.findByText(`Triathlon de l’Erdre, ${formatDate(AUJOURDHUI)}`)).toBeInTheDocument();
+    expect(screen.getByRole("radio", { name: "Une épreuve cible" })).toBeChecked();
+    expect(screen.getByRole("radio", { name: "Une épreuve cible" })).toHaveFocus();
+    expect(screen.getByLabelText("Discipline")).toHaveValue("triathlon-s");
+    await waitFor(() => expect(window.history.replaceState).toHaveBeenCalledWith(null, "", "/mon-espace?onglet=objectifs"));
+    expect(createSeasonGoal).not.toHaveBeenCalled();
+
+    await userEvent.click(screen.getByRole("button", { name: "Enregistrer" }));
+    await waitFor(() =>
+      expect(createSeasonGoal).toHaveBeenCalledWith({
+        kind: "race", event_type: "triathlon-s", target: null, major: false, public: false,
+        calendar_race_id: VISEE, race_name: "Triathlon de l’Erdre", race_date: AUJOURDHUI,
+      }),
+    );
+  });
+
+  it("shows the goal that already targets the race instead of a second form", async () => {
+    calendrier(race());
+    getSeasonGoals.mockResolvedValue([
+      NOMBRE,
+      { ...NOMBRE, id: 3, kind: "race", target: null, count: null, reached: false, outcome: "upcoming",
+        race_name: "Triathlon de l’Erdre", race_date: AUJOURDHUI, calendar_race_id: VISEE },
+    ]);
+    arriver();
+
+    expect(await screen.findByText("Cette épreuve est déjà dans vos objectifs.", { ignore: "[role=status]" })).toBeVisible();
+    expect(screen.getByText(`Triathlon de l’Erdre, ${formatDate(AUJOURDHUI)}`).closest("li")).toHaveFocus();
+    expect(screen.queryByRole("button", { name: "Enregistrer" })).toBeNull();
+
+    await userEvent.click(screen.getByRole("button", { name: /^Supprimer l'objectif « Triathlon/ }));
+    expect(screen.queryByText("Cette épreuve est déjà dans vos objectifs.")).toBeNull();
+  });
+
+  it.each([
+    ["an unknown id", () => calendrier(race({ id: "autre" }))],
+    ["a cancelled race", () => calendrier(race({ status: "annule" }))],
+    ["a calendar out of order", () => fetchCalendrier.mockImplementation(async () => new Response(null, { status: 503 }))],
+  ])("opens an empty race form with a message on %s", async (_case, prepare) => {
+    prepare();
+    arriver();
+
+    expect(await screen.findByText(NON_REPRISE, { ignore: "[role=status]" })).toBeVisible();
+    expect(screen.getByRole("status")).toHaveTextContent(NON_REPRISE);
+    expect(screen.getByRole("radio", { name: "Une épreuve cible" })).toBeChecked();
+    expect(screen.getByLabelText("Rechercher une épreuve")).toHaveValue("");
+    await waitFor(() => expect(searchParams.has("epreuve")).toBe(false));
+  });
+
+  it("does not replace a form the member opened while the calendar was being read", async () => {
+    let answer: (r: Response) => void = () => {};
+    fetchCalendrier.mockImplementation(() => new Promise<Response>((resolve) => { answer = resolve; }));
+    arriver();
+
+    expect(await screen.findByText("Lecture du calendrier…")).toBeVisible();
+    await userEvent.click(screen.getByRole("button", { name: "Modifier l'objectif « 6 épreuves »" }));
+    answer(Response.json([race()]));
+
+    await waitFor(() => expect(searchParams.has("epreuve")).toBe(false));
+    expect(screen.getByLabelText("Nombre d'épreuves visé")).toHaveValue("6");
+  });
+
+  it("never reads the calendar without a race in the address", async () => {
+    afficher();
+    await screen.findByText("6 épreuves");
+    expect(fetchCalendrier).not.toHaveBeenCalled();
   });
 });
