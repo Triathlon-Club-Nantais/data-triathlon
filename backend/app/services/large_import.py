@@ -8,7 +8,7 @@ import logging
 import re
 import threading
 import time
-from typing import NoReturn
+from typing import NamedTuple, NoReturn
 
 from sqlalchemy.orm import Session
 
@@ -40,15 +40,46 @@ _UPDATE_SPACING_SECONDS = 60 * 60
 #: Deux lancements plus rapprochés se croiseraient : la plateforme ne montre pas
 #: aussitôt le premier à `ensure_idle`, et n'en garde qu'un en attente.
 _SPACING_SECONDS = 60
-#: Plafond par 24 h, tous visiteurs confondus : un anonyme ne doit pas tenir le
-#: verrou des batches.
+#: Plafonds de lancements par 24 h glissantes : un anonyme ne doit pas tenir le verrou
+#: des batches. Le total du site compte tous les lancements, les deux publics confondus,
+#: et le refus tombe plus tôt pour un visiteur que pour un adhérent.
 # shortcut: en mémoire, un redémarrage remet le compte et les attentes à zéro ;
 # à persister si les redémarrages laissent le plafond fuir.
-MAX_DAILY_DISPATCHES = 10
+VISITOR_DAILY_DISPATCHES = 2
+MEMBER_DAILY_DISPATCHES = 5
+VISITOR_SITE_DAILY_DISPATCHES = 10
+MEMBER_SITE_DAILY_DISPATCHES = 25
 _DAY_SECONDS = 24 * 60 * 60
 _dispatched: dict[tuple[str, str | None], float] = {}
-_launches: list[float] = []
+_launches: list[tuple[float, str]] = []
 _lock = threading.Lock()
+
+
+class Caller(NamedTuple):
+    """Qui demande un import, pour son quota : le compte d'un adhérent, sinon l'adresse IP."""
+
+    key: str
+    member: bool = False
+    signed_in: bool = False
+
+
+def _quota_refusal(caller: Caller, recent: list[tuple[float, str]]) -> str | None:
+    """La limite que ce demandeur a atteinte, ou `None`."""
+    site = MEMBER_SITE_DAILY_DISPATCHES if caller.member else VISITOR_SITE_DAILY_DISPATCHES
+    own = MEMBER_DAILY_DISPATCHES if caller.member else VISITOR_DAILY_DISPATCHES
+    if len(recent) >= site:
+        reached = f"la limite du site ({site} de ces imports par 24 heures) est atteinte"
+    elif sum(key == caller.key for _, key in recent) >= own:
+        scope = "votre compte" if caller.member else "votre connexion internet"
+        reached = f"la limite de {own} de ces imports par 24 heures pour {scope} est atteinte"
+    else:
+        return None
+    # Se connecter n'aide qu'un anonyme, et tant qu'un adhérent peut encore lancer.
+    login = not caller.signed_in and len(recent) < MEMBER_SITE_DAILY_DISPATCHES
+    return (
+        f"{reached}. " + ("Connectez-vous avec votre compte adhérent, réessayez" if login else "Réessayez")
+        + " demain ou demandez à un administrateur du club de l'ajouter."
+    )
 
 
 def web_target(url: str, *, single_heat: bool) -> tuple[str, bool]:
@@ -92,7 +123,9 @@ def ensure_not_pending(db: Session, url: str, *, single_heat: bool) -> list[Cour
     return None
 
 
-def defer(db: Session, url: str, settings: Settings, *, single_heat: bool) -> NoReturn:
+def defer(
+    db: Session, url: str, settings: Settings, *, single_heat: bool, caller: Caller,
+) -> NoReturn:
     """Lance l'import sur le batch. Lève toujours : `ImportDeferredError` s'il est parti
     (`ImportUpdatingError` si l'épreuve est déjà en base), `DeferralFailedError` sinon."""
     provider = registry.get_provider(url)
@@ -107,13 +140,10 @@ def defer(db: Session, url: str, settings: Settings, *, single_heat: bool) -> No
             )
         with _lock:
             now = time.monotonic()
-            recent = [launched for launched in _launches if now - launched < _DAY_SECONDS]
-            if len(recent) >= MAX_DAILY_DISPATCHES:
-                raise DeferralFailedError(
-                    f"{too_large}, et la limite quotidienne de ces imports est atteinte. "
-                    "Réessayez demain ou demandez à un administrateur du club de l'ajouter."
-                )
-            if recent and now - recent[-1] < _SPACING_SECONDS:
+            recent = [(at, key) for at, key in _launches if now - at < _DAY_SECONDS]
+            if refusal := _quota_refusal(caller, recent):
+                raise DeferralFailedError(f"{too_large}, et {refusal}")
+            if recent and now - recent[-1][0] < _SPACING_SECONDS:
                 raise batch_runs.BatchAlreadyRunningError()
             # La plateforme ne garde qu'un lancement en attente : un second l'annulerait en silence.
             batch_runs.ensure_idle(settings)
@@ -121,7 +151,7 @@ def defer(db: Session, url: str, settings: Settings, *, single_heat: bool) -> No
                 settings, mode="urls", urls=[url], single_heat=single_heat,
                 correlation_prefix=batch_runs.VISITOR_PREFIX,
             )
-            _launches[:] = [*recent, now]
+            _launches[:] = [*recent, (now, caller.key)]
             _dispatched[_key(provider, url, single_heat=single_heat)] = now
     except batch_runs.BatchNotConfiguredError:
         logger.warning("Large import refused, batch dispatch not configured: %s", url)

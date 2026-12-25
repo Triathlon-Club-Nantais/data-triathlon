@@ -94,7 +94,7 @@ class ImportDeferredError(DomainError):
     status_code = 409
     message = (
         "Cette épreuve compte beaucoup de participants : son import est lancé à part. "
-        "Elle sera disponible plus tard, inutile de la soumettre à nouveau."
+        "Elle apparaîtra dans la page Résultats, à la saison de sa date, inutile de la soumettre à nouveau."
     )
     error_kind = "deferred"
 
@@ -102,7 +102,7 @@ class ImportDeferredError(DomainError):
 class ImportUpdatingError(ImportDeferredError):
     """L'épreuve est déjà en base, et sa mise à jour est confiée à ce traitement."""
 
-    message = "Cette épreuve est déjà en ligne : une mise à jour est lancée à part."
+    message = "Sa mise à jour est en cours, les résultats actuels restent consultables."
     error_kind = "updating"
 
 

@@ -1127,6 +1127,10 @@ describe("TcnScrapeForm — épreuve trop grande pour le site (#2001)", () => {
 
     expect(screen.getByText(titre)).toBeInTheDocument();
     expect(screen.getByText("Message du serveur.")).toBeInTheDocument();
+    // Une épreuve déjà en ligne s'ouvre depuis la liste ; les autres n'y sont pas encore.
+    expect(screen.queryByRole("link", { name: "Voir les résultats" })?.getAttribute("href")).toBe(
+      errorKind === "updating" ? "/resultats" : undefined,
+    );
     // Aucun refus ne passe en réessayant tout de suite.
     expect(screen.queryByRole("button", { name: "Réessayer" })).not.toBeInTheDocument();
     expect(captureEvent.mock.calls.map(([nom]) => nom).filter((nom) => nom.startsWith("results_import_"))).toEqual([evenement]);

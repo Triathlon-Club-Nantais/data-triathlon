@@ -955,7 +955,17 @@ lance `batch.yml` (mode `urls`) au lieu de tourner dans le process web. Il faut
 donc `GITHUB_BATCH_TOKEN` et `GITHUB_BATCH_TARGET` sur l'instance : sans jeton, la
 personne lit que l'épreuve est trop grande et rien n'est importé. Ce chemin
 n'exige aucune session. Le bornent : le plafond de débit d'import, un batch déjà en
-cours, un lancement par minute et 10 par 24 h (en mémoire du process).
+cours, un lancement par minute et des quotas sur 24 h glissantes (en mémoire du
+process, un redémarrage les remet à zéro) :
+
+| Demandeur | Ses lancements | Refus dès que le total du site atteint |
+| --- | --- | --- |
+| Visiteur, ou compte non adhérent | 2 par adresse IP | 10 |
+| Adhérent connecté | 5 par compte | 25 |
+
+Le total compte tous les lancements, les deux publics confondus. L'adresse IP est la
+clé des plafonds de débit (`rate_limit_key`) : **sans `FRONTEND_PROXY_SECRET`**, les
+visiteurs passés par le front partagent des adresses de sortie Vercel.
 
 **Avant de poser un tag qui porte ce chemin**, vérifier que le service de production
 a `GITHUB_BATCH_TARGET=production` : le défaut est `preview`, et l'épreuve partirait
