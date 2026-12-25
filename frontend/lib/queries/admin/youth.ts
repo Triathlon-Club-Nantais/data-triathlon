@@ -325,8 +325,8 @@ export function useUpdateProfile() {
 export function useAddProfileLogEntry() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: ({ id, text }: { id: number; text: string }) =>
-      apiClient.addProfileLogEntry(id, text, localToday()),
+    mutationFn: ({ id, text, key }: { id: number; text: string; key: string }) =>
+      apiClient.addProfileLogEntry(id, text, localToday(), key),
     onSuccess: (_donnees, { id }) => {
       qc.invalidateQueries({ queryKey: queryKeys.profile(id) });
     },
@@ -377,9 +377,18 @@ export function mayHaveBeenWritten(error: unknown) {
   return !(error instanceof ApiError && error.status >= 400 && error.status < 500);
 }
 
+/** Les clés des envois sans réponse sûre, hors composant : la note d'appel se referme puis se rouvre. */
+const sendKeys = new Map<string, string>();
+
+// `randomUUID` n'existe pas hors HTTPS (essai sur un téléphone du réseau local).
+const newSendKey = () =>
+  Array.from(crypto.getRandomValues(new Uint8Array(16)), (byte) => byte.toString(16).padStart(2, "0")).join("");
+
 /**
  * Envoi au journal qui relit avant de renvoyer un texte resté sans réponse sûre (#2062) :
  * sans cela, une réponse perdue donne une entrée en double. Rend vrai s'il était déjà écrit.
+ * La relecture ne voit pas une écriture encore en cours : le nouvel essai reprend la clé du
+ * premier envoi, sous laquelle le serveur n'écrit qu'une fois (#2115).
  */
 export function useSendLogEntry() {
   const add = useAddProfileLogEntry();
@@ -390,8 +399,15 @@ export function useSendLogEntry() {
       !!(await apiClient.getProfile(profileId)).log_entries?.some(
         (entry) => entry.text === text && entry.entry_date === localToday(),
       );
-    if (written) client.invalidateQueries({ queryKey: queryKeys.profile(profileId) });
-    else await add.mutateAsync({ id: profileId, text });
+    if (written) {
+      client.invalidateQueries({ queryKey: queryKeys.profile(profileId) });
+      return written;
+    }
+    const slot = `${profileId}\n${text}`;
+    const key = (doubtful === text && sendKeys.get(slot)) || newSendKey();
+    sendKeys.set(slot, key);
+    await add.mutateAsync({ id: profileId, text, key });
+    sendKeys.delete(slot);
     return written;
   };
 }

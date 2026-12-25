@@ -82,6 +82,7 @@ describe("AjouterNoteJeuneDialog", () => {
       42,
       "A progressé sur le crawl.",
       expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/),
+      expect.any(String),
     );
     expect(onOpenChange).toHaveBeenCalledWith(false);
   });
@@ -95,7 +96,7 @@ describe("AjouterNoteJeuneDialog", () => {
     await userEvent.type(screen.getByLabelText(/^note$/i), "Séance de nuit.");
     await userEvent.click(screen.getByRole("button", { name: /enregistrer/i }));
 
-    expect(addProfileLogEntry).toHaveBeenCalledWith(42, "Séance de nuit.", "2026-09-24");
+    expect(addProfileLogEntry).toHaveBeenCalledWith(42, "Séance de nuit.", "2026-09-24", expect.any(String));
   });
 
   it("n'enregistre pas une note vide", async () => {

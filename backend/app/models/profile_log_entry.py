@@ -10,7 +10,7 @@ l'ordre d'affichage voulu par l'utilisateur.
 """
 from datetime import date, datetime
 
-from sqlalchemy import Date, DateTime, ForeignKey, Text
+from sqlalchemy import Date, DateTime, ForeignKey, Index, String, Text
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.core.database import Base
@@ -19,6 +19,9 @@ from app.core.time import utcnow
 
 class ProfileLogEntry(Base):
     __tablename__ = "profile_log_entries"
+    __table_args__ = (
+        Index("uq_profile_log_entries_idempotency_key", "profile_id", "idempotency_key", unique=True),
+    )
 
     id: Mapped[int] = mapped_column(primary_key=True)
     profile_id: Mapped[int] = mapped_column(
@@ -31,6 +34,8 @@ class ProfileLogEntry(Base):
         ForeignKey("users.id"), nullable=True
     )
     created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+    #: Tirée par le client, la même d'un envoi à ses nouveaux essais (#2115).
+    idempotency_key: Mapped[str | None] = mapped_column(String(36), nullable=True)
 
     profile: Mapped["PersonalProfile"] = relationship(  # noqa: F821
         back_populates="log_entries"
