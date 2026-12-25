@@ -8,7 +8,7 @@ export const GUIDE_MEMBRE: GuideSection[] = [
     etapes: [
       "Ouvrir « Accueil » depuis la navigation principale : la dernière sortie du club, puis un raccourci vers chaque espace.",
       "Voir la saison du club en chiffres et ses dernières épreuves, et changer de saison avec le sélecteur en haut de « Accueil ».",
-      "Ouvrir « Mon espace » pour votre propre saison : son sélecteur de saison choisit la ou les saisons à afficher, et un filtre par discipline est disponible.",
+      "Ouvrir « Mon espace » pour votre propre saison : son sélecteur de saison choisit la ou les saisons à afficher, et un filtre par discipline est disponible. L'onglet « Progression » réunit vos records, votre courbe, votre rythme et vos disciplines.",
     ],
     captures: [
       {

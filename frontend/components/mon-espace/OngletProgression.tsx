@@ -7,7 +7,7 @@ import { progressionSeries } from "@/lib/utils/ranking";
 
 const titre = { fontFamily: "var(--tcn-font-display)", fontSize: 22, fontWeight: 400, color: "var(--tcn-ink)", margin: 0 } as const;
 
-/** Onglet Progression de Mon espace (#1698) : classement relatif face à la saison précédente, épreuves par mois. */
+/** Courbe et rythme de l'onglet Progression (#1698) : classement relatif face à la saison précédente, épreuves par mois. */
 export function OngletProgression({ courant, precedent, seasons }: { courant: Participation[]; precedent: Participation[] | null; seasons: number[] }) {
   const validees = courant.filter((p) => !p.is_pending_validation);
   const valideesPrecedent = precedent?.filter((p) => !p.is_pending_validation);

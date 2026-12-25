@@ -18,7 +18,7 @@ const ECHANTILLON_MIN = 5;
 
 const titre = { fontFamily: "var(--tcn-font-display)", fontSize: 22, fontWeight: 400, color: "var(--tcn-ink)", margin: 0 } as const;
 
-/** Onglet Disciplines de Mon espace (#1699) : répartition de mes épreuves, mes splits face à la médiane du club. */
+/** Disciplines et splits, au bas de l'onglet Progression (#1699, #2178) : répartition de mes épreuves, mes splits face à la médiane du club. */
 export function OngletDisciplines({
   participations,
   federalOnly,

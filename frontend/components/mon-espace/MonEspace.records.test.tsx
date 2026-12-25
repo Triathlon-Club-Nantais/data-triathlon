@@ -39,9 +39,9 @@ beforeEach(() => {
 });
 
 describe("MonEspace with a failing backend", () => {
-  it("opens the records tab from the career already read, and keeps the page on a failed refetch", async () => {
+  it("opens the records from the career already read, and keeps the page on a failed refetch", async () => {
     const { rerender } = render(page());
-    await userEvent.click(await screen.findByRole("tab", { name: "Records" }));
+    await userEvent.click(await screen.findByRole("tab", { name: "Progression" }));
     rerender(page());
 
     expect(await screen.findByRole("link", { name: /Epreuve/ })).toBeInTheDocument();
