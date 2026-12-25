@@ -99,5 +99,7 @@ Avant une exécution en production, dans cet ordre :
    connaît pas par ailleurs est anonymisée, mais deux lignes sous le même autre
    club se justifient l'une l'autre et restent nommées, même si ce sont celles
    d'un homonyme : la reprise ne le voit pas, d'où le contrôle.
-3. **Sauvegarde** de la base, seul retour possible.
+3. **Sauvegarde** de la base, seul retour possible. Cette copie est détruite sous
+   21 jours, durée annoncée par la politique de confidentialité (#2108) : au delà,
+   elle garderait des données effacées.
 4. **Simulation relue** (sans `--yes`), sur la base telle qu'elle sera reprise.
