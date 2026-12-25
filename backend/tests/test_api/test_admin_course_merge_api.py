@@ -28,6 +28,7 @@ from app.repositories import (
     course_repository,
     course_source_repository,
     participation_repository,
+    result_claim_repository,
     season_validation_repository,
     user_repository,
 )
@@ -856,7 +857,8 @@ def test_a_pending_entry_cedes_to_the_published_result(client, db_session, pair)
     target_id = pair["target"].id
     _entry(db_session, pair["absorbed"], nom="CIBLE-SEULE", bib="60", validated=False, club="ASPTT Nantes")
 
-    assert _impact(client, pair).json()["manual_entries_ceding"] == 1
+    impact = _impact(client, pair).json()
+    assert (impact["manual_entries_ceding"], impact["participations_without_match"]) == (1, 4)
     assert _fusionne(client, pair).status_code == 200
 
     assert sorted(p.bib_number for p in _rows(db_session, target_id).values()) == ["1", "2"]
@@ -864,23 +866,43 @@ def test_a_pending_entry_cedes_to_the_published_result(client, db_session, pair)
     assert [line["nom"] for line in merge.payload["manual_entries"]] == ["CIBLE-SEULE"]
 
 
-def test_a_namesake_of_another_club_keeps_both_results(client, db_session, pair):
-    target_id = pair["target"].id
-    entry_id = _entry(db_session, pair["absorbed"], nom="CIBLE-SEULE", bib="60", club="BLAIN TRI")
-
-    assert _fusionne(client, pair).status_code == 200
-
-    rows = _rows(db_session, target_id)
-    assert entry_id in rows and len(rows) == 3
-
-
-@pytest.mark.parametrize("case", ["pending-other-person", "two-twins", "entry-on-both-sides"])
+@pytest.mark.parametrize("case", ["pending-other-person", "two-twins", "entry-on-both-sides", "same-athlete-other-club", "claim", "homonym", "stranded-season"])
 def test_an_ambiguous_carry_blocks_the_merge_and_writes_nothing(client, db_session, pair, case):
     target_id, absorbed_id = pair["target"].id, pair["absorbed"].id
     if case == "pending-other-person":
         _entry(db_session, pair["absorbed"], nom="SAISIE", bib="2", validated=False)
     elif case == "two-twins":
         _entry(db_session, pair["absorbed"], nom="PARTAGE", bib="2")
+    elif case == "same-athlete-other-club":
+        _entry(db_session, pair["absorbed"], nom="CIBLE-SEULE", bib="70", club="BLAIN TRI")
+    elif case == "claim":
+        _entry(db_session, pair["absorbed"], nom="CIBLE-SEULE", bib="60", club="ASPTT Nantes")
+        published = next(p for p in _rows(db_session, target_id).values() if p.bib_number == "2")
+        user = user_repository.create(db_session, email="demandeur@exemple.fr")
+        db_session.flush()
+        result_claim_repository.replace_pending(db_session, user_id=user.id, participation_id=published.id)
+        db_session.commit()
+    elif case == "stranded-season":
+        entry_id = _entry(db_session, pair["absorbed"], nom="SAISIE", bib="2", validated=False)
+        published = next(p for p in _rows(db_session, target_id).values() if p.bib_number == "2")
+        # The same person under two sheets: the published key names the entry, the sheet differs.
+        published.source_identity_key = "saisie|test"
+        user = user_repository.create(db_session, email="valideur@exemple.fr")
+        db_session.flush()
+        season_validation_repository.create(
+            db_session, athlete_id=participation_repository.get(db_session, entry_id).athlete_id,
+            season=2025, validated_by_user_id=user.id,
+        )
+        db_session.commit()
+    elif case == "homonym":
+        entry_id = _entry(db_session, pair["absorbed"], nom="SAISIE", bib="70")
+        _result(db_session, pair["target"], nom="AUTRE", bib="80")
+        other = next(p for p in _rows(db_session, target_id).values() if p.bib_number == "80")
+        twin = participation_repository.get(db_session, entry_id).athlete
+        other.athlete.nom, other.athlete.last_name_key = twin.nom, twin.last_name_key
+        other.athlete.prenom, other.athlete.first_name_key = twin.prenom, twin.first_name_key
+        other.athlete.homonym_rank = 1
+        db_session.commit()
     else:
         _entry(db_session, pair["target"], nom="SAISIE", bib="70")
         _entry(db_session, pair["absorbed"], nom="SAISIE", bib="70")

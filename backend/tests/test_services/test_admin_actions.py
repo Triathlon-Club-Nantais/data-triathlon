@@ -1291,6 +1291,31 @@ def test_switch_is_refused_when_a_pending_entry_would_go_to_someone_else(db_sess
     assert _bascules(db_session, course.id) == []
 
 
+def test_switch_is_refused_when_nothing_of_this_course_is_published(db_session, auteur, scrape):
+    course, passive = _epreuve_deux_sources(db_session)
+    _inscrit(db_session, _coureur(db_session, "ANCIEN"), course, "1")
+    db_session.commit()
+    elsewhere = _resultat_bascule(course, passive, "4", "NOUVEAU")
+    elsewhere.event_name = "Autre manche"
+    masked = _resultat_bascule(course, passive, None, "XXX")
+    masked.athlete_firstname = "XXX"
+    scrape([masked, elsewhere])
+
+    assert _basculer(db_session, auteur, course, passive)["phase"] == "error"
+    assert _lignes(db_session, course) == [("1", "ANCIEN", None)]
+
+
+def test_switch_succeeds_when_the_source_publishes_only_the_held_person(db_session, auteur, scrape):
+    course, passive = _epreuve_deux_sources(db_session)
+    _inscrit(db_session, _coureur(db_session, "ANCIEN"), course, "1")
+    _saisie(db_session, course, "SAISIE", "3")
+    db_session.commit()
+    scrape([_resultat_bascule(course, passive, "3", "SAISIE")])
+
+    assert _basculer(db_session, auteur, course, passive)["phase"] == "done"
+    assert _lignes(db_session, course) == [("3", "SAISIE", "00:59:00")]
+
+
 def test_switch_uncounts_the_bare_tcn_of_an_athlete_the_new_source_drops(
     db_session, auteur, scrape
 ):

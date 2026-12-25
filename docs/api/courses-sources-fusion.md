@@ -80,8 +80,8 @@ que `DELETE /admin/courses/{id}`.
 classement** (#1897) : résultats rattachés par un admin, relais composés par un
 admin, réclamations en attente. Les saisies manuelles, en attente ou validées, ne
 sont pas supprimées : le réimport leur applique les règles d'une relecture
-(`backend/app/cli/AGENTS.md`). Une saisie en attente cède au résultat officiel ;
-s'il nomme une autre personne, la bascule est refusée. `GET
+(`backend/app/cli/AGENTS.md`). Une saisie en attente cède au résultat officiel
+de la même personne ; toute autre réécriture d'une saisie refuse la bascule. `GET
 /admin/courses/{id}/sources/switch-impact` (même pouvoir) compte ce qui partira, et
 l'entrée `course.source.switch` du journal le décrit (résultat, dossard, fiche,
 nom), saisies remplacées comprises. Les noms sont dans la forme que masque une

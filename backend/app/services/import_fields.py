@@ -148,20 +148,38 @@ def is_other_club(stored: str | None, published: str | None, aliases: dict[str, 
     )
 
 
+def _any_order(key: str) -> str:
+    return "|".join(sorted(key.split("|")))
+
+
 def persons(row: Participation) -> set[str]:
-    """Who a stored result names: identity keys, published key and team name."""
+    """Who a stored result names: identity keys (either name order), published key and team name."""
     athletes = [link.athlete for link in row.teammate_links] or [row.athlete]
-    keys = {f"{a.last_name_key}|{a.first_name_key}" for a in athletes if a.last_name_key is not None}
+    keys = {_any_order(f"{a.last_name_key}|{a.first_name_key}") for a in athletes if a.last_name_key is not None}
     if row.source_identity_key:
-        keys.add(row.source_identity_key)
+        keys.add(_any_order(row.source_identity_key))
     if row.team_name:
         keys.add(f"team:{team_key(row.team_name)}")
     return keys
 
 
-def same_persons(one: set[str], other: set[str]) -> bool:
-    """Two `persons()` sharing a name, in either name order."""
-    return any(key in other or "|".join(reversed(key.split("|"))) in other for key in one)
+def published_persons(source_identity_key: str | None) -> set[str]:
+    """What a published line alone names, comparable to `persons()`."""
+    if not source_identity_key:
+        return set()
+    return {_any_order(source_identity_key), f"team:{team_key(source_identity_key.replace('|', ' '))}"}
+
+
+def same_result(one: Participation, other: Participation) -> bool:
+    """Same team name or whole composition, or for two solo results the same name."""
+    if one.team_name and other.team_name and team_key(one.team_name) == team_key(other.team_name):
+        return True
+    if one.teammate_links or other.teammate_links:
+        teams = [
+            {link.athlete_id for link in row.teammate_links} or {row.athlete_id} for row in (one, other)
+        ]
+        return teams[0] == teams[1]
+    return one.athlete_id == other.athlete_id or bool(persons(one) & persons(other))
 
 
 def names_entry(row: Participation, scraped: ScrapedResult) -> bool:

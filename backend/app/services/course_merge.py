@@ -29,6 +29,7 @@ from app.repositories import (
     course_repository,
     course_source_repository,
     participation_repository,
+    result_claim_repository,
     tcn_count_repository,
 )
 from app.services import import_fields, manual_work, published_identity, youth_anonymity
@@ -103,18 +104,21 @@ def _plan_entries(db: Session, *, target: Course, absorbed: Course) -> _Carry:
     for entry in entries:
         youth = judge.is_youth_row(target, entry.category)
         who = import_fields.persons(entry)
+        other_club = {
+            row.id: import_fields.is_other_club(entry.club, row.club, aliases, youth=youth) for row in rows
+        }
         twins = [
             row for row in rows
             if (entry.bib_number and row.bib_number == entry.bib_number)
-            or (
-                import_fields.same_persons(who, import_fields.persons(row))
-                and not import_fields.is_other_club(entry.club, row.club, aliases, youth=youth)
-            )
+            or row.athlete_id == entry.athlete_id
+            or (who & import_fields.persons(row) and not other_club[row.id])
         ]
         if not twins:
             plan.moved.append(entry)
             continue
         twin = twins[0]
+        same_bib = bool(entry.bib_number) and twin.bib_number == entry.bib_number
+        same = import_fields.same_result(entry, twin)
         # A validated entry, or a relay an admin composed on it (#2097), outlives the published line.
         held = import_fields.is_validated_entry(entry) or bool(
             entry.teammate_links and participation_repository.is_human_attributed(db, entry.id)
@@ -128,13 +132,27 @@ def _plan_entries(db: Session, *, target: Course, absorbed: Course) -> _Carry:
             reason = "l'épreuve conservée porte déjà une saisie pour ce dossard ou cette personne"
         elif youth and not (judge.club_entry(entry) and (held or judge.labels.counts_by_label(twin.club))):
             reason = "l'anonymat d'une manche jeunes empêche de les rapprocher"
-        elif held and participation_repository.is_human_attributed(db, twin.id):
+        elif participation_repository.is_human_attributed(db, twin.id):
             reason = "le résultat en face a été rattaché ou composé à la main"
-        elif not held and not import_fields.same_persons(who, import_fields.persons(twin)):
-            reason = "le résultat publié sous ce dossard désigne une autre personne"
+        elif not same and not same_bib:
+            reason = "un résultat de l'épreuve conservée ne nomme qu'en partie les mêmes personnes"
+        elif not same and (not held or entry.teammate_links or twin.teammate_links):
+            reason = "le résultat publié sous ce dossard désigne une autre personne ou une autre équipe"
+        elif not same_bib and other_club[twin.id]:
+            reason = "la même fiche porte un résultat sous un autre club"
+        elif (
+            not same_bib
+            and twin.athlete_id != entry.athlete_id
+            and not (entry.teammate_links or twin.teammate_links)
+            and (entry.athlete.last_name_key, entry.athlete.first_name_key)
+            == (twin.athlete.last_name_key, twin.athlete.first_name_key)
+        ):
+            reason = "deux fiches homonymes distinctes sont en présence"
+        # The row that goes takes its pending claims with it.
+        elif result_claim_repository.has_pending(db, twin.id if held else entry.id):
+            reason = "une réclamation est en attente sur le résultat qui disparaîtrait"
         if reason:
-            bib = f", dossard {entry.bib_number}" if entry.bib_number else ""
-            plan.blockers.append(f"Saisie manuelle n° {entry.id}{bib} : {reason}.")
+            plan.blockers.append(f"{manual_work.name_entry(judge, entry)} : {reason}.")
             continue
         claimed.add(twin.id)
         if held:
@@ -142,7 +160,25 @@ def _plan_entries(db: Session, *, target: Course, absorbed: Course) -> _Carry:
             plan.replaced.append(twin)
         else:
             plan.ceding.append(entry)
+
+    removed = [*plan.ceding, *plan.replaced]
+    gone = {row.id for row in removed}
+    # A moved entry keeps its people, so they are not stranded.
+    leaving = _athlete_ids(removed) - _athlete_ids(plan.moved)
+    for athlete_id in athlete_repository.stranded_by(db, leaving, gone):
+        row = next(r for r in removed if athlete_id in _athlete_ids([r]))
+        plan.blockers.append(
+            f"{manual_work.name_entry(judge, row)} : la fiche resterait sans résultat alors qu'une "
+            "validation de saison ou une autre donnée y est rattachée."
+        )
     return plan
+
+
+def _orphaned_by(db: Session, plan: _Carry, *, target: Course) -> set[int]:
+    """Athletes of the target whose last result is replaced."""
+    staying = [row for row in participation_repository.list_for_course(db, target.id) if row not in plan.replaced]
+    alone = set(athlete_repository.only_on_course(db, target.id))
+    return (_athlete_ids(plan.replaced) - _athlete_ids([*staying, *plan.moved])) & alone
 
 
 def _athlete_ids(rows: list[Participation]) -> set[int]:
@@ -191,11 +227,14 @@ def merge_impact(db: Session, *, course_id: int, absorbed_id: int) -> dict:
     )
     plan = _plan_entries(db, target=target, absorbed=absorbed)
     # A moved entry is not lost, though no published bib matches it.
-    target_bibs = {row.bib_number for row in plan.replaced} if plan.moved else set()
-    if plan.moved:
-        target_bibs |= {row.bib_number for row in participation_repository.list_for_course(db, target.id)}
-    saved = [row for row in plan.moved if not (row.bib_number and row.bib_number in target_bibs)]
+    target_bibs = set()
+    if plan.moved or plan.ceding:
+        target_bibs = {row.bib_number for row in participation_repository.list_for_course(db, target.id)}
+    # A ceding one is announced as such, not a second time as lost.
+    saved = [row for row in [*plan.moved, *plan.ceding] if not (row.bib_number and row.bib_number in target_bibs)]
     orphaned = set(athlete_repository.only_on_course(db, absorbed.id)) - _athlete_ids(plan.moved)
+    if plan.replaced:
+        orphaned |= _orphaned_by(db, plan, target=target)
     return {
         "target": _identity(db, target),
         "absorbed": _identity(db, absorbed),

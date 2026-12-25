@@ -23,6 +23,13 @@ def count(db: Session, *, course_id: int | None = None, keeping_entries: bool = 
     }
 
 
+def name_entry(judge: youth_anonymity.ClubYouth, row: Participation) -> str:
+    """Une saisie telle qu'un admin la reconnaît dans un refus."""
+    line = _result(judge, row)
+    bib = f", dossard {row.bib_number}" if row.bib_number else ""
+    return f"Saisie manuelle de {f'{line['prenom']} {line['nom']}'.strip()}{bib}"
+
+
 def describe_entries(db: Session, rows: list[Participation]) -> list[dict]:
     """Des résultats tels que le journal les garde."""
     judge = youth_anonymity.ClubYouth(db)

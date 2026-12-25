@@ -751,6 +751,24 @@ def release_emptied(db: Session, athlete_ids: list[int]) -> list[int]:
     return emptied
 
 
+def stranded_by(db: Session, athlete_ids: set[int], gone: set[int]) -> set[int]:
+    """Parmi ces fiches, celles qui, les résultats `gone` partis, ne seraient gardées que pour
+    une donnée rattachée (#901, #1970) : plus aucun résultat ni relais."""
+    if not athlete_ids:
+        return set()
+    return set(db.scalars(
+        select(Athlete.id).where(
+            Athlete.id.in_(athlete_ids),
+            kept_without_results(Athlete.id),
+            ~exists().where(Participation.athlete_id == Athlete.id, Participation.id.not_in(gone)),
+            ~exists().where(
+                ParticipationTeammate.athlete_id == Athlete.id,
+                ParticipationTeammate.participation_id.not_in(gone),
+            ),
+        )
+    ))
+
+
 def delete_orphans_among(db: Session, athlete_ids: list[int] | None = None) -> list[int]:
     """Supprime les athlètes sans participation, **parmi** `athlete_ids`. Rend les ids supprimés.
 

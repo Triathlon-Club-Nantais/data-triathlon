@@ -84,6 +84,14 @@ def list_pending(db: Session, *, course_id: int | None = None) -> list[ResultCla
     return list(db.scalars(query))
 
 
+def has_pending(db: Session, participation_id: int) -> bool:
+    return db.scalar(
+        select(ResultClaim.id)
+        .where(ResultClaim.participation_id == participation_id, ResultClaim.status == STATUS_PENDING)
+        .limit(1)
+    ) is not None
+
+
 def count_pending(db: Session, *, course_id: int | None = None, excluding: list[int] = ()) -> int:
     query = select(func.count(ResultClaim.id)).where(ResultClaim.status == STATUS_PENDING)
     if course_id is not None:
