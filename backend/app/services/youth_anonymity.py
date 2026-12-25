@@ -23,6 +23,7 @@ from app.core.athlete_identity import athlete_identity_keys
 from app.core.club import (
     ClubLabels,
     canonical_club_key,
+    is_placeholder_club,
     is_significant_club,
     is_tcn,
     is_unlicensed,
@@ -38,6 +39,7 @@ from app.models.course import Course
 from app.models.participation import Participation
 from app.repositories import (
     athlete_alias_repository,
+    athlete_known_club_repository,
     athlete_repository,
     challenge_repository,
     club_alias_repository,
@@ -167,7 +169,12 @@ class ClubYouth:
 
     def _known_club(self, athlete_ids: set[int], club: str | None, row_id: int | None) -> bool:
         """The criterion of `_athlete_for_club`, the judged row itself left aside."""
-        keys = mapping.club_keys(self.db, athlete_ids, self._club_aliases, exclude_participation_id=row_id)
+        # Adult results under « Fém » and the like stay on the member's record: only an admin's
+        # confirmation makes such a label a known club.
+        if is_placeholder_club(club):
+            keys = athlete_known_club_repository.keys_by_athlete(self.db, athlete_ids)
+        else:
+            keys = mapping.club_keys(self.db, athlete_ids, self._club_aliases, exclude_participation_id=row_id)
         wanted = canonical_club_key(club, self._club_aliases)
         return any(wanted in known for known in keys.values())
 
@@ -250,7 +257,9 @@ class ClubYouth:
         """
         athletes = _persons(existing) if existing else []
         if active and any(
-            is_tcn(club) or (is_significant_club(club) and not is_unlicensed(club))
+            is_tcn(club) or (
+                is_significant_club(club) and not (is_unlicensed(club) or is_placeholder_club(club))
+            )
             for club in (scraped.club, *(scraped.teammate_clubs or ()))
         ):
             self._clubbed.add(course.id)
@@ -265,6 +274,12 @@ class ClubYouth:
         pairs = scraped_pairs(scraped)
         per_member = scraped.teammate_clubs if scraped.teammates else None
         clubs = list(per_member) if per_member else [scraped.club] * len(pairs)
+        # A label naming no club (« Fém ») is never written over the stored one, or the row is
+        # judged under it from the next reading and loses its name.
+        scraped = replace(
+            scraped, club=_written(scraped.club),
+            teammate_clubs=scraped.teammate_clubs and tuple(map(_written, scraped.teammate_clubs)),
+        )
         row_id = existing.id if existing else None
         records = self._records(pairs)
         keeps = self._verdicts(course.event_date, pairs, records, clubs, row_id)
@@ -277,11 +292,11 @@ class ClubYouth:
             elif is_unlicensed(club) and not (ids & linked or identity_hashes(*pair) & licensees):
                 if active:
                     self._unclubbed[course.id] |= identity_hashes(*pair)
-            elif is_significant_club(club) and not is_unlicensed(club):
+            elif is_significant_club(club) and not (is_unlicensed(club) or is_placeholder_club(club)):
                 if active:
                     self._moved[course.id] |= identity_hashes(*pair)
             else:
-                # A city, or an ambiguous TCN label, says nothing.
+                # A city, a label naming no club, or an ambiguous TCN label says nothing.
                 self._named[course.id] |= identity_hashes(*pair)
         kept_ids: frozenset[int] = frozenset()
         if existing and self.club_entry(existing):
@@ -419,18 +434,25 @@ def _hashes_of(course: Course, row: Participation, athlete: Athlete) -> set[str]
     return hashes
 
 
-def _listed(course: Course, row: Participation, licensees: set[str]) -> set[int]:
+def _listed(
+    judge: "ClubYouth", course: Course, row: Participation, licensees: set[str], linked: set[int]
+) -> set[int]:
     """The persons of a stored row the licensee list names. A relay left whole is one record
     for two people: every teammate has to be listed."""
     listed = set()
     for athlete in _persons(row):
         pairs = course.is_relay and not row.teammate_links and split_relay_teammates(f"{athlete.nom} {athlete.prenom}")
         if pairs:
-            if all(identity_hashes(*pair) & licensees for pair in pairs):
+            records = judge._records(pairs)
+            if all(identity_hashes(*pair) & licensees or ids & linked for pair, ids in zip(pairs, records, strict=True)):
                 listed.add(athlete.id)
         elif _hashes_of(course, row, athlete) & licensees:
             listed.add(athlete.id)
     return listed
+
+
+def _written(club: str) -> str:
+    return "" if is_placeholder_club(club) and not is_unlicensed(club) else club
 
 
 def anonymise_course(
@@ -463,7 +485,7 @@ def anonymise_course(
         if (moved or unclubbed) and not row.bib_number and row.id not in held:
             others = {a.id: _hashes_of(course, row, a) for a in _persons(row) if a.id not in named_records}
             # The licensee list prevails over the club a source publishes.
-            listed = linked | _listed(course, row, licensees)
+            listed = linked | _listed(judge, course, row, licensees, linked)
             gone = {i for i, hashes in others.items() if not hashes.isdisjoint(moved) and i not in listed}
             left = {i for i, hashes in others.items() if not hashes.isdisjoint(unclubbed)} - gone
             if left:
