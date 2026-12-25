@@ -170,6 +170,7 @@ function CarteObjectifs({ saison, plusieurs }: { saison: number; plusieurs: bool
           supprimer.mutate(aSupprimer.id, {
             onSuccess: () => {
               supprime.current = true;
+              setEdition((ouvert) => (ouvert !== "nouveau" && ouvert?.id === aSupprimer.id ? null : ouvert));
               setAnnonce("Objectif supprimé.");
               setASupprimer(null);
             },
