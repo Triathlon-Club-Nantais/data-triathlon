@@ -108,6 +108,31 @@ def test_a_label_naming_no_club_stays_on_the_member(db_session, patch_scraper, l
     assert member.club == TCN
 
 
+@pytest.mark.parametrize("label", ["Fém", ""])
+@pytest.mark.parametrize("order", [1, -1], ids=["no-club-first", "club-first"])
+def test_the_club_line_of_two_bibs_under_one_name_takes_the_member_record(db_session, patch_scraper, label, order):
+    member = _member(db_session, patch_scraper)
+    rows = [_elsewhere(VENDOME_URL, label, bib="8"), _elsewhere(VENDOME_URL, TCN, bib="9")]
+
+    _import(db_session, patch_scraper, rows[::order], url=VENDOME_URL)
+
+    carriers = {p.bib_number: p.athlete_id for p in db_session.query(Participation) if p.bib_number in ("8", "9")}
+    assert carriers["9"] == member.id
+    assert carriers["8"] != member.id
+
+
+@pytest.mark.parametrize("label", ["Fém", ".", ""])
+def test_a_newer_result_under_no_club_does_not_freeze_the_record_club(db_session, patch_scraper, label):
+    member = _member(db_session, patch_scraper)
+    member.club = "Ancien Club"
+    db_session.commit()
+    _import(db_session, patch_scraper, [_elsewhere(VENDOME_URL, label, event_date=date(2026, 12, 20))], url=VENDOME_URL)
+
+    _import(db_session, patch_scraper, [_elsewhere(BLOIS_URL, TCN, event_date=date(2026, 11, 20))], url=BLOIS_URL)
+
+    assert member.club == TCN
+
+
 def test_a_record_outside_the_club_keeps_every_club(db_session, patch_scraper):
     _import(db_session, patch_scraper, [_result("1", "MARTIN", "Thomas", club="AC Rezé")])
 

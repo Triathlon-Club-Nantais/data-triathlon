@@ -145,7 +145,8 @@ Sans statut publié, le statut est déduit du temps conservé (finisher ou DNF).
   valant un club absent, et « Non licencié » ou un club absent n'en étant pas un
   hors des manches jeunes, au risque de ne pas enregistrer un homonyme non licencié ;
   une ligne sans club cède toutefois à la ligne de même nom publiée sous le club
-  de la saisie, quel que soit leur ordre ;
+  de la saisie, quel que soit leur ordre (en manche jeunes aussi, hors « Non
+  licencié ») ;
   pour un relais, le nom d'équipe ou la composition entière). Sous
   un autre dossard, seulement si le nom n'est publié que sous un dossard sur
   l'épreuve : deux homonymes ont chacun leur résultat. Un relais

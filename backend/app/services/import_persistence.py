@@ -13,7 +13,7 @@ from dataclasses import dataclass, replace
 from sqlalchemy.orm import Session
 
 from app.core.athlete_identity import athlete_identity_keys
-from app.core.club import canonical_club_key, is_placeholder_club, is_significant_club
+from app.core.club import canonical_club_key, is_placeholder_club, is_significant_club, is_tcn
 from app.core.gender import normalize_gender
 from app.core.identity import identity_hashes
 from app.models.athlete import Athlete
@@ -363,15 +363,16 @@ class _Persister:
 
     def _another_persons_line(self, row: Participation, scraped: ScrapedResult, *, youth: bool) -> bool:
         """A name match gives way to another club, or to a line published in the stored name order.
-        Outside youth races, a line without a club also gives way to one of the same name
-        published under the entry's club, whichever the source publishes first."""
+        A line without a club also gives way to one of the same name published under the entry's
+        club, whichever the source publishes first."""
         if import_fields.is_other_club(row.club, scraped.club, self._club_aliases, youth=youth):
             return True
         stored = import_fields.stored_source_key(row)
         key = import_fields.namesake_key(scraped)
-        if not youth and import_fields.is_clubless(scraped.club) and any(
-            not import_fields.is_clubless(club) and not import_fields.is_clubless(row.club)
-            and not import_fields.is_other_club(row.club, club, self._club_aliases, youth=False)
+        no_club = is_placeholder_club if youth else import_fields.is_clubless
+        if no_club(scraped.club) and any(
+            not no_club(club) and not no_club(row.club)
+            and not import_fields.is_other_club(row.club, club, self._club_aliases, youth=youth)
             for club in self._namesake_clubs.get(key, ())
         ):
             return True
@@ -979,7 +980,7 @@ class _Persister:
         concaténé) n'a pas la clé de la ligne : c'est alors la fiche principale de
         cette clé qui est créée, jamais un homonyme sans principale.
         """
-        if not self._races_twice(course_id, item, athlete):
+        if not (self._yields_to_club_line(course_id, item) or self._races_twice(course_id, item, athlete)):
             self._bibs_by_athlete[course_id].setdefault(athlete.id, set()).add(item.bib)
             return athlete
         fields = mapping.athlete_creation_fields(item.scraped)
@@ -997,6 +998,16 @@ class _Persister:
             "course_id": course_id, "bib": item.bib, "athlete_id": homonym.id, "homonym_of": athlete.id,
         })
         return homonym
+
+    def _yields_to_club_line(self, course_id: int, item: _PendingResolution) -> bool:
+        """A line naming no club, published under several bibs with a TCN one: the member's record
+        is the latter's, whichever comes first (#2164)."""
+        key = import_fields.namesake_key(item.scraped)
+        return (
+            not (self._courses[course_id].is_relay or item.scraped.is_relay)
+            and is_placeholder_club(item.scraped.club) and self._namesakes[key] > 1
+            and any(map(is_tcn, self._namesake_clubs.get(key, ())))
+        )
 
     def _club_keys(self, athlete_ids: set[int]) -> dict[int, set[str]]:
         return mapping.club_keys(self.db, athlete_ids, self._club_aliases)
