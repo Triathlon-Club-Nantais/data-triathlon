@@ -5,6 +5,7 @@ import { parseFeed } from "@/lib/calendar/races";
 
 const { fetchRaces } = vi.hoisted(() => ({ fetchRaces: vi.fn() }));
 vi.mock("@/lib/calendar/fetch-races", () => ({ fetchRaces }));
+vi.mock("next/navigation", () => ({ useSearchParams: () => new URLSearchParams() }));
 
 import CalendrierPage from "./page";
 
