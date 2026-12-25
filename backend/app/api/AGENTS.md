@@ -228,6 +228,14 @@ Une seconde requête ne le constate plus non plus (#1519, section suivante).
 Les gestes des bénévoles gardent le
 refus explicite (`ensure_not_opposed`).
 
+## Texte invalide : `text_guard.py`
+
+NUL et surrogate isolé sont refusés en 422 par `reject_invalid_text`, montée sur
+toute l'API dans `main.py` : **pas de validateur par schéma**. Elle relit les
+caches de Starlette (`_json`, `_form`, `_body`), jamais le flux. Le **contenu**
+d'un fichier téléversé lui échappe : `sheet_source.read_table` refuse le NUL.
+Elle précède les gardes d'accès.
+
 ## Identifiants : toujours `DbId` (#1557, #1567)
 
 Tout identifiant entier en chemin, en requête ou dans un corps JSON se type

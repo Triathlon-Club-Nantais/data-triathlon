@@ -73,6 +73,9 @@ def read_table(content: bytes, filename: str) -> tuple[list[str], list[list[str]
         rows = _xlsx_rows(content)
     else:
         raise UnsupportedFileError
+    # PostgreSQL refuse ce caractère : la ligne rendrait un 500 à l'insertion.
+    if any("\x00" in cell for row in rows for cell in row):
+        raise UnreadableFileError
 
     if not rows:
         return [], []
