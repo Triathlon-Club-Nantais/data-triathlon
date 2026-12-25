@@ -60,6 +60,12 @@ def merge_fields(existing, fields: dict) -> dict:
         # source ne publie plus y survivait (#1200).
         if _is_empty(value) and key != "raw_data":
             continue
+        # « Fém » in the club column is as empty as no club: it takes nothing from a named one (#2184).
+        # Only for the same person: a bib handed to someone else does not keep the club.
+        if key == "club" and is_placeholder_club(value) and not is_placeholder_club(existing.club) and (
+            fields.get("source_identity_key") == existing.source_identity_key
+        ):
+            continue
         if getattr(existing, key) != value:
             changes[key] = value
     return changes

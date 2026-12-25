@@ -319,10 +319,7 @@ class _Persister:
             row.teammate_links and row.is_pending_validation and not row.is_rejected
             and participation_repository.is_human_attributed(self.db, row.id)
         )
-        if not (composed or import_fields.is_validated_entry(row)):
-            return False
-        # Sur une manche jeunes, l'anonymat (#1906) passe avant une saisie d'un autre club.
-        return not self._youth.is_youth_row(course, row.category) or self._youth.club_entry(row)
+        return bool(composed or import_fields.is_validated_entry(row))
 
     def _held_by_entry(self, course_id: int, bib: str | None, scraped: ScrapedResult) -> bool:
         """Vrai si la ligne publiée est celle d'une saisie protégée : même dossard,
@@ -331,15 +328,44 @@ class _Persister:
         entries = self._held[course_id]
         course = self._courses[course_id]
         youth = self._youth.is_youth_row(course, scraped.category, [scraped.event_name])
+        if not youth and self._youth.is_youth_row(course, None):
+            # The line is skipped, but its adult category must reach an entry typed without one, or
+            # the race name alone makes it a youth and anonymises it. A typed category stays.
+            for row in entries:
+                if (
+                    not row.category and import_fields.names_entry(row, scraped)
+                    and (bib and row.bib_number == bib or self._namesakes[import_fields.namesake_key(scraped)] == 1)
+                ):
+                    row.category = scraped.category
         if youth:
             # Youth anonymity (#1906) comes before another club's entry of the same person.
             for row in [r for r in entries if not self._youth.club_entry(r)]:
                 same_bib = bib and row.bib_number == bib
+                names = (same_bib or not (bib and row.bib_number)) and import_fields.names_entry(row, scraped)
+                label = names and self._youth.tcn_label_of(scraped)
+                if label:
+                    # The source puts this youth in the club: the entry takes that label, nothing else.
+                    # A name published twice, or a bib line already counted, may be somebody else.
+                    key = import_fields.namesake_key(scraped)
+                    somebody_else = not same_bib and (self._namesakes[key] > 1 or any(
+                        club != scraped.club and not self._youth.labels.counts_by_label(club)
+                        and not import_fields.is_other_club(row.club, club, self._club_aliases, youth=youth)
+                        for club in self._namesake_clubs.get(key, ())
+                    ) or bool(bib and not row.bib_number and bib in self._by_bib[course_id])
+                        # The line already has its row or its own entry, or the entry's name order is published apart.
+                        or bool(bib is None and self._without_bib[course_id].get(key[-1]))
+                        or any(other is not row and bib and other.bib_number == bib for other in entries)
+                        or (import_fields.stored_source_key(row) != key[-1]
+                            and self._namesakes[(*key[:-1], import_fields.stored_source_key(row))] > 0))
+                    if not somebody_else:
+                        row.club = label
                 # An anonymised row names nobody any more: its bib is all that designates it.
-                if same_bib and youth_anonymity.is_anonymised(row) or (
-                    (same_bib or not (bib and row.bib_number)) and import_fields.names_entry(row, scraped)
-                ):
+                elif names or same_bib and youth_anonymity.is_anonymised(row):
                     self._release(course_id, row)
+        else:
+            # An anonymised entry protects nobody: its bib goes back to the published line.
+            for row in [r for r in entries if bib and r.bib_number == bib and youth_anonymity.is_anonymised(r)]:
+                self._release(course_id, row)
         at_bib = next((row for row in entries if bib and row.bib_number == bib), None)
         if at_bib is not None:
             if import_fields.names_entry(at_bib, scraped):
@@ -358,6 +384,13 @@ class _Persister:
                 continue
             if row.teammate_links and self._pending_entry_awaits(course_id, import_fields.source_key(scraped)):
                 continue
+            if youth and not self._youth.club_entry(row):
+                label = self._youth.tcn_label_of(scraped)
+                if not label:
+                    continue  # both stay anonymous, each on its own row, from the first reading
+                row.club = label
+            elif not youth and not row.category and self._youth.is_youth_row(course, None):
+                row.category = scraped.category
             self._served_entries.add(row.id)
             if bib and row.bib_number:
                 # Deux dossards pour un nom : la saisie s'est trompée, ou ce sont deux personnes.
@@ -965,6 +998,7 @@ class _Persister:
             club = None if is_placeholder_club(item.scraped.club) else item.scraped.club
             if (
                 club and self._club_of(athlete) != club and not athlete.club_locked
+                and (is_tcn(club) or not self._rereads_namesakes_clubs(course_id, item))
                 and athlete_repository.club_is_current(course_date, latest_clubs.get(athlete.id))
             ):
                 # Même règle que la branche « existant » de
@@ -1062,6 +1096,14 @@ class _Persister:
             and is_placeholder_club(item.scraped.club) and self._namesakes[key] > 1
             and any(map(is_tcn, self._namesake_clubs.get(key, ())))
         )
+
+    def _rereads_namesakes_clubs(self, course_id: int, item: _PendingResolution) -> bool:
+        """A bibless name under several clubs, read again: the line is not routed to its namesake's
+        record, so its club would overwrite whichever record the identity reaches."""
+        if item.bib is not None or not self._without_bib[course_id].get(import_fields.source_key(item.scraped)):
+            return False
+        clubs = self._namesake_clubs.get(import_fields.namesake_key(item.scraped), ())
+        return len({canonical_club_key(c, self._club_aliases) for c in clubs if not is_placeholder_club(c)}) > 1
 
     def _club_keys(self, athlete_ids: set[int]) -> dict[int, set[str]]:
         return mapping.club_keys(self.db, athlete_ids, self._club_aliases)

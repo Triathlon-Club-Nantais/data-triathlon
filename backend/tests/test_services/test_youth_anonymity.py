@@ -1526,6 +1526,23 @@ def test_a_bibless_licensee_published_under_another_club_keeps_the_stored_name(d
     assert all(row.athlete_id != stored.athlete_id for row in others)
 
 
+@pytest.mark.parametrize("swapped_bib_line", [False, True], ids=["bibless-swapped", "bib-swapped"])
+def test_a_name_published_the_other_way_round_under_tcn_is_not_added_at_every_reread(db_session, swapped_bib_line):
+    bibless, bibbed = ("Lou", "PARTI"), ("PARTI", "Lou")
+    if swapped_bib_line:
+        bibless, bibbed = bibbed, bibless
+    rows = [_row("", *bibless, club="TCN"), _row("1", *bibbed, club=TCN)]
+    counts = []
+
+    for _ in range(3):
+        _persist(db_session, *rows)
+        counts.append(db_session.query(Participation).count())
+
+    # The first read knows no record yet and stores one row: what matters is that it then stops.
+    assert counts == [1, 2, 2]
+    assert "anonyme" not in _stored_text(db_session)
+
+
 def test_a_relay_left_whole_needs_every_teammate_listed_to_keep_its_name(db_session):
     _licensee(db_session, "Licencie", "Sam")
     stays = _row("2", "LICENCIE Sam / TROIS Al", "", club="TCN", is_relay=True)
@@ -1603,6 +1620,27 @@ def test_a_relay_left_whole_counts_a_teammate_listed_by_their_linked_record(db_s
     assert "anonyme 1-p2" not in _stored_text(db_session)
 
 
+def test_a_youth_namesake_under_tcn_stays_anonymous_at_a_reread(db_session):
+    lines = [_row("5", "PARTI", "Lou", club=TCN), _row("6", "PARTI", "Lou", club="TCN")]
+
+    for _ in range(3):
+        _persist(db_session, *lines)
+
+        rows = db_session.query(Participation).order_by(Participation.bib_number).all()
+        assert rows[1].athlete.nom.startswith("Anonyme ")
+
+
+@pytest.mark.parametrize("order", [1, -1])
+def test_an_anonymised_youth_namesake_published_the_other_way_round_stays_anonymous(db_session, order):
+    lines = [_row("5", "Lou", "PARTI", club=TCN), _row("6", "PARTI", "Lou", club="TCN")][::order]
+
+    for _ in range(3):
+        _persist(db_session, *lines)
+
+        row = db_session.query(Participation).filter_by(bib_number="6").one()
+        assert row.athlete.nom.startswith("Anonyme ")
+
+
 @pytest.mark.parametrize("club, bib", [
     ("", ""), ("", "2"), ("Non licencié", "2"), ("BLAIN TRI", "2"), ("BLAIN TRI", ""), (".", "2"),
 ])
@@ -1621,5 +1659,7 @@ def test_a_homonymous_team_does_not_make_a_whole_relay_depart(db_session, club, 
         _persist(db_session, *lines)
         counts.append(db_session.query(Participation).count())
 
-    assert len(set(counts[1:])) == 1, counts
+    assert len(set(counts)) == 1, counts
     assert "LES REQUINS" in _stored_text(db_session).upper()
+    bibless = db_session.query(Participation).filter(Participation.bib_number.is_(None))
+    assert not [p.athlete.nom for p in bibless if p.athlete.nom.startswith("Anonyme 1-p")]

@@ -192,6 +192,13 @@ class ClubYouth:
         """Typed by hand under a TCN label, and not rejected."""
         return self._tcn_label(row.club) and participation_repository.is_manual_entry(self.db, row.id)
 
+    def tcn_label_of(self, scraped: ScrapedResult) -> str | None:
+        """The label a line puts all its people under, a clear one first; None unless all are TCN."""
+        clubs = scraped.teammate_clubs or (scraped.club,)
+        if not all(map(self._tcn_label, clubs)):
+            return None
+        return next((club for club in clubs if self.labels.counts_by_label(club)), clubs[0])
+
     def held_rows(self, course_id: int) -> list[Participation]:
         """The rows of a race `_protected` answers for, read at once."""
         work = participation_repository.list_manual_work(self.db, course_id)
@@ -246,10 +253,13 @@ class ClubYouth:
             if pairs:
                 keeps = self._verdicts(course.event_date, pairs, self._records(pairs), [club] * len(pairs), row.id)
                 return {row.athlete.id: all(keeps)}
-        verdicts = self._verdicts(
-            course.event_date, [(a.nom, a.prenom) for a in athletes], [{a.id} for a in athletes],
-            [club] * len(athletes), row.id,
-        )
+        pairs = [(a.nom, a.prenom) for a in athletes]
+        records = [{a.id} for a in athletes]
+        if not row.bib_number and normalize_club(club) in self.labels.ambiguous:
+            # As for the published line, or a name published the other way round is anonymised
+            # once stored, then added again at every reread.
+            records = [found if own <= found else own for own, found in zip(records, self._records(pairs), strict=True)]
+        verdicts = self._verdicts(course.event_date, pairs, records, [club] * len(athletes), row.id)
         return dict(zip((a.id for a in athletes), verdicts, strict=True))
 
     def apply(

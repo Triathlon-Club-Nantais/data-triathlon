@@ -155,6 +155,10 @@ Sans statut publié, le statut est déduit du temps conservé (finisher ou DNF).
   dossard que la saisie, l'épreuve reçoit l'anomalie `bib_held_by_entry`
   (compte seul, sans nom). Pour l'enregistrer : supprimer la saisie, puis
   relire l'épreuve ;
+- à la relecture, un libellé qui ne nomme aucun club (« Fém ») n'écrase pas le
+  club enregistré d'un résultat, comme un club vide (#2184) ;
+- relu sans dossard sous **plusieurs clubs**, un même nom ne donne plus à une
+  fiche un club autre que TCN : la ligne d'un homonyme n'est pas renvoyée sur la sienne ;
 - une saisie **en attente** est remplacée par la ligne publiée de même dossard
   (sans dossard, de même nom) dès qu'elle porte un temps ou un rang, ou un statut
   quand la saisie n'a pas de temps (un DNF, DNS ou DSQ publié n'efface donc pas un
@@ -171,7 +175,15 @@ Sans statut publié, le statut est déduit du temps conservé (finisher ou DNF).
   club (libellés sans ambiguïté) la remplace, sauf fiche réattribuée. La saisie
   validée d'un autre club suit l'anonymat quand la ligne jeune publiée nomme la
   même personne (même dossard, ou sans dossard d'un côté) ; une autre personne
-  sous son dossard ne l'écrit pas.
+  sous son dossard ne l'écrit pas. Si cette ligne est sous un libellé TCN (ou
+  ambigu), la saisie validée d'un autre club, sans club ou « Non licencié » prend
+  ce libellé et rien d'autre : temps, rangs, statut et preuve restent (#2181). Un
+  nom publié sous plusieurs dossards ou clubs (hors ligne au dossard de la saisie), une ligne à dossard déjà comptée
+  à côté d'une saisie sans dossard, une ligne qui a déjà son résultat ou la saisie de son dossard, ou un
+  ordre du nom publié à part ne donnent pas ce libellé. Sans libellé TCN, la ligne sous un autre
+  dossard reste une ligne distincte. Une ligne **adulte** de même nom écrit sa catégorie sur la saisie
+  qui n'en a pas (rien d'autre), qui reste ainsi nommée ; une catégorie saisie n'est jamais remplacée. Limite : deux lignes
+  homonymes sans dossard n'en font qu'une, qui reprend la saisie comme avant.
 - une ligne jeune déjà enregistrée **sans dossard** est anonymisée quand la source
   active publie cette personne sous un autre club, ou sans club (« Non licencié »
   compris), avec ou sans dossard (#2142). Un **licencié** de la liste (nom, ou
