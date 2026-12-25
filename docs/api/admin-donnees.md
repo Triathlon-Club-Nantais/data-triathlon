@@ -52,6 +52,7 @@ ressource).
 | `PUT /admin/participations/{id}/teammates` (#894) | `participations:reassign` |
 | `GET /admin/athletes/{id}/season-quota` (#709) | `athletes:season_validate` |
 | `POST /admin/athletes/{id}/season-validations` (#709) | `athletes:season_validate` |
+| `GET /admin/season-validations.csv?season=` (#1953) | `athletes:season_validate` |
 | `DELETE /admin/athletes/{id}/season-validations/{season}` (#709) | `athletes:season_validate` |
 
 **Les trois routes de saison portent la validation de saison** (#709) : le quota
@@ -452,7 +453,7 @@ Cinq routes sous `/admin/club-members`, toutes gardées par la permission
 
 | Route | Rôle | Réponse |
 | --- | --- | --- |
-| `GET /admin/club-members?season=` | Licenciés d'une saison (début de saison, 2000 à 2100), avec les saisons connues | `ClubMembersSeasonOut` : `season`, `seasons`, compteurs (`total`, `linked`, `unlinked`, `ambiguous`), `members`. Chaque licencié `ambiguous` porte ses fiches candidates dans `candidates` (#1827) : `athlete_id`, `nom`, `prenom`, et son dernier résultat daté (`course_name`, `event_date`, `club` publié dessus, `null` sans résultat) ; liste vide pour les autres |
+| `GET /admin/club-members?season=` | Licenciés d'une saison (début de saison, 2000 à 2100), avec les saisons connues | `ClubMembersSeasonOut` : `season`, `seasons`, compteurs (`total`, `linked`, `unlinked`, `ambiguous`), `members`. Chaque licencié `ambiguous`, ou `unlinked` avec une fiche à ses nom et prénom, même inversés (#2166), porte ses fiches candidates dans `candidates` (#1827) : `athlete_id`, `nom`, `prenom`, et son dernier résultat daté (`course_name`, `event_date`, `club` publié dessus, `null` sans résultat) ; liste vide pour les autres |
 | `POST /admin/club-members/sync` | Relit la liste publiée par la FFTri et remplace la saison qu'elle couvre, en gardant les rattachements manuels | `MembersSyncReportOut` |
 | `POST /admin/club-members/import` | Multipart `season` + `file` (CSV ou XLSX, colonnes « Nom » et « Prénom » requises) : remplace une saison passée | `MembersSyncReportOut` |
 | `POST /admin/club-members/{member_id}/link` | Corps `{"athlete_id": int}` : rattache à la main un licencié à une fiche | `ClubMemberOut` (`link_status: "manual"`, `candidates` toujours vide : seul le `GET` les calcule) |

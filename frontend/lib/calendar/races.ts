@@ -1,4 +1,6 @@
+import { EVENT_TYPE_OPTIONS } from "@/lib/constants";
 import { formatDate } from "@/lib/utils/date";
+import { currentSeason, seasonOf } from "@/lib/utils/season";
 import { foldAccents } from "@/lib/utils/text";
 import { z } from "@/lib/zod";
 
@@ -149,7 +151,7 @@ export function upcomingRaces(races: Race[], today: string): Race[] {
 export const NO_FILTERS = { query: "", department: "", kind: "", status: "" };
 export type RaceFilters = typeof NO_FILTERS;
 
-const searchKey = (value: string) => foldAccents(value).replace(/’/g, "'");
+export const searchKey = (value: string) => foldAccents(value).replace(/’/g, "'");
 
 export function filterRaces(races: Race[], { query, department, kind, status }: RaceFilters): Race[] {
   const words = searchKey(query).split(/\s+/).filter(Boolean);
@@ -162,6 +164,29 @@ export function filterRaces(races: Race[], { query, department, kind, status }: 
       (!status || race.status === status)
     );
   });
+}
+
+/** The site's discipline for a race, or `null` unless the feed names a single one. */
+export function raceEventType({ kind, formats }: Pick<Race, "kind" | "formats">): string | null {
+  const discipline = EVENT_TYPE_OPTIONS.find((o) => o.label.toLowerCase() === kind.toLowerCase())?.value;
+  if (!discipline) return null;
+  const sizes = EVENT_TYPE_OPTIONS.filter((o) => o.value.startsWith(`${discipline}-`)).map((o) => o.value);
+  if (!sizes.length) return discipline;
+  const found = formats.split(",").map((part) =>
+    // Whole words only: `\b` would read a size in « Séniors ».
+    part.split(/[^\p{L}\p{N}'’]+/u).filter((word) => /^(X*[SL]|M)$/.test(word)),
+  );
+  const named = new Set(found.flat());
+  if (named.size !== 1 || found.some((words) => !words.length)) return null;
+  const type = `${discipline}-${[...named][0].toLowerCase()}`;
+  return sizes.includes(type) ? type : null;
+}
+
+/** Races a member can still aim for this season. */
+export function goalCandidates(races: Race[], query: string, now: Date): Race[] {
+  const season = currentSeason(now);
+  const open = upcomingRaces(races, parisDay(now)).filter((r) => r.status !== "annule" && seasonOf(r.date) === season);
+  return filterRaces(open, { ...NO_FILTERS, query });
 }
 
 const escapeText = (value: string) =>

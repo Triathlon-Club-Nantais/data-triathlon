@@ -280,7 +280,7 @@ export function RecurrencesSection({ groupes, peutEcrire }: { groupes: TrainingG
               <DialogTitle>{edition === "nouvelle" ? "Nouvelle récurrence" : "Modifier la récurrence"}</DialogTitle>
               <DialogDescription>
                 {edition === "nouvelle"
-                  ? "Une séance est créée pour chaque semaine de la période, avec les membres des groupes visés."
+                  ? "Une séance est créée pour chaque semaine de la période, avec les membres des groupes visés. Les encadrants se choisissent ensuite, séance par séance."
                   : "Les changements s'appliquent aux séances à venir dont l'appel n'a pas commencé, sauf celles modifiées une par une."}
               </DialogDescription>
             </DialogHeader>

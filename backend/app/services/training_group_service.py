@@ -1,7 +1,10 @@
 """Groupes d'entraînement : constitution et appartenances (#1291, US1).
 
 Générique (FR-015) ; la restriction aux jeunes vit dans la garde des routes."""
+import csv
+import io
 import logging
+from datetime import date
 
 from sqlalchemy.orm import Session
 
@@ -14,8 +17,12 @@ from app.repositories import (
     training_group_repository,
     training_session_repository,
 )
-from app.services import profile_service, training_session_service
-from app.services.fftri_category import fftri_season_to_date
+from app.services import athlete_csv, audit, profile_service, training_session_service
+from app.services.fftri_category import (
+    fftri_category,
+    fftri_season_bounds,
+    fftri_season_to_date,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -61,6 +68,60 @@ def list_group_views(db: Session) -> list[dict]:
             }
         )
     return views
+
+
+ATTENDANCE_HEADER = [
+    "Nom", "Prénom", "Catégorie", "Membre actuel", "Séances pointées", "Présences", "Taux de présence (%)",
+]
+
+
+def export_attendance(db: Session, actor: User, group: TrainingGroup, *, season: int) -> str:
+    """CSV de l'assiduité du groupe sur une saison FFTri (`season` : son année de fin), tracé au journal.
+
+    Données de mineurs : ni contact d'urgence, ni note. Les séances comptées sont
+    celles qui visent le groupe, jeunes d'autres groupes compris : « Membre actuel »
+    les distingue. La saison en cours liste aussi les membres jamais pointés ; la
+    composition passée d'un groupe n'est pas conservée.
+    """
+    date_from, date_to = fftri_season_bounds(date(season, 1, 1))
+    today = utcnow().date()
+    rows = {
+        profile.id: (profile, attended, pointed)
+        for profile, attended, pointed in training_session_repository.group_attendance_by_profile(
+            db, group.id, date_from=date_from, date_to=min(date_to, today)
+        )
+    }
+    members = {
+        profile.id: profile
+        for profile in training_group_repository.list_members(db, group.id)
+        if profile.membership_ended_on is None or profile.membership_ended_on >= today
+    }
+    if date_from <= today <= date_to:
+        for profile_id, profile in members.items():
+            rows.setdefault(profile_id, (profile, 0, 0))
+
+    out = io.StringIO()
+    out.write("\ufeff")
+    writer = csv.writer(out, delimiter=";", lineterminator="\r\n")
+    writer.writerow(ATTENDANCE_HEADER)
+    for profile, attended, pointed in sorted(
+        rows.values(), key=lambda row: (row[0].last_name.casefold(), row[0].first_name.casefold(), row[0].id)
+    ):
+        writer.writerow([
+            athlete_csv.safe_text(profile.last_name),
+            athlete_csv.safe_text(profile.first_name),
+            fftri_category(profile.birth_date, date_from) or "",
+            "oui" if profile.id in members else "non",
+            pointed,
+            attended,
+            # La demie monte, comme `Math.round` à l'écran ; `round()` arrondit au pair.
+            (200 * attended + pointed) // (2 * pointed) if pointed else "",
+        ])
+    audit.record(
+        db, actor.id, action="training_group.attendance_export", entity_type="training_group",
+        entity_id=group.id, payload={"season": season},
+    )
+    return out.getvalue()
 
 
 def group_detail_view(db: Session, group: TrainingGroup) -> dict:

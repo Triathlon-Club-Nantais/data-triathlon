@@ -12,14 +12,29 @@ import { formatAttente, motCompte, plural } from "@/lib/utils/format";
  *  page est en cause, donc le seul qui vaille une saisie manuelle et un
  *  signalement au back-office. Sauf `already_running` (#2000) : l'import en cours
  *  va écrire le résultat, il n'y a rien à saisir. */
-export type MotifEchec = "plafond" | "service" | "en_cours" | "lecture";
+export type MotifEchec = "plafond" | "service" | "en_cours" | "differe" | "trop_grande" | "lecture";
 
 export function motifEchec(state: Pick<ImportState, "phase" | "errorStatus" | "errorKind">): MotifEchec | null {
   if (state.phase !== "error") return null;
   if (state.errorKind === "already_running") return "en_cours";
+  // Épreuve trop grande pour le site (#2001) : confiée au batch, ou non.
+  if (state.errorKind === "deferred" || state.errorKind === "updating") return "differe";
+  if (state.errorKind === "deferral_failed") return "trop_grande";
   if (state.errorStatus === 429) return "plafond";
   if (state.errorStatus === 0 || (state.errorStatus !== null && state.errorStatus >= 500)) return "service";
   return "lecture";
+}
+
+export function titreDiffere(errorKind: ImportState["errorKind"]): string {
+  return errorKind === "updating" ? "Épreuve déjà en ligne" : "Épreuve disponible plus tard";
+}
+
+/** L'événement d'analytics d'une issue en erreur. Un import différé (#2001) n'est pas
+ *  un échec ; la cause reste fermée, jamais le message. */
+export function evenementErreur(motif: MotifEchec): [string, Record<string, string>] {
+  return motif === "differe"
+    ? ["results_import_deferred", {}]
+    : ["results_import_failed", { reason: motif }];
 }
 
 /** Seul un fournisseur ou une forme d'adresse inconnus se signalent (#1869) :
@@ -99,6 +114,10 @@ export function echecImport(
       titre: "Import déjà en cours",
       description: state.error ?? "Cette épreuve est en cours d'import. Réessayez dans quelques minutes.",
     };
+  if (motif === "differe")
+    return { titre: titreDiffere(state.errorKind), description: state.error ?? "" };
+  if (motif === "trop_grande")
+    return { titre: "Épreuve trop grande pour être importée maintenant", description: state.error ?? "" };
   if (motif === "lecture")
     return {
       titre: "Impossible d'importer automatiquement",

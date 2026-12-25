@@ -3,7 +3,7 @@
 Jamais un secret (`subject`, `secret_hash`, jeton) ni la donnée d'une autre personne :
 ni l'auteur ou l'athlète d'une déclaration de bénévolat, ni les équipiers d'un relais.
 """
-from datetime import date
+from datetime import date, time
 
 from pydantic import BaseModel, ConfigDict
 
@@ -40,7 +40,13 @@ class ExportedSeasonGoal(BaseModel):
     kind: str
     event_type: str | None
     target: int | None
+    course_id: int | None
+    race_name: str | None
+    race_date: date | None
+    calendar_race_id: str | None
+    major: bool
     public: bool
+    shared_with_club: bool
     created_at: UtcDatetime
 
 
@@ -110,6 +116,17 @@ class ExportedResult(BaseModel):
     created_at: UtcDatetime | None
 
 
+class ExportedCoachedSession(BaseModel):
+    """Une séance encadrée par le compte (#1957), sans sa note ni ses inscrits."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    date: date
+    start_time: time | None
+    location: str | None
+    session_type: str | None
+
+
 class AccountExport(BaseModel):
     account: ExportedAccount
     identities: list[AccountIdentityRead]
@@ -122,3 +139,4 @@ class AccountExport(BaseModel):
     volunteer_actions: list[ExportedVolunteerAction]
     feedback: list[ExportedFeedback]
     results: list[ExportedResult]
+    coached_sessions: list[ExportedCoachedSession]

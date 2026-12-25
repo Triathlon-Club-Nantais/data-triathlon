@@ -948,6 +948,20 @@ Le résumé est borné parce que la plateforme refuse **en entier** un
 journal de scraping d'une seule épreuve suffit à l'atteindre (mesuré à 1029 Ko
 sur le run 31202351491), d'où l'artefact séparé.
 
+### Les gros imports partent sur le batch (#2001)
+
+Un import lancé depuis le site d'un événement Klikego de plus de 1000 participants
+lance `batch.yml` (mode `urls`) au lieu de tourner dans le process web. Il faut
+donc `GITHUB_BATCH_TOKEN` et `GITHUB_BATCH_TARGET` sur l'instance : sans jeton, la
+personne lit que l'épreuve est trop grande et rien n'est importé. Ce chemin
+n'exige aucune session. Le bornent : le plafond de débit d'import, un batch déjà en
+cours, un lancement par minute et 10 par 24 h (en mémoire du process).
+
+**Avant de poser un tag qui porte ce chemin**, vérifier que le service de production
+a `GITHUB_BATCH_TARGET=production` : le défaut est `preview`, et l'épreuve partirait
+dans la mauvaise base. Ces lancements portent un `correlation_id` en `web-` : leur
+échec alerte l'équipe (`notify-failure.yml`), et `/admin/batches` les dit « Visiteur ».
+
 ### Le jeton d'accès à la plateforme
 
 Le réglage `GITHUB_BATCH_TOKEN` de l'instance porte un jeton **fine-grained**,

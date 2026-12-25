@@ -20,10 +20,12 @@ const {
   getSession,
   listTrainingRecurrences,
   listTrainingGroups,
+  listTrainingCoaches,
 } = vi.hoisted(() => ({
   updateTrainingSession: vi.fn(),
   listTrainingRecurrences: vi.fn(),
   listTrainingGroups: vi.fn(),
+  listTrainingCoaches: vi.fn(),
   listTrainingSessions: vi.fn(),
   getTrainingSession: vi.fn(),
   createTrainingSession: vi.fn(),
@@ -46,6 +48,7 @@ vi.mock("@/lib/api/client", async (importOriginal) => {
       getSession,
       listTrainingRecurrences,
       listTrainingGroups,
+      listTrainingCoaches,
     },
   };
 });
@@ -64,6 +67,7 @@ const SEANCE: TrainingSession = {
   group_ids: [],
   recurrence_id: null,
   detached: false,
+  coaches: [],
 };
 
 const SEANCE_SANS_CHAMPS: TrainingSession = {
@@ -77,6 +81,7 @@ const SEANCE_SANS_CHAMPS: TrainingSession = {
   group_ids: [],
   recurrence_id: null,
   detached: false,
+  coaches: [],
 };
 
 const DETAIL: TrainingSessionDetail = { ...SEANCE, participants: [] };
@@ -125,6 +130,7 @@ describe("CalendrierEntrainements", () => {
     listProfiles.mockResolvedValue([]);
     listTrainingRecurrences.mockResolvedValue([]);
     listTrainingGroups.mockResolvedValue([]);
+    listTrainingCoaches.mockResolvedValue([]);
   });
 
   afterEach(() => focusManager.setFocused(undefined));
@@ -248,6 +254,21 @@ describe("CalendrierEntrainements", () => {
     });
   });
 
+  it("nomme les encadrants et signale la seule séance à venir qui n'en a pas (#1957)", async () => {
+    getSession.mockResolvedValue(LECTURE_SEULE);
+    listTrainingSessions.mockResolvedValue([
+      { ...SEANCE, coaches: [{ id: 7, name: "Camille" }, { id: 8, name: "Sam" }] },
+      { ...SEANCE_SANS_CHAMPS, date: "2099-01-01" },
+      { ...SEANCE_SANS_CHAMPS, id: 99, date: "2020-01-01" },
+    ]);
+
+    afficher();
+
+    expect(await screen.findByText("Encadrement : Camille, Sam")).toBeInTheDocument();
+    expect(screen.getAllByText("Sans encadrant")).toHaveLength(1);
+    expect(listTrainingCoaches).not.toHaveBeenCalled();
+  });
+
   it("dit « aucun entraînement » sur une liste vide", async () => {
     listTrainingSessions.mockResolvedValue([]);
 
@@ -277,6 +298,7 @@ describe("CalendrierEntrainements", () => {
     await userEvent.click(screen.getByRole("button", { name: /créer la séance/i }));
 
     expect(createTrainingSession).toHaveBeenCalledWith({
+      coach_ids: [],
       date: "2026-09-20",
       start_time: null,
       location: null,

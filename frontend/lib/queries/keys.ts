@@ -6,6 +6,7 @@ export const queryKeys = {
   seasons: (scope: string | undefined) => ["seasons", scope ?? null] as const,
   pendingProviders: () => ["pending-providers"] as const,
   allowedEmails: () => ["allowed-emails"] as const,
+  publishedMatches: () => ["benevole-published-matches"] as const,
   benevoleAccessConfig: () => ["benevole-access-config"] as const,
   siteAccessConfig: () => ["site-access-config"] as const,
   adminCourses: (page = 1, filtres: Record<string, string> = {}) =>
@@ -35,6 +36,7 @@ export const queryKeys = {
   myVolunteerDeclarations: () => ["my-volunteer-declarations"] as const,
   // Sans saison : préfixe commun, utilisé pour invalider toutes les saisons.
   seasonGoals: (season?: number) => (season === undefined ? ["season-goals"] : ["season-goals", season]) as readonly unknown[],
+  calendarRaces: () => ["calendar-races"] as const,
   athleteLinks: () => ["athlete-links"] as const,
   resultClaims: () => ["result-claims"] as const,
   mySeasonQuota: () => ["my-season-quota"] as const,
@@ -75,6 +77,7 @@ export const queryKeys = {
   appelLocal: (...parts: (string | number)[]) => ["appel-local", ...parts] as const,
   trainingSession: (id?: number) =>
     id === undefined ? (["admin-training-session"] as const) : (["admin-training-session", id] as const),
+  trainingCoaches: () => ["admin-training-coaches"] as const,
   trainingGroups: () => ["admin-training-groups"] as const,
   trainingGroup: (id: number) => ["admin-training-group", id] as const,
   trainingRecurrences: () => ["admin-training-recurrences"] as const,

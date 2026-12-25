@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { useQueryClient } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { apiClient, ApiError } from "@/lib/api/client";
 import { queryKeys } from "@/lib/queries/keys";
@@ -39,6 +39,13 @@ export function useFileValidation() {
     () => queryClient.invalidateQueries({ queryKey: queryKeys.adminBadgeCounts() }),
     [queryClient],
   );
+
+  // Une aide à la relecture : son échec ne bloque pas la file.
+  const { data: publishedMatches } = useQuery({
+    queryKey: queryKeys.publishedMatches(),
+    queryFn: apiClient.getPublishedMatches,
+    enabled: etat === "file",
+  });
 
   const charger = useCallback(async () => {
     setEtat("chargement");
@@ -84,6 +91,8 @@ export function useFileValidation() {
 
   const surChangement = useCallback(
     (maj: Participation) => {
+      // Rang ou personne corrigés : l'indication peut changer.
+      queryClient.invalidateQueries({ queryKey: queryKeys.publishedMatches() });
       if (!maj.is_pending_validation) {
         setRejetees((liste) => liste.filter((p) => p.id !== maj.id));
         retirerEtEnchainer(maj.id, (restants) => `Résultat validé — ${reste(restants)}`);
@@ -109,7 +118,7 @@ export function useFileValidation() {
       // enchaîner ni compter.
       setParticipations((liste) => liste.map((p) => (p.id === maj.id ? maj : p)));
     },
-    [rejetees, retirerEtEnchainer, refreshBadge],
+    [rejetees, retirerEtEnchainer, refreshBadge, queryClient],
   );
 
   const selectionnee =
@@ -121,6 +130,7 @@ export function useFileValidation() {
     etat,
     participations,
     rejetees,
+    publishedMatches,
     selectedId,
     selectionnee,
     traitees,

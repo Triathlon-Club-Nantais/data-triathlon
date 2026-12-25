@@ -735,3 +735,87 @@ def test_renaming_an_already_youth_course_stays_accepted(
     db_session.commit()
 
     assert _rename(benevole_connecte, course, "Triathlon Jeunes de Nantes").status_code == 200
+
+
+# --- GET /benevoles/queue/published (#2153) ----------------------------------
+
+PUBLISHED = "/api/v1/benevoles/queue/published"
+
+
+@pytest.fixture
+def entry_and_published(db_session):
+    """A pending entry and the timekeeper's result, under another event name."""
+
+    def _create(*, entry_date=date(2026, 5, 16), published_date=date(2026, 5, 17), same_person=True, **published):
+        person = athlete_repository.get_or_create(db_session, nom="DUPONT", prenom="Jean", club="TCN")
+        other = athlete_repository.get_or_create(db_session, nom="MARTIN", prenom="Paul", club="TCN")
+        entered = course_repository.get_or_create(
+            db_session, name="Tri saisi", event_date=entry_date, event_type="triathlon-m"
+        )
+        imported = course_repository.get_or_create(
+            db_session, name="Triathlon officiel", event_date=published_date, event_type="triathlon-m"
+        )
+        entry = participation_repository.create(
+            db_session, athlete_id=person.id, course_id=entered.id, is_pending_validation=True,
+            rank_overall=12, total_time="1:02:03",
+        )
+        row = participation_repository.create(
+            db_session, athlete_id=person.id if same_person else other.id, course_id=imported.id,
+            **{"rank_overall": 12, "total_time": "01:02:03", **published},
+        )
+        db_session.commit()
+        return entry, row, person
+
+    return _create
+
+
+def test_published_matches_refuse_without_cookie(client):
+    assert client.get(PUBLISHED).status_code == 401
+
+
+def test_a_published_result_is_pointed_out_whatever_its_event_name(benevole_connecte, entry_and_published):
+    entry, row, _ = entry_and_published()
+
+    assert benevole_connecte.get(PUBLISHED).json() == [{
+        "participation_id": entry.id, "course_id": row.course_id, "event_name": "Triathlon officiel",
+        "event_date": "2026-05-17", "is_relay": False, "includes_athlete": True,
+    }]
+
+
+def test_a_result_held_by_someone_else_is_pointed_out_as_such(benevole_connecte, entry_and_published):
+    entry_and_published(same_person=False)
+
+    (match,) = benevole_connecte.get(PUBLISHED).json()
+
+    assert match["includes_athlete"] is False
+
+
+def test_a_relay_teammate_counts_as_included(benevole_connecte, entry_and_published, db_session):
+    _, row, person = entry_and_published(same_person=False, is_relay=True)
+    participation_repository.replace_teammates(db_session, row, [row.athlete_id, person.id])
+    db_session.commit()
+
+    (match,) = benevole_connecte.get(PUBLISHED).json()
+
+    assert match["includes_athlete"] is True
+
+
+@pytest.mark.parametrize(("same_person", "found"), [(True, 1), (False, 0)])
+@pytest.mark.parametrize("entry_date", [date(2026, 12, 7), None])
+def test_a_distant_or_missing_date_needs_the_same_person(
+    benevole_connecte, entry_and_published, entry_date, same_person, found
+):
+    entry_and_published(entry_date=entry_date, same_person=same_person)
+
+    assert len(benevole_connecte.get(PUBLISHED).json()) == found
+
+
+@pytest.mark.parametrize("published", [
+    {"rank_overall": 13}, {"total_time": "01:02:04"}, {"is_pending_validation": True, "is_rejected": True},
+])
+def test_another_rank_another_time_or_an_unpublished_row_is_not_a_match(
+    benevole_connecte, entry_and_published, published
+):
+    entry_and_published(**published)
+
+    assert benevole_connecte.get(PUBLISHED).json() == []

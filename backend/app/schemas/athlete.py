@@ -12,6 +12,16 @@ class AthleteBrief(BaseModel):
     club: str | None = None
 
 
+class AthleteName(BaseModel):
+    """Une fiche réduite à son nom."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    nom: str
+    prenom: str = ""
+
+
 class AthleteSearchResult(AthleteBrief):
     """Résultat de `GET /athletes/search` (#484) : `AthleteBrief` + le compte
     de participations qu'affiche la palette `⌘K` sous le nom. Pas de

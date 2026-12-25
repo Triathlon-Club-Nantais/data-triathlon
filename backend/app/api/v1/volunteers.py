@@ -36,7 +36,7 @@ from app.schemas.athlete import AthleteBrief
 from app.schemas.course import CourseBrief
 from app.schemas.ids import DbId
 from app.schemas.participation import ParticipationOut
-from app.schemas.validation_queue import ValidationQueueHistory
+from app.schemas.validation_queue import PublishedMatch, ValidationQueueHistory
 from app.schemas.volunteer import ParticipationFieldsUpdate, VolunteerCourseRename, VolunteerLogin
 from app.services import (
     admin_actions,
@@ -110,6 +110,16 @@ def queue_history(db: Session = Depends(get_db)):
     """Arriéré de la file par jour et délai moyen de résolution (US13, #466)."""
     timestamps = participation_repository.validation_queue_timestamps(db)
     return validation_queue_service.build_history(timestamps, today=utcnow().date())
+
+
+@router.get(
+    "/benevoles/queue/published",
+    response_model=list[PublishedMatch],
+    dependencies=[Depends(require_volunteer_access)],
+)
+def queue_published_matches(db: Session = Depends(get_db)):
+    """Saisies en attente dont le résultat est déjà publié (#2153). Une indication : rien n'est tranché."""
+    return validation_queue_service.find_published_matches(db)
 
 
 #: Taille de la liste rendue au sélecteur de réattribution. Fixée ici plutôt

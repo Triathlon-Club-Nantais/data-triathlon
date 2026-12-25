@@ -344,6 +344,50 @@ def test_a_youth_relay_is_never_named(db_session):
     assert digest.podiums == []
 
 
+def test_a_mixed_team_category_is_not_a_youth_one(db_session):
+    """#2133: « MIX » reads as « MI » (minime) to the import filter."""
+    course = _course(db_session)
+    _relay(db_session, course, [("Alice", "Martin"), ("Carl", "Petit")], category="MIX", rank_overall=1)
+
+    (digest,) = collect(db_session, START, END)
+
+    assert [podium.name for podium in digest.podiums] == ["Alice Martin, Carl Petit"]
+
+
+def test_a_mixed_team_missing_a_name_is_shown_without_any(db_session):
+    """« MIX » says nothing of the age of the teammate left."""
+    course = _course(db_session)
+    _relay(db_session, course, [("Tom", "Martin"), ("Lou", "Petit")], category="MIX", rank_overall=1)
+    athlete_repository.get_or_create(db_session, nom="Martin", prenom="Tom").birth_date = date(2014, 6, 1)
+    db_session.flush()
+
+    (digest,) = collect(db_session, START, END)
+
+    assert digest.podiums == [DigestPodium("", 1, "overall")]
+
+
+@pytest.mark.parametrize("category", ["SEH", "V1M", "MIX", ""])
+def test_a_youth_race_names_nobody_whatever_the_category(db_session, category):
+    course = _course(db_session, name="Relais Kids")
+    _relay(db_session, course, [("Paul", "Adulte"), ("Lou", "Petit")], category=category, rank_overall=1)
+
+    (digest,) = collect(db_session, START, END)
+
+    assert digest.podiums == []
+
+
+@pytest.mark.parametrize("category", ["MIX", "SEX", ""])
+@pytest.mark.parametrize("name", ["Duo parents-enfants", "Relais Parent / Enfant"])
+def test_a_family_duo_is_shown_without_any_name(db_session, name, category):
+    """Its child may have no known birth date, and the race name is not a youth signal (#2168)."""
+    course = _course(db_session, name=name)
+    _relay(db_session, course, [("Tom", "Martin"), ("Lou", "Petit")], category=category, rank_overall=1)
+
+    (digest,) = collect(db_session, START, END)
+
+    assert digest.podiums == [DigestPodium("", 1, "overall")]
+
+
 @pytest.mark.parametrize("marked_on", ["result", "course"])
 @pytest.mark.parametrize(("raced_solo", "named"), [(True, "Alice Martin"), (False, "")])
 def test_a_relay_without_team_names_its_carrier_only_if_a_member(db_session, marked_on, raced_solo, named):
@@ -414,7 +458,7 @@ def test_an_opposed_carrier_does_not_get_the_youth_teammate_named(db_session):
     (digest,) = collect(db_session, START, END)
 
     assert db_session.query(Participation).filter_by(course_id=course.id).one().category == ""
-    assert digest.podiums == []
+    assert digest.podiums == [DigestPodium("", 1, "overall")]
 
 
 @pytest.mark.parametrize(("born", "named"), [(2011, "Alice Martin"), (2010, "Alice Martin, Lou Petit")])

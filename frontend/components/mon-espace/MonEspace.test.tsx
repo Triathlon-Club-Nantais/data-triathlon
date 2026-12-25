@@ -1,5 +1,6 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { render, screen, waitFor } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { AthleteDetail, Participation, SessionUser } from "@/lib/types";
 
@@ -18,6 +19,8 @@ vi.mock("./OngletsMonEspace", () => ({
 
 vi.mock("./ColonneDroite", () => ({ ColonneDroite: () => <div data-testid="colonne-droite" /> }));
 
+import { ApiError } from "@/lib/api/client";
+import { currentSeason } from "@/lib/utils/season";
 import { MonEspace } from "./MonEspace";
 
 const LEA = { id: 42, prenom: "Léa", nom: "Martin" };
@@ -133,6 +136,48 @@ describe("MonEspace access", () => {
     expect(alerte).not.toHaveTextContent("boom 500 internal");
   });
 
+  it("retries a failed session read", async () => {
+    getSession.mockRejectedValue(new ApiError(503, "Service indisponible"));
+    afficher();
+
+    const retry = await screen.findByRole("button", { name: "Réessayer" });
+    expect(screen.getByRole("alert")).toHaveTextContent("Service indisponible");
+    getSession.mockResolvedValue(session({ is_member: true }));
+    await userEvent.click(retry);
+
+    expect(await screen.findByRole("button", { name: /Trouvez votre fiche/ })).toBeInTheDocument();
+  });
+
+  it("keeps the message and the focused button while the career is read again", async () => {
+    getSession.mockResolvedValue(session({ athlete: LEA }));
+    getAthlete.mockRejectedValueOnce(new ApiError(503, "indisponible"));
+    afficher();
+
+    const retry = await screen.findByRole("button", { name: "Réessayer" });
+    let resolve: (value: AthleteDetail) => void = () => {};
+    getAthlete.mockReturnValue(new Promise<AthleteDetail>((r) => (resolve = r)));
+    await userEvent.click(retry);
+
+    await waitFor(() => expect(retry).toHaveTextContent("Nouvelle tentative…"));
+    expect(retry).toHaveAttribute("aria-disabled", "true");
+    expect(retry).toHaveFocus();
+    expect(screen.getByRole("alert")).toHaveTextContent("Réessayez plus tard.");
+    await userEvent.click(retry);
+    expect(getAthlete).toHaveBeenCalledTimes(2);
+
+    resolve(detail([]));
+    expect(await screen.findByTestId("mon-espace-centre")).toBeInTheDocument();
+  });
+
+  it("offers no retry when the career is refused", async () => {
+    getSession.mockResolvedValue(session({ athlete: LEA }));
+    getAthlete.mockRejectedValue(new ApiError(403, "refus"));
+    afficher();
+
+    expect(await screen.findByRole("alert")).toHaveTextContent("Votre rôle ne permet pas de consulter vos résultats.");
+    expect(screen.queryByRole("button", { name: "Réessayer" })).toBeNull();
+  });
+
   it("does not compare when several seasons are selected", async () => {
     getSession.mockResolvedValue(session({ athlete: LEA }));
     getAthlete.mockResolvedValue(detail([resultat("2026-10-01")]));
@@ -164,6 +209,37 @@ describe("MonEspace access", () => {
     expect(lien.parentElement).toHaveTextContent("Pas d'épreuve cette saison, sans compter les autres disciplines.");
   });
 
+  it.each([
+    ["the empty current season", [2026], true],
+    ["an empty past season", [2025], false],
+    ["several empty seasons", [2026, 2025], false],
+  ])("offers the calendar on %s: %s", async (_case, seasons, offered) => {
+    vi.useFakeTimers({ toFake: ["Date"], now: new Date("2026-10-15T10:00:00Z") });
+    getSession.mockResolvedValue(session({ athlete: LEA }));
+    getAthlete.mockResolvedValue(detail([]));
+    afficher(seasons);
+
+    await screen.findByText(/Pas d'épreuve/);
+    const link = screen.queryByRole("link", { name: /Voir le calendrier/ });
+    if (offered) expect(link).toHaveAttribute("href", "/calendrier");
+    else expect(link).toBeNull();
+  });
+
+  it("keeps the tabs mounted when a season is added, so a goal being typed is not lost (#2180)", async () => {
+    getSession.mockResolvedValue(session({ athlete: LEA }));
+    getAthlete.mockResolvedValue(detail([]));
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const page = (seasons: number[]) => (
+      <QueryClientProvider client={client}>
+        <MonEspace seasons={seasons} federalOnly />
+      </QueryClientProvider>
+    );
+    const { rerender } = render(page([2026]));
+    const tabs = await screen.findByTestId("onglets");
+    rerender(page([2026, 2025]));
+    expect(screen.getByTestId("onglets")).toBe(tabs);
+  });
+
   it("names the federal filter on an empty season and offers the other disciplines", async () => {
     getSession.mockResolvedValue(session({ athlete: LEA }));
     getAthlete.mockResolvedValue(detail([]));
@@ -176,7 +252,7 @@ describe("MonEspace access", () => {
   it("offers to add a race to an athlete with an empty career", async () => {
     getSession.mockResolvedValue(session({ athlete: LEA }));
     getAthlete.mockResolvedValue(detail([]));
-    afficher([2026], false);
+    afficher([currentSeason()], false);
 
     await screen.findByText("Pas d'épreuve cette saison.");
     expect(screen.queryByRole("link", { name: "Inclure les autres disciplines" })).toBeNull();

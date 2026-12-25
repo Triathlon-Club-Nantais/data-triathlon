@@ -66,13 +66,20 @@ _ADULT_CATEGORY_RE = re.compile(
 )
 
 
+def is_adult_category(category: str | None) -> bool:
+    return _ADULT_CATEGORY_RE.fullmatch(_category_code(category)) is not None
+
+
+def _category_code(category: str | None) -> str:
+    return "".join((deaccent(category) or "").split()).upper()
+
+
 def needs_anonymity(event_name: str | None, category: str | None, event_year: int | None) -> bool:
     """`is_youth`, narrowed for masking: a known adult category beats the race name, and
     « MIX » is a mixed team, not « MI ». The import filter keeps `is_youth`."""
-    code = "".join((deaccent(category) or "").split()).upper()
-    if _ADULT_CATEGORY_RE.fullmatch(code):
+    if is_adult_category(category):
         return False
-    return is_youth(event_name, "" if code == "MIX" else category, event_year=event_year)
+    return is_youth(event_name, "" if _category_code(category) == "MIX" else category, event_year=event_year)
 
 
 def _youth_race(names: Collection[str | None], category: str | None, event_date: date | None) -> bool:

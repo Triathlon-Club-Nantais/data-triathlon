@@ -84,6 +84,35 @@ class ImportAlreadyRunningError(DomainError):
     error_kind = "already_running"
 
 
+class ImportTooLargeError(DomainError):
+    """Signal interne : l'épreuve dépasse ce que le process web importe (#2001)."""
+
+
+class ImportDeferredError(DomainError):
+    """L'épreuve est confiée à un traitement séparé (#2001)."""
+
+    status_code = 409
+    message = (
+        "Cette épreuve compte beaucoup de participants : son import est lancé à part. "
+        "Elle sera disponible plus tard, inutile de la soumettre à nouveau."
+    )
+    error_kind = "deferred"
+
+
+class ImportUpdatingError(ImportDeferredError):
+    """L'épreuve est déjà en base, et sa mise à jour est confiée à ce traitement."""
+
+    message = "Cette épreuve est déjà en ligne : une mise à jour est lancée à part."
+    error_kind = "updating"
+
+
+class DeferralFailedError(DomainError):
+    """Épreuve trop grande pour le process web, et le traitement séparé n'a pas pu partir."""
+
+    status_code = 503
+    error_kind = "deferral_failed"
+
+
 class BlockedTargetError(DomainError):
     """Destination réseau refusée par le garde de `core/http` (SSRF, #101).
 

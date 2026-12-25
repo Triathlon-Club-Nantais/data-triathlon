@@ -6,8 +6,9 @@ L'existence de la ligne porte le statut (research.md D5) : `create` valide,
 """
 from sqlalchemy import delete as sql_delete
 from sqlalchemy import func, select, update
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, joinedload
 
+from app.models.athlete import Athlete
 from app.models.season_validation import SeasonValidation
 
 
@@ -27,6 +28,18 @@ def get_for_athlete_season(db: Session, *, athlete_id: int, season: int) -> Seas
         db.query(SeasonValidation)
         .filter(SeasonValidation.athlete_id == athlete_id, SeasonValidation.season == season)
         .first()
+    )
+
+
+def list_for_season(db: Session, season: int) -> list[tuple[SeasonValidation, Athlete]]:
+    """Validations de `season` avec leur athlète et leur auteur, triées par nom."""
+    return (
+        db.query(SeasonValidation, Athlete)
+        .join(Athlete, Athlete.id == SeasonValidation.athlete_id)
+        .options(joinedload(SeasonValidation.validated_by))
+        .filter(SeasonValidation.season == season)
+        .order_by(Athlete.nom, Athlete.prenom)
+        .all()
     )
 
 

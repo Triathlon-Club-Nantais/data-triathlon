@@ -36,7 +36,8 @@ def test_create_list_update_delete(client, lea):
         "id": goal["id"], "season": current_season(), "kind": "time", "event_type": "triathlon-m",
         "target": 9000, "best_time": None, "count": None, "reached": False,
         "course_id": None, "race_name": None, "race_date": None, "major": False, "public": False,
-        "outcome": "upcoming", "not_judged": None,
+        "calendar_race_id": None, "outcome": "upcoming", "not_judged": None,
+        "shared_with_club": False,
     }
 
     assert [g["id"] for g in client.get(URL).json()] == [goal["id"]]
@@ -106,6 +107,21 @@ def test_create_free_race_goal(client, lea, october_2026):
 
     assert created.status_code == 201
     assert (created.json()["course_id"], created.json()["target"]) == (None, 9000)
+
+
+def test_calendar_race_id_is_returned_to_its_owner(client, lea, october_2026):
+    race = _race(race_name="Triathlon du lac", race_date="2027-06-01", calendar_race_id="2027-05-15-angers")
+
+    assert client.post(URL, json=race).json()["calendar_race_id"] == "2027-05-15-angers"
+    (listed,) = client.get(URL).json()
+    assert listed["calendar_race_id"] == "2027-05-15-angers"
+
+
+@pytest.mark.parametrize("calendar_race_id", ["", "x" * 201])
+def test_calendar_race_id_out_of_bounds_is_422(client, lea, october_2026, calendar_race_id):
+    race = _race(race_name="Triathlon du lac", race_date="2027-06-01", calendar_race_id=calendar_race_id)
+
+    assert client.post(URL, json=race).status_code == 422
 
 
 def test_free_race_goal_without_date_is_422(client, lea, october_2026):
@@ -224,3 +240,16 @@ def test_public_goal_of_last_season_is_none(db_session, lea, october_2026):
     db_session.commit()
 
     assert season_goals.public_goal(db_session, user) is None
+
+
+def test_sharing_a_target_race_with_the_club_is_off_by_default_and_ends_with_the_race(client, lea, october_2026):
+    """#1955: distinct from `public`, and meaningless for a time or a count."""
+    race = _race(race_name="Tri de Nantes", race_date="2027-05-10")
+    goal = client.post(URL, json={**race, "public": True}).json()
+    assert goal["shared_with_club"] is False
+
+    shared = client.put(f"{URL}/{goal['id']}", json={**race, "shared_with_club": True}).json()
+    assert (shared["shared_with_club"], shared["public"]) == (True, False)
+
+    count = {"kind": "count", "target": 3, "shared_with_club": True}
+    assert client.put(f"{URL}/{goal['id']}", json=count).json()["shared_with_club"] is False

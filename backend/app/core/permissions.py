@@ -240,7 +240,8 @@ class P:
         "athletes:season_validate",
         "Valider la saison d'un athlète",
         "Marquer — ou retirer — le statut de saison validée d'un athlète du "
-        "club, geste humain distinct du calcul des compteurs.",
+        "club, geste humain distinct du calcul des compteurs. Ouvre aussi la "
+        "liste nominative des athlètes par saison et l'export des saisons validées.",
         FEATURE_ATHLETES,
     )
     # Instruit — consulte la file d'attente des déclarations self-service
@@ -381,8 +382,8 @@ class P:
         "jeunes:read",
         "Consulter les jeunes",
         "Voir la liste des jeunes, leur profil (contact d'urgence, âge, "
-        "notes, journal de bord), exporter ce profil et consulter le calendrier des "
-        "entraînements.",
+        "notes, journal de bord), exporter ce profil ou l'assiduité d'un groupe et "
+        "consulter le calendrier des entraînements.",
         FEATURE_YOUTH,
         kind="supervision",
     )

@@ -10,7 +10,7 @@ export const PRIVACY_POLICY: LegalDocument = {
   title: "Politique de confidentialité",
   description:
     "Ce que le Triathlon Club Nantais fait des données de ce site, pourquoi, combien de temps, et comment faire valoir vos droits.",
-  updatedAt: "2026-12-24",
+  updatedAt: "2026-12-25",
   sections: [
     {
       id: "responsable",
@@ -106,7 +106,7 @@ export const PRIVACY_POLICY: LegalDocument = {
             lui-même, aucun droit d&apos;administration. Un compte peut être rattaché à la fiche athlète de
             la personne, à la demande de son titulaire, après vérification par le club ; la fiche indique alors aux visiteurs qu&apos;elle est rattachée à son athlète, sans montrer le compte ni son adresse. Son titulaire peut toutefois y ajouter des liens vers ses profils Strava, Garmin Connect, Polar Flow ou Suunto, y afficher un objectif de saison et un résultat épinglé, et y masquer ses records, sa progression ou la comparaison, depuis la page Mon espace ; le compte rattaché est
             reconnu adhérent tant que la fiche est licenciée au club pour la saison, et son titulaire s&apos;en détache quand il le souhaite depuis la page Mon compte
-            (« Me détacher de ma fiche »). Un compte rattaché peut se fixer des objectifs de saison, que lui seul voit, sauf un qu&apos;il peut choisir d&apos;afficher sur sa fiche publique (« Afficher sur ma fiche publique »), et qui sont supprimés avec le compte. Il peut aussi réclamer un résultat rangé sur une autre fiche ; le club vérifie la demande avant de le déplacer, et la demande part avec le compte. Le site garde la trace des actions d&apos;administration. Vous pouvez supprimer votre compte
+            (« Me détacher de ma fiche »). Un compte rattaché peut se fixer des objectifs de saison, que lui seul voit, sauf un qu&apos;il peut choisir d&apos;afficher sur sa fiche publique (« Afficher sur ma fiche publique ») et les épreuves cibles qu&apos;il peut choisir, une par une, de montrer au club (« Montrer au club que je prépare cette épreuve »), et qui sont supprimés avec le compte. Une épreuve montrée au club apparaît sur la page Club avec le nom de l&apos;athlète, jusqu&apos;au jour de l&apos;épreuve ou jusqu&apos;à ce qu&apos;il décoche la case ; un mineur, ou une personne dont le site ne peut pas établir la majorité, n&apos;y apparaît jamais : le site la vérifie avec les catégories de ses résultats et les dates de naissance qu&apos;il connaît (fiche, demande d&apos;adhésion en attente ou refusée, section jeunes). Il peut aussi réclamer un résultat rangé sur une autre fiche ; le club vérifie la demande avant de le déplacer, et la demande part avec le compte. Le site garde la trace des actions d&apos;administration. Vous pouvez supprimer votre compte
             vous-même, depuis la page Mon compte (« Supprimer mon compte ») : vos résultats et votre fiche athlète
             restent publiés, seul le compte disparaît.
           </p>
@@ -120,7 +120,7 @@ export const PRIVACY_POLICY: LegalDocument = {
             <strong>L&apos;école de triathlon.</strong> Pour les jeunes licenciés encadrés par le club : identité,
             date de naissance, contact d&apos;urgence, notes des encadrants, groupes d&apos;entraînement, présence
             aux séances et tests chronométrés (épreuve, date et temps). Ces données ne sont visibles que des
-            encadrants habilités.
+            encadrants habilités. Le nom de l&apos;encadrant qui tient une séance est noté sur celle-ci.
           </p>
           <p>
             <strong>La mesure d&apos;audience.</strong> Par défaut, le site compte les pages consultées, quelques
@@ -291,7 +291,7 @@ export const PRIVACY_POLICY: LegalDocument = {
               réutilisable (<strong>portabilité</strong>). Si vous avez un compte, téléchargez-la vous-même depuis
               la page Mon compte (« Télécharger mes données (JSON) ») : une copie de ce que le site conserve à
               votre sujet (compte, connexions, demandes de rattachement, objectifs, réglages de la fiche publique, déclarations de bénévolat,
-              signalements et résultats de votre fiche), dans un fichier au format JSON, lisible par un logiciel.
+              séances de l&apos;école de triathlon encadrées, signalements et résultats de votre fiche), dans un fichier au format JSON, lisible par un logiciel.
               La liste des licenciés et la liste des adresses d&apos;adhérents ne figurent pas dans ce fichier :
               écrivez au club pour les obtenir. Le profil d&apos;un jeune de l&apos;école de triathlon n&apos;est lié à
               aucun compte : ses parents en demandent la copie au club (adresses ci-dessous), et un encadrant

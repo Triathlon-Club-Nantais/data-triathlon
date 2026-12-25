@@ -12,11 +12,13 @@ from sqlalchemy import update as sql_update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, contains_eager, selectinload
 
+from app.models.personal_profile import PersonalProfile
 from app.models.profile_measurement import ProfileMeasurement
 from app.models.training_group import TrainingGroup, TrainingGroupMember
 from app.models.training_participant import TrainingParticipant
 from app.models.training_recurrence import training_session_groups
-from app.models.training_session import TrainingSession
+from app.models.training_session import TrainingSession, training_session_coaches
+from app.models.user import User
 
 
 def get(db: Session, training_session_id: int) -> TrainingSession | None:
@@ -36,7 +38,9 @@ def list_all(
     `profile_id` ne garde que les séances où ce profil est inscrit, `on` celles
     de ce jour.
     """
-    query = select(TrainingSession).options(selectinload(TrainingSession.groups))
+    query = select(TrainingSession).options(
+        selectinload(TrainingSession.groups), selectinload(TrainingSession.coaches)
+    )
     if profile_id is not None:
         query = query.where(
             select(TrainingParticipant.id)
@@ -324,6 +328,24 @@ def make_group_enrolments_manual(db: Session, training_group_id: int) -> None:
     )
 
 
+def set_coaches(db: Session, training_session: TrainingSession, coaches: list[User]) -> None:
+    training_session.coaches = coaches
+    db.flush()
+
+
+def remove_coaches_except(db: Session, user_ids: list[int], *, since: date_) -> None:
+    """Sur les séances à partir de `since`, ne garde que les encadrants de `user_ids`."""
+    db.execute(
+        delete(training_session_coaches).where(
+            training_session_coaches.c.user_id.not_in(user_ids),
+            training_session_coaches.c.training_session_id.in_(
+                select(TrainingSession.id).where(TrainingSession.date >= since)
+            ),
+        )
+    )
+    db.expire_all()
+
+
 def mark_detached(db: Session, training_session: TrainingSession) -> None:
     training_session.detached = True
     db.flush()
@@ -370,6 +392,30 @@ def presence_history_of_profile(
             )
         )
     )
+
+
+def group_attendance_by_profile(
+    db: Session, training_group_id: int, *, date_from: date_, date_to: date_
+) -> list[tuple[PersonalProfile, int, int]]:
+    """`(jeune, présents, pointés)` sur les séances visant ce groupe, patron `attendance_by_group`."""
+    rows = db.execute(
+        select(
+            PersonalProfile,
+            func.sum(case((TrainingParticipant.present.is_(True), 1), else_=0)),
+            func.count(),
+        )
+        .select_from(training_session_groups)
+        .join(TrainingSession, TrainingSession.id == training_session_groups.c.training_session_id)
+        .join(TrainingParticipant, TrainingParticipant.training_session_id == TrainingSession.id)
+        .join(PersonalProfile, PersonalProfile.id == TrainingParticipant.profile_id)
+        .where(
+            training_session_groups.c.training_group_id == training_group_id,
+            TrainingParticipant.present.is_not(None),
+            TrainingSession.date.between(date_from, date_to),
+        )
+        .group_by(PersonalProfile.id)
+    )
+    return [(profile, int(attended), pointed) for profile, attended, pointed in rows]
 
 
 def attendance_by_group(

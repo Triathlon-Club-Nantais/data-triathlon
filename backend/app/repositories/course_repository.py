@@ -281,6 +281,23 @@ def get_latest_by_source_url(db: Session, source_url: str) -> Course | None:
     return _by_active_source(db, CourseSource.url == source_url).first()
 
 
+def list_by_event_url(db: Session, source_url: str) -> list[Course]:
+    """Les courses de cette URL, ou des heats d'un événement, sources **passives comprises**.
+
+    Répond à « l'épreuve est-elle en base ? » (#2001), pas au cache TTL.
+    """
+    clause = or_(
+        CourseSource.url == source_url,
+        CourseSource.url.startswith(f"{source_url}?heat=", autoescape=True),
+    )
+    return (
+        db.query(Course)
+        .filter(Course.id.in_(select(CourseSource.course_id).where(clause)))
+        .order_by(Course.scraped_at.desc(), Course.id)
+        .all()
+    )
+
+
 def list_by_source_url(db: Session, source_url: str) -> list[Course]:
     """Toutes les `Course` publiées sous cette URL d'import — les heats.
 

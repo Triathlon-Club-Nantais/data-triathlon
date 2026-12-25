@@ -254,20 +254,21 @@ describe("MergeCoursesDialog", () => {
     await waitFor(() => expect(mergeCourses).toHaveBeenCalledWith(38, 50));
     expect(toastSuccess).toHaveBeenCalledWith(
       "« Triathlon et SwimRun Mesquer-Quimiac 2026 » a été fusionnée dans la source conservée — " +
-        "179 résultats sans correspondance ont disparu, 4 fiches athlète purgées.",
+        "12 résultats sans correspondance ont disparu, 4 fiches athlète purgées.",
     );
   });
 
   it.each([
-    [0, "0 résultat sans correspondance a disparu, 0 fiche athlète purgée."],
+    [0, "aucun résultat perdu, 0 fiche athlète purgée."],
     [1, "1 résultat sans correspondance a disparu, 1 fiche athlète purgée."],
     [2, "2 résultats sans correspondance ont disparu, 2 fiches athlète purgées."],
   ])("accorde le bilan de la fusion à %i (#1142)", async (n, bilan) => {
-    getCourseMergeImpact.mockResolvedValue(IMPACT);
+    getCourseMergeImpact.mockResolvedValue({ ...IMPACT, participations_without_match: n });
     mergeCourses.mockResolvedValue({
       target_id: 38,
       absorbed_id: 50,
-      participations_deleted: n,
+      // Le total supprimé, doublons de la cible compris : jamais annoncé comme perdu (#2165).
+      participations_deleted: 124,
       athletes_purged: n,
       source_added: true,
       sources: [],

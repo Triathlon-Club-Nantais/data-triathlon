@@ -15,9 +15,10 @@ from app.schemas.club import (
     ClubRosterRank,
     ClubSplitMedians,
     ClubSummary,
+    ClubUpcomingRace,
 )
 from app.schemas.ids import DbId
-from app.services import club_service, stats_service
+from app.services import club_service, club_upcoming_races, stats_service
 
 router = APIRouter(tags=["club"])
 
@@ -80,6 +81,12 @@ def get_club_best_times(
 ):
     """Meilleur temps du club par format calibré (XS à XL) et par genre (#1588)."""
     return club_service.get_club_best_times(db, season=season, federal_only=federal_only)
+
+
+@router.get("/club/upcoming-races", response_model=list[ClubUpcomingRace])
+def get_club_upcoming_races(db: Session = Depends(get_db)):
+    """« Ils préparent » : épreuves à venir des adhérents qui l'acceptent, mineurs exclus (#1955)."""
+    return club_upcoming_races.list_upcoming_races(db)
 
 
 @router.get("/club/last-outing", response_model=ClubLastOuting | None)

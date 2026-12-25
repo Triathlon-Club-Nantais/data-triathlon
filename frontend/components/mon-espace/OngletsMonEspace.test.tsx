@@ -25,14 +25,15 @@ vi.mock("./OngletProgression", () => ({ OngletProgression: () => <div data-testi
 vi.mock("./OngletRecords", () => ({ OngletRecords: ({ federalOnly }: { federalOnly: boolean }) => <div data-testid="records">{String(federalOnly)}</div> }));
 vi.mock("@/components/dashboard/SeasonGoals", () => ({ SeasonGoals: ({ seasons }: { seasons: number[] }) => <div data-testid="goals">{seasons.join(",")}</div> }));
 
+import { currentSeason } from "@/lib/utils/season";
 import { OngletsMonEspace } from "./OngletsMonEspace";
 
 const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-const arbre = (participations: unknown[] = [{ id: 1 }, { id: 2 }]) => (
+const arbre = (participations: unknown[] = [{ id: 1 }, { id: 2 }], seasons = [2026]) => (
   <QueryClientProvider client={client}>
     <OngletsMonEspace
       precedent={null}
-      seasons={[2026]}
+      seasons={seasons}
       athleteId={42}
       athleteName="Léa Martin"
       federalOnly
@@ -42,7 +43,7 @@ const arbre = (participations: unknown[] = [{ id: 1 }, { id: 2 }]) => (
     />
   </QueryClientProvider>
 );
-const afficher = (participations?: unknown[]) => render(arbre(participations));
+const afficher = (participations?: unknown[], seasons?: number[]) => render(arbre(participations, seasons));
 
 beforeEach(() => {
   searchParams = new URLSearchParams();
@@ -80,9 +81,38 @@ describe("OngletsMonEspace", () => {
     expect(getMyVolunteerActions).not.toHaveBeenCalled();
   });
 
-  it("leaves an empty selection to the page to announce", () => {
-    afficher([]);
+  it("opens the goals by default on an empty current season (#2180)", () => {
+    afficher([], [currentSeason()]);
+    expect(screen.getByRole("tab", { name: "Objectifs" })).toHaveAttribute("aria-selected", "true");
+  });
 
+  it.each([
+    ["a past season", [], [currentSeason() - 1]],
+    ["several seasons", [], [currentSeason(), currentSeason() - 1]],
+    ["a season with races", [{ id: 1 }], [currentSeason()]],
+  ])("keeps the races by default on %s", (_case, participations, seasons) => {
+    afficher(participations, seasons);
+    expect(screen.getByRole("tab", { name: "Épreuves" })).toHaveAttribute("aria-selected", "true");
+  });
+
+  it("does not move the member to another tab when a first race arrives on refetch", () => {
+    const { rerender } = afficher([], [currentSeason()]);
+    rerender(arbre([{ id: 1 }], [currentSeason()]));
+    expect(screen.getByRole("tab", { name: "Objectifs" })).toHaveAttribute("aria-selected", "true");
+  });
+
+  it("picks the default tab again when the selection changes", () => {
+    const { rerender } = afficher([], [currentSeason()]);
+    rerender(arbre([], [currentSeason() - 1]));
+    expect(screen.getByRole("tab", { name: "Épreuves" })).toHaveAttribute("aria-selected", "true");
+  });
+
+  it("says there is no race in the races tab, which ?onglet still opens", () => {
+    searchParams = new URLSearchParams("onglet=epreuves");
+    afficher([], [currentSeason()]);
+
+    expect(screen.getByRole("tab", { name: "Épreuves" })).toHaveAttribute("aria-selected", "true");
+    expect(screen.getByText("Aucune épreuve sur cette sélection")).toBeInTheDocument();
     expect(screen.queryByTestId("events")).not.toBeInTheDocument();
     expect(screen.queryByRole("link", { name: "Inclure les autres disciplines" })).not.toBeInTheDocument();
     expect(screen.getByTestId("challenges")).toBeInTheDocument();

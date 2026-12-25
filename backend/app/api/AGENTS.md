@@ -15,7 +15,7 @@ page de la ligne concernée **avant** de toucher à ce qu'elle nomme.
 | Le schéma d'entrée de `POST /participations`, un identifiant (`DbId`) | `docs/api/saisies-et-identifiants.md` |
 | `/auth/me*`, `can_administer`/`can_supervise`, `/admin/groups` | `docs/api/compte-connecte.md` |
 | `volunteers.py`, `site_access.py`, leurs mots de passe | `docs/api/benevoles-et-acces-site.md` |
-| `public_page` de `GET /athletes/{id}` | `docs/api/fiche-publique.md` |
+| `public_page` de `GET /athletes/{id}`, `GET /club/upcoming-races` | `docs/api/fiche-publique.md` |
 | Révocation, `admin_data.py`, doublons, journal, qualité | `docs/api/admin-donnees.md` |
 | Retours utilisateurs, statistiques d'une participation | `docs/api/feedback-stats.md` |
 
@@ -191,6 +191,17 @@ Quatre choses à ne pas défaire :
 - **Le compteur survit d'un test à l'autre** : la fixture autouse
   `_compteurs_de_debit_vierges` de `tests/conftest.py` le remet à zéro, sinon
   l'ordre d'exécution déciderait quel test prend un 429.
+
+## Import trop grand pour le process web (#2001)
+
+Au-delà de 1000 participants Klikego, `POST /scrape/event` répond **409** (confiée au
+batch, disponible plus tard) ou **503** (le batch n'est pas parti : non configuré,
+occupé, plafond atteint) avec `detail` ; le flux SSE émet `phase: error` avec
+`error_kind` `deferred`, `updating` ou `deferral_failed`. Sur ce chemin, l'adresse Klikego est
+reconstruite (`large_import.web_target`) : rien de la query saisie n'est stocké ni transmis,
+et sans heat dans l'adresse c'est l'événement qui est importé. Une épreuve déjà en base
+(sources passives comprises) répond `updating` au lancement, puis est rendue en `done`
+pendant une heure.
 
 ## Saisie publique : `POST /participations`
 

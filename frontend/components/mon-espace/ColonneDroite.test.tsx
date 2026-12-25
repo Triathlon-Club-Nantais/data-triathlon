@@ -117,6 +117,18 @@ describe("ColonneDroite empty data", () => {
   });
 });
 
+describe("ColonneDroite empty selection (#2180)", () => {
+  it("leaves out the last result and teammates cards, already covered by the page message", async () => {
+    getAthlete.mockResolvedValue({ athlete: LEA, participations: [], challenges: [] });
+    getClubRosterRank.mockResolvedValue(null);
+    afficher(<ColonneDroite athleteId={42} carriere={[resultat()]} selection={[]} seasons={[currentSeason()]} federalOnly />);
+
+    expect(await screen.findByText("Ma fiche publique")).toBeInTheDocument();
+    expect(screen.queryByText("Mon dernier résultat")).toBeNull();
+    expect(getMyTeammates).not.toHaveBeenCalled();
+  });
+});
+
 describe("ColonneDroite ties", () => {
   it("keeps the highest id when two results share the latest date", async () => {
     const course = (id: number, name: string) => ({ id, name, event_date: "2026-10-01", event_type: "triathlon-m" }) as Participation["course"];

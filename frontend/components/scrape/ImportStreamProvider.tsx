@@ -11,7 +11,7 @@ import {
   useImportStreamController,
   type ImportState,
 } from "@/hooks/useImportStream";
-import { aSignaler, avisSources, bilanResultats, echecImport, estDoublon, estIgnore, estPartiel, motifEchec } from "@/lib/import-outcome";
+import { aSignaler, avisSources, bilanResultats, echecImport, estDoublon, estIgnore, estPartiel, evenementErreur, motifEchec } from "@/lib/import-outcome";
 
 /** Un seul import à la fois, donc un seul toast de bilan : un identifiant fixe. */
 const TOAST_ID = "import-outcome";
@@ -130,10 +130,14 @@ function annoncer(
   if (state.phase === "error") {
     const motif = motifEchec(state);
     // Une cause fermée, jamais le message : il peut citer une URL ou un nom (#1528).
-    captureEvent("results_import_failed", { reason: motif });
+    captureEvent(...evenementErreur(motif!));
     const attente = Math.max(0, (state.retryAfter ?? 0) - Math.floor((Date.now() - state.endedAt) / 1000));
     const echec = echecImport(state, attente)!;
-    if (motif === "plafond" || motif === "en_cours") {
+    if (motif === "differe" || motif === "trop_grande") {
+      // Rien à relancer tout de suite (#2001).
+      const annonce = motif === "differe" ? toast.success : toast.error;
+      annonce(echec.titre, { ...persistant, description: echec.description });
+    } else if (motif === "plafond" || motif === "en_cours") {
       toast.warning(echec.titre, {
         ...persistant,
         description: echec.description,

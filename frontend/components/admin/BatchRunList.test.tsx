@@ -85,6 +85,13 @@ describe("BatchRunList", () => {
     expect(screen.queryByText(/aucun lancement/i)).not.toBeInTheDocument();
   });
 
+  it("ne présente pas un lancement de visiteur comme un lancement de l'interface (#2001)", async () => {
+    listBatchRuns.mockResolvedValue([RUN({ triggered_by: "visitor" })]);
+    afficher();
+
+    expect(await screen.findByText("Visiteur")).toBeInTheDocument();
+  });
+
   it("traduit les trois états à l'affichage", async () => {
     listBatchRuns.mockResolvedValue([
       RUN({ id: 1, state: "pending", outcome: null }),

@@ -26,6 +26,13 @@
               }
             ]
           },
+          "coached_sessions": {
+            "items": {
+              "$ref": "#/components/schemas/ExportedCoachedSession"
+            },
+            "title": "Coached Sessions",
+            "type": "array"
+          },
           "feedback": {
             "items": {
               "$ref": "#/components/schemas/ExportedFeedback"
@@ -100,7 +107,8 @@
           "public_page",
           "volunteer_actions",
           "feedback",
-          "results"
+          "results",
+          "coached_sessions"
         ],
         "title": "AccountExport",
         "type": "object"
@@ -1089,6 +1097,30 @@
         "title": "AthleteMergeSide",
         "type": "object"
       },
+      "AthleteName": {
+        "description": "Une fiche réduite à son nom.",
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "nom": {
+            "title": "Nom",
+            "type": "string"
+          },
+          "prenom": {
+            "default": "",
+            "title": "Prenom",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "nom"
+        ],
+        "title": "AthleteName",
+        "type": "object"
+      },
       "AthleteParticipationOut": {
         "description": "Participation vue depuis la fiche athlète : porte la taille du classement.\n\n`course_finishers` = nombre de finishers classés de la course, dans le même\ngroupe solo/relais. `None` si le groupe n'a aucun classé. Champ réservé à la\nfiche athlète : le mettre sur `ParticipationOut` ferait payer l'agrégat aux\nroutes de liste, qui n'en ont pas l'usage.",
         "properties": {
@@ -1695,6 +1727,7 @@
           "triggered_by": {
             "enum": [
               "ui",
+              "visitor",
               "schedule",
               "manual"
             ],
@@ -2936,6 +2969,53 @@
           "composition"
         ],
         "title": "ClubSummary",
+        "type": "object"
+      },
+      "ClubUpcomingRace": {
+        "description": "Une épreuve à venir et les adhérents qui acceptent de dire au club qu'ils la préparent (#1955).",
+        "properties": {
+          "athletes": {
+            "items": {
+              "$ref": "#/components/schemas/AthleteName"
+            },
+            "title": "Athletes",
+            "type": "array"
+          },
+          "race_date": {
+            "format": "date",
+            "title": "Race Date",
+            "type": "string"
+          },
+          "race_name": {
+            "title": "Race Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "race_name",
+          "race_date",
+          "athletes"
+        ],
+        "title": "ClubUpcomingRace",
+        "type": "object"
+      },
+      "CoachRead": {
+        "description": "Un compte encadrant (#1957), son nom seul.",
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name"
+        ],
+        "title": "CoachRead",
         "type": "object"
       },
       "ColumnPreview": {
@@ -4324,6 +4404,58 @@
         "title": "ExportedAthlete",
         "type": "object"
       },
+      "ExportedCoachedSession": {
+        "description": "Une séance encadrée par le compte (#1957), sans sa note ni ses inscrits.",
+        "properties": {
+          "date": {
+            "format": "date",
+            "title": "Date",
+            "type": "string"
+          },
+          "location": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Location"
+          },
+          "session_type": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Session Type"
+          },
+          "start_time": {
+            "anyOf": [
+              {
+                "format": "time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Start Time"
+          }
+        },
+        "required": [
+          "date",
+          "start_time",
+          "location",
+          "session_type"
+        ],
+        "title": "ExportedCoachedSession",
+        "type": "object"
+      },
       "ExportedFeedback": {
         "description": "Un signalement du compte, sans `ip_address`, `user_agent` ni `github_url`.",
         "properties": {
@@ -4636,6 +4768,28 @@
       },
       "ExportedSeasonGoal": {
         "properties": {
+          "calendar_race_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Calendar Race Id"
+          },
+          "course_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Course Id"
+          },
           "created_at": {
             "title": "Created At",
             "type": "string"
@@ -4655,13 +4809,44 @@
             "title": "Kind",
             "type": "string"
           },
+          "major": {
+            "title": "Major",
+            "type": "boolean"
+          },
           "public": {
             "title": "Public",
             "type": "boolean"
           },
+          "race_date": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Race Date"
+          },
+          "race_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Race Name"
+          },
           "season": {
             "title": "Season",
             "type": "integer"
+          },
+          "shared_with_club": {
+            "title": "Shared With Club",
+            "type": "boolean"
           },
           "target": {
             "anyOf": [
@@ -4680,7 +4865,13 @@
           "kind",
           "event_type",
           "target",
+          "course_id",
+          "race_name",
+          "race_date",
+          "calendar_race_id",
+          "major",
           "public",
+          "shared_with_club",
           "created_at"
         ],
         "title": "ExportedSeasonGoal",
@@ -6395,6 +6586,173 @@
           "participations"
         ],
         "title": "MergeImpactCourse",
+        "type": "object"
+      },
+      "MySeasonGoalRead": {
+        "description": "L'objectif vu par son compte ; la fiche publique s'en tient à `SeasonGoalRead`.",
+        "properties": {
+          "best_time": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Best Time"
+          },
+          "calendar_race_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Calendar Race Id"
+          },
+          "count": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Count"
+          },
+          "course_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Course Id"
+          },
+          "event_type": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Event Type"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "kind": {
+            "title": "Kind",
+            "type": "string"
+          },
+          "major": {
+            "title": "Major",
+            "type": "boolean"
+          },
+          "not_judged": {
+            "anyOf": [
+              {
+                "enum": [
+                  "relay",
+                  "unreliable",
+                  "laps"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Not Judged"
+          },
+          "outcome": {
+            "enum": [
+              "upcoming",
+              "awaiting_results",
+              "reached",
+              "missed"
+            ],
+            "title": "Outcome",
+            "type": "string"
+          },
+          "public": {
+            "title": "Public",
+            "type": "boolean"
+          },
+          "race_date": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Race Date"
+          },
+          "race_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Race Name"
+          },
+          "reached": {
+            "title": "Reached",
+            "type": "boolean"
+          },
+          "season": {
+            "title": "Season",
+            "type": "integer"
+          },
+          "shared_with_club": {
+            "title": "Shared With Club",
+            "type": "boolean"
+          },
+          "target": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Target"
+          }
+        },
+        "required": [
+          "id",
+          "season",
+          "kind",
+          "event_type",
+          "target",
+          "best_time",
+          "count",
+          "reached",
+          "course_id",
+          "race_name",
+          "race_date",
+          "major",
+          "public",
+          "outcome",
+          "calendar_race_id",
+          "shared_with_club"
+        ],
+        "title": "MySeasonGoalRead",
         "type": "object"
       },
       "MyVolunteerActionOut": {
@@ -8840,6 +9198,52 @@
         "title": "PublicPageSettingsWrite",
         "type": "object"
       },
+      "PublishedMatch": {
+        "description": "Résultat publié de même rang et de même temps qu'une saisie en attente (#2153).",
+        "properties": {
+          "course_id": {
+            "title": "Course Id",
+            "type": "integer"
+          },
+          "event_date": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Event Date"
+          },
+          "event_name": {
+            "title": "Event Name",
+            "type": "string"
+          },
+          "includes_athlete": {
+            "title": "Includes Athlete",
+            "type": "boolean"
+          },
+          "is_relay": {
+            "default": false,
+            "title": "Is Relay",
+            "type": "boolean"
+          },
+          "participation_id": {
+            "title": "Participation Id",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "participation_id",
+          "course_id",
+          "event_name",
+          "includes_athlete"
+        ],
+        "title": "PublishedMatch",
+        "type": "object"
+      },
       "RankBucket": {
         "properties": {
           "podiums": {
@@ -9639,6 +10043,19 @@
       },
       "SeasonGoalWrite": {
         "properties": {
+          "calendar_race_id": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Calendar Race Id"
+          },
           "course_id": {
             "anyOf": [
               {
@@ -9705,6 +10122,11 @@
               }
             ],
             "title": "Race Name"
+          },
+          "shared_with_club": {
+            "default": false,
+            "title": "Shared With Club",
+            "type": "boolean"
           },
           "target": {
             "anyOf": [
@@ -10855,6 +11277,16 @@
         "additionalProperties": false,
         "description": "Création d'un entraînement. Seule `date` est obligatoire (#868).",
         "properties": {
+          "coach_ids": {
+            "default": [],
+            "items": {
+              "maximum": 2147483647.0,
+              "minimum": 1.0,
+              "type": "integer"
+            },
+            "title": "Coach Ids",
+            "type": "array"
+          },
           "date": {
             "format": "date",
             "title": "Date",
@@ -10914,6 +11346,13 @@
       "TrainingSessionDetailRead": {
         "description": "Un entraînement et sa liste de participants inscrits.",
         "properties": {
+          "coaches": {
+            "items": {
+              "$ref": "#/components/schemas/CoachRead"
+            },
+            "title": "Coaches",
+            "type": "array"
+          },
           "date": {
             "format": "date",
             "title": "Date",
@@ -11006,6 +11445,7 @@
           "group_ids",
           "recurrence_id",
           "detached",
+          "coaches",
           "participants"
         ],
         "title": "TrainingSessionDetailRead",
@@ -11014,6 +11454,13 @@
       "TrainingSessionRead": {
         "description": "Un entraînement tel qu'il apparaît dans la liste du calendrier.\n\n`participant_count` évite un aller-retour par séance pour afficher la\nliste ; il ne remplace pas le détail, qui seul nomme les inscrits.",
         "properties": {
+          "coaches": {
+            "items": {
+              "$ref": "#/components/schemas/CoachRead"
+            },
+            "title": "Coaches",
+            "type": "array"
+          },
           "date": {
             "format": "date",
             "title": "Date",
@@ -11098,15 +11545,32 @@
           "participant_count",
           "group_ids",
           "recurrence_id",
-          "detached"
+          "detached",
+          "coaches"
         ],
         "title": "TrainingSessionRead",
         "type": "object"
       },
       "TrainingSessionUpdate": {
         "additionalProperties": false,
-        "description": "Modification d'un entraînement. Les cinq champs sont facultatifs et\nindépendants — seuls ceux fournis sont écrits (même patron que `GroupUpdate`).\n\n`note` (#869) n'est *pas* nullable côté modèle (`TrainingSession.note`,\n`NOT NULL`, défaut `\"\"`) : un `PATCH` envoyant `null` n'a pas de sens\n(« pas de note » se dit `\"\"`), traité côté route comme « champ absent ».",
+        "description": "Modification d'un entraînement. Les champs sont facultatifs et\nindépendants — seuls ceux fournis sont écrits (même patron que `GroupUpdate`).\n\n`note` (#869) n'est *pas* nullable côté modèle (`TrainingSession.note`,\n`NOT NULL`, défaut `\"\"`) : un `PATCH` envoyant `null` n'a pas de sens\n(« pas de note » se dit `\"\"`), traité côté route comme « champ absent ».",
         "properties": {
+          "coach_ids": {
+            "anyOf": [
+              {
+                "items": {
+                  "maximum": 2147483647.0,
+                  "minimum": 1.0,
+                  "type": "integer"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Coach Ids"
+          },
           "date": {
             "anyOf": [
               {
@@ -16205,6 +16669,47 @@
         ]
       }
     },
+    "/api/v1/admin/season-validations.csv": {
+      "get": {
+        "description": "Les saisons validées en CSV pour le bureau (#1953).",
+        "operationId": "export_season_validations_api_v1_admin_season_validations_csv_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "season",
+            "required": true,
+            "schema": {
+              "maximum": 2100,
+              "minimum": 2000,
+              "title": "Season",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "text/csv": {}
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Export Season Validations",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
     "/api/v1/admin/sessions/revoke": {
       "post": {
         "description": "Ferme des sessions. Corps absent → **toutes** ; une adresse → ses comptes.\n\n**Une adresse ferme tous les comptes qui la portent.** `users.email` n'est\npas unique (FR-003), et l'écran qui appelle cette route liste des *adresses*,\npas des comptes : en épargner un sous incident serait l'erreur coûteuse.\nMême cible que la CLI, à l'inverse de `grant-role` qui refuse de trancher.\n\nSans corps, elle ferme **la session de l'appelant** avec les autres. Ce n'est\npas un effet de bord à corriger : sous fuite, le jeton de celui qui clique est\nsuspect comme les autres. L'écran l'annonce avant le geste, et la requête\nsuivante rendra 401.\n\nIdempotente, et un « 0 session fermée » est un succès : révoquer deux fois de\nsuite n'est pas une erreur, et distinguer les deux appartient au compte rendu,\npas au code de statut. Une adresse inconnue en est un aussi — l'écran ne\npropose que des adresses de sa propre liste, il n'y a pas de faute de frappe\npossible, là où la CLI la refuse. **Aucun compte n'est désactivé** : on coupe\ndes jetons, on ne met personne dehors.",
@@ -16375,6 +16880,32 @@
           }
         },
         "summary": "Generate Access Password",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/api/v1/admin/training-coaches": {
+      "get": {
+        "description": "Les comptes qu'on peut choisir comme encadrants (#1957).",
+        "operationId": "list_training_coaches_api_v1_admin_training_coaches_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/CoachRead"
+                  },
+                  "title": "Response List Training Coaches Api V1 Admin Training Coaches Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "List Training Coaches",
         "tags": [
           "admin"
         ]
@@ -16570,6 +17101,60 @@
           }
         },
         "summary": "Rename Training Group",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/api/v1/admin/training-groups/{training_group_id}/attendance-export": {
+      "get": {
+        "description": "L'assiduité du groupe sur une saison, en CSV (#1958). Ni le nom de fichier ni le\njournal ne portent le nom d'un jeune.",
+        "operationId": "export_training_group_attendance_api_v1_admin_training_groups__training_group_id__attendance_export_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "training_group_id",
+            "required": true,
+            "schema": {
+              "maximum": 2147483647,
+              "minimum": 1,
+              "title": "Training Group Id",
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Année de fin de la saison FFTri.",
+            "in": "query",
+            "name": "season",
+            "required": true,
+            "schema": {
+              "description": "Année de fin de la saison FFTri.",
+              "maximum": 2100,
+              "minimum": 2000,
+              "title": "Season",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "text/csv": {}
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Export Training Group Attendance",
         "tags": [
           "admin"
         ]
@@ -18143,7 +18728,7 @@
               "application/json": {
                 "schema": {
                   "items": {
-                    "$ref": "#/components/schemas/SeasonGoalRead"
+                    "$ref": "#/components/schemas/MySeasonGoalRead"
                   },
                   "title": "Response List Goals Api V1 Auth Me Goals Get",
                   "type": "array"
@@ -18185,7 +18770,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/SeasonGoalRead"
+                  "$ref": "#/components/schemas/MySeasonGoalRead"
                 }
               }
             },
@@ -18274,7 +18859,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/SeasonGoalRead"
+                  "$ref": "#/components/schemas/MySeasonGoalRead"
                 }
               }
             },
@@ -19327,6 +19912,32 @@
         ]
       }
     },
+    "/api/v1/benevoles/queue/published": {
+      "get": {
+        "description": "Saisies en attente dont le résultat est déjà publié (#2153). Une indication : rien n'est tranché.",
+        "operationId": "queue_published_matches_api_v1_benevoles_queue_published_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/PublishedMatch"
+                  },
+                  "title": "Response Queue Published Matches Api V1 Benevoles Queue Published Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Queue Published Matches",
+        "tags": [
+          "benevoles"
+        ]
+      }
+    },
     "/api/v1/benevoles/rejected": {
       "get": {
         "description": "Résultats signalés non conformes, tous clubs confondus (#437).",
@@ -19967,6 +20578,32 @@
           }
         },
         "summary": "Get Club Summary",
+        "tags": [
+          "club"
+        ]
+      }
+    },
+    "/api/v1/club/upcoming-races": {
+      "get": {
+        "description": "« Ils préparent » : épreuves à venir des adhérents qui l'acceptent, mineurs exclus (#1955).",
+        "operationId": "get_club_upcoming_races_api_v1_club_upcoming_races_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/ClubUpcomingRace"
+                  },
+                  "title": "Response Get Club Upcoming Races Api V1 Club Upcoming Races Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Get Club Upcoming Races",
         "tags": [
           "club"
         ]
@@ -21307,6 +21944,9 @@
             },
             "description": "Successful Response"
           },
+          "409": {
+            "description": "Épreuve déjà en cours d'import, ou trop grande et confiée au batch : disponible plus tard."
+          },
           "422": {
             "content": {
               "application/json": {
@@ -21316,6 +21956,9 @@
               }
             },
             "description": "Validation Error"
+          },
+          "503": {
+            "description": "Épreuve trop grande, et le batch n'a pas pu être lancé."
           }
         },
         "summary": "Scrape Event",

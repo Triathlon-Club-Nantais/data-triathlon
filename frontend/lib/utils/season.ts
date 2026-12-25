@@ -28,7 +28,11 @@ export function seasonLabel(startYear: number): string {
   return `Saison ${startYear} — ${startYear + 1}`;
 }
 
-/** Parse un CSV d'années (« 2025,2023 ») : tolère espaces, ignore non entiers, dédoublonne. */
+// Miroir de `parse_seasons` côté backend : hors de ces bornes, il ignore la valeur et rend toutes les épreuves.
+const SEASON_MIN = 1;
+const SEASON_MAX = 9998;
+
+/** Parse un CSV d'années (« 2025,2023 ») : tolère espaces, ignore non entiers et hors bornes, dédoublonne. */
 export function parseSeasonsParam(raw?: string | null): number[] {
   if (!raw) return [];
   const out: number[] = [];
@@ -36,7 +40,7 @@ export function parseSeasonsParam(raw?: string | null): number[] {
     const trimmed = token.trim();
     if (!trimmed) continue;
     const year = Number(trimmed);
-    if (!Number.isInteger(year)) continue;
+    if (!Number.isInteger(year) || year < SEASON_MIN || year > SEASON_MAX) continue;
     if (!out.includes(year)) out.push(year);
   }
   return out;
@@ -83,4 +87,10 @@ export function seasonAbsenceLabel(years: number[]): string {
     return `la ${seasonLabel(years[0] ?? currentSeason()).toLowerCase()}`;
   }
   return `les ${years.length} saisons sélectionnées`;
+}
+
+/** Année de fin de la saison FFTri en cours (1er novembre au 31 octobre), miroir de
+ *  `backend/app/services/fftri_category.py`. */
+export function currentFftriSeason(now: Date = new Date()): number {
+  return now.getUTCFullYear() + (now.getUTCMonth() + 1 >= 11 ? 1 : 0);
 }

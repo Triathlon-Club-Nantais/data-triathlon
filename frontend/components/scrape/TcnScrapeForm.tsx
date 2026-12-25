@@ -14,7 +14,7 @@ import { formatAttente, motCompte, plural } from "@/lib/utils/format";
 import { isHttpUrl } from "@/lib/utils/url";
 import { useSaveParticipation } from "@/lib/queries/participations";
 import { useImportStream, type ImportState } from "@/hooks/useImportStream";
-import { aSignaler, avisSources, echecImport, estDoublon, estIgnore, estPartiel, motifEchec as motifEchecDe } from "@/lib/import-outcome";
+import { aSignaler, avisSources, echecImport, estDoublon, estIgnore, estPartiel, evenementErreur, motifEchec as motifEchecDe, titreDiffere } from "@/lib/import-outcome";
 import { ProviderDetector, ID_VERDICT } from "./ProviderDetector";
 import { Skeleton } from "@/components/ui/skeleton";
 import type { ImportedCourse, ParticipationSubmitted, ScrapedPreview } from "@/lib/types";
@@ -184,7 +184,7 @@ export function TcnScrapeForm() {
     toastEchec(importStream.state);
     if (aSignaler(importStream.state)) apiClient.reportPendingProvider(soumise).catch(() => {});
     setManual(true);
-    captureEvent("results_import_failed", { reason: motifEchec });
+    captureEvent(...evenementErreur(motifEchec));
   }, [motifEchec, importStream.state]);
 
   // Les autres causes ne se taisent pas pour autant : le toast reste, la
@@ -194,7 +194,7 @@ export function TcnScrapeForm() {
     if (motifEchec === null || motifEchec === "lecture" || reportedRef.current === soumise) return;
     reportedRef.current = soumise;
     toastEchec(importStream.state);
-    captureEvent("results_import_failed", { reason: motifEchec });
+    captureEvent(...evenementErreur(motifEchec));
   }, [motifEchec, importStream.state]);
 
   // Après un import réel, invalider le cache RSC de la page pour que la carte
@@ -287,7 +287,7 @@ export function TcnScrapeForm() {
 
   const inputStatus = showUrlError
     ? "error"
-    : phase === "error"
+    : phase === "error" && motifEchec !== "differe"
         ? "warning"
         : running
           ? "active"
@@ -527,6 +527,20 @@ export function TcnScrapeForm() {
               title="Import déjà en cours"
               action={<Button variant="secondary" size="sm" onClick={submit}>Réessayer</Button>}
             >
+              {error}
+            </Alert>
+          </div>
+        )}
+        {motifEchec === "differe" && (
+          <div style={{ marginTop: 14 }}>
+            <Alert status="success" title={titreDiffere(importStream.state.errorKind)}>
+              {error}
+            </Alert>
+          </div>
+        )}
+        {motifEchec === "trop_grande" && (
+          <div style={{ marginTop: 14 }}>
+            <Alert status="warning" title="Épreuve trop grande pour être importée maintenant">
               {error}
             </Alert>
           </div>
@@ -1005,5 +1019,7 @@ function ImportBar({
  *  d'exception, qui porte l'anglais du navigateur sur une coupure réseau. */
 function toastEchec(state: ImportState) {
   const echec = echecImport(state, state.retryAfter ?? 0);
-  if (echec) toast.error(echec.titre, { description: echec.description });
+  if (!echec) return;
+  const annonce = motifEchecDe(state) === "differe" ? toast.success : toast.error;
+  annonce(echec.titre, { description: echec.description });
 }

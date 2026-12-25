@@ -25,12 +25,12 @@ retiens qu'une chose : le flux va toujours dans un sens, `api → services
 Pour un profil backend, lis dans cet ordre :
 
 - §Architecture backend (`backend/AGENTS.md`) — la topologie des dossiers.
-- §Modèle normalisé — les 4 tables et pourquoi `splits` est un JSON.
+- §Modèle normalisé (`backend/app/models/AGENTS.md`) — les 4 tables et pourquoi `splits` est un JSON.
 - §Cache TTL (`backend/AGENTS.md`) — quand on re-scrape, quand on court-circuite.
-- §Portée club et disciplines — les paramètres `scope=club` et
+- §Portée club et disciplines (`backend/app/api/AGENTS.md`) — les paramètres `scope=club` et
   `federal_only`, avec la leçon #76 (défauts neutres).
-- §Sorties de la CLI (stdout parsable) — contrats de sortie, codes 0/1/2/130.
-- §Conventions scrapers — comment ajouter un provider proprement.
+- §Sorties de la CLI (`backend/app/cli/AGENTS.md`) — contrats de sortie, codes 0/1/2/130.
+- §Conventions (`backend/app/scrapers/AGENTS.md`) — comment ajouter un provider proprement.
 
 Ces sections t'évitent 90 % des mauvais réflexes.
 
@@ -64,7 +64,8 @@ Ouvre ces quatre-là :
 - `backend/app/core/club.py` — **l'invariant `is_tcn` / `tcn_clause`**.
   Une seule définition dans tout le dépôt, une **liste blanche** de libellés,
   match à l'égalité. Ne la réimplémente **jamais** ailleurs (front, scraper,
-  autre service). Lecture obligatoire du §Portée club dans AGENTS.md.
+  autre service). Lecture obligatoire du §Portée club
+  dans `backend/app/api/AGENTS.md`.
 - `backend/app/core/discipline.py` — disciplines fédérales vs. hors-fédération
   (trail, course à pied, cyclisme). Alimente le paramètre `federal_only`.
 
@@ -77,7 +78,7 @@ event_type)`, `source_url` = clé de cache TTL), `participation.py`
 colonnes figées, pour couvrir n'importe quel sport), `pending_provider.py`
 (URLs de providers non encore supportés). Limite de segments dépassable
 pour RaceResult (segments étiquetés) : détails et panel dans
-`AGENTS.md` §Modèle normalisé.
+`docs/models/courses-et-participations.md`.
 
 ## 7. Les DTO Pydantic
 

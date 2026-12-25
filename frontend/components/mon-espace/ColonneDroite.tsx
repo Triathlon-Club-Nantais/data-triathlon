@@ -59,10 +59,10 @@ export function ColonneDroite({
       <MaSaisonAuClub />
       <MesDemandes />
       <ResultatEquipeManquant />
-      <DernierResultat participation={dernier} record={record} />
+      {selection.length > 0 && <DernierResultat participation={dernier} record={record} />}
       <MaPlaceAuClub athleteId={athleteId} seasons={seasons} federalOnly={federalOnly} />
       <ProchainPalier palier={palier} />
-      <MesCoequipiers athleteId={athleteId} seasons={seasons} federalOnly={federalOnly} />
+      {selection.length > 0 && <MesCoequipiers athleteId={athleteId} seasons={seasons} federalOnly={federalOnly} />}
       <MaFichePublique athleteId={athleteId} />
       <MiniCarte courseIds={[...new Set(selection.map((p) => p.course.id))]} />
     </>

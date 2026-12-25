@@ -84,10 +84,14 @@ qu'il compte une seule fois et hors de portée des bloqueurs (#1033).
   (`disable_session_recording`), rien à y filtrer.
 - **Identité de session** : `frontend/app/providers.tsx` (`PostHogSessionSync`).
   Un seul effet observe `useSession()` : `posthog.identify()` dès qu'une
-  session existe **et que la mesure détaillée est acceptée**, `posthog.reset()` dès qu'elle repasse à `null` — quelle
-  qu'en soit la cause (déconnexion explicite, 401, expiration, révocation
-  admin). Centraliser ici plutôt que dans le bouton « Se déconnecter » est ce
-  qui couvre les sorties de session qui ne passent pas par ce bouton.
+  session existe **et que la mesure détaillée est acceptée**, `posthog.reset()` dès qu'elle vaut `null` et que PostHog
+  tient encore le navigateur pour identifié (`$user_state`, persisté), quelle
+  qu'en soit la cause (déconnexion, 401, expiration, révocation, compte supprimé).
+  Un autre appareil oublie donc un compte supprimé à sa visite suivante (#2027) ;
+  une panne de `/auth/me` ne remet rien à zéro, et un visiteur anonyme non plus.
+  Centraliser ici plutôt que dans le bouton « Se déconnecter » est ce qui couvre
+  les sorties de session qui ne passent pas par ce bouton. `reset()` efface aussi
+  l'accord ou le refus côté PostHog : le choix du site est reposé aussitôt.
   Propriétés de personne posées par cet `identify` : `email`, `name`, `roles`,
   et depuis #1374 deux booléens, `is_member` (statut adhérent dérivé, #1322) et
   `has_claimed_athlete` (fiche rattachée, #1325). Rejouées à chaque changement
@@ -152,6 +156,7 @@ Premier jet d'instrumentation — la liste des événements métier à suivre re
 | `login_initiated` | `app/login/page.tsx` | `provider` |
 | `results_import_started` | `ImportStreamProvider.tsx` (formulaire et relance depuis le toast) | `provider` |
 | `results_import_failed` | idem, et `ImportStreamProvider.tsx` écran démonté | `reason` |
+| `results_import_deferred` | idem `results_import_failed` : épreuve partie sur le batch (#2001), pas un échec | aucune |
 | `results_import_completed` | `ImportStreamProvider.tsx` | `imported_count`, `skipped_count`, `course_count`, `cached` |
 | `manual_result_submitted` | `components/scrape/ManualResultForm.tsx` | `event_type` |
 | `season_changed` | `components/dashboard/SeasonSelector.tsx` | `season_count`, `seasons` |
@@ -172,6 +177,7 @@ Premier jet d'instrumentation — la liste des événements métier à suivre re
 | `feedback_submitted` | `feedback.py` | `feedback_type`, `has_page_url`, `is_authenticated` |
 | `event_scraped` | `scrape.py` | `provider`, `imported`, `updated`, `skipped`, `cached` |
 | `event_scrape_failed` | `scrape.py` | `provider`, `error_kind` |
+| `event_scrape_deferred` | `scrape.py` : épreuve partie sur le batch (#2001) | `provider` |
 | `participation_created` | `participations.py` | `event_type`, `is_relay` |
 | `participation_deleted` | `participations.py` | `participation_id` |
 | `participation_reassigned` | `admin_data.py` | `participation_id` |
@@ -223,7 +229,7 @@ porter une query string, le message d'erreur citer une URL ou un nom.
 `results_import_started` porte le slug du fournisseur détecté par
 `/scrape/detect` (`null` si la détection n'a pas encore répondu ou ne reconnaît
 rien), `results_import_failed` une cause fermée, `reason`, qui vaut `lecture`,
-`plafond`, `service` ou `en_cours` (`motifEchec` de `lib/import-outcome.ts`, la cause qui
+`plafond`, `service`, `en_cours` ou `trop_grande` (`motifEchec` de `lib/import-outcome.ts`, la cause qui
 choisit déjà le toast). Le détail par type d'erreur serveur vit dans
 `event_scrape_failed.error_kind`. Aucune PII athlète dans ces événements : le scraping
 mono-athlète a été retiré, seul l'import d'épreuve complète existe, et

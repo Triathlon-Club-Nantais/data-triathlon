@@ -31,6 +31,10 @@ def get_for_user_in_default_organisation(db: Session, user_id: int) -> MemberReq
     )
 
 
+def user_ids_born_after(db: Session, day: date) -> set[int]:
+    return set(db.scalars(select(MemberRequest.user_id).where(MemberRequest.birth_date > day)))
+
+
 def get_pending(db: Session, request_id: int) -> MemberRequest | None:
     """Verrouillée (`FOR UPDATE`, sans effet en SQLite) : deux responsables qui
     décident ensemble ne décident qu'une fois, le second relit une demande qui

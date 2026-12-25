@@ -10,3 +10,14 @@ Renvoyé depuis `frontend/AGENTS.md`, table « Où lire quoi ».
 - `lib/calendar/races.ts` : validation (entrée invalide écartée, URL https seulement), statuts
   (reprend `src/lib/status.ts` du site source : sans preuve, date et lien, « non vérifié »),
   filtres, export `.ics` (mêmes UID que celui du site source).
+- `app/calendar/races/route.ts` : `GET /calendar/races` rend les `Race` de `fetchRaces()`, 503 sans
+  corps si le flux est illisible. Sans garde d'accès (flux public à sa source, aucune donnée du club).
+  Seul appelant : `SeasonGoals.tsx`, par `lib/queries/calendar.ts`, à l'ouverture de la recherche
+  d'épreuve cible ou à l'arrivée par `?epreuve=`, jamais au simple chargement de Mon espace (#2036).
+- « En faire mon objectif » (#2174) mène à `/mon-espace?onglet=objectifs&epreuve=<id>`, compte
+  rattaché et épreuve de la saison en cours non annulée (`goalCandidates`). `SeasonGoals` relit
+  l'épreuve par son identifiant, ouvre le formulaire puis retire le paramètre. Une épreuve déjà visée
+  est montrée à la place : même identifiant, ou même date et même nom pour un objectif sans
+  identifiant (#2203).
+- L'identifiant d'une épreuve vient du site source : il est opaque, jamais découpé ni interprété.
+  Un objectif le garde dans `calendar_race_id`.

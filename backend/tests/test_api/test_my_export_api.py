@@ -12,6 +12,7 @@ from app.models.participation import Participation, ParticipationTeammate
 from app.models.public_page_settings import PublicPageSettings
 from app.models.result_claim import ResultClaim
 from app.models.season_goal import SeasonGoal
+from app.models.training_session import TrainingSession
 from app.models.user import User
 from app.models.user_feedback import UserFeedback
 from app.models.volunteer_action import VolunteerAction
@@ -149,6 +150,7 @@ EXCLUDED_OWNED_TABLES = {"user_sessions", "user_roles", "user_groups"}
 EXPORTED_OWNED_TABLES = {
     "identities": "identities", "athlete_claims": "athlete_claim", "member_requests": "member_request",
     "season_goals": "season_goals", "result_claims": "result_claims", "public_page_settings": "public_page",
+    "training_session_coaches": "coached_sessions",
 }
 
 
@@ -159,6 +161,16 @@ def test_every_owned_table_is_exported_or_explicitly_excluded(client, db_session
 
     assert user_repository._OWNED_TABLES == EXCLUDED_OWNED_TABLES | EXPORTED_OWNED_TABLES.keys()
     assert set(EXPORTED_OWNED_TABLES.values()) <= body.keys()
+
+
+def test_export_holds_the_sessions_the_account_coached(client, db_session):
+    me = _session_etroite(client, db_session, email="moi@exemple.fr", slug="moi")
+    db_session.add(TrainingSession(date=date(2026, 9, 20), location="Piscine", note="Rapport", coaches=[me]))
+    db_session.commit()
+
+    assert client.get(URL).json()["coached_sessions"] == [
+        {"date": "2026-09-20", "start_time": None, "location": "Piscine", "session_type": None}
+    ]
 
 
 def test_export_holds_the_public_page_settings(client, db_session):
@@ -176,10 +188,30 @@ def test_export_holds_the_public_page_settings(client, db_session):
 
 def test_export_succeeds_for_a_race_goal_without_target_time(client, db_session):
     me = _session_etroite(client, db_session, email="moi@exemple.fr", slug="moi")
-    db_session.add(SeasonGoal(user_id=me.id, season=2026, kind="race", target=None, race_name="Tri", race_date=date(2027, 5, 1)))
+    db_session.add(SeasonGoal(user_id=me.id, season=2026, kind="race", target=None, race_name="Tri", race_date=date(2027, 5, 1),
+                             calendar_race_id="2027-05-01-nantes"))
     db_session.commit()
 
     response = client.get(URL)
 
     assert response.status_code == 200
-    assert [(g["target"], g["public"]) for g in response.json()["season_goals"]] == [(None, False)]
+    assert [(g["target"], g["public"], g["calendar_race_id"]) for g in response.json()["season_goals"]] == [
+        (None, False, "2027-05-01-nantes")
+    ]
+
+
+def test_export_carries_every_season_goal_column(client, db_session):
+    """#2190: a column added later must be exported too."""
+    me = _session_etroite(client, db_session, email="moi@exemple.fr", slug="moi")
+    db_session.add(SeasonGoal(
+        user_id=me.id, season=2026, kind="race", race_name="Tri", race_date=date(2027, 5, 1), major=True,
+    ))
+    db_session.add(SeasonGoal(user_id=me.id, season=2026, kind="count", target=5))
+    db_session.commit()
+
+    race, count = sorted(client.get(URL).json()["season_goals"], key=lambda goal: goal["kind"], reverse=True)
+
+    assert set(race) == set(SeasonGoal.__table__.columns.keys()) - {"id", "user_id"}
+    target_race = ("race_name", "race_date", "course_id", "major")
+    assert [race[key] for key in target_race] == ["Tri", "2027-05-01", None, True]
+    assert [count[key] for key in target_race] == [None, None, None, False]
