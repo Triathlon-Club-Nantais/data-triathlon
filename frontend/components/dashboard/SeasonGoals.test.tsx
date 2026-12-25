@@ -609,6 +609,21 @@ describe("SeasonGoals, épreuve du calendrier (#2036)", () => {
     await waitFor(() => expect(fetchCalendrier).toHaveBeenCalledWith("/calendar/races"));
   });
 
+  it("keeps a date updated from the calendar while the form was open (#2173)", async () => {
+    calendrier(race({ date: "2027-01-10" }));
+    getSeasonGoals.mockResolvedValue([OBJECTIF]);
+    afficher();
+
+    await userEvent.click(await screen.findByRole("button", { name: /^Modifier/ }));
+    getSeasonGoals.mockResolvedValueOnce([OBJECTIF]).mockResolvedValue([{ ...OBJECTIF, race_date: "2027-01-10" }]);
+    await userEvent.click(await screen.findByRole("button", { name: /^Mettre à jour la date/ }));
+    await waitFor(() => expect(screen.queryByRole("button", { name: /^Mettre à jour la date/ })).toBeNull());
+    await enregistrer();
+
+    expect(updateSeasonGoal).toHaveBeenCalledTimes(2);
+    expect(updateSeasonGoal.mock.calls[1][1]).toMatchObject({ race_date: "2027-01-10" });
+  });
+
   it("creates a goal on a calendar race, id untouched", async () => {
     calendrier(race());
     afficher();

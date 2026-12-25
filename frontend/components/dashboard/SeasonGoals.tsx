@@ -201,7 +201,7 @@ function CarteObjectifs({ saison, plusieurs }: { saison: number; plusieurs: bool
           ) : (
             <GoalForm
               key={edition === "nouveau" ? "nouveau" : edition.id}
-              goal={edition === "nouveau" ? null : edition}
+              goal={edition === "nouveau" ? null : (goals.data.find((goal) => goal.id === edition.id) ?? edition)}
               arrivee={arrivee && "race" in arrivee ? arrivee : null}
               onCancel={fermer}
               onSaved={() => {
@@ -259,7 +259,10 @@ function GoalForm({ goal, arrivee, onCancel, onSaved }: {
   const [major, setMajor] = useState(goal?.major ?? false);
   const [publique, setPublique] = useState(goal?.public ?? false);
   const [sharedWithClub, setSharedWithClub] = useState(goal?.shared_with_club ?? false);
-  const [connue, setConnue] = useState(() => (reprise ? depuisCalendrier(reprise) : epreuveDe(goal)));
+  const [initiale] = useState(() => epreuveDe(goal));
+  const [choisie, setConnue] = useState(() => (reprise ? depuisCalendrier(reprise) : initiale));
+  // Épreuve laissée telle quelle : sa date a pu être mise à jour depuis le calendrier, formulaire ouvert (#2173).
+  const connue = choisie !== null && choisie === initiale ? epreuveDe(goal) : choisie;
   const [libre, setLibre] = useState(goal?.kind === "race" && !goal.course_id && !goal.calendar_race_id);
   const [nom, setNom] = useState(goal?.race_name ?? "");
   const [date, setDate] = useState(goal?.race_date ?? "");

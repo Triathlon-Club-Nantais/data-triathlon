@@ -5,10 +5,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Race } from "@/lib/calendar/races";
 import type { SeasonGoal } from "@/lib/types";
 
-const { updateSeasonGoal } = vi.hoisted(() => ({ updateSeasonGoal: vi.fn() }));
+const { getSeasonGoals, updateSeasonGoal } = vi.hoisted(() => ({ getSeasonGoals: vi.fn(), updateSeasonGoal: vi.fn() }));
 vi.mock("@/lib/api/client", async (importOriginal) => {
   const original = await importOriginal<typeof import("@/lib/api/client")>();
-  return { ...original, apiClient: { ...original.apiClient, updateSeasonGoal } };
+  return { ...original, apiClient: { ...original.apiClient, getSeasonGoals, updateSeasonGoal } };
 });
 
 import { GoalRaceStatus } from "./GoalRaceStatus";
@@ -41,6 +41,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   calendar();
   vi.stubGlobal("fetch", readCalendar);
+  getSeasonGoals.mockResolvedValue([GOAL]);
   updateSeasonGoal.mockResolvedValue(GOAL);
 });
 afterEach(() => {
@@ -96,6 +97,31 @@ describe("GoalRaceStatus before the race (#2173)", () => {
     rerender(tree({ race_date: "2027-06-12" }, queryClient));
     expect(screen.queryByRole("button")).toBeNull();
     expect(document.body).not.toHaveFocus();
+  });
+
+  it("does not restore a sharing removed on another device", async () => {
+    calendar({ date: "2027-06-12" });
+    getSeasonGoals.mockResolvedValue([{ ...GOAL, public: false, shared_with_club: false, target: 8000 }]);
+    show();
+
+    await userEvent.click(await screen.findByRole("button"));
+
+    await waitFor(() => expect(updateSeasonGoal).toHaveBeenCalled());
+    expect(updateSeasonGoal.mock.calls[0][1]).toMatchObject({ public: false, shared_with_club: false, target: 8000, race_date: "2027-06-12" });
+  });
+
+  it.each([
+    ["deleted", []],
+    ["moved to another race", [{ ...GOAL, calendar_race_id: "autre" }]],
+  ])("writes nothing on a goal %s elsewhere", async (_case, goals) => {
+    calendar({ date: "2027-06-12" });
+    getSeasonGoals.mockResolvedValue(goals);
+    show();
+
+    await userEvent.click(await screen.findByRole("button"));
+
+    expect(await screen.findByRole("alert")).toHaveTextContent("Rechargez la page");
+    expect(updateSeasonGoal).not.toHaveBeenCalled();
   });
 
   it("shows why the date could not be updated", async () => {
