@@ -2,6 +2,7 @@
 
 import type { ReactNode } from "react";
 import { hms, joursAvant, libelle, progression } from "@/lib/utils/season-goal";
+import { GoalRaceStatus } from "@/components/dashboard/GoalRaceStatus";
 import { Card, Eyebrow, MetaPill } from "@/components/tcn";
 import { useSeasonGoals } from "@/lib/queries/auth";
 import type { SeasonGoal } from "@/lib/types";
@@ -49,6 +50,7 @@ export function ObjectifMajeur() {
         {!aVenir && <span style={{ fontSize: 15 }}>{progression(goal)}</span>}
         <Verdict goal={goal} />
       </div>
+      <GoalRaceStatus goal={goal} />
     </Card>
   );
 }

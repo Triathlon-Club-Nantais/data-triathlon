@@ -48,6 +48,16 @@ describe("ObjectifMajeur", () => {
     expect(screen.getByText("Temps visé : 2:30:00")).toBeInTheDocument();
   });
 
+  it("shows the registrations of a race taken from the calendar (#2173)", async () => {
+    const race = { id: "a", date: "2026-10-12", name: "Triathlon de Nantes", status: "non_verifie", fullFormats: [], registrationUrl: null };
+    vi.stubGlobal("fetch", vi.fn(async () => Response.json([race])));
+    getSeasonGoals.mockResolvedValue([goal({ calendar_race_id: "a" })]);
+    afficher(<ObjectifMajeur />);
+    expect(await screen.findByText("Inscriptions non vérifiées")).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: /S'inscrire/ })).toBeNull();
+    vi.unstubAllGlobals();
+  });
+
   it("says today on the day of the race", async () => {
     getSeasonGoals.mockResolvedValue([goal({ race_date: "2026-10-01" })]);
     afficher(<ObjectifMajeur />);
