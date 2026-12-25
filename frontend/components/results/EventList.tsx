@@ -12,6 +12,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { useInfiniteEvents } from "@/lib/queries/events";
+import { latestQuery, recordQuery } from "@/lib/sent-queries";
 import { eventTypeLabel } from "@/lib/constants";
 import { formatCount, formatToken, motCompte, plural } from "@/lib/utils/format";
 import { formatDate } from "@/lib/utils/date";
@@ -121,7 +122,7 @@ export function EventList({
   }, [hasNextPage, isFetchingNextPage, isFetchNextPageError, fetchNextPage]);
 
   function setSort(value: string) {
-    const params = new URLSearchParams(sp.toString());
+    const params = new URLSearchParams(latestQuery(sp.toString()));
     // « Pertinence » n'est pas une clé de tri backend : elle représente
     // l'absence de tri explicitement choisi (`sort` par défaut, similarité en
     // tête). La reposer, c'est retirer le paramètre.
@@ -130,6 +131,7 @@ export function EventList({
     } else {
       params.set("sort", value);
     }
+    recordQuery(params.toString(), sp.toString());
     router.push(`/resultats?${params.toString()}`);
   }
 

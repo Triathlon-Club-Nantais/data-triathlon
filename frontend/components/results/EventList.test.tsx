@@ -37,6 +37,10 @@ vi.mock("@/lib/queries/events", () => ({
 }));
 
 import { EventList } from "./EventList";
+import { sentQueries } from "@/lib/sent-queries";
+
+// Dans la page, `ResultsFilters` les purge en quittant l'écran.
+afterEach(() => sentQueries.clear());
 
 function setEvents(value: unknown) {
   eventsMock.value = value as never;
