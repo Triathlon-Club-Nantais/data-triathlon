@@ -10,6 +10,9 @@ Renvoyé depuis `frontend/AGENTS.md`, table « Où lire quoi ».
 - `lib/calendar/races.ts` : validation (entrée invalide écartée, URL https seulement), statuts
   (reprend `src/lib/status.ts` du site source : sans preuve, date et lien, « non vérifié »),
   filtres, export `.ics` (mêmes UID que celui du site source).
+- Recherche, filtres et vue sont dans l'adresse (`q`, `departement`, `discipline`, `inscriptions`,
+  `vue=carte`, #2179), lus à l'ouverture et écrits par `replaceState` avec l'état d'historique
+  existant : Next n'y voit pas de navigation. Une valeur qu'aucune épreuve ne porte est ignorée.
 - `app/calendar/races/route.ts` : `GET /calendar/races` rend les `Race` de `fetchRaces()`, 503 sans
   corps si le flux est illisible. Sans garde d'accès (flux public à sa source, aucune donnée du club).
   Seul appelant : `SeasonGoals.tsx`, par `lib/queries/calendar.ts`, à l'ouverture de la recherche

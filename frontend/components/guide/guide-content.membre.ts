@@ -213,7 +213,7 @@ export const GUIDE_MEMBRE: GuideSection[] = [
     casUsage: "Repérer les prochaines épreuves de la région et voir où en sont leurs inscriptions.",
     etapes: [
       "Ouvrir « Calendrier » depuis la navigation (sur mobile, sous « Plus »).",
-      "Filtrer par nom ou commune, département, discipline ou état des inscriptions, en « Liste » ou en « Carte ».",
+      "Filtrer par nom ou commune, département, discipline ou état des inscriptions, en « Liste » ou en « Carte ». L'adresse de la page garde vos choix : copiez-la pour les partager.",
       "Cliquer sur « Exporter (.ics) » pour ajouter la sélection à votre agenda.",
       "Pour viser une épreuve de la saison en cours, cliquer sur « En faire mon objectif » (compte rattaché à votre fiche) : le formulaire s'ouvre prérempli dans « Mon espace », il reste à l'enregistrer.",
       "Le calendrier est tenu par Clément, et son suivi n'est pas exhaustif : « Fiche et signalement » ouvre la page où signaler un changement.",
