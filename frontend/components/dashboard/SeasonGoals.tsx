@@ -393,8 +393,8 @@ function GoalForm({ goal, arrivee, onCancel, onSaved }: {
           </label>
           <p id={`${ids}-club-aide`} style={{ margin: 0, fontSize: 13, color: "var(--tcn-text-muted)" }}>
             Votre nom et l&apos;épreuve s&apos;affichent sur la page Club jusqu&apos;à sa date. Réservé aux
-            majeurs. Sans date de naissance connue, votre fiche doit porter un résultat en catégorie adulte. Elle ne doit
-            en porter aucun en jeune, cadet ou junior, ni dans une catégorie inconnue du site.
+            majeurs. Si votre date de naissance est inconnue, deux conditions : un résultat en catégorie adulte sur votre
+            fiche, et aucun dans une épreuve ou une catégorie jeune, cadet ou junior, ni dans une catégorie inconnue du site.
           </p>
         </div>
       )}
