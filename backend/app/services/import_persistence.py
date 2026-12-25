@@ -13,7 +13,7 @@ from dataclasses import dataclass, replace
 from sqlalchemy.orm import Session
 
 from app.core.athlete_identity import athlete_identity_keys
-from app.core.club import canonical_club_key, is_significant_club
+from app.core.club import canonical_club_key, is_significant_club, is_unlicensed
 from app.core.gender import normalize_gender
 from app.core.identity import identity_hashes
 from app.models.athlete import Athlete
@@ -128,9 +128,15 @@ class _Persister:
     résultat verrouillé par un admin (`athlete_locked`).
     """
 
-    def __init__(self, db: Session, event_url: str, published: set, namesakes: Counter | None = None):
+    def __init__(
+        self, db: Session, event_url: str, published: set, namesakes: Counter | None = None,
+        namesake_clubs: dict[tuple, list[str | None]] | None = None, result_clubs: dict[tuple, list[str | None]] | None = None,
+    ):
         self.db = db
         self._namesakes = namesakes or Counter()
+        self._namesake_clubs = namesake_clubs or {}
+        #: Clubs of the lines published with a time or a rank, per name.
+        self._result_clubs = result_clubs or {}
         # Hand-typed results no line writes on (#2112), left out of every matching index.
         self._held: dict[int, list[Participation]] = {}
         # Bibs whose published line is not stored because such a result takes its place.
@@ -356,12 +362,49 @@ class _Persister:
         return False
 
     def _another_persons_line(self, row: Participation, scraped: ScrapedResult, *, youth: bool) -> bool:
-        """A name match gives way to another club, or to a line published in the stored name order."""
+        """A name match gives way to another club, or to a line published in the stored name order.
+        Outside youth races, a line without a club also gives way to one of the same name
+        published under the entry's club, whichever the source publishes first."""
         if import_fields.is_other_club(row.club, scraped.club, self._club_aliases, youth=youth):
             return True
         stored = import_fields.stored_source_key(row)
         key = import_fields.namesake_key(scraped)
+        if not youth and is_unlicensed(scraped.club) and any(
+            not is_unlicensed(club) and not is_unlicensed(row.club)
+            and not import_fields.is_other_club(row.club, club, self._club_aliases, youth=False)
+            for club in self._namesake_clubs.get(key, ())
+        ):
+            return True
         return stored != key[-1] and self._namesakes[(*key[:-1], stored)] > 0
+
+    def _spare_club_duplicates(self, course: Course, scraped: ScrapedResult) -> None:
+        """A line without a club never rewrites the member's club row already stored beside a
+        validated entry (an earlier duplicate), when the one club line of that name is the entry's."""
+        clubs = self._namesake_clubs.get(import_fields.namesake_key(scraped), ())
+        club_lines = [club for club in clubs if not is_unlicensed(club)]
+        if len(club_lines) != 1 or self._youth.is_youth_row(course, scraped.category, [scraped.event_name]):
+            return
+
+        def same_club(one: str | None, other: str | None) -> bool:
+            return not is_unlicensed(one) and not import_fields.is_other_club(
+                one, other, self._club_aliases, youth=False
+            )
+
+        entries = {
+            row.athlete_id: row.club for row in self._held[course.id]
+            if import_fields.names_entry(row, scraped) and same_club(row.club, club_lines[0])
+            # The entry leaves a line in the swapped name order to the one in its own.
+            and not self._another_persons_line(row, replace(scraped, club=club_lines[0]), youth=False)
+        }
+        key = import_fields.source_key(scraped)
+        rows = self._without_bib[course.id].get(key, [])
+        kept = [
+            row for row in rows
+            if row.athlete_locked or row.athlete_id not in entries or not same_club(row.club, entries[row.athlete_id])
+        ]
+        if len(kept) != len(rows):
+            self._without_bib[course.id][key] = kept
+            self._credits[course.id][key] = len(kept)
 
     def _release(self, course_id: int, row: Participation) -> None:
         """Give a held entry back to the normal flow."""
@@ -388,7 +431,7 @@ class _Persister:
     def _upsert(self, existing: Participation, scraped: ScrapedResult) -> None:
         """Fusionne prudemment une ligne appariée. Compte `updated` ou `skipped`."""
         if existing.is_pending_validation and not existing.is_rejected:
-            if not (scraped.total_time or scraped.status or scraped.rank_overall):
+            if import_fields.awaits_result(existing, scraped):
                 self.skipped += 1
                 return
             # Une saisie en attente est remplacée : rien de tapé à la main ne survit.
@@ -505,6 +548,8 @@ class _Persister:
                 self._excluded_ranks[course.id].add(scraped.rank_overall)
             self.skipped += 1
             return
+        if bib is None and self._held[course.id] and is_unlicensed(scraped.club):
+            self._spare_club_duplicates(course, scraped)
         decision = youth_anonymity.Decision(scraped)
         youth_entry = None  # the hand-typed youth entry this bibless line belongs to
         if not opposed:
@@ -578,10 +623,10 @@ class _Persister:
             existing = self._by_bib[course.id].get(bib)
             if existing is not None:
                 added.add(bib)
-                pending = existing.is_pending_validation and not existing.is_rejected
                 # Before any reconciliation or split: a line with no result must not change who the entry names.
-                unfinished = not (scraped.total_time or scraped.status or scraped.rank_overall)
-                if pending and unfinished and not scraped.youth_masked:
+                if import_fields.awaits_result(existing, scraped) and not scraped.youth_masked:
+                    if scraped.status and not import_fields.names_entry(existing, scraped):
+                        self._held_bibs[course.id].add(bib)
                     self.skipped += 1
                     return
                 if decision.untouched:
@@ -888,14 +933,15 @@ class _Persister:
 
             if item.bib is None:
                 source_key = import_fields.source_key(item.scraped)
-                existing = self._match_without_bib(course_id, source_key)
-                if existing is not None:
-                    self._upsert(existing, item.scraped)
-                    continue
-                if self._credits[course_id].get(source_key, 0) > 0:
-                    self._credits[course_id][source_key] -= 1
-                    self.skipped += 1
-                    continue
+                if not self._leaves_the_entry(course_id, item.scraped):
+                    existing = self._match_without_bib(course_id, source_key)
+                    if existing is not None:
+                        self._upsert(existing, item.scraped)
+                        continue
+                    if self._credits[course_id].get(source_key, 0) > 0:
+                        self._credits[course_id][source_key] -= 1
+                        self.skipped += 1
+                        continue
 
             new_participation_fields.append(
                 import_fields.participation_fields(item.scraped, athlete_id=athlete.id, course_id=course_id)
@@ -1157,6 +1203,11 @@ class _Persister:
         rows = self._without_bib[course_id].get(source_key, [])
         if not rows:
             return True
+        # Decided before the teammate records exist: an entry still waiting takes no teammates.
+        if len(rows) == 1 and import_fields.awaits_result(rows[0], item.scraped) and not self._leaves_the_entry(
+            course_id, item.scraped
+        ):
+            return False
         if len(rows) != 1 or source_key in self._updated_single[course_id] or source_key in claimed_teams:
             return False
         claimed_teams.add(source_key)
@@ -1177,7 +1228,7 @@ class _Persister:
         ids = [athlete.id for athlete in teammates]
         self._present_ids[course_id].update(ids)
         existing = item.participation
-        if existing is None and item.bib is None:
+        if existing is None and item.bib is None and not self._leaves_the_entry(course_id, item.scraped):
             existing = self._match_without_bib(course_id, import_fields.source_key(item.scraped))
         if existing is None:
             fields = import_fields.participation_fields(scraped, athlete_id=ids[0], course_id=course_id)
@@ -1236,6 +1287,18 @@ class _Persister:
             )
         self.reconciled += 1
         self.reassignments.append(reassignment)
+
+    def _leaves_the_entry(self, course_id: int, scraped: ScrapedResult) -> bool:
+        """A line a pending entry does not take (no time nor rank) must not use up its match when
+        a namesake it can take carries a result: it gets its own row, whichever is published first."""
+        rows = self._without_bib[course_id].get(import_fields.source_key(scraped), [])
+        if len(rows) != 1 or not import_fields.awaits_result(rows[0], scraped):
+            return False
+        youth = self._youth.is_youth_row(self._courses[course_id], scraped.category, [scraped.event_name])
+        return any(
+            not import_fields.is_other_club(rows[0].club, club, self._club_aliases, youth=youth)
+            for club in self._result_clubs.get(import_fields.namesake_key(scraped), ())
+        )
 
     def _match_without_bib(self, course_id: int, source_key: str | None) -> Participation | None:
         """Ligne sans dossard à mettre à jour : seulement si la clé source n'a
@@ -1344,8 +1407,10 @@ class _Persister:
             self._athlete_updates.clear()
         # Stored youth of other clubs that no line of this scrape settled lose their name (#1906).
         for course_id, course in self._courses.items():
+            # A passive source does not say who changed club.
+            moved = self._youth.moved(course_id) if course_id in self._reached_by_active else ()
             *_, replaced = youth_anonymity.anonymise_course(
-                self.db, course, self._participations[course_id], self._heat_names[course_id]
+                self.db, course, self._participations[course_id], self._heat_names[course_id], *moved,
             )
             self._previous_athlete_ids.update(replaced)
 
@@ -1406,9 +1471,15 @@ def persist_steps(
     held = [r for r in results if heat_is_challenge(r.event_name)]
     results = [r for r in results if not heat_is_challenge(r.event_name)]
     import_passes.prepare_batch(db, url, results)
+    namesake_clubs = defaultdict(list)
+    result_clubs = defaultdict(list)
+    for scraped in scraped_all:
+        namesake_clubs[import_fields.namesake_key(scraped)].append(scraped.club)
+        if scraped.total_time or scraped.rank_overall:
+            result_clubs[import_fields.namesake_key(scraped)].append(scraped.club)
     persisted = _Persister(db, url, published, Counter(
         key for key, _ in {(import_fields.namesake_key(r), r.bib_number) for r in scraped_all}
-    ))
+    ), namesake_clubs, result_clubs)
     yield 0, persisted
     for done, scraped in enumerate(results, start=1):
         persisted.add(scraped)

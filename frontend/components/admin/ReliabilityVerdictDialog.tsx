@@ -54,7 +54,7 @@ const TEXTES: Record<
   douteuse: {
     titre: "Marquer cette épreuve comme douteuse",
     corps:
-      "Elle restera dans la file de revalidation, même si la machine ne relève plus rien après un re-scrape.",
+      "Elle restera dans la file de revalidation, même si la machine ne relève plus rien après une relecture de la source.",
     valeur: false,
     cta: "Marquer douteuse",
     toast: (name) => `Épreuve « ${name} » marquée douteuse.`,

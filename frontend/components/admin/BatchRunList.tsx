@@ -282,6 +282,7 @@ export function BatchRunList() {
                       <Button
                         variant="ghost"
                         size="sm"
+                        className="tcn-cible-tactile"
                         onClick={() =>
                           setOuvert(ouvert === run.id ? null : run.id)
                         }

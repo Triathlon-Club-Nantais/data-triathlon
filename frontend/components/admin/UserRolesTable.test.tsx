@@ -446,7 +446,7 @@ describe("UserRolesTable", () => {
     expect(croix.className).toMatch(/(^|\s)size-6(\s|$)/);
     // Le badge qui l'entoure grandit avec elle : sans quoi `overflow-hidden`
     // (badge, `h-5` par défaut) la retaillerait à sa taille d'origine.
-    expect(croix.parentElement?.className).toMatch(/(^|\s)h-7(\s|$)/);
+    expect(croix.parentElement?.className).toMatch(/(^|\s)min-h-7(\s|$)/);
   });
 
   it("affiche le refus du dernier administrateur tel que rendu par l'API", async () => {

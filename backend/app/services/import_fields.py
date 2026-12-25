@@ -137,6 +137,15 @@ def is_validated_entry(row: Participation) -> bool:
     return row.validated_at is not None or bool(row.evidence_url)
 
 
+def awaits_result(row: Participation, scraped: ScrapedResult) -> bool:
+    """A pending entry the published line does not replace: the line carries no result, or
+    neither time nor rank (DNF, DNS, DSQ) while the entry holds a time, which would be lost."""
+    if not row.is_pending_validation or row.is_rejected or scraped.total_time or scraped.rank_overall:
+        return False
+    # Youth anonymity (#1906) comes before the typed time.
+    return not scraped.status or bool(row.total_time and not scraped.youth_masked)
+
+
 def is_other_club(stored: str | None, published: str | None, aliases: dict[str, str], *, youth: bool) -> bool:
     """Whether two clubs set two namesakes apart.
 

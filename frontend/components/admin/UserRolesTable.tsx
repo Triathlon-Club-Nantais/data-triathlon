@@ -165,7 +165,8 @@ export function UserRolesTable() {
                 );
                 return (
                   <TableRow role="row" key={utilisateur.id}>
-                    <TableCell role="cell">
+                    {/* Les cellules `ui/table` ne passent pas à la ligne : une longue adresse poussait « Attribuer » hors écran. */}
+                    <TableCell role="cell" className="whitespace-normal wrap-anywhere sm:min-w-44">
                       <div className="flex items-center gap-2 max-sm:flex-wrap">
                         <div>
                           <div className="font-medium">{utilisateur.display_name}</div>
@@ -183,21 +184,21 @@ export function UserRolesTable() {
                         )}
                       </div>
                     </TableCell>
-                    <TableCell role="cell">
+                    <TableCell role="cell" className="whitespace-normal">
                       <span className="text-[var(--tcn-text-faint)] block text-xs sm:hidden">Rôles</span>
                       {utilisateur.roles.length === 0 ? (
                         <span className="text-[var(--tcn-text-faint)]">—</span>
                       ) : (
                         <div className="flex flex-wrap gap-1">
                           {utilisateur.roles.map((role) => (
-                            // `h-7` (28 px) : le badge grandit avec la croix — sans
+                            // 28 px au moins : le badge grandit avec la croix — sans
                             // quoi `overflow-hidden` (badge, `h-5` par défaut) la
                             // retaillerait à sa taille d'origine, 16 px (#479).
                             <Badge
                               key={role.id}
                               variant="secondary"
                               // Au téléphone, la croix prend 44 px et le libellé passe à la ligne.
-                              className="h-7 gap-1 pr-1 max-sm:h-auto max-sm:min-h-11 max-sm:max-w-full max-sm:shrink max-sm:pr-0 max-sm:whitespace-normal"
+                              className="h-auto min-h-7 max-w-full shrink gap-1 pr-1 whitespace-normal max-sm:min-h-11 max-sm:pr-0"
                             >
                               {role.name}
                               {peutAttribuer && (
@@ -225,7 +226,8 @@ export function UserRolesTable() {
                     </TableCell>
                     {peutAttribuer && (
                       // « Attribuer » garde sa largeur : la liste prend le reste et montre le rôle choisi.
-                      <TableCell role="cell" className="max-sm:[&_button]:flex-none!">
+                      // Liste bornée : sinon le plus long nom de rôle élargit tout le tableau.
+                      <TableCell role="cell" className="max-sm:[&_button]:flex-none! [&_select]:w-48">
                         {utilisateur.is_system_account ? (
                           // Le serveur refuse tout rôle à ce compte (#1112) : le
                           // dire avant le clic plutôt que de proposer un geste en 409.

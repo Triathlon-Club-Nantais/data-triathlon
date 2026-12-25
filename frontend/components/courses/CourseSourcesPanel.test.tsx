@@ -158,7 +158,7 @@ describe("CourseSourcesPanel", () => {
 
     await waitFor(() =>
       expect(toastWarning).toHaveBeenCalledWith(
-        "Bascule partielle : 1 manche en échec (xs-relais). Les autres résultats sont enregistrés. Vous pouvez relancer le re-scrape.",
+        "Bascule partielle : 1 manche en échec (xs-relais). Les autres résultats sont enregistrés. Vous pouvez relancer la relecture.",
       ),
     );
     expect(toastSuccess).not.toHaveBeenCalled();
@@ -236,21 +236,21 @@ describe("CourseSourcesPanel", () => {
     expect(actif).toHaveAttribute("href", "https://exemple.fr/actif");
   });
 
-  // --- Re-scraper à la demande (#118) --------------------------------------
+  // --- Relire la source à la demande (#118) --------------------------------------
 
-  it("ne propose aucun bouton « Re-scraper » à un visiteur anonyme", async () => {
+  it("ne propose aucun bouton « Relire la source » à un visiteur anonyme", async () => {
     getSession.mockResolvedValue(ANONYME);
     afficher(UNE_SOURCE);
 
     await screen.findByText("Klikego");
-    expect(screen.queryByRole("button", { name: /re-scraper/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /relire la source/i })).not.toBeInTheDocument();
   });
 
-  it("propose « Re-scraper » sur l'unique source à un porteur de courses:sources", async () => {
+  it("propose « Relire la source » sur l'unique source à un porteur de courses:sources", async () => {
     getSession.mockResolvedValue(ADMIN);
     afficher(UNE_SOURCE);
 
-    expect(await screen.findByRole("button", { name: /re-scraper/i })).toBeInTheDocument();
+    expect(await screen.findByRole("button", { name: /relire la source/i })).toBeInTheDocument();
   });
 
   it("affiche la progression pendant le flux et un succès en fin d'opération", async () => {
@@ -263,7 +263,7 @@ describe("CourseSourcesPanel", () => {
     const user = userEvent.setup();
     afficher(UNE_SOURCE);
 
-    await user.click(await screen.findByRole("button", { name: /re-scraper/i }));
+    await user.click(await screen.findByRole("button", { name: /relire la source/i }));
 
     await screen.findByText(/enregistrement des résultats/i);
     await screen.findByText("3/10");
@@ -271,7 +271,7 @@ describe("CourseSourcesPanel", () => {
 
     await waitFor(() =>
       expect(toastSuccess).toHaveBeenCalledWith(
-        "Résultats à jour : 3 ajoutés, 7 mis à jour (sur 10 participants).",
+        "Source relue : 3 ajoutés, 7 mis à jour (sur 10 participants lus à cette adresse).",
       ),
     );
   });
@@ -287,12 +287,12 @@ describe("CourseSourcesPanel", () => {
     const user = userEvent.setup();
     afficher(UNE_SOURCE);
 
-    await user.click(await screen.findByRole("button", { name: /re-scraper/i }));
+    await user.click(await screen.findByRole("button", { name: /relire la source/i }));
     liberer();
 
     await waitFor(() =>
       expect(toastWarning).toHaveBeenCalledWith(
-        "Re-scrape partiel : 1 manche en échec (xs-relais). Les autres résultats sont enregistrés. Vous pouvez relancer le re-scrape.",
+        "Relecture partielle : 1 manche en échec (xs-relais). Les autres résultats sont enregistrés. Vous pouvez relancer la relecture.",
       ),
     );
     expect(toastSuccess).not.toHaveBeenCalled();
@@ -308,12 +308,12 @@ describe("CourseSourcesPanel", () => {
     const user = userEvent.setup();
     afficher(UNE_SOURCE);
 
-    await user.click(await screen.findByRole("button", { name: /re-scraper/i }));
+    await user.click(await screen.findByRole("button", { name: /relire la source/i }));
     liberer();
 
     await waitFor(() =>
       expect(toastSuccess).toHaveBeenCalledWith(
-        "Déjà à jour — 586 participants vérifiés, aucun changement chez le chronométreur.",
+        "Source relue : déjà à jour, 586 participants lus à cette adresse.",
       ),
     );
   });
@@ -328,7 +328,7 @@ describe("CourseSourcesPanel", () => {
     const user = userEvent.setup();
     afficher(UNE_SOURCE);
 
-    await user.click(await screen.findByRole("button", { name: /re-scraper/i }));
+    await user.click(await screen.findByRole("button", { name: /relire la source/i }));
     liberer();
 
     await waitFor(() =>
@@ -338,12 +338,12 @@ describe("CourseSourcesPanel", () => {
     );
   });
 
-  it("place « Re-scraper » sur la source active uniquement, jamais sur une passive", async () => {
+  it("place « Relire la source » sur la source active uniquement, jamais sur une passive", async () => {
     getSession.mockResolvedValue(ADMIN);
     afficher(DEUX_SOURCES);
 
     await screen.findByRole("button", { name: /activer.*breizh chrono/i });
-    const boutons = screen.getAllByRole("button", { name: /re-scraper/i });
+    const boutons = screen.getAllByRole("button", { name: /relire la source/i });
     expect(boutons).toHaveLength(1);
   });
 
@@ -429,7 +429,7 @@ describe("CourseSourcesPanel — rafraîchit la page après un succès (#948)", 
     rescrapeEventStream.mockReturnValue(flux());
     const user = userEvent.setup();
     afficher(UNE_SOURCE, onUpdated);
-    await user.click(await screen.findByRole("button", { name: /re-scraper/i }));
+    await user.click(await screen.findByRole("button", { name: /relire la source/i }));
   }
 
   async function basculer(fin: object, onUpdated?: () => void) {

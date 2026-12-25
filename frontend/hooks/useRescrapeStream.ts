@@ -34,9 +34,9 @@ const INITIAL: RescrapeState = {
   error: null,
 };
 
-export function messageRescrapePartiel(failures: HeatFailure[], geste = "Re-scrape partiel"): string {
+export function messageRescrapePartiel(failures: HeatFailure[], geste = "Relecture partielle"): string {
   const manches = failures.map((f) => f.heat_slug).join(", ");
-  return `${geste} : ${motCompte(failures.length, "manche")} en échec (${manches}). Les autres résultats sont enregistrés. Vous pouvez relancer le re-scrape.`;
+  return `${geste} : ${motCompte(failures.length, "manche")} en échec (${manches}). Les autres résultats sont enregistrés. Vous pouvez relancer la relecture.`;
 }
 
 /** Patron de `useImportStream` — état géré à la main, pas de mutation React
@@ -93,7 +93,7 @@ export function useRescrapeStream() {
           ...s,
           running: false,
           phase: "error",
-          error: "Connexion interrompue avant la fin du re-scrape. Rechargez la page pour vérifier les résultats.",
+          error: "Connexion interrompue avant la fin de la relecture. Rechargez la page pour vérifier les résultats.",
         }));
       }
     } catch (e) {

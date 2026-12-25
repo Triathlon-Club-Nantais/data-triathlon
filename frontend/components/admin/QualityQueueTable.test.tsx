@@ -373,7 +373,7 @@ describe("QualityQueueTable", () => {
     const ligne = (await screen.findByText("Triathlon de Vertou")).closest("tr")!;
     expect(listCourses).toHaveBeenCalledTimes(1);
 
-    await user.click(within(ligne).getByRole("button", { name: /re-scraper/i }));
+    await user.click(within(ligne).getByRole("button", { name: /relire la source/i }));
     liberer();
 
     await waitFor(() => expect(listCourses.mock.calls.length).toBeGreaterThan(1));
@@ -390,7 +390,7 @@ describe("QualityQueueTable", () => {
     rendre();
     const ligne = (await screen.findByText("Triathlon de Vertou")).closest("tr")!;
 
-    await user.click(within(ligne).getByRole("button", { name: /re-scraper/i }));
+    await user.click(within(ligne).getByRole("button", { name: /relire la source/i }));
     liberer();
 
     await waitFor(() => expect(toastWarning).toHaveBeenCalledWith(expect.stringContaining("(xs-relais)")));
@@ -408,22 +408,22 @@ describe("QualityQueueTable", () => {
     const ligneVertou = (await screen.findByText("Triathlon de Vertou")).closest("tr")!;
     const ligneCarnac = screen.getByText("Triathlon de Carnac").closest("tr")!;
 
-    await user.click(within(ligneVertou).getByRole("button", { name: /re-scraper/i }));
+    await user.click(within(ligneVertou).getByRole("button", { name: /relire la source/i }));
 
     expect(
-      await within(ligneVertou).findByRole("button", { name: /re-scrape en cours/i }),
+      await within(ligneVertou).findByRole("button", { name: /relecture en cours/i }),
     ).toBeInTheDocument();
     // L'autre ligne reste identifiable par son propre nom, sans revendiquer
     // « en cours » — et le hook n'étant pas multi-lignes, elle reste
     // désactivée le temps du flux (réserve documentée dans le rapport final).
     expect(
-      within(ligneCarnac).getByRole("button", { name: /re-scraper triathlon de carnac/i }),
+      within(ligneCarnac).getByRole("button", { name: /relire la source de triathlon de carnac/i }),
     ).toBeDisabled();
 
     liberer();
     await waitFor(() =>
       expect(
-        within(ligneVertou).queryByRole("button", { name: /re-scrape en cours/i }),
+        within(ligneVertou).queryByRole("button", { name: /relecture en cours/i }),
       ).not.toBeInTheDocument(),
     );
   });
@@ -439,10 +439,10 @@ describe("QualityQueueTable", () => {
     rendre();
     const ligne = (await screen.findByText("Triathlon de Vertou")).closest("tr")!;
 
-    await user.click(within(ligne).getByRole("button", { name: /re-scraper/i }));
+    await user.click(within(ligne).getByRole("button", { name: /relire la source/i }));
 
     expect(await screen.findByRole("status")).toHaveTextContent(
-      /re-scrape de triathlon de vertou.*3 sur 10 résultats/i,
+      /relecture de la source de triathlon de vertou.*3 sur 10 résultats/i,
     );
 
     liberer();
@@ -588,7 +588,7 @@ describe("QualityQueueTable", () => {
     expect(listCourses).toHaveBeenCalledTimes(1);
     expect(getCourseSources).toHaveBeenCalledTimes(1);
 
-    await user.click(screen.getByRole("button", { name: "Re-scraper cette épreuve" }));
+    await user.click(screen.getByRole("button", { name: "Relire la source" }));
 
     await waitFor(() => expect(listCourses.mock.calls.length).toBeGreaterThan(1));
     await waitFor(() => expect(getCourseSources.mock.calls.length).toBeGreaterThan(1));

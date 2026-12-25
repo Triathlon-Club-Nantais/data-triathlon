@@ -22,12 +22,14 @@ vi.mock("@/lib/api/client", async (originale) => {
 // rendre le **même** objet à chaque appel pour que les tests puissent asserter
 // ses appels — sinon `VerrouGlisse` verrouille/déverrouille un mock jetable et
 // rien ne prouve qu'il agit vraiment sur la carte.
+const conteneur = document.createElement("div");
+const zoomDeCarte = { getContainer: () => conteneur, getZoom: vi.fn(() => 7), on: vi.fn(), off: vi.fn() };
 vi.mock("react-leaflet", () => ({
   MapContainer: ({ children }: { children?: React.ReactNode }) => <div data-testid="carte">{children}</div>,
   TileLayer: () => null,
   CircleMarker: ({ children }: { children?: React.ReactNode }) => <div>{children}</div>,
   Popup: ({ children }: { children?: React.ReactNode }) => <div>{children}</div>,
-  useMap: () => ({ fitBounds, dragging }),
+  useMap: () => ({ fitBounds, dragging, ...zoomDeCarte }),
 }));
 
 import { MapView as Carte, rayonCercle } from "./MapView";
@@ -110,6 +112,17 @@ describe("MapView", () => {
     expect(bounds.getWest()).toBeCloseTo(-1.7);
     // Toujours sur la carte et dans la liste : seul le cadrage l'ignore.
     expect(screen.getAllByRole("link", { name: "Tahiti" }).length).toBeGreaterThan(0);
+  });
+
+  it("overlaps the tiles only at a fractional zoom", async () => {
+    getEventsGeo.mockResolvedValue([epreuve()]);
+    zoomDeCarte.getZoom.mockReturnValueOnce(7.5);
+    render(<MapView />);
+
+    await waitFor(() => expect(conteneur).toHaveClass("tcn-zoom-fractionnaire"));
+    const ajuster = zoomDeCarte.on.mock.lastCall![1];
+    ajuster();
+    expect(conteneur).not.toHaveClass("tcn-zoom-fractionnaire");
   });
 
   it("invite à ajouter une épreuve quand la carte est vide", async () => {

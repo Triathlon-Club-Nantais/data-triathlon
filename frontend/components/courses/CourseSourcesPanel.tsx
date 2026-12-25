@@ -17,6 +17,10 @@ import type { CourseSource } from "@/lib/types";
 import { motCompte, plural } from "@/lib/utils/format";
 
 const TITRE_LIEN = "Ouvrir les résultats du chronométreur dans un nouvel onglet";
+// La relecture porte sur l'adresse de la source, pas sur l'épreuve : « souvent », parce qu'un
+// lien vers une seule manche (Breizh Chrono, RaceResult) ne relit qu'elle.
+export const TITRE_RELECTURE =
+  "Relit toute la source chez le chronométreur : souvent toutes les épreuves de l'événement, pas seulement celle-ci";
 
 /**
  * Le message de fin de re-scrape doit rester vrai même quand rien n'a changé
@@ -29,19 +33,19 @@ const TITRE_LIEN = "Ouvrir les résultats du chronométreur dans un nouvel ongle
 function messageFinRescrape(state: RescrapeState): string {
   if (state.imported === 0 && state.updated === 0) {
     return state.total > 0
-      ? `Déjà à jour — ${motCompte(state.total, "participant")} ${plural(state.total, "vérifié")}, aucun changement chez le chronométreur.`
-      : "Déjà à jour, aucun changement chez le chronométreur.";
+      ? `Source relue : déjà à jour, ${motCompte(state.total, "participant")} ${plural(state.total, "lu")} à cette adresse.`
+      : "Source relue : déjà à jour.";
   }
   const parts: string[] = [];
   if (state.imported > 0) parts.push(motCompte(state.imported, "ajouté"));
   if (state.updated > 0) parts.push(`${state.updated} mis à jour`);
-  return `Résultats à jour : ${parts.join(", ")} (sur ${state.total} participants).`;
+  return `Source relue : ${parts.join(", ")} (sur ${motCompte(state.total, "participant")} ${plural(state.total, "lu")} à cette adresse).`;
 }
 
 /**
  * Sources d'une épreuve, en tête de la page course. Lecture publique (D4 de
  * l'epic #275) : le rendu ne dépend jamais de la session. Seuls le bouton
- * « Activer » et le bouton « Re-scraper » — et les gestes qu'ils ouvrent —
+ * « Activer » et le bouton « Relire la source » — et les gestes qu'ils ouvrent —
  * l'exigent, via `courses:sources` (#285, #118).
  *
  * Une seule source : rendu identique à l'ancien affichage sur
@@ -127,7 +131,7 @@ export function CourseSourcesPanel({
     <Button
       size="sm"
       variant="secondary"
-      aria-label="Re-scraper cette épreuve"
+      title={TITRE_RELECTURE}
       disabled={rescrape.state.running}
       onClick={() => rescrape.start(courseId)}
       icon={
@@ -138,7 +142,7 @@ export function CourseSourcesPanel({
         )
       }
     >
-      {rescrape.state.running ? "Re-scrape en cours…" : "Re-scraper"}
+      {rescrape.state.running ? "Relecture en cours…" : "Relire la source"}
     </Button>
   );
 
