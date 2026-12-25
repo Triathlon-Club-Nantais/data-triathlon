@@ -125,6 +125,7 @@ export function CalendrierEntrainements() {
           libelleSoumission="Créer la séance"
           groupes={groupes.data}
           encadrants={encadrants.data}
+          encadrantsEnErreur={encadrants.isError}
         />
       )}
 

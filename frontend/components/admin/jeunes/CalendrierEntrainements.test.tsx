@@ -288,6 +288,15 @@ describe("CalendrierEntrainements", () => {
     expect(screen.queryByRole("button", { name: /créer la séance/i })).not.toBeInTheDocument();
   });
 
+  it("dit que la liste des encadrants n'a pas pu être chargée (#1957)", async () => {
+    listTrainingSessions.mockResolvedValue([]);
+    listTrainingCoaches.mockRejectedValue(new Error("indisponible"));
+
+    afficher();
+
+    expect(await screen.findByText(/liste des encadrants n'a pas pu/i)).toBeInTheDocument();
+  });
+
   it("crée un entraînement à partir de sa date", async () => {
     listTrainingSessions.mockResolvedValue([]);
     createTrainingSession.mockResolvedValue(DETAIL);
