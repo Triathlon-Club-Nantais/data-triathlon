@@ -1118,22 +1118,34 @@ def test_a_stored_whole_relay_with_a_youth_of_another_club_is_still_anonymised(d
     assert "etranger" not in _stored_text(db_session)
 
 
-@pytest.mark.parametrize("club", [TCN, "TCN"], ids=["clear", "ambiguous"])
-def test_a_bibless_youth_moved_to_another_club_loses_their_name(db_session, club):
-    _licensee(db_session, "Licencie", "Sam")
-    _licensee(db_session, "Second", "Zoe")
-    _licensee(db_session, "Parti", "Lou")
-    _licensee(db_session, "Ailleurs", "Max")
+def _moved_relay(db, club):
+    """A bibless relay stored under a TCN label, published again under another club."""
     stays = _row("2", "LICENCIE Sam / TROIS Al", "", club="TCN", is_relay=True)
     name = "PARTI Lou / AILLEURS Max"
-
-    _persist(db_session, stays, _row("", name, "", club=club, is_relay=True))
-    assert "parti" in _stored_text(db_session)
+    _persist(db, stays, _row("", name, "", club=club, is_relay=True))
+    assert "parti" in _stored_text(db)
     for _ in range(2):
-        _persist(db_session, stays, _row("", name, "", club="BLAIN TRI", is_relay=True))
+        _persist(db, stays, _row("", name, "", club="BLAIN TRI", is_relay=True))
+
+
+def test_a_bibless_youth_moved_to_another_club_loses_their_name(db_session):
+    _licensee(db_session, "Licencie", "Sam")
+
+    _moved_relay(db_session, TCN)
 
     assert "parti" not in _stored_text(db_session) and "ailleurs" not in _stored_text(db_session)
     assert "LICENCIE|Sam" in _names(db_session)
+    assert db_session.query(Participation).count() == 2
+
+
+@pytest.mark.parametrize("club", [TCN, "TCN"], ids=["clear", "ambiguous"])
+def test_bibless_licensees_of_a_relay_published_under_another_club_stay_named(db_session, club):
+    for nom, prenom in (("Licencie", "Sam"), ("Parti", "Lou"), ("Ailleurs", "Max")):
+        _licensee(db_session, nom, prenom)
+
+    _moved_relay(db_session, club)
+
+    assert "parti" in _stored_text(db_session) and "ailleurs" in _stored_text(db_session)
     assert db_session.query(Participation).count() == 2
 
 
@@ -1205,9 +1217,6 @@ def test_a_passive_source_does_not_move_a_bibless_youth(db_session):
 
 
 def test_a_bibless_relay_whose_teammates_all_left_counts_for_no_club(db_session):
-    for nom in ("Parti", "Ailleurs"):
-        _licensee(db_session, nom, "Lou")
-
     def line(first, second):
         return _row("", "PARTI Lou / AILLEURS Lou", "", club="", is_relay=True,
                     teammates=(("PARTI", "Lou"), ("AILLEURS", "Lou")), teammate_clubs=(first, second))
@@ -1465,3 +1474,26 @@ def test_a_club_read_on_a_passive_line_does_not_prove_the_column_of_the_active_o
     _persist(db_session, _row("5", "PARTI", "Lou", club=""), _row("", "Temoin", "Ana", source_url=other))
 
     assert "PARTI|Lou" in _names(db_session)
+
+
+@pytest.mark.parametrize("known_by", ["list", "link"])
+@pytest.mark.parametrize("new_bib", ["", "5"], ids=["bibless", "bib-added"])
+def test_a_bibless_licensee_published_under_another_club_keeps_the_stored_name(db_session, new_bib, known_by):
+    """The licensee list prevails over the published club, for the row already stored only."""
+    if known_by == "list":
+        _licensee(db_session, "Licencie", "Sam")
+    else:
+        _linked(db_session, _athlete(db_session, "LICENCIE", "Sam"), nom="AUTRE", prenom="Nom")
+    _persist(db_session, _row("", "LICENCIE", "Sam", club=TCN))
+    stored = db_session.query(Participation).one()
+    counts = []
+
+    for _ in range(3):
+        _persist(db_session, _row(new_bib, "LICENCIE", "Sam", club="BLAIN TRI"), _bystander())
+        counts.append(db_session.query(Participation).count())
+
+    assert stored.athlete.nom == "LICENCIE"
+    # An anonymous bibless line is not stored; with a bib it sits beside the named row.
+    assert counts == ([2, 2, 2] if new_bib else [1, 1, 1])
+    others = db_session.query(Participation).filter(Participation.id != stored.id)
+    assert all(row.athlete_id != stored.athlete_id for row in others)

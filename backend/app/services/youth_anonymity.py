@@ -426,13 +426,15 @@ def anonymise_course(
 ) -> tuple[int, int, int, list[int]]:
     """Anonymises the stored youth rows of a race. `published`: the names a scrape gave it.
     `moved`, `named_records`, `unclubbed`: the youth its lines put under another club, the records
-    it keeps and those it publishes with no club (`ClubYouth.moved`).
+    it keeps and those it publishes with no club (`ClubYouth.moved`). A licensee keeps the stored
+    name whatever club is published.
 
     Returns (results changed, records deleted, emptied records kept, replaced record ids).
     The caller recomputes the club verdicts: it takes the club lock, which an import may
     only take after its last race lock.
     """
     judge = ClubYouth(db)
+    licensees, linked = judge._licensees(course.event_date)
     changed, replaced = 0, []
     held: set[int] = set()
     if moved or unclubbed:
@@ -446,7 +448,11 @@ def anonymise_course(
         gone = set()
         if (moved or unclubbed) and not row.bib_number and row.id not in held:
             others = {a.id: _hashes_of(course, row, a) for a in _persons(row) if a.id not in named_records}
-            gone = {i for i, hashes in others.items() if not hashes.isdisjoint(moved)}
+            # The licensee list prevails over the club a source publishes.
+            gone = {
+                i for i, hashes in others.items()
+                if not hashes.isdisjoint(moved) and i not in linked and hashes.isdisjoint(licensees)
+            }
             left = {i for i, hashes in others.items() if not hashes.isdisjoint(unclubbed)} - gone
             if left:
                 # Judged with no club: a licensee stays named.

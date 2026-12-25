@@ -169,11 +169,17 @@ Sans statut publié, le statut est déduit du temps conservé (finisher ou DNF).
   sous son dossard ne l'écrit pas.
 - une ligne jeune déjà enregistrée **sans dossard** est anonymisée quand la source
   active publie cette personne sous un autre club, ou sans club (« Non licencié »
-  compris), avec ou sans dossard (#2142). Restent nommés : un rattachement admin,
-  une saisie du club, un licencié publié sans club, et tout nom qu'une autre ligne
-  de la même lecture garde ou laisse indécis (saisie, ligne adulte, ville, sigle
-  « TCN »). Une ville à la place du club, ou une lecture qui ne publie aucun vrai
-  club sur l'épreuve (colonne perdue par la source), ne disent rien.
+  compris), avec ou sans dossard (#2142). Un **licencié** de la liste (nom, ou
+  fiche liée) garde sa ligne enregistrée nommée quel que soit le club publié, sans
+  que la nouvelle ligne le soit pour autant. Restent aussi nommés : une fiche
+  réattribuée ou composée en relais par un admin, ou tenue par une saisie du club,
+  où qu'elle soit sur l'épreuve, et tout nom qu'une autre ligne de la même lecture
+  garde ou laisse indécis (saisie, ligne adulte, ville, sigle « TCN »). La ligne
+  elle-même passée de « TRIATHLON CLUB NANTAIS » au sigle « TCN » est en revanche
+  anonymisée si la fiche n'est ni rattachée au club ni celle d'un licencié. Une
+  ville à la place du club, une ligne d'une source passive, ou une lecture de la
+  source active qui ne publie aucun vrai club sur l'épreuve (colonne perdue) ne
+  disent rien.
 
 La **bascule de source** garde les saisies manuelles, en attente ou validées :
 les règles ci-dessus s'appliquent aux résultats de la nouvelle source. Elle est
