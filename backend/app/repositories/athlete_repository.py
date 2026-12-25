@@ -1448,17 +1448,21 @@ class PairFacts(NamedTuple):
     @property
     def blocked(self) -> bool:
         """Un refus autre qu'une épreuve commune (déjà lue dans `shared_courses`)."""
-        return self.refusal in {"distinct_users", "same_participation", "distinct_birth_dates", "team_and_person"}
+        return self.refusal in {
+            "distinct_users", "same_participation", "distinct_birth_dates", "team_and_person", "no_person_kept",
+        }
 
 
 def pair_facts(db: Session, pairs: Sequence[tuple[int, int]]) -> dict[tuple[int, int], PairFacts]:
     """Pour chaque paire : les épreuves où les deux figurent (porteur ou équipier), et
-    le refus que la fusion prononcerait (`merge_refusal`)."""
+    le refus que la fusion prononcerait dans un sens ou dans l'autre (`merge_refusal`)."""
     facts = identity_facts(db, [athlete_id for pair in pairs for athlete_id in pair])
     paired = {}
     for first, second in pairs:
         one, other = facts.get(first, _NO_FACTS), facts.get(second, _NO_FACTS)
-        paired[(first, second)] = PairFacts(sorted(one.courses & other.courses), merge_refusal(one, other))
+        paired[(first, second)] = PairFacts(
+            sorted(one.courses & other.courses), merge_refusal(one, other) or merge_refusal(other, one)
+        )
     return paired
 
 

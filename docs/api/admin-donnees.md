@@ -197,7 +197,8 @@ Six motifs, calculés à la volée depuis les données (aucune table de cas) :
   fiche découpée, **seulement** quand la reprise ne les fusionnerait pas d'elle-même
   (`recovery_would_merge` : même club ou même genre, renseigné des deux côtés,
   jamais une même épreuve, porteur ou équipier, et aucun refus de la fusion :
-  deux comptes membres, un même résultat, deux dates de naissance). Une clé qui
+  deux comptes membres, un même résultat, deux dates de naissance, fiche
+  conservée qui ne désigne personne, dans un sens ou dans l'autre). Une clé qui
   porte un chiffre (équipe numérotée, `?DOSSARD #n`, `Anonyme …`) n'est pas une
   personne et n'y figure pas.
 - `alias_collision` : une fiche principale recréée sur une graphie qu'une fusion
