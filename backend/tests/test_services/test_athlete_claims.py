@@ -197,3 +197,28 @@ def test_the_review_list_carries_its_hints(db_session, lea, reviewer):
     assert first.email_on_member_list is True
     assert first.linked_accounts == 1
     assert (second.licensee, second.email_on_member_list, second.linked_accounts) == (None, False, 0)
+
+
+NO_PERSON = [("Anonyme 12-34", ""), ("?DOSSARD #9998", ""), ("", "?dossard #9998"), ("", ""), ("?", "-")]
+
+
+@pytest.mark.parametrize(("nom", "prenom"), NO_PERSON)
+def test_a_record_standing_for_no_person_cannot_be_claimed(db_session, lea, nom, prenom):
+    athlete = _athlete(db_session, nom, prenom)
+
+    with pytest.raises(athlete_claims.NoPersonError):
+        athlete_claims.request_claim(db_session, lea, athlete.id)
+
+    assert db_session.query(AthleteClaim).count() == 0
+
+
+def test_a_pending_claim_on_a_record_that_no_longer_names_anyone_is_not_approved(db_session, lea, reviewer):
+    athlete = _athlete(db_session)
+    claim = athlete_claims.request_claim(db_session, lea, athlete.id)
+    athlete.nom, athlete.prenom = "Anonyme 12-34", ""
+    db_session.flush()
+
+    with pytest.raises(athlete_claims.NoPersonError):
+        athlete_claims.approve(db_session, claim.id, seen_at=claim.created_at, actor_id=reviewer.id)
+
+    assert lea.athlete_id is None

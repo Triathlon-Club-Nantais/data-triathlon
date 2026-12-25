@@ -3,7 +3,7 @@ de son workflow de validation admin (#779)."""
 from sqlalchemy.orm import Session
 
 from app.core import season as season_module
-from app.core.exceptions import NotFoundError
+from app.core.exceptions import DomainError, NotFoundError
 from app.models.volunteer_action import VolunteerAction
 from app.repositories import (
     admin_action_log_repository,
@@ -11,6 +11,14 @@ from app.repositories import (
     volunteer_action_repository,
 )
 from app.services.not_found import athlete_or_404
+
+
+class NoPersonError(DomainError):
+    status_code = 409
+    message = (
+        "Cette fiche ne désigne personne (nom masqué, dossard non attribué ou fiche sans nom) : "
+        "refusez cette déclaration."
+    )
 
 
 def create_pending(
@@ -63,6 +71,8 @@ def accept(db: Session, *, admin_user_id: int, action_id: int) -> VolunteerActio
     action = _get_action_or_404(db, action_id)
     if action.status != "en_attente":
         return action
+    if athlete_repository.stands_for_no_person(db, action.athlete_id):
+        raise NoPersonError()
 
     updated = volunteer_action_repository.set_status(db, action_id, "validee")
     admin_action_log_repository.create(

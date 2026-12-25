@@ -994,6 +994,7 @@ def _relevance_rank(term: str):
 
 def _no_person_clause() -> ColumnElement[bool]:
     return or_(
+        Athlete.last_name_key.is_(None),  # sans nom : ni lettre ni chiffre
         and_(Athlete.prenom == "", Athlete.nom.startswith(ANONYMOUS_PREFIX, autoescape=True)),
         *(
             func.upper(name).startswith(UNMATCHED_PREFIX, autoescape=True)
@@ -1003,7 +1004,7 @@ def _no_person_clause() -> ColumnElement[bool]:
 
 
 def stands_for_no_person(db: Session, athlete_id: int) -> bool:
-    """Résultat masqué ou dossard que la source n'a rattaché à personne (#2092)."""
+    """Résultat masqué, dossard que la source n'a rattaché à personne (#2092) ou fiche sans nom."""
     return db.scalar(select(Athlete.id).where(Athlete.id == athlete_id, _no_person_clause())) is not None
 
 
