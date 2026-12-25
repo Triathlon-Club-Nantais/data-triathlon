@@ -1,5 +1,5 @@
 """Collecte et rendu du récap hebdomadaire (#1363)."""
-from datetime import date, timedelta
+from datetime import date, datetime, time, timedelta
 
 import httpx
 import pytest
@@ -39,8 +39,10 @@ def organisation(db_session):
     db_session.flush()
 
 
-def _course(db_session, day=SAT, name="Tri de Nantes"):
-    return course_repository.get_or_create(db_session, name=name, event_date=day, event_type="triathlon-m")
+def _course(db_session, day=SAT, name="Tri de Nantes", *, imported=None):
+    course = course_repository.get_or_create(db_session, name=name, event_date=day, event_type="triathlon-m")
+    course.created_at = datetime.combine(imported or day, time(12))
+    return course
 
 
 def _result(db_session, course, prenom, nom, *, status="finisher", gender="M", pending=False, bib="1", **fields):
@@ -97,6 +99,32 @@ def test_collect_lists_courses_in_chronological_order(db_session):
 def test_collect_ignores_courses_outside_the_week(db_session):
     for day in (date(2026, 10, 11), date(2026, 10, 19)):
         _result(db_session, _course(db_session, day, f"C{day}"), "Alice", "Martin", rank_overall=1)
+
+    assert collect(db_session, START, END) == []
+
+
+@pytest.mark.parametrize("imported", [START, END])
+def test_an_older_race_imported_during_the_week_is_listed_with_its_date(db_session, imported):
+    _result(db_session, _course(db_session, date(2026, 9, 12), imported=imported), "Alice", "Martin")
+
+    text = build(db_session, date(2026, 10, 19), base_url="")
+
+    assert "• Tri de Nantes (12/09/2026) : " in text
+
+
+def test_a_race_is_announced_by_exactly_one_weekly_run(db_session):
+    mondays = [date(2026, 10, 12) + timedelta(weeks=week) for week in range(6)]
+    for days_late in range(16):
+        course = _course(db_session, SUN, f"C{days_late}", imported=SUN + timedelta(days=days_late))
+        _result(db_session, course, "Alice", "Martin")
+
+    announced = [course.name for monday in mondays for course in collect(db_session, *week_before(monday))]
+
+    assert sorted(announced) == sorted(f"C{days_late}" for days_late in range(16))
+
+
+def test_importing_an_old_season_does_not_fill_the_digest(db_session):
+    _result(db_session, _course(db_session, date(2025, 10, 18), imported=SAT), "Alice", "Martin")
 
     assert collect(db_session, START, END) == []
 

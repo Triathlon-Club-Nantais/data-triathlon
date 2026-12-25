@@ -1018,7 +1018,7 @@ athlètes orphelins (`purge-orphans`, #1271), puis le point de la semaine
 (`weekend-digest`, #1363, étape « Post weekend digest »). Ce dernier poste sur
 le webhook Slack du bureau les podiums des membres du club de la semaine écoulée et le nombre d'éléments à traiter par file (#1952),
 ne dépend d'aucune étape précédente, et un échec Slack rougit le run (donc
-`notify-failure`). À 3 h UTC, seules les épreuves déjà importées sont citées.
+`notify-failure`). Une épreuve importée à partir du lundi attend le point suivant (#2129).
 Elle ne lance
 **ni** `rescrape-db` **ni** le géocodage (#1271) : les étapes « Run batch » et
 « Geocode new courses » portent `github.event_name != 'schedule'`, et le résumé
