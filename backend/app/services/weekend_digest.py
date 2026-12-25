@@ -8,7 +8,7 @@ from sqlalchemy.orm import Session
 
 from app.core import http
 from app.core.gender import is_gender_podium
-from app.core.youth import is_youth, is_youth_birth_year
+from app.core.youth import is_youth_birth_year
 from app.repositories import (
     athlete_repository,
     club_stats_repository,
@@ -19,6 +19,7 @@ from app.scrapers.base import STATUS_FINISHER
 from app.services import admin_badge_counts
 from app.services.club_service import best_rank
 from app.services.opposition_service import TEAMMATE_SEPARATOR, is_anonymous
+from app.services.youth_anonymity import needs_anonymity
 
 #: Au-delà, une épreuve importée relève d'un rattrapage d'historique, pas d'une nouvelle de la semaine.
 _LATE_IMPORT_LIMIT = timedelta(days=60)
@@ -108,13 +109,13 @@ def collect(db: Session, start: date, end: date) -> list[DigestCourse]:
                 if not is_anonymous(None, name := f"{first_name} {last_name}".strip())
                 and not (born and is_youth_birth_year(born.year, year))
             ]
-            # L'opposition du porteur vide la catégorie (#1172) : sans elle, on ne
-            # peut plus juger si un équipier est un jeune.
+            if not named or needs_anonymity(course.name, row.category, year):
+                continue
+            # L'opposition du porteur vide la catégorie (#1172) : sans elle, on ne peut plus
+            # juger si un équipier est un jeune, donc le podium sort sans aucun nom (#2133).
             removed = len(named) < len(team) or is_anonymous(row.prenom, row.nom)
-            if not named or (removed and not row.category):
-                continue
-            if is_youth(course.name, row.category, event_year=year):
-                continue
+            if removed and not row.category:
+                named = []
             scope, rank = best
             # Une fiche peut être un libellé d'équipe, même sur une ligne non marquée relais.
             names = [
