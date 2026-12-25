@@ -2873,6 +2873,120 @@
         "title": "ClubRosterRank",
         "type": "object"
       },
+      "ClubSeasonFigures": {
+        "properties": {
+          "athletes": {
+            "title": "Athletes",
+            "type": "integer"
+          },
+          "by_type": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "title": "By Type",
+            "type": "object"
+          },
+          "events": {
+            "title": "Events",
+            "type": "integer"
+          },
+          "licensees_raced": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Licensees Raced"
+          },
+          "participations": {
+            "title": "Participations",
+            "type": "integer"
+          },
+          "podiums": {
+            "title": "Podiums",
+            "type": "integer"
+          },
+          "season": {
+            "title": "Season",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "season",
+          "participations",
+          "events",
+          "athletes",
+          "licensees_raced",
+          "podiums",
+          "by_type"
+        ],
+        "title": "ClubSeasonFigures",
+        "type": "object"
+      },
+      "ClubSeasonPodium": {
+        "properties": {
+          "event_date": {
+            "title": "Event Date",
+            "type": "string"
+          },
+          "event_name": {
+            "title": "Event Name",
+            "type": "string"
+          },
+          "names": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Names",
+            "type": "array"
+          },
+          "rank": {
+            "title": "Rank",
+            "type": "integer"
+          },
+          "scope": {
+            "title": "Scope",
+            "type": "string"
+          }
+        },
+        "required": [
+          "event_name",
+          "event_date",
+          "rank",
+          "scope",
+          "names"
+        ],
+        "title": "ClubSeasonPodium",
+        "type": "object"
+      },
+      "ClubSeasonReport": {
+        "description": "Bilan d'une saison et de la précédente (#1954).",
+        "properties": {
+          "current": {
+            "$ref": "#/components/schemas/ClubSeasonFigures"
+          },
+          "podiums": {
+            "items": {
+              "$ref": "#/components/schemas/ClubSeasonPodium"
+            },
+            "title": "Podiums",
+            "type": "array"
+          },
+          "previous": {
+            "$ref": "#/components/schemas/ClubSeasonFigures"
+          }
+        },
+        "required": [
+          "current",
+          "previous",
+          "podiums"
+        ],
+        "title": "ClubSeasonReport",
+        "type": "object"
+      },
       "ClubSplitMedians": {
         "description": "Médiane du club par discipline sur un format, à partir des splits fiables (#1699).",
         "properties": {
@@ -20398,6 +20512,65 @@
           }
         },
         "summary": "Get Club Roster Rank",
+        "tags": [
+          "club"
+        ]
+      }
+    },
+    "/api/v1/club/season-report": {
+      "get": {
+        "description": "Bilan de saison pour l'assemblée générale (#1954) ; aucun mineur n'y est nommé.",
+        "operationId": "get_club_season_report_api_v1_club_season_report_get",
+        "parameters": [
+          {
+            "description": "Année de début de la saison (bascule au 1er septembre).",
+            "in": "query",
+            "name": "season",
+            "required": true,
+            "schema": {
+              "description": "Année de début de la saison (bascule au 1er septembre).",
+              "maximum": 2100,
+              "minimum": 2000,
+              "title": "Season",
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Exclut les disciplines hors fédération triathlon (trail, course à pied, cyclisme).",
+            "in": "query",
+            "name": "federal_only",
+            "required": false,
+            "schema": {
+              "default": false,
+              "description": "Exclut les disciplines hors fédération triathlon (trail, course à pied, cyclisme).",
+              "title": "Federal Only",
+              "type": "boolean"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClubSeasonReport"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Club Season Report",
         "tags": [
           "club"
         ]

@@ -13,12 +13,13 @@ from app.schemas.club import (
     ClubLastOuting,
     ClubPodiums,
     ClubRosterRank,
+    ClubSeasonReport,
     ClubSplitMedians,
     ClubSummary,
     ClubUpcomingRace,
 )
 from app.schemas.ids import DbId
-from app.services import club_service, club_upcoming_races, stats_service
+from app.services import club_service, club_upcoming_races, season_report, stats_service
 
 router = APIRouter(tags=["club"])
 
@@ -81,6 +82,21 @@ def get_club_best_times(
 ):
     """Meilleur temps du club par format calibré (XS à XL) et par genre (#1588)."""
     return club_service.get_club_best_times(db, season=season, federal_only=federal_only)
+
+
+@router.get("/club/season-report", response_model=ClubSeasonReport)
+def get_club_season_report(
+    season: int = Query(
+        ..., ge=SEASON_MIN, le=SEASON_MAX, description="Année de début de la saison (bascule au 1er septembre)."
+    ),
+    federal_only: bool = Query(
+        False,
+        description="Exclut les disciplines hors fédération triathlon (trail, course à pied, cyclisme).",
+    ),
+    db: Session = Depends(get_db),
+):
+    """Bilan de saison pour l'assemblée générale (#1954) ; aucun mineur n'y est nommé."""
+    return season_report.get_season_report(db, season=season, federal_only=federal_only)
 
 
 @router.get("/club/upcoming-races", response_model=list[ClubUpcomingRace])
