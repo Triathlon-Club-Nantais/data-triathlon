@@ -4,6 +4,7 @@ Patron `app/schemas/admin.py` (`GroupRead`/`GroupCreate`/`GroupUpdate`).
 """
 from datetime import date, time
 from datetime import date as date_
+from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -26,12 +27,16 @@ class ProfileLogEntryCreate(BaseModel):
 
     `entry_date` absente vaut la date du jour (posé côté service) — une
     saisie a posteriori reste possible en la fournissant explicitement.
+
+    `idempotency_key`, tirée par le client, se répète d'un envoi à ses nouveaux
+    essais : l'entrée n'est écrite qu'une fois (#2115).
     """
 
     model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
 
     text: str = Field(min_length=1)
     entry_date: date | None = None
+    idempotency_key: UUID | None = None
 
 
 class ProfileMeasurementRead(BaseModel):

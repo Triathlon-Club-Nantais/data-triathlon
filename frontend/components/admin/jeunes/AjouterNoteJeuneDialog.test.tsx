@@ -82,6 +82,7 @@ describe("AjouterNoteJeuneDialog", () => {
       42,
       "A progressé sur le crawl.",
       expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/),
+      expect.any(String),
     );
     expect(onOpenChange).toHaveBeenCalledWith(false);
   });
@@ -95,7 +96,7 @@ describe("AjouterNoteJeuneDialog", () => {
     await userEvent.type(screen.getByLabelText(/^note$/i), "Séance de nuit.");
     await userEvent.click(screen.getByRole("button", { name: /enregistrer/i }));
 
-    expect(addProfileLogEntry).toHaveBeenCalledWith(42, "Séance de nuit.", "2026-09-24");
+    expect(addProfileLogEntry).toHaveBeenCalledWith(42, "Séance de nuit.", "2026-09-24", expect.any(String));
   });
 
   it("n'enregistre pas une note vide", async () => {
@@ -172,6 +173,22 @@ describe("AjouterNoteJeuneDialog", () => {
       await send();
 
       await waitFor(() => expect(addProfileLogEntry).toHaveBeenCalledTimes(2));
+    });
+
+    it("writes the same note again on a later day, under a new key (#2115)", async () => {
+      vi.useFakeTimers({ toFake: ["Date"] });
+      vi.setSystemTime(new Date(2026, 11, 21, 18, 0));
+      await lose();
+      vi.setSystemTime(new Date(2026, 11, 23, 18, 0));
+      getProfile.mockResolvedValue(journal());
+      addProfileLogEntry.mockResolvedValue({});
+
+      await send();
+
+      await waitFor(() => expect(addProfileLogEntry).toHaveBeenCalledTimes(2));
+      const [first, later] = addProfileLogEntry.mock.calls.map((call) => call[3]);
+      expect(later).not.toBe(first);
+      vi.useRealTimers();
     });
 
     it("sends nothing while the journal cannot be read", async () => {

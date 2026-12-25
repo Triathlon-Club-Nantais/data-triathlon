@@ -42,7 +42,8 @@ Deux paramètres traversent l'API de lecture, sur le même patron que `seasons` 
   (« Anonyme <épreuve>-<dossard> » sans prénom ; « ?DOSSARD » en tête du nom
   ou du prénom, quelle que soit la casse, #2092) ;
   `GET /athletes` et la recherche du back-office les trouvent. Le choix d'athlète
-  du formulaire de bénévolat passe donc par `/athletes/search` (#2096).
+  du formulaire de bénévolat passe donc par `/athletes/search` (#2096), et
+  `POST /volunteer-actions` répond `404` sur une telle fiche (#2114).
 - `federal_only=true` — retire les disciplines hors fédération triathlon
   (`trail`, `course-a-pied*`, `cyclisme*`). **Défaut à `false` : l'API reste
   neutre.** Ce sont le dashboard et la page club qui l'activent, via le toggle

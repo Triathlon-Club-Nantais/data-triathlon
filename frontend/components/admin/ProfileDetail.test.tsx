@@ -355,7 +355,12 @@ describe("ProfileDetail", () => {
     await utilisateur.click(screen.getByRole("button", { name: "Ajouter au journal" }));
 
     await waitFor(() =>
-      expect(addProfileLogEntry).toHaveBeenCalledWith(1, "Bonne séance", expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/)),
+      expect(addProfileLogEntry).toHaveBeenCalledWith(
+        1,
+        "Bonne séance",
+        expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/),
+        expect.stringMatching(/^[0-9a-f]{32}$/),
+      ),
     );
   });
 
@@ -465,6 +470,27 @@ describe("ProfileDetail", () => {
 
       expect(await screen.findByText("Quitter sans enregistrer ?")).toBeInTheDocument();
     });
+  });
+
+  it("retries an unanswered entry under the same key, and a later one under a new key (#2115)", async () => {
+    addProfileLogEntry.mockRejectedValueOnce(new ApiError(0, "Erreur réseau")).mockResolvedValue(PROFIL);
+    getProfile.mockResolvedValue(PROFIL);
+    afficher();
+    const field = await screen.findByLabelText("Nouvelle entrée");
+    const send = () => userEvent.click(screen.getByRole("button", { name: "Ajouter au journal" }));
+    await userEvent.type(field, "Bonne séance");
+    await send();
+    await screen.findByRole("alert");
+    // The journal does not show it yet: the first write may still be running.
+    await send();
+    await waitFor(() => expect(field).toHaveValue(""));
+    await userEvent.type(field, "Bonne séance");
+    await send();
+    await waitFor(() => expect(addProfileLogEntry).toHaveBeenCalledTimes(3));
+
+    const [first, retried, later] = addProfileLogEntry.mock.calls.map((call) => call[3]);
+    expect(retried).toBe(first);
+    expect(later).not.toBe(first);
   });
 
   it("does not write twice an entry whose first answer was lost (#2087)", async () => {

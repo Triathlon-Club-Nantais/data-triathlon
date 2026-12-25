@@ -1991,3 +1991,33 @@ def test_published_identities_are_recovered_from_the_admin_log(db_url):
 
     command.downgrade(cfg, "e1905a7d3f4b")
     assert "course_published_identities" not in _tables(db_url)
+
+
+@pytest.mark.migration_data
+def test_log_entry_idempotency_key_upgrade_and_downgrade_keep_the_journal(db_url):
+    """#2115: existing entries stay, without a key, and survive the way back."""
+    cfg = _alembic_config()
+    command.upgrade(cfg, "b1898c4d2a7f")
+    engine = sa.create_engine(db_url)
+    try:
+        with engine.begin() as connection:
+            organisation = connection.scalar(sa.text("SELECT id FROM organisations ORDER BY id LIMIT 1"))
+            connection.execute(sa.text(
+                "INSERT INTO personal_profiles (id, organisation_id, first_name, last_name, emergency_contact,"
+                " notes, created_at, updated_at) VALUES (900, :org, 'Alix', 'Martin', '', '',"
+                " '2026-01-01', '2026-01-01')"
+            ), {"org": organisation})
+            for entry_id in (900, 901):
+                connection.execute(sa.text(
+                    "INSERT INTO profile_log_entries (id, profile_id, entry_date, text, created_at)"
+                    " VALUES (:id, 900, '2026-05-10', 'Bonne séance', '2026-05-10')"
+                ), {"id": entry_id})
+    finally:
+        engine.dispose()
+
+    command.upgrade(cfg, "c2115a7e9d04")
+    assert _lignes(db_url, "SELECT idempotency_key FROM profile_log_entries ORDER BY id") == [(None,), (None,)]
+
+    command.downgrade(cfg, "b1898c4d2a7f")
+    assert "idempotency_key" not in _columns(db_url, "profile_log_entries")
+    assert len(_lignes(db_url, "SELECT id FROM profile_log_entries")) == 2

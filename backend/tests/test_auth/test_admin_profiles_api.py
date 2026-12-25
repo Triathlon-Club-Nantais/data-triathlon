@@ -232,6 +232,43 @@ def test_several_log_entries_all_remain_visible(client, ouvrir_session, profile)
     assert texts == ["Seconde entrée", "Première entrée"]
 
 
+KEY = "4f1c2a9e0b7d4e6f8a1b2c3d4e5f6a7b"
+
+
+def test_a_retried_log_entry_is_recorded_once(client, ouvrir_session, profile):
+    ouvrir_session(P.YOUTH_READ, P.YOUTH_WRITE)
+    path = f"{BASE}/{profile['id']}/log-entries"
+
+    client.post(path, json={"text": "Bonne séance", "idempotency_key": KEY})
+    response = client.post(path, json={"text": "Bonne séance", "idempotency_key": KEY})
+
+    assert response.status_code == 201
+    assert [entry["text"] for entry in response.json()["log_entries"]] == ["Bonne séance"]
+
+
+@pytest.mark.parametrize("second", [{}, {"idempotency_key": "0" * 32}])
+def test_the_same_text_sent_again_on_purpose_is_a_new_entry(client, ouvrir_session, profile, second):
+    ouvrir_session(P.YOUTH_READ, P.YOUTH_WRITE)
+    path = f"{BASE}/{profile['id']}/log-entries"
+
+    client.post(path, json={"text": "Bonne séance", "idempotency_key": KEY})
+    response = client.post(path, json={"text": "Bonne séance", **second})
+
+    assert len(response.json()["log_entries"]) == 2
+
+
+def test_a_key_reused_for_another_text_is_refused(client, ouvrir_session, profile):
+    """Answering 201 would lose the second text without a word."""
+    ouvrir_session(P.YOUTH_READ, P.YOUTH_WRITE)
+    path = f"{BASE}/{profile['id']}/log-entries"
+
+    client.post(path, json={"text": "Bonne séance", "idempotency_key": KEY})
+    response = client.post(path, json={"text": "Autre chose", "idempotency_key": KEY})
+
+    assert response.status_code == 409
+    assert len(client.get(f"{BASE}/{profile['id']}").json()["log_entries"]) == 1
+
+
 def test_an_empty_log_entry_text_is_refused(client, ouvrir_session, profile):
     ouvrir_session(P.YOUTH_WRITE)
 

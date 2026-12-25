@@ -1202,7 +1202,7 @@ describe("AppelPresence", () => {
     await userEvent.click(await screen.findByRole("button", { name: "Reprendre la note" }));
     expect(screen.getByLabelText("Note")).toHaveValue("Bon crawl");
     await userEvent.click(screen.getByRole("button", { name: "Enregistrer" }));
-    expect(addProfileLogEntry).toHaveBeenCalledWith(42, "Bon crawl", expect.any(String));
+    expect(addProfileLogEntry).toHaveBeenCalledWith(42, "Bon crawl", expect.any(String), expect.any(String));
     expect(await screen.findAllByRole("button", { name: "Ajouter une note" })).toHaveLength(2);
   });
 

@@ -185,6 +185,15 @@ class ClubYouth:
         athletes = _persons(row)
         if self._protected(row):
             return {a.id: True for a in athletes}
+        # A relay left whole (split refused) is judged per teammate, as its published line was:
+        # otherwise it loses its name here and every reread adds it again.
+        # shortcut: a whole relay stored under a team name (structured teammates) has no teammate
+        # to judge, keep them on the row if such a bibless heat is ever met.
+        if course.is_relay and not row.teammate_links:
+            pairs = split_relay_teammates(f"{row.athlete.nom} {row.athlete.prenom}")
+            if pairs:
+                keeps = self._verdicts(course.event_date, pairs, self._records(pairs), [club] * len(pairs), row.id)
+                return {row.athlete.id: all(keeps)}
         verdicts = self._verdicts(
             course.event_date, [(a.nom, a.prenom) for a in athletes], [{a.id} for a in athletes],
             [club] * len(athletes), row.id,
@@ -244,6 +253,11 @@ class ClubYouth:
                 verdicts.update({
                     a.id: keep for a, keep, c in zip(athletes, keeps, clubs, strict=True) if is_significant_club(c)
                 })
+            elif per_member and not protected and not all(
+                keep or not is_significant_club(c) for keep, c in zip(keeps, clubs, strict=True)
+            ):
+                # A relay left whole is one sheet for two people: a published club still applies.
+                verdicts = dict.fromkeys(verdicts, False)
             kept_ids = frozenset(a.id for a in athletes if verdicts[a.id] and not _anonymous(a))
             if len(kept_ids) == len(athletes):
                 return Decision(scraped, kept_ids, proven)
@@ -252,7 +266,12 @@ class ClubYouth:
         if all(keeps):
             return Decision(scraped, kept_ids, proven)
         some = scraped.is_relay and len(pairs) > 1 and any(keeps)
-        club = scraped.club if some and self.labels.counts_by_label(scraped.club) else ""
+        # Without a bib only club youths stay, and their label, even ambiguous, is what keeps
+        # them named when the stored row is judged again.
+        club = scraped.club if some and (
+            self.labels.counts_by_label(scraped.club)
+            or (not scraped.bib_number and normalize_club(scraped.club) in self.labels.ambiguous)
+        ) else ""
         blank = {"club": "", "team_name": "", "raw_data": {}, "teammate_clubs": None}
         if some and not scraped.bib_number:
             # No bib, so an anonymous teammate has no identity: only the club youth stay.

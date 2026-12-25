@@ -4,6 +4,9 @@ contracts/volunteer-action-public-api.md.
 `session_de_saisie` (autouse, `tests/test_api/conftest.py`) ouvre déjà une
 session sur `client` — le router self-service ne vérifie aucun pouvoir RBAC.
 """
+import pytest
+
+from app.models.volunteer_action import VolunteerAction
 from app.repositories import athlete_repository, user_repository
 
 _URL = "/api/v1/volunteer-actions"
@@ -96,3 +99,21 @@ def test_sans_session_rend_201_et_sans_auteur(client, db_session):
 
     assert reponse.status_code == 201
     assert reponse.json()["declared_by_user_id"] is None
+
+
+@pytest.mark.parametrize(
+    ("nom", "prenom"),
+    [("Anonyme 12-34", ""), ("?DOSSARD #9998", ""), ("", "?dossard #9998")],
+)
+def test_record_standing_for_no_person_answers_404(client, db_session, nom, prenom):
+    athlete = athlete_repository.get_or_create(db_session, nom=nom, prenom=prenom, club="TCN")
+    db_session.commit()
+
+    res = client.post(
+        "/api/v1/volunteer-actions",
+        json={"athlete_id": athlete.id, "title": "Ravitaillement", "description": "Course club"},
+    )
+
+    assert res.status_code == 404
+    assert res.json() == {"detail": "Athlète introuvable."}
+    assert db_session.query(VolunteerAction).count() == 0

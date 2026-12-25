@@ -818,10 +818,10 @@ export const apiClient = {
       method: "PATCH",
       body: JSON.stringify(champs),
     }),
-  addProfileLogEntry: (id: number, text: string, entryDate: string) =>
+  addProfileLogEntry: (id: number, text: string, entryDate: string, idempotencyKey: string) =>
     request<ProfileDetail>(`/admin/profiles/${id}/log-entries`, {
       method: "POST",
-      body: JSON.stringify({ text, entry_date: entryDate }),
+      body: JSON.stringify({ text, entry_date: entryDate, idempotency_key: idempotencyKey }),
     }),
   addProfileMeasurement: (
     id: number,

@@ -1059,3 +1059,57 @@ def test_a_confirmed_namesake_serves_one_line_only(db_session, first_label):
 
     assert (composed.total_time, composed.club) == ("00:19:00", "TCN")
     assert db_session.query(Participation).count() == 2
+
+
+def test_a_bibless_relay_left_whole_is_not_added_again_at_every_reread(db_session):
+    """Its split is refused: one of its club youths already runs in another relay."""
+    _licensee(db_session, "Licencie", "Sam")
+    _licensee(db_session, "Second", "Zoe")
+    rows = [
+        _row("2", "LICENCIE Sam / TROIS Al", "", club="TCN", is_relay=True),
+        _row("", "LICENCIE Sam / SECOND Zoe", "", club="TCN", is_relay=True),
+    ]
+
+    for _ in range(3):
+        _persist(db_session, *rows)
+
+    assert db_session.query(Participation).count() == 2
+    assert "LICENCIE Sam / SECOND Zoe|" in _names(db_session)
+
+
+def test_a_bibless_relay_of_an_ambiguous_label_is_not_added_again(db_session):
+    """Sam is a club youth by their sheet alone: an adult result under the clear label, no list."""
+    adult = _row("9", "LICENCIE", "Sam", club="TRIATHLON CLUB NANTAIS", event_name="Tri adultes",
+                 category="SEM", event_date=date(2025, 5, 1))
+    _persist(db_session, adult)
+    row = _row("", "LICENCIE Sam / TROIS Al", "", club="TCN", is_relay=True)
+
+    for _ in range(3):
+        _persist(db_session, row)
+
+    assert db_session.query(Participation).count() == 2
+
+
+def test_a_member_club_corrected_by_the_source_anonymises_a_relay_left_whole(db_session):
+    _licensee(db_session, "Licencie", "Sam")
+    _licensee(db_session, "Second", "Zoe")
+    other = _row("2", "LICENCIE Sam / TROIS Al", "", club="TCN", is_relay=True)
+    name = "LICENCIE Sam / SECOND Zoe"
+    pairs = (("LICENCIE", "Sam"), ("SECOND", "Zoe"))
+    club = "TRIATHLON CLUB NANTAIS"
+
+    _persist(db_session, other, _row("5", name, "", is_relay=True, teammates=pairs, teammate_clubs=(club, club)))
+    _persist(db_session, other, _row("5", name, "", is_relay=True, teammates=pairs, teammate_clubs=(club, "BLAIN TRI")))
+
+    assert "second zoe" not in _stored_text(db_session)
+
+
+def test_a_stored_whole_relay_with_a_youth_of_another_club_is_still_anonymised(db_session, monkeypatch):
+    _licensee(db_session, "Licencie", "Sam")
+    with _as_before(monkeypatch):
+        _persist(db_session, _row("2", "LICENCIE Sam / TROIS Al", "", club="TCN", is_relay=True),
+                 _row("", "LICENCIE Sam / ETRANGER Zoe", "", club="TCN", is_relay=True))
+
+    youth_anonymity.anonymise_stored(db_session, dry_run=False)
+
+    assert "etranger" not in _stored_text(db_session)
