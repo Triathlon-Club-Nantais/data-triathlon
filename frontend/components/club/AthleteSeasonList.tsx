@@ -6,6 +6,7 @@ import { toast } from "sonner";
 import type { AthleteSeasonActivity } from "@/lib/types";
 import { Button, Card, Input, VousChip } from "@/components/tcn";
 import { useValidateSeason } from "@/lib/queries/admin/data";
+import { ApiError } from "@/lib/api/client";
 import { useSelectedAthlete } from "@/components/layout/AthletePicker";
 import { trouverRang } from "@/lib/utils/rang";
 import { foldAccents } from "@/lib/utils/text";
@@ -102,6 +103,11 @@ export function AthleteSeasonList({
   const validate = useValidateSeason();
   const [selected, setSelected] = useState<ReadonlySet<number>>(new Set());
   const [validating, setValidating] = useState(false);
+  const [selectionSeason, setSelectionSeason] = useState(season);
+  if (season !== selectionSeason) {
+    setSelectionSeason(season);
+    setSelected(new Set());
+  }
 
   if (athletes.length === 0) {
     return (
@@ -145,21 +151,38 @@ export function AthleteSeasonList({
 
   async function validateSelection() {
     setValidating(true);
-    let failures = 0;
+    const handled = new Set<number>();
+    const already: string[] = [];
+    const failed: string[] = [];
+    let forbidden = false;
     // Une requête par athlète : chaque validation a sa ligne au journal.
     for (const a of selection) {
+      const name = `${a.prenom} ${a.nom}`;
       try {
         await validate.mutateAsync({ athleteId: a.id, season: season! });
-      } catch {
-        failures += 1;
+        handled.add(a.id);
+      } catch (error) {
+        const status = error instanceof ApiError ? error.status : null;
+        if (status === 409) {
+          already.push(name);
+          handled.add(a.id);
+        } else {
+          failed.push(name);
+          forbidden ||= status === 403;
+        }
       }
     }
-    const done = selection.length - failures;
+    const done = handled.size - already.length;
     if (done > 0) toast.success(`${motCompte(done, "saison")} ${plural(done, "validée")}.`);
-    if (failures > 0) {
-      toast.error(`${motCompte(failures, "saison")} non ${plural(failures, "validée")}. Réessayez dans un instant.`);
+    if (already.length > 0) toast.info(`Saison déjà validée pour ${already.join(", ")}.`);
+    if (failed.length > 0) {
+      toast.error(
+        forbidden
+          ? `Vous n'avez pas le droit de valider les saisons. Non validé : ${failed.join(", ")}.`
+          : `Validation non enregistrée pour ${failed.join(", ")}. Réessayez dans un instant.`,
+      );
     }
-    setSelected(new Set());
+    setSelected((current) => new Set([...current].filter((id) => !handled.has(id))));
     setValidating(false);
     router.refresh();
   }

@@ -2,11 +2,15 @@ import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { AthleteSeasonActivity } from "@/lib/types";
+import { ApiError } from "@/lib/api/client";
 import { writeAthlete } from "@/components/layout/AthletePicker";
 
 let searchParams = new URLSearchParams();
 const refresh = vi.fn();
 const validateSeason = vi.fn();
+const toast = vi.hoisted(() => ({ success: vi.fn(), info: vi.fn(), error: vi.fn() }));
+
+vi.mock("sonner", () => ({ toast }));
 
 vi.mock("@/lib/queries/admin/data", () => ({
   useValidateSeason: () => ({ mutateAsync: validateSeason }),
@@ -584,6 +588,72 @@ describe("validation en masse et export (#1953)", () => {
     searchParams = new URLSearchParams();
     refresh.mockClear();
     validateSeason.mockReset().mockResolvedValue({});
+    Object.values(toast).forEach((mock) => mock.mockClear());
+  });
+
+  const box = (name: string) => screen.getByRole("checkbox", { name: new RegExp(name) });
+  const validateButton = () => screen.getByRole("button", { name: /Valider la sélection/ });
+
+  async function check(...names: string[]) {
+    await userEvent.click(screen.getByRole("radio", { name: "Quota atteint, à valider" }));
+    for (const name of names) await userEvent.click(box(name));
+  }
+
+  it("vide la sélection quand la saison change", async () => {
+    const { rerender } = render(<AthleteSeasonList athletes={athletes} season={2025} canValidate />);
+    await check("DUPONT");
+
+    rerender(<AthleteSeasonList athletes={athletes} season={2024} canValidate />);
+
+    expect(box("DUPONT")).not.toBeChecked();
+    expect(validateButton()).toBeDisabled();
+  });
+
+  it("nomme les échecs, garde leurs coches et dit à part ce qui était déjà validé", async () => {
+    const three = [...athletes.slice(0, 2), athlete({ id: 4, nom: "ROUX", season_validated: false, quota_met: true })];
+    validateSeason.mockImplementation(async ({ athleteId }) => {
+      if (athleteId === 2) throw new ApiError(500, "boom");
+      if (athleteId === 4) throw new ApiError(409, "déjà");
+      return {};
+    });
+    render(<AthleteSeasonList athletes={three} season={2025} canValidate />);
+    await check("DUPONT", "MARTIN", "ROUX");
+
+    await userEvent.click(validateButton());
+
+    expect(toast.success).toHaveBeenCalledWith("1 saison validée.");
+    expect(toast.info).toHaveBeenCalledWith("Saison déjà validée pour Prénom ROUX.");
+    expect(toast.error).toHaveBeenCalledWith(
+      "Validation non enregistrée pour Prénom MARTIN. Réessayez dans un instant.",
+    );
+    expect(box("MARTIN")).toBeChecked();
+    expect(box("DUPONT")).not.toBeChecked();
+    expect(box("ROUX")).not.toBeChecked();
+  });
+
+  it("ne propose pas de réessayer après un refus de droits", async () => {
+    validateSeason.mockRejectedValue(new ApiError(403, "non"));
+    render(<AthleteSeasonList athletes={athletes} season={2025} canValidate />);
+    await check("DUPONT");
+
+    await userEvent.click(validateButton());
+
+    expect(toast.error).toHaveBeenCalledWith(
+      "Vous n'avez pas le droit de valider les saisons. Non validé : Prénom DUPONT.",
+    );
+  });
+
+  it("garde la coche d'une ligne masquée par la recherche", async () => {
+    render(<AthleteSeasonList athletes={athletes} season={2025} canValidate />);
+    await check("DUPONT", "MARTIN");
+    const search = screen.getByRole("searchbox");
+    await userEvent.type(search, "DUPONT");
+
+    await userEvent.click(validateButton());
+    await userEvent.clear(search);
+
+    expect(validateSeason.mock.calls).toEqual([[{ athleteId: 1, season: 2025 }]]);
+    expect(box("MARTIN")).toBeChecked();
   });
 
   it("valide les saisons cochées, une requête par athlète, puis relit la liste", async () => {

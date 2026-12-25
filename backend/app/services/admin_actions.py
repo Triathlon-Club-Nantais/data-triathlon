@@ -900,14 +900,15 @@ def unvalidate_season(db: Session, *, athlete_id: int, season: int, user_id: int
 def season_validations_export(db: Session, *, season: int) -> list[tuple]:
     """Lignes de l'export du bureau (#1953) : une par saison validée."""
     validations = season_validation_repository.list_for_season(db, season)
+    ids = [athlete.id for _, athlete in validations]
     federal_counts = {
         athlete.id: federal
         for athlete, *_, federal in athlete_repository.list_with_season_participation_count(
-            db, seasons=[season]
+            db, seasons=[season], athlete_ids=ids
         )
     }
     volunteers = volunteer_action_repository.athlete_ids_with_validated_action(
-        db, athlete_ids=[athlete.id for _, athlete in validations], season=season
+        db, athlete_ids=ids, season=season
     )
     return [
         (
@@ -916,7 +917,7 @@ def season_validations_export(db: Session, *, season: int) -> list[tuple]:
             federal_counts.get(athlete.id, 0),
             "Oui" if athlete.id in volunteers else "Non",
             validation.validated_by.display_name or validation.validated_by.email,
-            validation.validated_at.date(),
+            opposition_service.club_today(validation.validated_at),
         )
         for validation, athlete in validations
     ]

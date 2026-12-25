@@ -64,7 +64,7 @@ def render_season_validations(rows: list[tuple]) -> str:
     out = io.StringIO()
     out.write("\ufeff")
     writer = csv.writer(out, delimiter=";", lineterminator="\r\n")
-    writer.writerow(["Nom", "Prénom", "Épreuves validées", "Bénévolat", "Validé par", "Date"])
+    writer.writerow(["Nom", "Prénom", "Épreuves comptées pour le quota", "Bénévolat", "Validé par", "Date"])
     writer.writerows([_cell(v) for v in row] for row in rows)
     return out.getvalue()
 
