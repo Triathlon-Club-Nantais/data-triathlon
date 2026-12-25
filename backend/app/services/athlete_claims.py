@@ -44,6 +44,14 @@ class ClaimChangedError(DomainError):
     message = "Cette demande a changé depuis son affichage : relisez-la avant de décider."
 
 
+class NoPersonError(DomainError):
+    status_code = 409
+    message = (
+        "Cette fiche ne désigne personne (nom masqué, dossard non attribué ou fiche sans nom) : "
+        "elle ne peut pas être rattachée à un compte."
+    )
+
+
 def _claim_not_pending() -> NotFoundError:
     return NotFoundError("Cette demande n'est plus en attente.")
 
@@ -60,6 +68,8 @@ def request_claim(db: Session, user: User, athlete_id: int) -> AthleteClaim:
     # La réponse nomme la fiche : une fiche masquée au public le reste ici (#1615).
     if athlete_repository.get(db, athlete_id, hide_pending_only=True) is None:
         raise NotFoundError("Fiche athlète introuvable.")
+    if athlete_repository.stands_for_no_person(db, athlete_id):
+        raise NoPersonError()
     claim = athlete_claim_repository.replace_pending(db, user_id=user.id, athlete_id=athlete_id)
     logger.info("Athlete claim requested: user=%s athlete=%s", user.id, athlete_id)
     return claim
@@ -85,6 +95,8 @@ def approve(db: Session, claim_id: int, *, seen_at: datetime, actor_id: int) -> 
     if claim.created_at != seen_at:
         raise ClaimChangedError()
     user, athlete_id = claim.user, claim.athlete_id
+    if athlete_repository.stands_for_no_person(db, athlete_id):  # demande antérieure à la règle, fiche renommée ou fusionnée depuis
+        raise NoPersonError()
     user_repository.set_athlete(db, user, athlete_id)
     result_claim_repository.delete_for_user(db, user.id)
     athlete_claim_repository.delete_claim(db, claim)

@@ -206,3 +206,17 @@ def test_delete_journalise_le_geste(db_session):
     assert entree.user_id == admin.id
     assert entree.action == "athlete.volunteer_action.delete"
     assert entree.payload == {"season": 2025, "action_id": action_id, "status": "validee"}
+
+
+def test_a_queued_declaration_on_a_record_standing_for_no_person_is_not_accepted(db_session):
+    athlete = _athlete(db_session)
+    action = volunteer_action_repository.create_pending(
+        db_session, athlete_id=athlete.id, season=2025, declared_by_user_id=None, title="Buvette", description="Stand"
+    )
+    athlete.nom, athlete.prenom = "Anonyme 12-34", ""
+    db_session.flush()
+
+    with pytest.raises(volunteer_action_service.NoPersonError):
+        volunteer_action_service.accept(db_session, admin_user_id=_auteur(db_session).id, action_id=action.id)
+
+    assert volunteer_action_repository.get(db_session, action.id).status == "en_attente"
