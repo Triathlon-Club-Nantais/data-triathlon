@@ -168,7 +168,7 @@ export const GUIDE_ADMIN: GuideSection[] = [
     etapes: [
       "Ouvrir « Licenciés du club » depuis la navigation admin, puis choisir la saison.",
       "« Relire la liste FFTri » remplace la liste de la saison en cours par celle de la FFTri. Chaque licencié est rattaché à la fiche de même nom quand elle est unique ; les rattachements faits à la main sont conservés, et une personne inscrite aux oppositions n'y entre pas.",
-      "« Licenciés à rattacher » liste ceux sans fiche à leur nom ou avec plusieurs fiches à ce nom. « Rattacher à une fiche » : rechercher l'athlète, puis le choisir.",
+      "« Licenciés à rattacher » liste d'abord ceux qui ont une ou plusieurs fiches possibles, nom et prénom inversés compris : vérifier la fiche, puis « Rattacher à cette fiche ». Pour les autres, « Rattacher à une fiche » : rechercher l'athlète, puis le choisir.",
       "Revenir sur un rattachement : déplier « Rattachements faits à la main », puis « Annuler ». Le licencié reprend son rattachement automatique, ou revient dans les licenciés à rattacher.",
       "Saison passée : choisir l'année de début et un fichier .csv ou .xlsx avec une colonne « Nom » et une colonne « Prénom », puis « Importer ». Le fichier remplace toute la liste de cette saison.",
     ],
