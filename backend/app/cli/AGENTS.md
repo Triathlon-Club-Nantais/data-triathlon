@@ -162,9 +162,15 @@ Sans statut publié, le statut est déduit du temps conservé (finisher ou DNF).
   même personne (même dossard, ou sans dossard d'un côté) ; une autre personne
   sous son dossard ne l'écrit pas.
 
-La **bascule de source** et la **fusion d'épreuves** suppriment les résultats
-de l'épreuve abandonnée, saisies validées comprises (#1897) : ce ne sont pas
-des relectures.
+La **bascule de source** garde les saisies manuelles, en attente ou validées :
+les règles ci-dessus s'appliquent aux résultats de la nouvelle source. Elle est
+refusée si une saisie en attente devait céder au résultat d'une autre personne.
+La **fusion d'épreuves** reporte les saisies de l'épreuve absorbée sur la
+conservée, avec les mêmes règles. Elle est refusée quand le report est ambigu
+(plusieurs résultats possibles, saisie des deux côtés, autre personne sous le
+dossard d'une saisie en attente, résultat d'en face rattaché ou composé à la
+main, manche jeunes hors résultat officiel du club). Les autres résultats de
+l'épreuve abandonnée sont supprimés (#1897).
 
 Garde structurante : une correction qui **viderait le prénom** n'est jamais
 appliquée (cas « JP ROUX » / prénoms stockés en majuscules).

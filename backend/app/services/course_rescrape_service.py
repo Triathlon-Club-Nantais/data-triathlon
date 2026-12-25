@@ -32,6 +32,7 @@ from app.schemas.course import CourseSourceOut
 from app.services import (
     admin_actions,
     import_dispatch,
+    import_fields,
     import_persistence,
     manual_work,
     not_found,
@@ -226,13 +227,21 @@ def _stream_switch_course_source(
 
                     previous_athlete_ids = participation_repository.athlete_ids_on_course(db, course_id)
                     lost = manual_work.describe(db, course_id=course_id)
+                    # Hand-typed entries stay: the reread rules apply to them (#1897).
+                    entries = participation_repository.list_manual_entries(db, course_id)
+                    before = {row.id: import_fields.persons(row) for row in entries}
+                    pending = [row for row in entries if row.is_pending_validation]
+                    typed = {line["participation_id"]: line for line in manual_work.describe_entries(db, pending)}
                     deleted_count = participation_repository.delete_for_course(db, course)
                     course_source_repository.set_active(db, source)
 
                     emit({"phase": "saving", "total": len(results)})
                     outcome = import_persistence.persist_results(db, source_url, results)
-                    if deleted_count and not participation_repository.count_for_course(db, course_id):
+                    reached = outcome["imported"] or outcome["updated"]
+                    if deleted_count and not reached and participation_repository.count_for_course(db, course_id) <= len(before):
                         raise DomainError(_nothing_reached(outcome["passive_sources"]))
+                    ceded = _ceded_entries(db, course_id, before, typed)
+                    lost = _without_kept(lost, set(before), ceded)
                     tcn_count_repository.recompute_counts_for_tcn(db, athlete_ids=previous_athlete_ids)
                     purges = athlete_repository.delete_orphans_among(db, candidates)
 
@@ -282,6 +291,35 @@ def _stream_switch_course_source(
         return final
 
     return sse_relay.relay(_unless_already_scraping(db, source_url, worker))
+
+
+def _ceded_entries(
+    db: Session, course_id: int, before: dict[int, set[str]], typed: dict[int, dict]
+) -> list[dict]:
+    """Pending entries the new source's result replaced, as they were typed. Refuses the
+    switch when that result names someone else: the declaration would be lost."""
+    still_manual = {row.id for row in participation_repository.list_manual_entries(db, course_id)}
+    ceded = [line for row_id, line in typed.items() if row_id not in still_manual]
+    for line in ceded:
+        row = participation_repository.get(db, line["participation_id"])
+        if row is None or not import_fields.same_persons(before[row.id], import_fields.persons(row)):
+            bib = f", dossard {line['bib_number']}" if line["bib_number"] else ""
+            raise DomainError(
+                f"Bascule impossible : la nouvelle source attribue à une autre personne la saisie "
+                f"manuelle en attente n° {line['participation_id']}{bib}. Validez, refusez ou "
+                f"supprimez cette saisie, puis recommencez."
+            )
+    return ceded
+
+
+def _without_kept(lost: dict, kept: set[int], ceded: list[dict]) -> dict:
+    """The log names only what the switch destroyed."""
+    lost = {
+        kind: [line for line in lines if line["participation_id"] not in kept]
+        for kind, lines in lost.items()
+    }
+    lost["manual_entries"] = ceded
+    return {kind: lines for kind, lines in lost.items() if lines}
 
 
 def _unless_already_scraping(

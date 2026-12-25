@@ -506,6 +506,10 @@ class CourseMergeImpact(BaseModel):
     les coureurs dont **toutes** les participations y sont, donc les fiches que
     la fusion viderait, comptées par la même fonction que celle qui purge.
 
+    Les saisies manuelles de l'absorbée sont reportées (`manual_entries_carried`, dont
+    `results_replaced` prennent la place d'un résultat publié de la cible) ou cèdent à un
+    résultat publié (`manual_entries_ceding`). `blockers` non vide : la fusion est refusée.
+
     `same_source_url` dit que l'URL de l'absorbée est déjà une source de la
     cible : la fusion n'ajoute alors aucune source, elle supprime un doublon.
     """
@@ -515,6 +519,10 @@ class CourseMergeImpact(BaseModel):
     participations_without_match: int
     tcn_participations_without_match: int
     athletes_orphaned: int
+    manual_entries_carried: int
+    manual_entries_ceding: int
+    results_replaced: int
+    blockers: list[str]
     same_source_url: bool
 
 

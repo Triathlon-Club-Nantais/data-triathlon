@@ -1164,7 +1164,7 @@ def test_switch_replaces_the_ranking_purges_orphans_and_logs_the_switch(
 
 
 def test_switch_logs_the_manual_work_it_destroys(db_session, auteur, scrape):
-    """#1897: a moved result, a relay, a pending entry and a claim can all be redone from the log."""
+    """#1897: a moved result, a relay and a claim can all be redone from the log; a pending entry stays."""
     course, passive = _epreuve_deux_sources(db_session)
     moved = _inscrit(db_session, _coureur(db_session, "AVANT"), course, "1")
     relay = _inscrit(db_session, _coureur(db_session, "EQUIPE"), course, "2")
@@ -1185,7 +1185,6 @@ def test_switch_logs_the_manual_work_it_destroys(db_session, auteur, scrape):
     expected = {
         "locked_results": [(moved.id, "1", moved.athlete_id, "APRES")],
         "composed_relays": [(relay.id, "2", relay.athlete_id, "UN")],
-        "manual_entries": [(pending.id, "3", pending.athlete_id, "SAISIE")],
         "pending_claims": [(claimed.id, "4", claimed.athlete_id, "HOMONYME")],
     }
     scrape([_resultat_bascule(course, passive, "9", "NOUVEAU")])
@@ -1205,8 +1204,91 @@ def test_switch_logs_the_manual_work_it_destroys(db_session, auteur, scrape):
         for kind in expected
     }
     assert logged == expected
+    assert "manual_entries" not in entry.payload
+    assert participation_repository.get(db_session, pending.id).is_pending_validation
     assert [mate["nom"] for mate in entry.payload["composed_relays"][0]["teammates"]] == ["UN", "DEUX"]
     assert entry.payload["pending_claims"][0]["claimed_by"]["nom"] == "DEMANDE"
+
+
+def _saisie(db_session, course, nom, bib, *, validated=True, club="TCN"):
+    return participation_repository.create(
+        db_session, athlete_id=_coureur(db_session, nom, prenom="Jean").id, course_id=course.id, bib_number=bib,
+        club=club, total_time="00:59:00", evidence_url="https://exemple.fr/preuve", is_pending_validation=not validated,
+        validated_at=utcnow() if validated else None,
+    )
+
+
+def _basculer(db_session, auteur, course, passive):
+    events = list(course_rescrape_service.iter_switch_course_source(
+        db_session, course_id=course.id, source_id=passive.id,
+        user_id=auteur.id, settings=_settings(),
+    ))
+    db_session.expire_all()
+    return events[-1]
+
+
+def _lignes(db_session, course):
+    return sorted(
+        (p.bib_number, p.athlete.nom, p.total_time)
+        for p in participation_repository.list_for_course(db_session, course.id)
+    )
+
+
+@pytest.mark.parametrize("line_bib", ["3", "9"], ids=["same-bib", "same-person"])
+def test_switch_keeps_a_validated_entry_over_the_new_published_line(db_session, auteur, scrape, line_bib):
+    course, passive = _epreuve_deux_sources(db_session)
+    _inscrit(db_session, _coureur(db_session, "ANCIEN"), course, "1")
+    row = _saisie(db_session, course, "SAISIE", "3")
+    db_session.commit()
+    scrape([_resultat_bascule(course, passive, line_bib, "SAISIE"), _resultat_bascule(course, passive, "4", "NOUVEAU")])
+
+    final = _basculer(db_session, auteur, course, passive)
+
+    assert final["phase"] == "done", final
+    assert _lignes(db_session, course) == [("3", "SAISIE", "00:59:00"), ("4", "NOUVEAU", "01:59:00")]
+    assert participation_repository.get(db_session, row.id).evidence_url
+
+
+def test_switch_keeps_a_validated_entry_the_new_source_does_not_publish(db_session, auteur, scrape):
+    course, passive = _epreuve_deux_sources(db_session)
+    _inscrit(db_session, _coureur(db_session, "ANCIEN"), course, "1")
+    _saisie(db_session, course, "SAISIE", "3")
+    db_session.commit()
+    scrape([_resultat_bascule(course, passive, "4", "NOUVEAU")])
+
+    final = _basculer(db_session, auteur, course, passive)
+
+    assert final["phase"] == "done", final
+    assert _lignes(db_session, course) == [("3", "SAISIE", "00:59:00"), ("4", "NOUVEAU", "01:59:00")]
+
+
+def test_switch_lets_a_pending_entry_cede_to_the_official_result_and_logs_it(db_session, auteur, scrape):
+    course, passive = _epreuve_deux_sources(db_session)
+    row = _saisie(db_session, course, "SAISIE", "3", validated=False)
+    db_session.commit()
+    scrape([_resultat_bascule(course, passive, "3", "SAISIE")])
+
+    final = _basculer(db_session, auteur, course, passive)
+
+    assert final["phase"] == "done", final
+    assert _lignes(db_session, course) == [("3", "SAISIE", "01:59:00")]
+    [entry] = _bascules(db_session, course.id)
+    [logged] = entry.payload["manual_entries"]
+    assert (logged["participation_id"], logged["total_time"]) == (row.id, "00:59:00")
+
+
+def test_switch_is_refused_when_a_pending_entry_would_go_to_someone_else(db_session, auteur, scrape):
+    course, passive = _epreuve_deux_sources(db_session)
+    _inscrit(db_session, _coureur(db_session, "ANCIEN"), course, "1")
+    _saisie(db_session, course, "SAISIE", "3", validated=False)
+    db_session.commit()
+    scrape([_resultat_bascule(course, passive, "3", "AUTRE")])
+
+    final = _basculer(db_session, auteur, course, passive)
+
+    assert final["phase"] == "error" and "dossard 3" in final["message"]
+    assert _lignes(db_session, course) == [("1", "ANCIEN", None), ("3", "SAISIE", "00:59:00")]
+    assert _bascules(db_session, course.id) == []
 
 
 def test_switch_uncounts_the_bare_tcn_of_an_athlete_the_new_source_drops(

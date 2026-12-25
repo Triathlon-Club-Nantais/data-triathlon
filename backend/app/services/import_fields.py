@@ -1,5 +1,6 @@
 """Utilitaires de champs d'un import : fusion prudente, statut, clés d'identité et équipiers."""
 from app.core.athlete_identity import athlete_identity_keys
+from app.core.club import canonical_club_key, is_significant_club, is_unlicensed
 from app.core.text import deaccent
 from app.models.athlete import Athlete
 from app.models.participation import Participation
@@ -134,6 +135,33 @@ def is_validated_entry(row: Participation) -> bool:
     if row.is_pending_validation or row.is_rejected:
         return False
     return row.validated_at is not None or bool(row.evidence_url)
+
+
+def is_other_club(stored: str | None, published: str | None, aliases: dict[str, str], *, youth: bool) -> bool:
+    """Whether two clubs set two namesakes apart.
+
+    Outside youth races, « Non licencié » is no club: an unlicensed namesake is the accepted loss."""
+    clubs = (stored, published)
+    compared = all(clubs) if youth else not any(map(is_unlicensed, clubs))
+    return compared and any(map(is_significant_club, clubs)) and (
+        canonical_club_key(stored, aliases) != canonical_club_key(published, aliases)
+    )
+
+
+def persons(row: Participation) -> set[str]:
+    """Who a stored result names: identity keys, published key and team name."""
+    athletes = [link.athlete for link in row.teammate_links] or [row.athlete]
+    keys = {f"{a.last_name_key}|{a.first_name_key}" for a in athletes if a.last_name_key is not None}
+    if row.source_identity_key:
+        keys.add(row.source_identity_key)
+    if row.team_name:
+        keys.add(f"team:{team_key(row.team_name)}")
+    return keys
+
+
+def same_persons(one: set[str], other: set[str]) -> bool:
+    """Two `persons()` sharing a name, in either name order."""
+    return any(key in other or "|".join(reversed(key.split("|"))) in other for key in one)
 
 
 def names_entry(row: Participation, scraped: ScrapedResult) -> bool:

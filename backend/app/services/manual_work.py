@@ -12,11 +12,24 @@ from app.repositories import athlete_repository, participation_repository, resul
 from app.services import youth_anonymity
 
 
-def count(db: Session, *, course_id: int | None = None) -> dict[str, int]:
+def count(db: Session, *, course_id: int | None = None, keeping_entries: bool = False) -> dict[str, int]:
+    kept = (
+        [row.id for row in participation_repository.list_manual_entries(db, course_id)]
+        if keeping_entries else []
+    )
     return {
-        **participation_repository.count_manual_work(db, course_id=course_id),
-        "pending_claims": result_claim_repository.count_pending(db, course_id=course_id),
+        **participation_repository.count_manual_work(db, course_id=course_id, keeping_entries=keeping_entries),
+        "pending_claims": result_claim_repository.count_pending(db, course_id=course_id, excluding=kept),
     }
+
+
+def describe_entries(db: Session, rows: list[Participation]) -> list[dict]:
+    """Des résultats tels que le journal les garde."""
+    judge = youth_anonymity.ClubYouth(db)
+    return [
+        {**_result(judge, row), "status": row.status, "was_pending_validation": row.is_pending_validation}
+        for row in rows
+    ]
 
 
 def _person(athlete: Athlete, *, named: bool = True) -> dict:
@@ -57,14 +70,7 @@ def describe(db: Session, *, course_id: int) -> dict[str, list[dict]]:
     )
     judge = youth_anonymity.ClubYouth(db)
     lost = {
-        "manual_entries": [
-            {
-                **_result(judge, row),
-                "status": row.status,
-                "was_pending_validation": row.is_pending_validation,
-            }
-            for row in rows["manual_entries"]
-        ],
+        "manual_entries": describe_entries(db, rows["manual_entries"]),
         "locked_results": [_result(judge, row) for row in rows["locked_results"]],
         "composed_relays": [
             {**_result(judge, row), "teammates": [_person(teammate) for teammate in row.teammates]}

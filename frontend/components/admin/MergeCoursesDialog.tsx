@@ -125,10 +125,11 @@ export function MergeCoursesDialog({
         <>
           Choisissez l&apos;épreuve à conserver. L&apos;autre est supprimée ; son URL
           devient une source passive de celle conservée, et ses résultats sans
-          correspondance disparaissent — la fusion ne re-scrape rien.
+          correspondance disparaissent — la fusion ne re-scrape rien. Ses saisies manuelles
+          sont reportées sur l&apos;épreuve conservée.
         </>
       }
-      actionBloquee={!impact.data}
+      actionBloquee={!impact.data || impact.data.blockers.length > 0}
       libelleAction={fusion.isPending ? "Fusion en cours…" : "Fusionner"}
       enAttente={fusion.isPending}
       onConfirm={confirmer}
@@ -156,8 +157,45 @@ export function MergeCoursesDialog({
         </p>
       )}
 
+      {impact.data && impact.data.blockers.length > 0 && (
+        <div role="alert" className="text-sm text-destructive">
+          <p className="font-medium">
+            La fusion est bloquée pour ne perdre aucune saisie manuelle. Validez, refusez ou supprimez
+            la saisie ou le résultat en cause, puis recommencez.
+          </p>
+          <ul className="list-disc pl-5">
+            {impact.data.blockers.map((blocker) => (
+              <li key={blocker}>{blocker}</li>
+            ))}
+          </ul>
+        </div>
+      )}
+
       {impact.data && (
         <ul className="space-y-1 text-sm">
+          {impact.data.manual_entries_carried > 0 && (
+            <li>
+              <strong>{impact.data.manual_entries_carried}</strong>{" "}
+              {plural(impact.data.manual_entries_carried, "saisie manuelle reportée", "saisies manuelles reportées")}
+              {impact.data.results_replaced > 0 && (
+                <>
+                  , dont <strong>{impact.data.results_replaced}</strong> à la place d&apos;un résultat publié
+                </>
+              )}
+              .
+            </li>
+          )}
+          {impact.data.manual_entries_ceding > 0 && (
+            <li>
+              <strong>{impact.data.manual_entries_ceding}</strong>{" "}
+              {plural(
+                impact.data.manual_entries_ceding,
+                "saisie en attente remplacée par le résultat publié",
+                "saisies en attente remplacées par le résultat publié",
+              )}
+              .
+            </li>
+          )}
           <li>
             <strong>{impact.data.participations_without_match}</strong>{" "}
             {plural(impact.data.participations_without_match, "résultat")} de l&apos;épreuve

@@ -13,22 +13,25 @@ l'annonce et à l'acte de diverger — le refus a un seul libellé, et « la fus
 n'ajoutera aucune source » a un seul prédicat.
 """
 import logging
+from dataclasses import dataclass, field
 
 from sqlalchemy.orm import Session
 
 from app.core.exceptions import DomainError
 from app.models.course import Course
+from app.models.participation import Participation
 from app.repositories import (
     absorbed_course_repository,
     admin_action_log_repository,
     athlete_repository,
     challenge_repository,
+    club_alias_repository,
     course_repository,
     course_source_repository,
     participation_repository,
     tcn_count_repository,
 )
-from app.services import published_identity
+from app.services import import_fields, manual_work, published_identity, youth_anonymity
 from app.services.course_locks import lock_courses_or_409
 from app.services.not_found import course_or_404
 
@@ -74,6 +77,78 @@ def _pair_or_400(db: Session, *, course_id: int, absorbed_id: int) -> tuple[Cour
     return course_or_404(db, course_id, hide_pending_only=False), course_or_404(db, absorbed_id, hide_pending_only=False)
 
 
+@dataclass
+class _Carry:
+    """What becomes of the absorbed course's hand-typed entries."""
+
+    moved: list[Participation] = field(default_factory=list)
+    #: Pending entries the target's published result replaces.
+    ceding: list[Participation] = field(default_factory=list)
+    #: Published results of the target that a moved entry replaces.
+    replaced: list[Participation] = field(default_factory=list)
+    blockers: list[str] = field(default_factory=list)
+
+
+def _plan_entries(db: Session, *, target: Course, absorbed: Course) -> _Carry:
+    """The reread rules (#2112), applied to the target's results. Writes nothing."""
+    plan = _Carry()
+    entries = participation_repository.list_manual_entries(db, absorbed.id)
+    if not entries:
+        return plan
+    rows = participation_repository.list_for_course(db, target.id)
+    declared = {row.id for row in participation_repository.list_manual_entries(db, target.id)}
+    judge = youth_anonymity.ClubYouth(db)
+    aliases = club_alias_repository.canonical_map(db)
+    claimed: set[int] = set()
+    for entry in entries:
+        youth = judge.is_youth_row(target, entry.category)
+        who = import_fields.persons(entry)
+        twins = [
+            row for row in rows
+            if (entry.bib_number and row.bib_number == entry.bib_number)
+            or (
+                import_fields.same_persons(who, import_fields.persons(row))
+                and not import_fields.is_other_club(entry.club, row.club, aliases, youth=youth)
+            )
+        ]
+        if not twins:
+            plan.moved.append(entry)
+            continue
+        twin = twins[0]
+        # A validated entry, or a relay an admin composed on it (#2097), outlives the published line.
+        held = import_fields.is_validated_entry(entry) or bool(
+            entry.teammate_links and participation_repository.is_human_attributed(db, entry.id)
+        )
+        reason = None
+        if len(twins) > 1:
+            reason = "plusieurs résultats de l'épreuve conservée peuvent lui correspondre"
+        elif twin.id in claimed:
+            reason = "une autre saisie désigne le même résultat"
+        elif twin.id in declared or twin.is_rejected:
+            reason = "l'épreuve conservée porte déjà une saisie pour ce dossard ou cette personne"
+        elif youth and not (judge.club_entry(entry) and (held or judge.labels.counts_by_label(twin.club))):
+            reason = "l'anonymat d'une manche jeunes empêche de les rapprocher"
+        elif held and participation_repository.is_human_attributed(db, twin.id):
+            reason = "le résultat en face a été rattaché ou composé à la main"
+        elif not held and not import_fields.same_persons(who, import_fields.persons(twin)):
+            reason = "le résultat publié sous ce dossard désigne une autre personne"
+        if reason:
+            bib = f", dossard {entry.bib_number}" if entry.bib_number else ""
+            plan.blockers.append(f"Saisie manuelle n° {entry.id}{bib} : {reason}.")
+            continue
+        claimed.add(twin.id)
+        if held:
+            plan.moved.append(entry)
+            plan.replaced.append(twin)
+        else:
+            plan.ceding.append(entry)
+    return plan
+
+
+def _athlete_ids(rows: list[Participation]) -> set[int]:
+    return {row.athlete_id for row in rows} | {link.athlete_id for row in rows for link in row.teammate_links}
+
+
 def _identity(db: Session, course: Course) -> dict:
     """Ce qui permet à un exploitant de reconnaître l'épreuve qu'il désigne.
 
@@ -104,8 +179,8 @@ def merge_impact(db: Session, *, course_id: int, absorbed_id: int) -> dict:
     comme pour `deletion-impact`, et ce n'est pas corrigeable à coût raisonnable
     pour un geste d'administration.
 
-    Le nombre de requêtes est **constant** : deux lectures d'épreuve, deux
-    comptes, une agrégation à deux colonnes, une recherche d'URL. Rapprocher les
+    Sans saisie manuelle à reporter, le nombre de requêtes est **constant** : deux lectures
+    d'épreuve, deux comptes, une agrégation à deux colonnes, une recherche d'URL. Rapprocher les
     deux classements en Python en coûterait 1811 sur la plus chargée des épreuves
     en base (#163).
     """
@@ -114,12 +189,23 @@ def merge_impact(db: Session, *, course_id: int, absorbed_id: int) -> dict:
     unmatched, unmatched_tcn = participation_repository.count_bibs_absent_from(
         db, course_id=absorbed.id, other_course_id=target.id
     )
+    plan = _plan_entries(db, target=target, absorbed=absorbed)
+    # A moved entry is not lost, though no published bib matches it.
+    target_bibs = {row.bib_number for row in plan.replaced} if plan.moved else set()
+    if plan.moved:
+        target_bibs |= {row.bib_number for row in participation_repository.list_for_course(db, target.id)}
+    saved = [row for row in plan.moved if not (row.bib_number and row.bib_number in target_bibs)]
+    orphaned = set(athlete_repository.only_on_course(db, absorbed.id)) - _athlete_ids(plan.moved)
     return {
         "target": _identity(db, target),
         "absorbed": _identity(db, absorbed),
-        "participations_without_match": unmatched,
-        "tcn_participations_without_match": unmatched_tcn,
-        "athletes_orphaned": len(athlete_repository.only_on_course(db, absorbed.id)),
+        "participations_without_match": unmatched - len(saved),
+        "tcn_participations_without_match": unmatched_tcn - sum(row.counts_for_tcn for row in saved),
+        "athletes_orphaned": len(orphaned),
+        "manual_entries_carried": len(plan.moved),
+        "manual_entries_ceding": len(plan.ceding),
+        "results_replaced": len(plan.replaced),
+        "blockers": plan.blockers,
         "same_source_url": _url_already_known(db, target=target, absorbed=absorbed),
     }
 
@@ -157,6 +243,13 @@ def merge_courses(db: Session, *, course_id: int, absorbed_id: int, user_id: int
     lock_courses_or_409(db, course_id, absorbed_id)
     target, absorbed = _pair_or_400(db, course_id=course_id, absorbed_id=absorbed_id)
 
+    plan = _plan_entries(db, target=target, absorbed=absorbed)
+    if plan.blockers:
+        raise DomainError(
+            "Fusion impossible sans perdre une saisie manuelle. " + " ".join(plan.blockers)
+            + " Validez, refusez ou supprimez la saisie ou le résultat en cause, puis recommencez."
+        )
+
     summary = {
         "name": target.name,
         # L'identité complète de l'absorbée, et pas seulement son identifiant : sa
@@ -171,8 +264,13 @@ def merge_courses(db: Session, *, course_id: int, absorbed_id: int, user_id: int
             "is_relay": absorbed.is_relay,
             "source_url": absorbed.source_url,
         },
-        "participations_deleted": participation_repository.count_for_course(db, absorbed.id),
+        "participations_deleted": participation_repository.count_for_course(db, absorbed.id) - len(plan.moved),
     }
+    if plan.moved:
+        summary["manual_entries_carried"] = [row.id for row in plan.moved]
+    for key, rows in (("manual_entries", plan.ceding), ("replaced_results", plan.replaced)):
+        if rows:
+            summary[key] = manual_work.describe_entries(db, rows)
     to_move = (
         None
         if _url_already_known(db, target=target, absorbed=absorbed)
@@ -180,6 +278,13 @@ def merge_courses(db: Session, *, course_id: int, absorbed_id: int, user_id: int
     )
     candidates = athlete_repository.only_on_course(db, absorbed.id)
     athlete_ids = participation_repository.athlete_ids_on_course(db, absorbed.id)
+    replaced_athletes = _athlete_ids(plan.replaced)
+    candidates = list({*candidates, *replaced_athletes})
+    for row in plan.replaced:
+        participation_repository.delete(db, row)
+    for row in plan.moved:
+        participation_repository.update(db, row, is_relay=row.counts_as_relay, course=target)
+    db.expire(absorbed, ["participations"])
 
     # L'URL de l'absorbée peut rester active sur ses sœurs, qui la re-scrapent
     # (#983) : son identité est retenue pour que ses lignes rejoignent la cible
@@ -191,7 +296,11 @@ def merge_courses(db: Session, *, course_id: int, absorbed_id: int, user_id: int
         course_source_repository.move_to(db, source=to_move, course=target)
     course_repository.delete(db, absorbed)
     db.flush()
-    tcn_count_repository.recompute_counts_for_tcn(db, athlete_ids=athlete_ids)
+    db.expire(target, ["participations"])
+    course_repository.recount(db, target)
+    tcn_count_repository.recompute_counts_for_tcn(
+        db, athlete_ids=list({*athlete_ids, *replaced_athletes}), course_ids=[target.id]
+    )
     summary["athletes_purged"] = len(athlete_repository.delete_orphans_among(db, candidates))
     summary["source_added"] = to_move is not None
 

@@ -20,6 +20,7 @@ from datetime import date
 import pytest
 
 from app.core.permissions import P
+from app.core.time import utcnow
 from app.models.athlete import Athlete
 from app.repositories import (
     admin_action_log_repository,
@@ -27,6 +28,8 @@ from app.repositories import (
     course_repository,
     course_source_repository,
     participation_repository,
+    season_validation_repository,
+    user_repository,
 )
 from tests.test_api.test_admin_data_api import _session_etroite
 
@@ -790,3 +793,102 @@ def test_the_delete_permission_is_offered_to_role_composition(client):
     courses_feature = next(group for group in groups if group["feature"] == "Épreuves")
     codes = {permission["code"] for permission in courses_feature["permissions"]}
     assert {"courses:sources", "courses:delete"} <= codes
+
+
+# --- Saisies manuelles de l'absorbée -------------------------------------------------
+
+
+def _entry(db_session, course, *, nom, bib, validated=True, club="TCN"):
+    row = _result(db_session, course, nom=nom, bib=bib, club=club)
+    participation_repository.update(
+        db_session, row, total_time="00:59:00", evidence_url="https://exemple.fr/preuve",
+        is_pending_validation=not validated, validated_at=utcnow() if validated else None,
+    )
+    db_session.commit()
+    return row.id
+
+
+def _rows(db_session, course_id):
+    db_session.expire_all()
+    return {p.id: p for p in participation_repository.list_for_course(db_session, course_id)}
+
+
+@pytest.mark.parametrize("validated", [True, False])
+def test_an_entry_without_a_twin_follows_the_merge_with_its_proof(client, db_session, pair, validated):
+    target_id = pair["target"].id
+    entry_id = _entry(db_session, pair["absorbed"], nom="SAISIE", bib="70", validated=validated)
+    athlete_id = participation_repository.get(db_session, entry_id).athlete_id
+    mate = athlete_repository.get_or_create(db_session, nom="EQUIPIER", prenom="Test")
+    participation_repository.replace_teammates(
+        db_session, participation_repository.get(db_session, entry_id), [athlete_id, mate.id]
+    )
+    user = user_repository.create(db_session, email="valideur@exemple.fr")
+    db_session.flush()
+    season_validation_repository.create(db_session, athlete_id=athlete_id, season=2025, validated_by_user_id=user.id)
+    db_session.commit()
+
+    impact = _impact(client, pair).json()
+    assert (impact["manual_entries_carried"], impact["participations_without_match"]) == (1, 4)
+    assert _fusionne(client, pair).status_code == 200
+
+    row = _rows(db_session, target_id)[entry_id]
+    assert (row.evidence_url, row.is_pending_validation, len(row.teammate_links)) == (
+        "https://exemple.fr/preuve", not validated, 2,
+    )
+    assert season_validation_repository.count_for_athlete(db_session, athlete_id) == 1
+    assert course_repository.get(db_session, target_id).participation_count == 2 + validated
+
+
+def test_a_validated_entry_replaces_the_published_line_of_the_same_person(client, db_session, pair):
+    target_id = pair["target"].id
+    entry_id = _entry(db_session, pair["absorbed"], nom="CIBLE-SEULE", bib="60", club="ASPTT Nantes")
+
+    assert _impact(client, pair).json()["results_replaced"] == 1
+    assert _fusionne(client, pair).status_code == 200
+
+    rows = _rows(db_session, target_id)
+    assert entry_id in rows and sorted(p.bib_number for p in rows.values()) == ["1", "60"]
+    [merge] = _fusions(db_session, target_id)
+    assert [line["nom"] for line in merge.payload["replaced_results"]] == ["CIBLE-SEULE"]
+
+
+def test_a_pending_entry_cedes_to_the_published_result(client, db_session, pair):
+    target_id = pair["target"].id
+    _entry(db_session, pair["absorbed"], nom="CIBLE-SEULE", bib="60", validated=False, club="ASPTT Nantes")
+
+    assert _impact(client, pair).json()["manual_entries_ceding"] == 1
+    assert _fusionne(client, pair).status_code == 200
+
+    assert sorted(p.bib_number for p in _rows(db_session, target_id).values()) == ["1", "2"]
+    [merge] = _fusions(db_session, target_id)
+    assert [line["nom"] for line in merge.payload["manual_entries"]] == ["CIBLE-SEULE"]
+
+
+def test_a_namesake_of_another_club_keeps_both_results(client, db_session, pair):
+    target_id = pair["target"].id
+    entry_id = _entry(db_session, pair["absorbed"], nom="CIBLE-SEULE", bib="60", club="BLAIN TRI")
+
+    assert _fusionne(client, pair).status_code == 200
+
+    rows = _rows(db_session, target_id)
+    assert entry_id in rows and len(rows) == 3
+
+
+@pytest.mark.parametrize("case", ["pending-other-person", "two-twins", "entry-on-both-sides"])
+def test_an_ambiguous_carry_blocks_the_merge_and_writes_nothing(client, db_session, pair, case):
+    target_id, absorbed_id = pair["target"].id, pair["absorbed"].id
+    if case == "pending-other-person":
+        _entry(db_session, pair["absorbed"], nom="SAISIE", bib="2", validated=False)
+    elif case == "two-twins":
+        _entry(db_session, pair["absorbed"], nom="PARTAGE", bib="2")
+    else:
+        _entry(db_session, pair["target"], nom="SAISIE", bib="70")
+        _entry(db_session, pair["absorbed"], nom="SAISIE", bib="70")
+    before = len(_rows(db_session, target_id)), len(_rows(db_session, absorbed_id))
+
+    assert _impact(client, pair).json()["blockers"]
+    answer = _fusionne(client, pair)
+
+    assert answer.status_code == 400 and "Saisie manuelle" in answer.json()["detail"]
+    assert (len(_rows(db_session, target_id)), len(_rows(db_session, absorbed_id))) == before
+    assert _fusions(db_session, target_id) == []
