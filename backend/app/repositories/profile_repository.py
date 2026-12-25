@@ -7,7 +7,7 @@ ici. Patron `app/repositories/group_repository.py`.
 """
 from datetime import date
 
-from sqlalchemy import select
+from sqlalchemy import or_, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
@@ -31,10 +31,11 @@ def list_all(db: Session) -> list[PersonalProfile]:
     )
 
 
-def names_born_after(db: Session, day: date) -> list[tuple[str, str]]:
-    """(nom, prénom) des profils dont la date de naissance est postérieure à `day`."""
+def names_not_born_by(db: Session, day: date) -> list[tuple[str, str]]:
+    """(nom, prénom) des profils nés après `day`, ou sans date de naissance."""
     return list(db.execute(
-        select(PersonalProfile.last_name, PersonalProfile.first_name).where(PersonalProfile.birth_date > day)
+        select(PersonalProfile.last_name, PersonalProfile.first_name)
+        .where(or_(PersonalProfile.birth_date > day, PersonalProfile.birth_date.is_(None)))
     ).tuples())
 
 

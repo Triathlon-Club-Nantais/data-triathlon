@@ -774,25 +774,47 @@ def list_pending(db: Session) -> list[Participation]:
     )
 
 
-def solo_categories(db: Session, athlete_ids: set[int]) -> dict[int, set[tuple[str, str, str | None]]]:
-    """Par fiche, (catégorie, nom de l'épreuve, nom publié si un admin l'a corrigé) des
-    résultats validés, hors relais : la catégorie y est celle d'une équipe."""
-    categories: dict[int, set[tuple[str, str, str | None]]] = {}
-    for athlete_id, *row in db.execute(
-        select(Participation.athlete_id, Participation.category, Course.name, CoursePublishedIdentity.name)
-        .distinct()
+class AgeEvidence(NamedTuple):
+    category: str | None
+    #: Validé et couru seul : la catégorie est celle de la personne.
+    own: bool
+    event_year: int | None
+    #: Nom enregistré de l'épreuve et noms publiés avant la correction d'un admin.
+    names: frozenset[str]
+
+
+def age_evidence(db: Session, athlete_ids: set[int]) -> dict[int, list[AgeEvidence]]:
+    """Ce que chaque résultat non rejeté dit de l'âge, relais et saisies en attente compris."""
+    fields = (
+        Participation.id, Participation.category, Participation.is_pending_validation,
+        or_(Participation.is_relay, func.coalesce(Course.is_relay, False)).label("relay"),
+        Course.event_date, Course.name, CoursePublishedIdentity.name.label("published"),
+    )
+    kept = Participation.is_rejected.is_(False)
+    alone = (
+        select(Participation.athlete_id.label("person"), *fields)
         .join(Course, Course.id == Participation.course_id)
         .outerjoin(CoursePublishedIdentity, CoursePublishedIdentity.course_id == Course.id)
-        .where(
-            Participation.athlete_id.in_(athlete_ids),
-            Participation.category.is_not(None),
-            Participation.is_relay.is_(False),
-            func.coalesce(Course.is_relay, False).is_(False),
-            validated_clause(Participation.is_pending_validation),
+        .where(Participation.athlete_id.in_(athlete_ids), kept)
+    )
+    in_a_team = (
+        select(ParticipationTeammate.athlete_id.label("person"), *fields)
+        .join(Participation, Participation.id == ParticipationTeammate.participation_id)
+        .join(Course, Course.id == Participation.course_id)
+        .outerjoin(CoursePublishedIdentity, CoursePublishedIdentity.course_id == Course.id)
+        .where(ParticipationTeammate.athlete_id.in_(athlete_ids), kept)
+    )
+    found: dict[int, dict[int, AgeEvidence]] = {}
+    for row in [*db.execute(alone), *db.execute(in_a_team)]:
+        names = frozenset(filter(None, (row.name, row.published)))
+        of_person = found.setdefault(row.person, {})
+        known = of_person.get(row.id)
+        of_person[row.id] = AgeEvidence(
+            category=row.category, own=not (row.is_pending_validation or row.relay),
+            event_year=row.event_date.year if row.event_date else None,
+            names=names | known.names if known else names,
         )
-    ):
-        categories.setdefault(athlete_id, set()).add(tuple(row))
-    return categories
+    return {person: list(rows.values()) for person, rows in found.items()}
 
 
 def list_published_at(db: Session, *, ranks: set[int], times: set[str]) -> list[Participation]:

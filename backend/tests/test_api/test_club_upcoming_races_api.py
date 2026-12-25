@@ -5,11 +5,12 @@ import pytest
 
 from app.core.identity import identity_hashes
 from app.models.athlete import Athlete
+from app.models.athlete_alias import AthleteAlias
 from app.models.course import Course
 from app.models.course_published_identity import CoursePublishedIdentity
 from app.models.member_request import MemberRequest
 from app.models.organisation import Organisation
-from app.models.participation import Participation
+from app.models.participation import Participation, ParticipationTeammate
 from app.models.personal_profile import PersonalProfile
 from app.models.season_goal import SeasonGoal
 from app.models.user import User
@@ -127,9 +128,11 @@ def test_without_a_birth_date_a_validated_solo_adult_category_is_needed(
     assert _shown(client) == ({"Unknown"} if shown else set())
 
 
-@pytest.mark.parametrize("category", ["CAM", "MIM", "JUF", "Cadette", "U18"])
+@pytest.mark.parametrize("category", [
+    "CAM", "MIM", "JUF", "Cadette", "U18", "M JUNIOR", "JH", "CF", "MCA", "FJU", "F CADET", "M16-19", "MPM", "P", "Catégorie 7",
+])
 @pytest.mark.parametrize("day", [date(2024, 6, 1), date(2026, 9, 1)])
-def test_a_minor_category_beats_an_adult_one(client, prepares, db_session, category, day):
+def test_a_label_not_known_to_be_adult_beats_an_adult_one(client, prepares, db_session, category, day):
     """A parent and a child of the same name share one record."""
     athlete = prepares("Namesake", birth_date=None)
     _result(db_session, athlete, "V2M")
@@ -138,13 +141,52 @@ def test_a_minor_category_beats_an_adult_one(client, prepares, db_session, categ
     assert _shown(client) == set()
 
 
+@pytest.mark.parametrize("category", ["M SENIOR", "F VETERAN", "MA2", "MSE", "SH", "V1 – H", "M45-49", "M18-24", "S1M"])
+def test_real_adult_labels_are_a_proof(client, prepares, db_session, category):
+    athlete = prepares("Adult", birth_date=None)
+    _result(db_session, athlete, category)
+    for ageless in (None, "-", "REX", "Relais mixte"):
+        _result(db_session, athlete, ageless, race=f"Autre {ageless}", is_relay=True)
+
+    assert _shown(client) == {"Adult"}
+
+
+@pytest.mark.parametrize(("category", "fields"), [
+    ("CA", {"is_relay": True}),
+    ("CAM", {"is_pending_validation": True}),
+    (None, {"race": "Triathlon Jeunes 8-11 ans"}),
+    ("SE", {"race": "Triathlon Jeunes 8-11 ans"}),
+])
+def test_a_doubt_from_any_result_beats_an_adult_one(client, prepares, db_session, category, fields):
+    athlete = prepares("Namesake", birth_date=None)
+    _result(db_session, athlete, "V2M")
+    _result(db_session, athlete, category, **{"race": "Autre", **fields})
+
+    assert _shown(client) == set()
+
+
+def test_a_youth_relay_run_as_a_teammate_is_a_doubt(client, prepares, db_session):
+    athlete = prepares("Namesake", birth_date=None)
+    _result(db_session, athlete, "V2M")
+    captain = Athlete(nom="Captain", prenom="Zoé")
+    db_session.add(captain)
+    db_session.flush()
+    _result(db_session, captain, "CA", race="Relais", is_relay=True)
+    relay = db_session.query(Participation).filter_by(athlete_id=captain.id).one()
+    db_session.add(ParticipationTeammate(participation_id=relay.id, athlete_id=athlete.id, position=1))
+    db_session.commit()
+
+    assert _shown(client) == set()
+
+
 def test_a_race_renamed_by_an_admin_keeps_its_published_youth_name(client, prepares, db_session):
     _result(db_session, prepares("Renamed", birth_date=None), "SE")
     course = db_session.query(Course).one()
-    db_session.add(CoursePublishedIdentity(
-        course_id=course.id, url="https://example.org", name="Course des enfants", event_type="triathlon-m",
-        is_relay=False, corrected_fields=["name"],
-    ))
+    for name in ("Course des enfants", "Course nature"):
+        db_session.add(CoursePublishedIdentity(
+            course_id=course.id, url="https://example.org", name=name, event_type="triathlon-m",
+            is_relay=False, corrected_fields=["name"],
+        ))
     db_session.commit()
 
     assert _shown(client) == set()
@@ -168,6 +210,26 @@ def test_a_minor_birth_date_known_elsewhere_wins(client, prepares, db_session, s
     else:
         user = db_session.query(User).filter_by(athlete_id=athlete.id).one()
         db_session.add(MemberRequest(user_id=user.id, status="rejected", **person))
+    db_session.commit()
+
+    assert _shown(client) == set()
+
+
+@pytest.mark.parametrize(("last_name", "birth_date"), [("Former", date(2010, 1, 1)), ("Current", None)])
+def test_the_youth_section_is_matched_on_merged_names_and_without_a_date(
+    client, prepares, db_session, last_name, birth_date
+):
+    athlete = prepares("Current", birth_date=None)
+    _result(db_session, athlete, "S3M")
+    organisation = db_session.query(Organisation).first() or Organisation(slug="club", name="Club")
+    db_session.add(organisation)
+    db_session.flush()
+    db_session.add_all([
+        AthleteAlias(last_name_key="former", first_name_key="alex", athlete_id=athlete.id),
+        PersonalProfile(
+            organisation_id=organisation.id, first_name="Alex", last_name=last_name, birth_date=birth_date
+        ),
+    ])
     db_session.commit()
 
     assert _shown(client) == set()
