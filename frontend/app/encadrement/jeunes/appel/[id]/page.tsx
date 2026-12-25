@@ -12,14 +12,19 @@ export const metadata: Metadata = { title: "Appel" };
  */
 export default async function AdminJeuneAppelPage({
   params,
+  searchParams,
 }: {
   params: Promise<{ id: string }>;
+  searchParams: Promise<{ profil?: string | string[] }>;
 }) {
   const sessionId = idDeRoute((await params).id);
+  // Posé par les séances à relire d'un profil : le retour y ramène.
+  const { profil } = await searchParams;
+  const retourProfil = typeof profil === "string" && /^\d+$/.test(profil) ? profil : undefined;
 
   return (
     <PageShell>
-      <AppelPresence sessionId={sessionId} />
+      <AppelPresence sessionId={sessionId} retourProfil={retourProfil} />
     </PageShell>
   );
 }

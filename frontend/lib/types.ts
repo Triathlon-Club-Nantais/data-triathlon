@@ -1474,7 +1474,8 @@ export type AthleteMergeBlockingReason =
   | "same_course_bibs"
   | "same_participation"
   | "distinct_birth_dates"
-  | "team_and_person";
+  | "team_and_person"
+  | "no_person_kept";
 
 /** Ce qu'une fusion de deux fiches ferait, sans rien écrire (`GET /admin/athletes/{id}/merge-impact`). */
 export interface AthleteMergeImpact {

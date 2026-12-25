@@ -19,7 +19,7 @@ describe("ExportProfile", () => {
 
     expect(screen.getByRole("link", { name: /Séance du .*2026, 09:30$/ })).toHaveAttribute(
       "href",
-      "/encadrement/jeunes/appel/3",
+      "/encadrement/jeunes/appel/3?profil=7",
     );
   });
 });

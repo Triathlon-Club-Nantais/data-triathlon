@@ -31,7 +31,12 @@ from app.models.athlete import Athlete
 from app.models.course import Course
 from app.models.participation import Participation, ParticipationTeammate
 from app.repositories import club_alias_repository, course_repository
-from app.repositories.athlete_repository import escape_like, name_filter, unaccent_like
+from app.repositories.athlete_repository import (
+    MISSING_TIME,
+    escape_like,
+    name_filter,
+    unaccent_like,
+)
 from app.scrapers.base import STATUS_DNF, STATUS_DNS, STATUS_DSQ, STATUS_FINISHER
 from app.scrapers.utils import MAX_RELAY_TEAMMATES
 
@@ -910,14 +915,6 @@ _DISPLAY_GROUP = case(
     else_=0,
 )
 
-# Un temps vide ou `00:00:00` vaut temps absent — sémantique partagée avec le front.
-_MISSING_TIME = or_(
-    Participation.total_time.is_(None),
-    Participation.total_time == "",
-    Participation.total_time == "00:00:00",
-)
-
-
 def _display_order():
     """Ordre du classement d'une épreuve, **seule** définition du projet.
 
@@ -938,9 +935,9 @@ def _display_order():
         case((and_(_DISPLAY_GROUP == 0, Participation.rank_overall.is_(None)), 1), else_=0),
         case((_DISPLAY_GROUP == 0, Participation.rank_overall), else_=None),
         # Non-finishers : temps croissant, les temps absents en fin.
-        case((and_(_DISPLAY_GROUP != 0, _MISSING_TIME), 1), else_=0),
+        case((and_(_DISPLAY_GROUP != 0, MISSING_TIME), 1), else_=0),
         case(
-            (and_(_DISPLAY_GROUP != 0, ~_MISSING_TIME), Participation.total_time),
+            (and_(_DISPLAY_GROUP != 0, ~MISSING_TIME), Participation.total_time),
             else_="",
         ),
         func.lower(Athlete.nom),

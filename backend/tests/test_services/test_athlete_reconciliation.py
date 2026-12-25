@@ -13,8 +13,9 @@ from app.repositories import (
     ignored_athlete_pair_repository,
     participation_repository,
     user_repository,
+    volunteer_action_repository,
 )
-from app.services import athlete_reconciliation
+from app.services import athlete_identity_review, athlete_reconciliation
 from app.services.admin_actions import AthleteBusyError
 
 
@@ -442,3 +443,25 @@ def test_a_database_error_is_reported_without_the_row(db_session, admin, monkeyp
     report = athlete_reconciliation.apply(db_session, athlete_reconciliation.plan(db_session), user_id=admin.id)
 
     assert len(report["errors"]) == 1 and "SECRET" not in report["errors"][0]["error"]
+
+
+def test_a_pair_refused_for_naming_no_one_stays_in_review(db_session, admin):
+    """#2151: the plan announces no merge the act would refuse, and the pair reaches the screen."""
+    person = _athlete(db_session, "ANONYME", "Coureur", gender="M", club="Triathlon Club Nantais")
+    nobody = _athlete(db_session, "Anonyme Coureur", "", gender="M")
+    volunteer_action_repository.create_pending(
+        db_session, athlete_id=person.id, season=2026, declared_by_user_id=None, title="Ravito", description=""
+    )
+    _result(db_session, person, _course(db_session, "Tri A", 16), "1")
+    for name, day in (("Tri B", 17), ("Tri C", 18)):
+        _result(db_session, nobody, _course(db_session, name, day), "1")
+    db_session.commit()
+
+    plan = athlete_reconciliation.plan(db_session)
+
+    assert not plan["operations"]
+    assert [case["athlete_ids"] for case in plan["review"]] == [sorted([person.id, nobody.id])]
+    assert any(
+        {a["id"] for a in case["athletes"]} == {person.id, nobody.id}
+        for case in athlete_identity_review.find_candidates(db_session)
+    )

@@ -15,6 +15,7 @@ from app.models.volunteer_action import VolunteerAction
 from app.repositories import (
     athlete_claim_repository,
     athlete_known_club_repository,
+    athlete_repository,
     challenge_repository,
     course_repository,
     ignored_athlete_pair_repository,
@@ -336,3 +337,53 @@ def test_a_merge_carries_the_confirmed_clubs(db_session, admin):
     athlete_merge.merge_athletes(db_session, kept_id=kept.id, absorbed_id=absorbed.id, user_id=admin.id)
 
     assert athlete_known_club_repository.keys_by_athlete(db_session) == {kept.id: {"asptt"}}
+
+
+def _account(db, athlete):
+    member = user_repository.create(db, email="jean@exemple.fr")
+    member.athlete_id = athlete.id
+    db.flush()
+
+
+def _claim(db, athlete):
+    claimant = user_repository.create(db, email="jean@exemple.fr")
+    athlete_claim_repository.replace_pending(db, user_id=claimant.id, athlete_id=athlete.id)
+
+
+def _volunteering(db, athlete):
+    volunteer_action_repository.create_pending(
+        db, athlete_id=athlete.id, season=2026, declared_by_user_id=None, title="Ravito", description=""
+    )
+
+
+_NOBODY = [("Anonyme 1-d5", ""), ("?DOSSARD #9998", ""), ("?", "-")]
+
+
+@pytest.mark.parametrize(("nom", "prenom"), _NOBODY, ids=["masked", "unmatched-bib", "nameless"])
+@pytest.mark.parametrize("attach", [_account, _claim, _volunteering], ids=["account", "claim", "volunteering"])
+def test_nothing_that_designates_a_person_moves_onto_a_record_of_no_one(db_session, admin, attach, nom, prenom):
+    db = db_session
+    kept, absorbed = _athlete(db, nom, prenom), _athlete(db, "DUPONT", "Jean")
+    attach(db, absorbed)
+
+    impact = athlete_merge.merge_impact(db, kept_id=kept.id, absorbed_id=absorbed.id)
+    with pytest.raises(athlete_merge.AthleteMergeRefusedError) as refused:
+        athlete_merge.merge_athletes(db, kept_id=kept.id, absorbed_id=absorbed.id, user_id=admin.id)
+
+    assert (impact["blocking_reason"], refused.value.code, refused.value.status_code) == (
+        "no_person_kept", "no_person_kept", 409
+    )
+    assert db.get(Athlete, absorbed.id) is not None
+    facts = athlete_repository.identity_facts(db, [kept.id, absorbed.id])
+    assert athlete_repository.merge_refusal(facts[kept.id], facts[absorbed.id]) == "no_person_kept"
+    assert athlete_repository.merge_refusal(facts[absorbed.id], facts[kept.id]) is None
+
+
+def test_a_record_of_no_one_still_takes_one_that_only_has_results(db_session, admin):
+    db = db_session
+    kept, absorbed = _athlete(db, "Anonyme 1-d5", ""), _athlete(db, "DUPONT", "Jean")
+    _result(db, absorbed, _course(db, "Tri A"), "1")
+
+    athlete_merge.merge_athletes(db, kept_id=kept.id, absorbed_id=absorbed.id, user_id=admin.id)
+
+    assert db.query(Participation).one().athlete_id == kept.id

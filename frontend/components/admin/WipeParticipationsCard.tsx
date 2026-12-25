@@ -56,8 +56,8 @@ export function WipeParticipationsCard() {
         </CardHeader>
         <CardContent className="space-y-4">
           <p className="text-[var(--tcn-text-faint)] text-sm">
-            Vide entièrement les résultats pour repartir d&apos;une base propre —
-            avant un rescrape complet, par exemple. Les épreuves et leurs sources
+            Vide entièrement les résultats pour repartir d&apos;une base propre,
+            avant de relire toutes les sources, par exemple. Les épreuves et leurs sources
             restent intactes ; seuls les résultats et les fiches athlète qu&apos;ils
             laissent vides sont détruits.
           </p>
@@ -74,7 +74,7 @@ export function WipeParticipationsCard() {
         description={
           <>
             Cette action est <strong>irréversible</strong>. Les épreuves et leurs
-            sources restent en base : un rescrape pourra réimporter aussitôt ce que les
+            sources restent en base : les relire réimportera aussitôt ce que les
             chronométreurs publient encore.
           </>
         }

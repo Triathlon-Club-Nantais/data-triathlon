@@ -51,6 +51,8 @@ _REFUSALS = {
     "same_participation": "Les deux fiches figurent sur un même résultat de relais.",
     "distinct_birth_dates": "Les deux fiches portent deux dates de naissance différentes.",
     "team_and_person": "Une fiche d'équipe ne se fusionne pas avec une fiche de personne.",
+    "no_person_kept": "La fiche conservée ne désigne personne : un compte, une demande de rattachement "
+    "ou une déclaration de bénévolat ne peut pas y être porté.",
 }
 
 
@@ -77,6 +79,12 @@ def blocking_reason(db: Session, kept: Athlete, absorbed: Athlete) -> str | None
         return "distinct_birth_dates"
     if is_team_label(kept.nom, kept.prenom) != is_team_label(absorbed.nom, absorbed.prenom):
         return "team_and_person"
+    if athlete_repository.stands_for_no_person(db, kept.id) and (
+        user_repository.ids_linked_to_athlete(db, absorbed.id)
+        or athlete_claim_repository.exists_for_athlete(db, absorbed.id)
+        or volunteer_action_repository.count_for_athlete(db, absorbed.id)
+    ):
+        return "no_person_kept"
     return None
 
 

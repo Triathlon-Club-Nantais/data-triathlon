@@ -244,13 +244,17 @@ describe("CourseSourcesPanel", () => {
 
     await screen.findByText("Klikego");
     expect(screen.queryByRole("button", { name: /relire la source/i })).not.toBeInTheDocument();
+    expect(screen.queryByText(/relit toute la source/i)).not.toBeInTheDocument();
   });
 
   it("propose « Relire la source » sur l'unique source à un porteur de courses:sources", async () => {
     getSession.mockResolvedValue(ADMIN);
     afficher(UNE_SOURCE);
 
-    expect(await screen.findByRole("button", { name: /relire la source/i })).toBeInTheDocument();
+    const bouton = await screen.findByRole("button", { name: /relire la source/i });
+    expect(screen.getByText(/relit toute la source/i)).toBeVisible();
+    expect(bouton).toHaveAccessibleDescription(/pas seulement celle-ci/);
+    expect(bouton).not.toHaveAttribute("title");
   });
 
   it("affiche la progression pendant le flux et un succès en fin d'opération", async () => {

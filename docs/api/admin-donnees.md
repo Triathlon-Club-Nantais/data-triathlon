@@ -97,7 +97,7 @@ supprimées (#1385) : le rail en était le seul consommateur.
 | `providers` | `pending_providers:read` | Signalements de fournisseurs non traités. |
 | `feedback` | `feedback:read` | Retours au statut `nouveau` (le détail par statut reste `GET /admin/feedback/counts`). |
 | `identities` | `athletes:write` | Cas d'identité à trancher, même cache que la revue. |
-| `members` | `club_members:manage` | Licenciés à arbitrer de la saison en cours. |
+| `members` | `club_members:manage` | Licenciés de la saison en cours qu'un geste peut rattacher (#2155) : plusieurs fiches possibles, ou sans rattachement avec une fiche aux mêmes nom et prénom, même inversés. Les autres licenciés sans fiche restent sur `/admin/membres` sans être comptés. Le récap Slack du lundi suit le même compte. |
 | `volunteer` | `athletes:volunteer_validate` | Déclarations de bénévolat `en_attente`. |
 | `validation` | `benevole_access:manage` ou cookie bénévoles valide | Résultats en attente de validation (`GET /benevoles/queue`). |
 
@@ -124,7 +124,10 @@ additifs (Principe IV).
   `distinct_users` (deux comptes membres), `same_course_bibs` (un résultat
   chacune sur une même épreuve individuelle), `same_participation` (un même
   relais), `distinct_birth_dates`, `team_and_person` (une fiche d'équipe,
-  libellé à `&`, `/`, `+` ou « et », face à une fiche de personne, #1192).
+  libellé à `&`, `/`, `+` ou « et », face à une fiche de personne, #1192),
+  `no_person_kept` (la fiche conservée ne désigne personne et la fusion y
+  porterait un compte, une demande de rattachement ou une déclaration de
+  bénévolat ; dans l'autre sens, elle reste possible, #2151).
   `same_course_bibs` vaut aussi pour deux
   résultats sans dossard sur une même épreuve individuelle : on ne court pas
   deux fois la même course.
@@ -185,22 +188,27 @@ Six motifs, calculés à la volée depuis les données (aucune table de cas) :
 
 - `same_course_bibs` : une fiche portant deux dossards distincts sur une même
   épreuve individuelle, quand la fiche ou l'un de ces résultats relève du club
-  (deux lignes sans dossard ne prouvent pas deux coureurs). Ne s'écarte pas : il
-  se règle par réattribution.
+  (deux lignes sans dossard ne prouvent pas deux coureurs, et un dossard `DNS`
+  sans temps ni rang ne compte pas). Se règle par réattribution, ou s'écarte s'il
+  s'agit d'un faux positif (#1252).
 - `club_homonym` : une **paire** d'homonymes distingués dont l'un relève du club
   (hors club, la mention `homonyms_created` du rapport d'import suffit) ; trois
   homonymes du club donnent un cas par paire, chacun écartable.
 - `swapped`, `concatenated` : nom et prénom inversés, ou nom complet face à une
-  fiche découpée, **seulement** quand la reprise ne les fusionnerait pas d'elle-même
+  fiche découpée, **seulement** quand l'une des deux fiches relève du club
+  (fiche ou résultat compté, comme `club_homonym`) et que la reprise ne les fusionnerait pas d'elle-même
   (`recovery_would_merge` : même club ou même genre, renseigné des deux côtés,
   jamais une même épreuve, porteur ou équipier, et aucun refus de la fusion :
-  deux comptes membres, un même résultat, deux dates de naissance). Une clé qui
+  deux comptes membres, un même résultat, deux dates de naissance, fiche
+  conservée qui ne désigne personne, dans un sens ou dans l'autre). Une clé qui
   porte un chiffre (équipe numérotée, `?DOSSARD #n`, `Anonyme …`) n'est pas une
   personne et n'y figure pas.
 - `alias_collision` : une fiche principale recréée sur une graphie qu'une fusion
   avait rattachée à une autre.
 - `multi_club` : une fiche de membre TCN dont les résultats individuels validés
-  portent un club significatif (ni vide, ni ville, ni libellé de la portée) non
+  portent un club significatif (ni vide, ni ville, ni libellé de la portée, ni
+  libellé sans lettre ni chiffre, mention de sexe ou de licence individuelle de
+  ligue) non
   confirmé, à côté d'un autre club. Le champ `clubs` (`club`, `club_key`,
   `results`) liste les clubs à vérifier ; chacun se confirme par la route
   ci-dessus, ou se sépare par `POST /admin/athletes/{id}/detach`.

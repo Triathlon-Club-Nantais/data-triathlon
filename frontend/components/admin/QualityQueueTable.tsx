@@ -33,7 +33,7 @@ import {
 } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
 import { EmptyState } from "@/components/ui/empty-state";
-import { CourseSourcesPanel, TITRE_RELECTURE } from "@/components/courses/CourseSourcesPanel";
+import { CourseSourcesPanel } from "@/components/courses/CourseSourcesPanel";
 import { apiClient } from "@/lib/api/client";
 import { eventTypeLabel } from "@/lib/constants";
 import { providerLabel } from "@/lib/labels";
@@ -58,6 +58,8 @@ import { QUEUE_CARDS, QUEUE_FOCUS } from "./queue-cards";
 import { ReliabilityVerdictDialog, type Verdict } from "./ReliabilityVerdictDialog";
 
 const TOUTES = "all";
+
+const PORTEE_ID = "portee-relecture";
 
 /**
  * La file de revalidation qualité (#119).
@@ -269,6 +271,13 @@ export function QualityQueueTable({
           )
         ) : (
           <>
+            {peutRescraper && affichees.length > 0 && (
+              <p id={PORTEE_ID} className="text-sm text-[var(--tcn-text-faint)]">
+                « Relire la source » <RefreshCw size={14} aria-hidden="true" className="inline align-text-bottom" />{" "}
+                relit toute la source chez le chronométreur : souvent toutes les
+                épreuves de l&apos;événement, pas seulement celle de la ligne.
+              </p>
+            )}
             {affichees.length === 0 ? (
               // Le filtre d'anomalie n'agit que sur la page affichée (limite
               // assumée, voir la doc du composant) : il peut vider une page tout
@@ -401,7 +410,8 @@ export function QualityQueueTable({
                                   // ne porte pas (réserve documentée dans le rapport).
                                   disabled={rescrape.state.running}
                                   onClick={() => lancerRescrape(course)}
-                                  title={active ? "Relecture en cours" : TITRE_RELECTURE}
+                                  title={active ? "Relecture en cours" : "Relire la source"}
+                                  aria-describedby={PORTEE_ID}
                                   aria-label={
                                     active
                                       ? `Relecture en cours : ${course.name}${
@@ -445,7 +455,10 @@ export function QualityQueueTable({
                             // en plein mot des cartes.
                             className="bg-muted/30 max-sm:wrap-normal! max-sm:[&_td]:wrap-normal!"
                           >
-                            <SourcesDepliees courseId={course.id} />
+                            <SourcesDepliees
+                              courseId={course.id}
+                              porteeId={peutRescraper ? PORTEE_ID : undefined}
+                            />
                           </TableCell>
                         </TableRow>
                       )}
@@ -539,7 +552,7 @@ export function QualityQueueTable({
  * re-scrape et la suppression — le réutiliser tel quel évite une seconde
  * liste de sources à tenir dans le back-office.
  */
-function SourcesDepliees({ courseId }: { courseId: number }) {
+function SourcesDepliees({ courseId, porteeId }: { courseId: number; porteeId?: string }) {
   const qc = useQueryClient();
   const { data, isPending, error } = useQuery({
     queryKey: ["course-sources", courseId],
@@ -561,6 +574,7 @@ function SourcesDepliees({ courseId }: { courseId: number }) {
     <CourseSourcesPanel
       courseId={courseId}
       initialSources={data}
+      porteeId={porteeId}
       // Même raison que l'invalidation du re-scrape de ligne : la file
       // garderait sinon les anciennes anomalies de l'épreuve (#948).
       onUpdated={() => {
