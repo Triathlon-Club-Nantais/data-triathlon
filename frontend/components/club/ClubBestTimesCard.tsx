@@ -1,8 +1,9 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { Card, FormatChip, LigneCarte, SegmentedControl } from "@/components/tcn";
+import { ReadFailure, readFailed } from "@/components/dashboard/ReadFailure";
+import { AnnonceStatut, Card, FormatChip, LigneCarte, SegmentedControl } from "@/components/tcn";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { apiClient } from "@/lib/api/client";
@@ -43,7 +44,9 @@ export function ClubBestTimesCard({
   federalOnly?: boolean;
   gender?: Gender;
 }) {
+  const title = useRef<HTMLHeadingElement>(null);
   const [segment, setSegment] = useState<CleSegment | "total">("total");
+  const [touched, setTouched] = useState(false);
   const segmentLines = useQuery({
     queryKey: ["club", "best-times", segment, season, federalOnly],
     queryFn: () => {
@@ -66,16 +69,35 @@ export function ClubBestTimesCard({
   }
   const loaded = segment === "total" ? [seasonLines, allLines] : segmentLines.data;
   const [shownSeason, shownAll] = (loaded ?? [[], []]).map(ofGender);
+  const skeleton = <Skeleton className="h-16 w-full" />;
+  const failed = !loaded && readFailed(segmentLines);
   const pending = !loaded && (
-    segmentLines.isError
-      ? <p role="alert" style={message}>Les meilleurs temps de ce segment n&apos;ont pas pu être chargés.</p>
-      : <div style={{ padding: "12px 26px 20px" }}><Skeleton className="h-16 w-full" /></div>
+    <div style={{ padding: "12px 26px 20px", fontSize: 14 }}>
+      {failed ? (
+        <ReadFailure
+          key={segment}
+          query={segmentLines}
+          message={() => "Les meilleurs temps de ce segment n'ont pas pu être chargés."}
+          pending={skeleton}
+          onRecovered={() => title.current?.focus()}
+        />
+      ) : (
+        skeleton
+      )}
+    </div>
   );
+  const segmentName = SEGMENTS.find(({ cle }) => cle === segment)?.libelle ?? "Total";
+  // Muet tant que rien n'a été choisi ; l'échec a sa propre alerte.
+  const announcement = !touched || failed
+    ? ""
+    : `${segmentName} : ${!loaded ? "chargement" : shownAll.length > 0 ? "meilleurs temps affichés" : "aucun temps comparable"}`;
 
   return (
     <Card padding={0} style={{ overflow: "hidden" }}>
       <div style={{ padding: "20px 26px 12px" }}>
         <h2
+          ref={title}
+          tabIndex={-1}
           style={{
             fontFamily: "var(--tcn-font-display)",
             fontSize: 22,
@@ -95,9 +117,13 @@ export function ClubBestTimesCard({
           <SegmentedControl
             options={OPTIONS}
             value={segment}
-            onChange={(next) => setSegment(next as CleSegment | "total")}
+            onChange={(next) => {
+              setTouched(true);
+              setSegment(next as CleSegment | "total");
+            }}
           />
         </div>
+        <AnnonceStatut texte={announcement} busy={!loaded && !failed} />
       </div>
       <Tabs defaultValue={ofGender(seasonLines).length > 0 ? "season" : "all"}>
         <TabsList className="mx-[26px] h-11">
