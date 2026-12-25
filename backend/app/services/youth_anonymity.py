@@ -12,6 +12,7 @@ season. A season without any list, or a race without date, is judged on the list
 of all seasons.
 """
 import re
+from collections import defaultdict
 from collections.abc import Callable, Collection
 from dataclasses import dataclass, replace
 from datetime import date
@@ -109,6 +110,16 @@ class ClubYouth:
         self._seasons: dict[int | None, tuple[set[str], set[int]]] = {}
         self._club_aliases = club_alias_repository.canonical_map(db)
         self._names: dict[int, list[str]] = {}
+        # Who the scrape's youth lines name, per race: kept, or bibless and now under another club.
+        self._named: defaultdict[int, set[str]] = defaultdict(set)
+        self._named_records: defaultdict[int, set[int]] = defaultdict(set)
+        self._moved: defaultdict[int, set[str]] = defaultdict(set)
+
+    def moved(self, course_id: int) -> tuple[set[str], set[int]]:
+        """Fingerprints of the youth a bibless line puts under another club and no line of the
+        scrape keeps (their stored line, which no bib points to, is not rewritten), and the records
+        the kept lines reach, under whatever name they are published."""
+        return self._moved[course_id] - self._named[course_id], self._named_records[course_id]
 
     def race_names(self, course: Course) -> list[str]:
         """The stored name, and those the sources publish for a race an admin renamed."""
@@ -220,8 +231,15 @@ class ClubYouth:
         per_member = scraped.teammate_clubs if scraped.teammates else None
         clubs = list(per_member) if per_member else [scraped.club] * len(pairs)
         row_id = existing.id if existing else None
-        keeps = self._verdicts(course.event_date, pairs, self._records(pairs), clubs, row_id)
+        records = self._records(pairs)
+        keeps = self._verdicts(course.event_date, pairs, records, clubs, row_id)
         proven = tuple(pair if keep else None for pair, keep in zip(pairs, keeps, strict=True))
+        for pair, keep, ids, club in zip(pairs, keeps, records, clubs, strict=True):
+            if keep:
+                self._named[course.id] |= identity_hashes(*pair)
+                self._named_records[course.id] |= ids
+            elif not scraped.bib_number and is_significant_club(club):
+                self._moved[course.id] |= identity_hashes(*pair)
         kept_ids: frozenset[int] = frozenset()
         if existing and self.club_entry(existing):
             clear = all(map(self.labels.counts_by_label, clubs))
@@ -244,6 +262,13 @@ class ClubYouth:
         # A member proven by their own label gives the row that label, which keeps them
         # named when the stored row is judged again.
         own = next((c for c, keep in zip(clubs, keeps, strict=True) if keep and self.labels.counts_by_label(c)), None)
+        if per_member and not own and not scraped.bib_number:
+            # Without a bib the stored row is all there is to judge it again: an ambiguous
+            # label too has to stay on it, or every reread adds it anew.
+            own = next((
+                c for c, keep in zip(clubs, keeps, strict=True)
+                if keep and normalize_club(c) in self.labels.ambiguous
+            ), None)
         if per_member and own and not self.labels.counts_by_label(scraped.club):
             scraped = replace(scraped, club=own)
         if existing and (same_line or protected):
@@ -340,10 +365,24 @@ def _purge(db: Session, replaced: list[int]) -> tuple[int, int]:
     return len(deleted), len(emptied) - len(deleted)
 
 
+def _hashes_of(course: Course, row: Participation, athlete: Athlete) -> set[str]:
+    """The fingerprints a published line may name this person of a stored row by."""
+    hashes = identity_hashes(athlete.nom, athlete.prenom)
+    if not row.teammate_links:
+        # A solo row also answers to its published key, a relay left whole to each teammate.
+        pairs = split_relay_teammates(f"{athlete.nom} {athlete.prenom}") if course.is_relay else None
+        for pair in [*(pairs or ()), (row.source_identity_key or "").split("|", 1)]:
+            hashes |= identity_hashes(*pair) if len(pair) == 2 else set()
+    return hashes
+
+
 def anonymise_course(
-    db: Session, course: Course, rows: list[Participation], published: Collection[str] = ()
+    db: Session, course: Course, rows: list[Participation], published: Collection[str] = (),
+    moved: Collection[str] = frozenset(), named_records: Collection[int] = frozenset(),
 ) -> tuple[int, int, int, list[int]]:
     """Anonymises the stored youth rows of a race. `published`: the names a scrape gave it.
+    `moved`, `named_records`: the youth its bibless lines put under another club, and the records
+    it keeps (`ClubYouth.moved`).
 
     Returns (results changed, records deleted, emptied records kept, replaced record ids).
     The caller recomputes the club verdicts: it takes the club lock, which an import may
@@ -352,10 +391,24 @@ def anonymise_course(
     judge = ClubYouth(db)
     changed, replaced = 0, []
     for row in rows:
-        if not judge.is_youth_row(course, row.category, published) or judge.labels.counts_by_label(row.club):
+        if not judge.is_youth_row(course, row.category, published):
             continue
-        verdicts = judge.stored(course, row, club=row.club)
-        ids = anonymise_row(db, row, lambda athlete, kept=verdicts: kept[athlete.id], club=row.club)
+        gone = set()
+        if moved and not row.bib_number and not judge._protected(row):
+            gone = {
+                a.id for a in _persons(row)
+                if a.id not in named_records and not _hashes_of(course, row, a).isdisjoint(moved)
+            }
+        clear = judge.labels.counts_by_label(row.club)
+        if clear and not gone:
+            continue
+        verdicts = (
+            {a.id: True for a in _persons(row)} if clear else judge.stored(course, row, club=row.club)
+        ) | dict.fromkeys(gone, False)
+        ids = anonymise_row(
+            db, row, lambda athlete, kept=verdicts: kept[athlete.id],
+            club=row.club if any(verdicts[a.id] and not _anonymous(a) for a in _persons(row)) else None,
+        )
         if ids is not None:
             changed += 1
             replaced += ids

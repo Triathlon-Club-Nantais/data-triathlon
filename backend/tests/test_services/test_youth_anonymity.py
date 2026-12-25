@@ -6,6 +6,7 @@ from datetime import date
 import pytest
 
 from app.core import counter_scope
+from app.core.athlete_identity import athlete_identity_keys
 from app.core.club import canonical_club_key
 from app.core.time import utcnow
 from app.models.athlete import Athlete
@@ -21,6 +22,7 @@ from app.models.user import User
 from app.models.volunteer_action import VolunteerAction
 from app.repositories import (
     athlete_repository,
+    course_source_repository,
     participation_repository,
     tcn_count_repository,
     user_repository,
@@ -1113,3 +1115,123 @@ def test_a_stored_whole_relay_with_a_youth_of_another_club_is_still_anonymised(d
     youth_anonymity.anonymise_stored(db_session, dry_run=False)
 
     assert "etranger" not in _stored_text(db_session)
+
+
+@pytest.mark.parametrize("club", [TCN, "TCN"], ids=["clear", "ambiguous"])
+def test_a_bibless_youth_moved_to_another_club_loses_their_name(db_session, club):
+    _licensee(db_session, "Licencie", "Sam")
+    _licensee(db_session, "Second", "Zoe")
+    _licensee(db_session, "Parti", "Lou")
+    _licensee(db_session, "Ailleurs", "Max")
+    stays = _row("2", "LICENCIE Sam / TROIS Al", "", club="TCN", is_relay=True)
+    name = "PARTI Lou / AILLEURS Max"
+
+    _persist(db_session, stays, _row("", name, "", club=club, is_relay=True))
+    assert "parti" in _stored_text(db_session)
+    for _ in range(2):
+        _persist(db_session, stays, _row("", name, "", club="BLAIN TRI", is_relay=True))
+
+    assert "parti" not in _stored_text(db_session) and "ailleurs" not in _stored_text(db_session)
+    assert "LICENCIE|Sam" in _names(db_session)
+    assert db_session.query(Participation).count() == 2
+
+
+def test_a_bibless_licensee_published_under_another_club_and_a_namesake_stay_named(db_session):
+    _licensee(db_session, "Licencie", "Sam")
+    rows = [_row("", "LICENCIE", "Sam", club=TCN), _row("", "LICENCIE", "Sam", club="BLAIN TRI")]
+
+    for order in (rows, rows[::-1]):
+        _persist(db_session, *order)
+
+    assert "LICENCIE|Sam" in _names(db_session)
+
+
+def test_a_bibless_club_entry_survives_a_line_under_another_club(db_session):
+    row = _manual_entry(db_session, "validated", bib=None)
+
+    _persist(db_session, _row("", "SAISIE", "Sam", club="BLAIN TRI"))
+
+    assert row.athlete.nom == "SAISIE" and row.club == "TCN"
+
+
+@pytest.mark.parametrize("team_club", ["", "TCN"], ids=["no-team-club", "team-club"])
+@pytest.mark.parametrize("second_club", ["TCN", "BLAIN TRI"], ids=["both", "one"])
+def test_a_bibless_relay_of_separate_teammates_is_not_added_at_every_reread(db_session, second_club, team_club):
+    """Both are known by their sheet alone: an adult result under the clear label, no list."""
+    for bib, nom in (("8", "UN"), ("9", "DEUX")):
+        _persist(db_session, _row(bib, nom, "Sam", club=TCN, event_name="Tri adultes",
+                                  category="SEM", event_date=date(2025, 5, 1)), url=URL + nom)
+    line = _row("", "UN Sam / DEUX Sam", "", club=team_club, is_relay=True,
+                teammates=(("UN", "Sam"), ("DEUX", "Sam")), teammate_clubs=("TCN", second_club))
+    counts = []
+
+    for _ in range(3):
+        _persist(db_session, line)
+        counts.append(db_session.query(Participation).count())
+
+    assert counts == [3, 3, 3]
+
+
+@pytest.mark.parametrize("club", [TCN, "TCN"], ids=["clear", "ambiguous"])
+def test_a_bibless_youth_kept_under_a_variant_spelling_is_not_taken_for_the_one_who_moved(db_session, club):
+    """The record bears the name of the namesake, the source publishes its merged variant."""
+    athlete = athlete_repository.get_or_create(db_session, nom="DUPONT", prenom="Jean", gender="")
+    _linked(db_session, athlete)
+    last_name_key, first_name_key = athlete_identity_keys("DUPONT", "Jean-Marie")
+    db_session.add(AthleteAlias(last_name_key=last_name_key, first_name_key=first_name_key, athlete_id=athlete.id))
+    db_session.flush()
+    rows = [_row("", "DUPONT", "Jean-Marie", club=club), _row("", "DUPONT", "Jean", club="BLAIN TRI")]
+
+    for _ in range(3):
+        _persist(db_session, *rows)
+
+    assert db_session.query(Participation).one().athlete_id == athlete.id
+
+
+def test_a_passive_source_does_not_move_a_bibless_youth(db_session):
+    _licensee(db_session, "Parti", "Lou")
+    other = "https://exemple.fr/autre-chrono"
+    _persist(db_session, _row("", "PARTI", "Lou", club=TCN))
+    course_source_repository.add(
+        db_session, course=db_session.query(Course).one(), url=other, provider="timepulse", is_active=False,
+    )
+
+    for _ in range(2):
+        _persist(db_session, _row("", "PARTI", "Lou", club="NANTES TRI", source_url=other), url=other)
+        _persist(db_session, _row("", "PARTI", "Lou", club=TCN))
+
+    assert db_session.query(Participation).one().athlete.nom == "PARTI"
+
+
+def test_a_bibless_relay_whose_teammates_all_left_counts_for_no_club(db_session):
+    for nom in ("Parti", "Ailleurs"):
+        _licensee(db_session, nom, "Lou")
+
+    def line(first, second):
+        return _row("", "PARTI Lou / AILLEURS Lou", "", club="", is_relay=True,
+                    teammates=(("PARTI", "Lou"), ("AILLEURS", "Lou")), teammate_clubs=(first, second))
+
+    _persist(db_session, line(TCN, TCN))
+    _persist(db_session, line("BLAIN TRI", TCN))
+    _persist(db_session, line("BLAIN TRI", "BLAIN TRI"))
+
+    old = db_session.query(Participation).order_by(Participation.id).first()
+    assert not old.club and not old.counts_for_tcn
+
+
+def test_a_bibless_relay_teammate_published_under_a_variant_spelling_is_not_taken_for_a_namesake(db_session):
+    athlete = athlete_repository.get_or_create(db_session, nom="DUPONT", prenom="Jean", gender="")
+    _linked(db_session, athlete)
+    last_name_key, first_name_key = athlete_identity_keys("DUPONT", "Jean-Marie")
+    db_session.add(AthleteAlias(last_name_key=last_name_key, first_name_key=first_name_key, athlete_id=athlete.id))
+    _licensee(db_session, "Second", "Zoe")
+    rows = [
+        _row("", "DUPONT Jean-Marie / SECOND Zoe", "", club=TCN, is_relay=True),
+        _row("", "DUPONT Jean / AUTRE Max", "", club="BLAIN TRI", is_relay=True),
+    ]
+
+    for _ in range(3):
+        _persist(db_session, *rows)
+
+    row = db_session.query(Participation).one()
+    assert athlete.id in {link.athlete_id for link in row.teammate_links}
