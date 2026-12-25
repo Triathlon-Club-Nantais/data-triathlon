@@ -379,6 +379,55 @@ describe("ResultsFilters: the URL is slow to change (#2064)", () => {
       expect(replace).toHaveBeenLastCalledWith("/resultats?name=mar&date_from=2026-01-01"),
     );
   });
+
+  const menuLink = () => (
+    <a href="/resultats" onClick={(event) => event.preventDefault()}>
+      Résultats
+    </a>
+  );
+
+  it("forgets the pending season when a link to the displayed address abandons it", async () => {
+    searchParams = new URLSearchParams();
+    render(
+      <>
+        {menuLink()}
+        {withSelector()}
+      </>,
+    );
+    await pickSeason();
+    await userEvent.click(screen.getByRole("link", { name: "Résultats", hidden: true }));
+    await userEvent.type(athlete(), "mar");
+    await pastDebounce();
+    expect(replace).toHaveBeenLastCalledWith("/resultats?name=mar");
+  });
+
+  it("empties the fields of a search abandoned by such a link", async () => {
+    searchParams = new URLSearchParams();
+    render(
+      <>
+        {menuLink()}
+        <ResultsFilters />
+      </>,
+    );
+    await userEvent.type(athlete(), "mar");
+    await pastDebounce();
+    await userEvent.click(screen.getByRole("link", { name: "Résultats" }));
+    expect(athlete()).toHaveValue("");
+  });
+
+  it("keeps the pending search when the link opens in a new tab", async () => {
+    searchParams = new URLSearchParams();
+    render(
+      <>
+        {menuLink()}
+        <ResultsFilters />
+      </>,
+    );
+    await userEvent.type(athlete(), "mar");
+    await pastDebounce();
+    fireEvent.click(screen.getByRole("link", { name: "Résultats" }), { ctrlKey: true });
+    expect(athlete()).toHaveValue("mar");
+  });
 });
 
 describe("ResultsFilters — libellés associés (WCAG 3.3.2)", () => {
