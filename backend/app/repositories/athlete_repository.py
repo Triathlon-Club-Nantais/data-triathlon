@@ -1371,6 +1371,9 @@ class IdentityFacts(NamedTuple):
     birth_dates: frozenset[date]
     carried: int
     team: bool
+    no_person: bool
+    #: A linked account, a claim or a volunteering declaration: what designates a person.
+    designates: bool
 
     def __or__(self, other: "IdentityFacts") -> "IdentityFacts":
         return IdentityFacts(
@@ -1378,18 +1381,19 @@ class IdentityFacts(NamedTuple):
             self.results | other.results, self.accounts + other.accounts,
             self.birth_dates | other.birth_dates, self.carried + other.carried,
             # Seules deux fiches de même nature fusionnent : la conservée donne la sienne.
-            self.team,
+            self.team, self.no_person, self.designates or other.designates,
         )
 
 
-_NO_FACTS = IdentityFacts(frozenset(), frozenset(), frozenset(), 0, frozenset(), 0, False)
+_NO_FACTS = IdentityFacts(frozenset(), frozenset(), frozenset(), 0, frozenset(), 0, False, False, False)
 _FACTS_CHUNK = 5000
 
 
 def identity_facts(db: Session, athlete_ids: Sequence[int]) -> dict[int, IdentityFacts]:
-    """Pour chaque fiche, en trois requêtes par tranche : ses épreuves et résultats
-    (porteur ou équipier), ses épreuves individuelles, ses comptes, sa date de
-    naissance, le nombre de résultats qu'elle porte et si c'est une équipe."""
+    """Pour chaque fiche, en quatre requêtes par tranche : ses épreuves et résultats
+    (porteur ou équipier), ses épreuves individuelles, ses comptes, demandes et
+    bénévolats, sa date de naissance, le nombre de résultats qu'elle porte, si c'est
+    une équipe et si elle ne désigne personne."""
     ids = sorted(set(athlete_ids))
     facts: dict[int, IdentityFacts] = {}
     for start in range(0, len(ids), _FACTS_CHUNK):
@@ -1421,18 +1425,25 @@ def identity_facts(db: Session, athlete_ids: Sequence[int]) -> dict[int, Identit
                 select(User.athlete_id, func.count()).where(User.athlete_id.in_(chunk)).group_by(User.athlete_id)
             )
         }
-        identities = select(Athlete.id, Athlete.birth_date, Athlete.nom, Athlete.prenom).where(Athlete.id.in_(chunk))
-        for athlete_id, born, nom, prenom in db.execute(identities):
+        declared = set(db.scalars(
+            select(AthleteClaim.athlete_id).where(AthleteClaim.athlete_id.in_(chunk))
+            .union(select(VolunteerAction.athlete_id).where(VolunteerAction.athlete_id.in_(chunk)))
+        ))
+        identities = select(
+            Athlete.id, Athlete.birth_date, Athlete.nom, Athlete.prenom, _no_person_clause()
+        ).where(Athlete.id.in_(chunk))
+        for athlete_id, born, nom, prenom, no_person in db.execute(identities):
             facts[athlete_id] = IdentityFacts(
                 frozenset(courses.get(athlete_id, ())), frozenset(individual_courses.get(athlete_id, ())),
                 frozenset(results.get(athlete_id, ())), accounts.get(athlete_id, 0),
                 frozenset({born} if born else ()), carried.get(athlete_id, 0), is_team_label(nom, prenom),
+                bool(no_person), athlete_id in accounts or athlete_id in declared,
             )
     return facts
 
 
 def merge_refusal(first: IdentityFacts, second: IdentityFacts) -> str | None:
-    """Le refus que `athlete_merge.blocking_reason` prononcerait, dans le même ordre."""
+    """Le refus que `athlete_merge.blocking_reason` prononcerait, `first` conservée."""
     if first.accounts and second.accounts:
         return "distinct_users"
     if first.individual_courses & second.individual_courses:
@@ -1443,6 +1454,8 @@ def merge_refusal(first: IdentityFacts, second: IdentityFacts) -> str | None:
         return "distinct_birth_dates"
     if first.team != second.team:
         return "team_and_person"
+    if first.no_person and second.designates:
+        return "no_person_kept"
     return None
 
 
@@ -1453,17 +1466,21 @@ class PairFacts(NamedTuple):
     @property
     def blocked(self) -> bool:
         """Un refus autre qu'une épreuve commune (déjà lue dans `shared_courses`)."""
-        return self.refusal in {"distinct_users", "same_participation", "distinct_birth_dates", "team_and_person"}
+        return self.refusal in {
+            "distinct_users", "same_participation", "distinct_birth_dates", "team_and_person", "no_person_kept",
+        }
 
 
 def pair_facts(db: Session, pairs: Sequence[tuple[int, int]]) -> dict[tuple[int, int], PairFacts]:
     """Pour chaque paire : les épreuves où les deux figurent (porteur ou équipier), et
-    le refus que la fusion prononcerait (`merge_refusal`)."""
+    le refus que la fusion prononcerait dans un sens ou dans l'autre (`merge_refusal`)."""
     facts = identity_facts(db, [athlete_id for pair in pairs for athlete_id in pair])
     paired = {}
     for first, second in pairs:
         one, other = facts.get(first, _NO_FACTS), facts.get(second, _NO_FACTS)
-        paired[(first, second)] = PairFacts(sorted(one.courses & other.courses), merge_refusal(one, other))
+        paired[(first, second)] = PairFacts(
+            sorted(one.courses & other.courses), merge_refusal(one, other) or merge_refusal(other, one)
+        )
     return paired
 
 

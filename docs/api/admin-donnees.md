@@ -124,7 +124,10 @@ additifs (Principe IV).
   `distinct_users` (deux comptes membres), `same_course_bibs` (un résultat
   chacune sur une même épreuve individuelle), `same_participation` (un même
   relais), `distinct_birth_dates`, `team_and_person` (une fiche d'équipe,
-  libellé à `&`, `/`, `+` ou « et », face à une fiche de personne, #1192).
+  libellé à `&`, `/`, `+` ou « et », face à une fiche de personne, #1192),
+  `no_person_kept` (la fiche conservée ne désigne personne et la fusion y
+  porterait un compte, une demande de rattachement ou une déclaration de
+  bénévolat ; dans l'autre sens, elle reste possible, #2151).
   `same_course_bibs` vaut aussi pour deux
   résultats sans dossard sur une même épreuve individuelle : on ne court pas
   deux fois la même course.
@@ -196,7 +199,8 @@ Six motifs, calculés à la volée depuis les données (aucune table de cas) :
   (fiche ou résultat compté, comme `club_homonym`) et que la reprise ne les fusionnerait pas d'elle-même
   (`recovery_would_merge` : même club ou même genre, renseigné des deux côtés,
   jamais une même épreuve, porteur ou équipier, et aucun refus de la fusion :
-  deux comptes membres, un même résultat, deux dates de naissance). Une clé qui
+  deux comptes membres, un même résultat, deux dates de naissance, fiche
+  conservée qui ne désigne personne, dans un sens ou dans l'autre). Une clé qui
   porte un chiffre (équipe numérotée, `?DOSSARD #n`, `Anonyme …`) n'est pas une
   personne et n'y figure pas.
 - `alias_collision` : une fiche principale recréée sur une graphie qu'une fusion

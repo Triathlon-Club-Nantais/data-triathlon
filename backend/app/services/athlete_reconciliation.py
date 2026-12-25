@@ -194,20 +194,21 @@ def _plan_pairs(planner: _Planner, pairs: dict[str, list[tuple[int, int]]]) -> N
             first_root, second_root = planner.root(first), planner.root(second)
             if first_root == second_root:
                 continue
+            carried = {root: planner.facts[root].carried for root in (first_root, second_root)}
+            kept = max((first_root, second_root), key=lambda root: (carried[root], -root))
+            other = second_root if kept == first_root else first_root
             if planner.is_ignored(first_root, second_root):
                 planner.to_review(family, [first, second], "ignored")
             elif planner.facts[first_root].courses & planner.facts[second_root].courses:
                 planner.to_review(family, [first, second], "shared_course")
-            elif planner.refusal(first_root, second_root):
+            elif planner.refusal(kept, other):
                 planner.to_review(family, [first, second], "merge_refused")
             elif not athlete_identity_review.recovery_would_merge(
                 athletes[first], athletes[second], shared_course=False, blocked=False
             ):
                 planner.to_review(family, [first, second], "no_signal")
             else:
-                carried = {root: planner.facts[root].carried for root in (first_root, second_root)}
-                kept = max((first_root, second_root), key=lambda root: (carried[root], -root))
-                planner.merge(family, kept, second_root if kept == first_root else first_root)
+                planner.merge(family, kept, other)
 
 
 def plan(db: Session, *, progress: Progress | None = None) -> dict:

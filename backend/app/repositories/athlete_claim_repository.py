@@ -82,6 +82,10 @@ def repoint(db: Session, *, from_athlete_id: int, to_athlete_id: int) -> int:
     ).rowcount
 
 
+def exists_for_athlete(db: Session, athlete_id: int) -> bool:
+    return db.scalar(select(AthleteClaim.id).where(AthleteClaim.athlete_id == athlete_id).limit(1)) is not None
+
+
 def delete_for_athlete(db: Session, athlete_id: int) -> None:
     """Explicite : le `ON DELETE CASCADE` est inerte en SQLite."""
     db.execute(delete(AthleteClaim).where(AthleteClaim.athlete_id == athlete_id))
