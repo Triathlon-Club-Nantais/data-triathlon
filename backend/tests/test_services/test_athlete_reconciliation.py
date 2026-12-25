@@ -447,21 +447,21 @@ def test_a_database_error_is_reported_without_the_row(db_session, admin, monkeyp
 
 def test_a_pair_refused_for_naming_no_one_stays_in_review(db_session, admin):
     """#2151: the plan announces no merge the act would refuse, and the pair reaches the screen."""
-    nobody = _athlete(db_session, "ANONYME", "Coureur", gender="M")
-    person = _athlete(db_session, "Anonyme Coureur", "", gender="M")
+    person = _athlete(db_session, "ANONYME", "Coureur", gender="M")
+    nobody = _athlete(db_session, "Anonyme Coureur", "", gender="M")
     volunteer_action_repository.create_pending(
-        db_session, athlete_id=nobody.id, season=2026, declared_by_user_id=None, title="Ravito", description=""
+        db_session, athlete_id=person.id, season=2026, declared_by_user_id=None, title="Ravito", description=""
     )
-    _result(db_session, nobody, _course(db_session, "Tri A", 16), "1")
+    _result(db_session, person, _course(db_session, "Tri A", 16), "1")
     for name, day in (("Tri B", 17), ("Tri C", 18)):
-        _result(db_session, person, _course(db_session, name, day), "1")
+        _result(db_session, nobody, _course(db_session, name, day), "1")
     db_session.commit()
 
     plan = athlete_reconciliation.plan(db_session)
 
     assert not plan["operations"]
-    assert [case["athlete_ids"] for case in plan["review"]] == [sorted([nobody.id, person.id])]
+    assert [case["athlete_ids"] for case in plan["review"]] == [sorted([person.id, nobody.id])]
     assert any(
-        {a["id"] for a in case["athletes"]} == {nobody.id, person.id}
+        {a["id"] for a in case["athletes"]} == {person.id, nobody.id}
         for case in athlete_identity_review.find_candidates(db_session)
     )
