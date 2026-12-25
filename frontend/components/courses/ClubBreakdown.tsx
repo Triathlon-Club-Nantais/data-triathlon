@@ -1,4 +1,4 @@
-import Link from "next/link";
+import { AnchorLink } from "@/components/layout/AnchorLink";
 import { EmptyState } from "@/components/ui/empty-state";
 import type { ClubCount } from "@/lib/types";
 import { motCompte, plural } from "@/lib/utils/format";
@@ -62,14 +62,14 @@ export function ClubBreakdown({
                     lui que `getByText` rend, et le contraste TCN (A11Y-4) doit
                     s'y lire directement. */}
                 {hrefFor ? (
-                  <Link
+                  <AnchorLink
                     href={hrefFor(name, own)}
                     aria-label={`${name}, ${motCompte(count, "athlète")}. Voir ces participants dans le classement.`}
                     className="tcn-rowlink__cible"
                     style={{ color: own ? "var(--tcn-orange-deeper)" : "var(--tcn-ink)" }}
                   >
                     {name}
-                  </Link>
+                  </AnchorLink>
                 ) : (
                   <span style={{ color: own ? "var(--tcn-orange-deeper)" : "var(--tcn-ink)" }}>{name}</span>
                 )}

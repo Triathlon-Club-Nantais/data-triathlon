@@ -1,9 +1,20 @@
 import { describe, it, expect } from "vitest";
 import { renderToStaticMarkup } from "react-dom/server";
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import { StatCard } from "./StatCard";
 
 describe("StatCard", () => {
+  it("moves the focus to the anchor its tile points at", () => {
+    render(
+      <>
+        <StatCard label="Top 10" value={3} href="#epreuves" />
+        <div id="epreuves" />
+      </>,
+    );
+    fireEvent.click(screen.getByRole("link"));
+    expect(document.getElementById("epreuves")).toHaveFocus();
+  });
+
   it("affiche la sous-ligne quand un hint est fourni", () => {
     render(<StatCard label="Meilleur ratio" value="Top 14%" hint="42e sur 300" />);
 

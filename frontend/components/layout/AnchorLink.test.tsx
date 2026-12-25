@@ -25,7 +25,7 @@ describe("AnchorLink", () => {
     expect(document.getElementById("cible")).toHaveFocus();
   });
 
-  it("scrolls again to the target already in the address, which next/link does not", async () => {
+  it("scrolls again to a target of the current page, which next/link does not", async () => {
     const scroll = vi.fn();
     Element.prototype.scrollIntoView = scroll;
     render(
@@ -35,12 +35,27 @@ describe("AnchorLink", () => {
       </>,
     );
     const link = screen.getByRole("link", { name: "Aller" });
-    history.replaceState(null, "", "#autre");
-    await userEvent.click(link);
-    expect(scroll).not.toHaveBeenCalled();
     history.replaceState(null, "", "#cible");
     await userEvent.click(link);
     expect(scroll).toHaveBeenCalledOnce();
+    // The page dropped the anchor from the address after scrolling.
+    history.replaceState(null, "", "/");
+    await userEvent.click(link);
+    expect(scroll).toHaveBeenCalledTimes(2);
+  });
+
+  it("leaves the scroll to next/link when the query changes", async () => {
+    const scroll = vi.fn();
+    Element.prototype.scrollIntoView = scroll;
+    render(
+      <>
+        <AnchorLink href="?club=x#cible">Aller</AnchorLink>
+        <section id="cible">Section</section>
+      </>,
+    );
+    await userEvent.click(screen.getByRole("link", { name: "Aller" }));
+    expect(document.getElementById("cible")).toHaveFocus();
+    expect(scroll).not.toHaveBeenCalled();
   });
 
   it("leaves the focus alone when the link is opened elsewhere", async () => {

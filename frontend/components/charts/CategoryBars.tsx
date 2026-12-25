@@ -1,4 +1,4 @@
-import Link from "next/link";
+import { AnchorLink } from "@/components/layout/AnchorLink";
 import { scaleLinear } from "d3-scale";
 import { pctFr } from "@/lib/utils/format";
 import { EmptyState } from "@/components/ui/empty-state";
@@ -173,7 +173,7 @@ export function CategoryBars({
         // peut être retiré de l'arbre, laissant une liste sans enfants.
         return (
           <li key={c.name}>
-          <Link
+          <AnchorLink
             href={href}
             title={titre}
             className="tcn-rowlink"
@@ -193,7 +193,7 @@ export function CategoryBars({
             <span aria-hidden style={{ flex: "none", color: "var(--tcn-text-disabled)", fontSize: 13 }}>
               →
             </span>
-          </Link>
+          </AnchorLink>
           </li>
         );
       })}

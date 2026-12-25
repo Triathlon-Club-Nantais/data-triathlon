@@ -12,6 +12,9 @@ vi.mock("posthog-js", () => ({
   },
 }));
 
+const pathname = vi.hoisted(() => ({ value: "/" }));
+vi.mock("next/navigation", () => ({ usePathname: () => pathname.value }));
+
 import { AnalyticsConsentBanner, AnalyticsConsentSettings } from "./AnalyticsConsent";
 import { readConsent } from "@/lib/analytics-consent";
 
@@ -43,6 +46,19 @@ describe("AnalyticsConsentBanner (#1159)", () => {
     await userEvent.click(screen.getByRole("button", { name: "Refuser" }));
     expect(reserve()).toBe("");
     hauteur.mockRestore();
+  });
+
+  it("moves the focus to the cookies section when already on the privacy page", async () => {
+    pathname.value = "/confidentialite";
+    render(
+      <>
+        <AnalyticsConsentBanner />
+        <div id="cookies" />
+      </>,
+    );
+    await userEvent.click(screen.getByRole("link", { name: "En savoir plus" }));
+    expect(document.getElementById("cookies")).toHaveFocus();
+    pathname.value = "/";
   });
 
   it("enregistre le refus et disparaît", async () => {

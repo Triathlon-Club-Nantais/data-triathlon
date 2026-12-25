@@ -651,11 +651,21 @@ describe("AthletePage — tuiles proportionnées au volume (PROF-4, #488)", () =
 });
 
 describe("AthletePage: KPI tiles link to the results behind them (#1875)", () => {
+  it("does not link a « Top 10 » of zero", async () => {
+    await renderAthlete([
+      part({ id: 1, rank_overall: 40 }),
+      part({ id: 2, rank_overall: 50 }),
+      part({ id: 3, rank_overall: 60 }),
+    ]);
+    expect(screen.getByText("Top 10")).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: /^Top 10/ })).not.toBeInTheDocument();
+  });
+
   it("links the three tiles", async () => {
     const { container } = await renderAthlete([
       part({ id: 1, rank_overall: 42, course_finishers: 300 }),
       part({ id: 2, rank_overall: 20, course_finishers: 80 }),
-      part({ id: 3, rank_overall: 60, course_finishers: 90 }),
+      part({ id: 3, rank_overall: 10, course_finishers: 10 }),
     ]);
 
     expect(screen.getByRole("link", { name: /^Meilleur classement.*42e.*voir ce résultat$/ })).toHaveAttribute(

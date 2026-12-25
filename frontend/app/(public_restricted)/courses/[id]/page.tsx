@@ -1,5 +1,5 @@
+import { AnchorLink } from "@/components/layout/AnchorLink";
 import type { Metadata } from "next";
-import Link from "next/link";
 import { notFound } from "next/navigation";
 import { apiServer } from "@/lib/api/server";
 import { rendreNullSi404 } from "@/lib/api/null-si-404";
@@ -186,11 +186,11 @@ export default async function CoursePage({
           <CourseSourcesPanel courseId={course.id} initialSources={sources ?? []} />
         </div>
         {/* Le classement suit trois écrans de synthèse sur mobile. */}
-        <Link href="#titre-classement" className="tcn-cible-tactile mt-2 inline-flex items-center text-sm font-semibold text-accent-ink hover:underline">
+        <AnchorLink href="#titre-classement" className="tcn-cible-tactile mt-2 inline-flex items-center text-sm font-semibold text-accent-ink hover:underline">
           <span>
             Voir le classement <span aria-hidden="true">↓</span>
           </span>
-        </Link>
+        </AnchorLink>
         <SplitCoverageNote median={summary.split_gap_median} rows={summary.split_gap_rows} />
         <CourseAdminActions course={course} total={total} tcnCount={tcnCount} />
       </div>

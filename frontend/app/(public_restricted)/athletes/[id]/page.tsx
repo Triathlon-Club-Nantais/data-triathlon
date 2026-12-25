@@ -219,7 +219,7 @@ export default async function AthletePage({
               value={top10}
               hint={horsRelais}
               accent={false}
-              href="#epreuves"
+              href={top10 > 0 ? "#epreuves" : undefined}
               linkLabel="voir le tableau des épreuves"
             />
             <StatCard label="Format favori" value={favFormat} accent={false} />

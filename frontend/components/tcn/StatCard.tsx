@@ -1,5 +1,6 @@
 import Link from "next/link";
-import type { CSSProperties, ReactNode } from "react";
+import type { CSSProperties, ElementType, ReactNode } from "react";
+import { AnchorLink } from "@/components/layout/AnchorLink";
 
 /**
  * Taille de la valeur décidée dès le rendu serveur (#1874) : plafonnée par la largeur de la tuile
@@ -114,11 +115,10 @@ export function StatCard({
     );
   }
 
-  // `Link` même pour une ancre : après un `<a href="#…">` natif, Next ignore le bouton Retour.
-  const Root = href ? Link : "div";
+  const Root = (href?.startsWith("#") ? AnchorLink : href ? Link : "div") as ElementType;
   return (
     <Root
-      href={href as string}
+      href={href}
       className={href ? "group" : undefined}
       style={{ display: "block", padding: "26px 24px", background: "var(--tcn-surface)", border: "1px solid var(--tcn-border)", borderRadius: "var(--tcn-radius-3xl)", ...style }}
     >

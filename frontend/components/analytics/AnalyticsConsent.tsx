@@ -1,5 +1,7 @@
 "use client";
 import Link from "next/link";
+import { usePathname } from "next/navigation";
+import { AnchorLink } from "@/components/layout/AnchorLink";
 import { useCallback } from "react";
 import { Button } from "@/components/tcn/Button";
 import { useHydrated } from "@/hooks/useHydrated";
@@ -25,6 +27,8 @@ function useReservedHeight() {
   }, []);
 }
 
+const MORE_LINK = "font-medium text-[var(--tcn-orange-deep)] underline underline-offset-2";
+
 /**
  * Demande d'accord à la mesure d'audience détaillée (#1159). Refuser et accepter
  * ont le même poids (exigence CNIL) ; ignorer le bandeau laisse la mesure sans
@@ -34,6 +38,7 @@ export function AnalyticsConsentBanner() {
   const consent = useAnalyticsConsent();
   const hydrated = useHydrated();
   const reserve = useReservedHeight();
+  const onPrivacyPage = usePathname() === "/confidentialite";
   if (!isPostHogEnabled() || !hydrated || consent !== "pending") return null;
 
   return (
@@ -55,13 +60,15 @@ export function AnalyticsConsentBanner() {
         Ce site mesure sa fréquentation sans cookie et sans vous suivre individuellement. Acceptez-vous une mesure
         détaillée (cookies, clics, et rattachement à votre compte si vous êtes connecté au back-office) pour aider
         les bénévoles à l&apos;améliorer ?{" "}
-        <Link
-          href="/confidentialite#cookies"
-          prefetch={false}
-          className="font-medium text-[var(--tcn-orange-deep)] underline underline-offset-2"
-        >
-          En savoir plus
-        </Link>
+        {onPrivacyPage ? (
+          <AnchorLink href="#cookies" className={MORE_LINK}>
+            En savoir plus
+          </AnchorLink>
+        ) : (
+          <Link href="/confidentialite#cookies" prefetch={false} className={MORE_LINK}>
+            En savoir plus
+          </Link>
+        )}
       </p>
       <div className="mt-3 flex flex-wrap justify-end gap-2">
         <Button variant="secondary" size="sm" onClick={() => saveConsent("denied")}>
