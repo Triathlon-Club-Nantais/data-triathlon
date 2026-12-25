@@ -69,7 +69,7 @@ export function ClubBestTimesCard({
   }
   const loaded = segment === "total" ? [seasonLines, allLines] : segmentLines.data;
   const [shownSeason, shownAll] = (loaded ?? [[], []]).map(ofGender);
-  const skeleton = <Skeleton className="h-16 w-full" />;
+  const skeleton = <Skeleton className="h-72 w-full" />;
   const failed = !loaded && readFailed(segmentLines);
   const pending = !loaded && (
     <div style={{ padding: "12px 26px 20px", fontSize: 14 }}>
@@ -86,11 +86,11 @@ export function ClubBestTimesCard({
       )}
     </div>
   );
-  const segmentName = SEGMENTS.find(({ cle }) => cle === segment)?.libelle ?? "Total";
+  const segmentName = SEGMENTS.find(({ cle }) => cle === segment)?.libelle;
   // Muet tant que rien n'a été choisi ; l'échec a sa propre alerte.
   const announcement = !touched || failed
     ? ""
-    : `${segmentName} : ${!loaded ? "chargement" : shownAll.length > 0 ? "meilleurs temps affichés" : "aucun temps comparable"}`;
+    : `${segmentName ?? "Total"} : ${!loaded ? "chargement" : shownAll.length > 0 ? "meilleurs temps affichés" : "aucun temps comparable"}`;
 
   return (
     <Card padding={0} style={{ overflow: "hidden" }}>
@@ -108,12 +108,7 @@ export function ClubBestTimesCard({
         >
           Meilleurs temps du club
         </h2>
-        <p style={{ margin: "6px 0 12px", fontSize: 13, color: "var(--tcn-text-faint)" }}>
-          {segment === "total"
-            ? "Un temps par discipline, par format et par genre. Deux épreuves d'un même format n'ont pas toujours le même parcours."
-            : "Triathlons seulement. Les distances varient d'une épreuve à l'autre, même sur un même format. Les épreuves au parcours visiblement raccourci sont écartées."}
-        </p>
-        <div role="group" aria-label="Temps comparé">
+        <div role="group" aria-label="Temps comparé" style={{ marginTop: 12 }}>
           <SegmentedControl
             options={OPTIONS}
             value={segment}
@@ -123,16 +118,22 @@ export function ClubBestTimesCard({
             }}
           />
         </div>
+        <p style={{ margin: "12px 0 0", fontSize: 13, color: "var(--tcn-text-faint)" }}>
+          {segment === "total"
+            ? "Un temps par discipline, par format et par genre. Deux épreuves d'un même format n'ont pas toujours le même parcours."
+            : "Triathlons seulement. Les distances varient d'une épreuve à l'autre, même sur un même format. Les épreuves au parcours visiblement raccourci sont écartées."}
+        </p>
         <AnnonceStatut texte={announcement} busy={!loaded && !failed} />
       </div>
       <Tabs defaultValue={ofGender(seasonLines).length > 0 ? "season" : "all"}>
-        <TabsList className="mx-[26px] h-11">
-          <TabsTrigger value="season">{seasonLabel(season)}</TabsTrigger>
-          <TabsTrigger value="all">Toutes les saisons</TabsTrigger>
+        {/* À 320 px, les deux onglets ne tiennent qu'avec une marge réduite. */}
+        <TabsList className="mx-2 min-[360px]:mx-[26px] group-data-horizontal/tabs:h-auto">
+          <TabsTrigger value="season" className="min-h-11">{seasonLabel(season)}</TabsTrigger>
+          <TabsTrigger value="all" className="min-h-11">Toutes les saisons</TabsTrigger>
         </TabsList>
         <TabsContent value="season">
           {pending || (shownSeason.length > 0 ? (
-            <Lines lines={shownSeason} />
+            <Lines lines={shownSeason} segmentName={segmentName} />
           ) : (
             <p style={message}>
               Aucun temps comparable sur cette saison.
@@ -142,7 +143,7 @@ export function ClubBestTimesCard({
         </TabsContent>
         <TabsContent value="all">
           {pending || (shownAll.length > 0 ? (
-            <Lines lines={shownAll} />
+            <Lines lines={shownAll} segmentName={segmentName} />
           ) : (
             <p style={message}>Aucun temps comparable.</p>
           ))}
@@ -152,7 +153,7 @@ export function ClubBestTimesCard({
   );
 }
 
-function Lines({ lines }: { lines: ClubBestTime[] }) {
+function Lines({ lines, segmentName }: { lines: ClubBestTime[]; segmentName?: string }) {
   return lines.map((line) => {
     const format = formatToken(line.event_type);
     return (
@@ -169,7 +170,9 @@ function Lines({ lines }: { lines: ClubBestTime[] }) {
         meta={[line.athlete_name, line.event_name, formatDate(line.event_date)].filter(Boolean).join(", ")}
         valeur={
           <>
-            <span className="sr-only">meilleur temps sur {format} : </span>
+            <span className="sr-only">
+              {`meilleur temps ${segmentName ? `de ${segmentName.toLowerCase()} ` : ""}sur ${format} : `}
+            </span>
             {line.segment_time ?? line.total_time}
           </>
         }

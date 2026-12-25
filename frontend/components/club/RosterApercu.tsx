@@ -79,7 +79,8 @@ export function RosterApercu({ roster }: { roster: ClubRosterEntry[] }) {
           Les podiums comptés ici cumulent le général, le genre et la catégorie, hors relais.
         </p>
       )}
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+      {/* `grid-cols-1` borne la colonne : sans lui, un nom long élargit toute la page. */}
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
         {roster.map((r) => {
           const name = `${r.prenom} ${r.nom}`;
           const moi = athleteRetenu?.id === r.athlete_id;
