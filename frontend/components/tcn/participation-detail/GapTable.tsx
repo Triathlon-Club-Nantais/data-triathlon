@@ -14,11 +14,14 @@ export function GapTable({
   other,
   headings,
   ranks,
+  namesAbove = false,
 }: {
   mine: Participation;
   other: Participation;
   headings: [string, string];
   ranks: [string, string];
+  /** Des noms trop longs pour une colonne à 360 px : ils passent au-dessus, les en-têtes disent « A » et « B ». */
+  namesAbove?: boolean;
 }) {
   const byLaps = mine.course.ranked_by_laps || other.course.ranked_by_laps;
   const reliable = mine.course.has_reliable_splits && other.course.has_reliable_splits;
@@ -33,15 +36,36 @@ export function GapTable({
 
   return (
     <>
+      {namesAbove && (
+        <ul style={{ listStyle: "none", margin: "14px 0 0", padding: 0, fontSize: 13, color: "var(--tcn-text-body)" }}>
+          {headings.map((name, index) => (
+            <li key={LETTERS[index]} aria-label={`${LETTERS[index]} : ${name}`} style={{ overflowWrap: "anywhere" }}>
+              <strong>{LETTERS[index]}</strong> : {name}
+            </li>
+          ))}
+        </ul>
+      )}
       <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 13, marginTop: 14 }}>
         <thead>
           <tr>
             <td style={cellStyle} />
-            {[...headings, ...(byLaps ? [] : ["Écart"])].map((heading) => (
-              <th key={heading} scope="col" style={{ ...cellStyle, overflowWrap: "anywhere" }}>
-                {heading}
+            {headings.map((heading, index) => (
+              <th key={index} scope="col" style={cellStyle}>
+                {namesAbove ? (
+                  <>
+                    <span aria-hidden="true">{LETTERS[index]}</span>
+                    <span className="sr-only">{heading}</span>
+                  </>
+                ) : (
+                  heading
+                )}
               </th>
             ))}
+            {!byLaps && (
+              <th scope="col" style={cellStyle}>
+                Écart
+              </th>
+            )}
           </tr>
         </thead>
         <tbody>
@@ -81,6 +105,8 @@ export function GapTable({
     </>
   );
 }
+
+const LETTERS = ["A", "B"];
 
 const cellStyle = {
   padding: "8px 4px",

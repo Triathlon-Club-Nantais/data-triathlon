@@ -442,6 +442,16 @@ describe("ParticipationDetailPage — comparaison à un arrivant (#1959)", () =>
     expect(duel.textContent).not.toContain("plus lent");
   });
 
+  it("nomme les deux athlètes au-dessus du tableau, avec des en-têtes courts au nom accessible complet", async () => {
+    await renderDuel(other);
+    const duel = within(screen.getByTestId("duel"));
+    for (const [letter, name] of [["A", "Jean DUPONT"], ["B", "Camille Durand"]]) {
+      expect(duel.getByRole("listitem", { name: `${letter} : ${name}` })).toBeInTheDocument();
+      const header = duel.getByRole("columnheader", { name });
+      expect(header.querySelector("[aria-hidden]")).toHaveTextContent(letter);
+    }
+  });
+
   it.each([
     ["autre épreuve", participation({ id: 43, course: { ...course, id: 9 } })],
     ["non vérifié", { ...other, is_pending_validation: true }],
