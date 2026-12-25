@@ -1659,5 +1659,7 @@ def test_a_homonymous_team_does_not_make_a_whole_relay_depart(db_session, club, 
         _persist(db_session, *lines)
         counts.append(db_session.query(Participation).count())
 
-    assert len(set(counts[1:])) == 1, counts
+    assert len(set(counts)) == 1, counts
     assert "LES REQUINS" in _stored_text(db_session).upper()
+    bibless = db_session.query(Participation).filter(Participation.bib_number.is_(None))
+    assert not [p.athlete.nom for p in bibless if p.athlete.nom.startswith("Anonyme 1-p")]
