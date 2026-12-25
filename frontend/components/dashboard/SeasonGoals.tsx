@@ -2,7 +2,8 @@
 
 import { useQuery } from "@tanstack/react-query";
 import Link from "next/link";
-import { useId, useRef, useState } from "react";
+import { usePathname, useSearchParams } from "next/navigation";
+import { useEffect, useId, useRef, useState } from "react";
 import { DangerConfirm } from "@/components/admin/DangerConfirm";
 import { AnnonceStatut, Button, Card, Input, MetaPill } from "@/components/tcn";
 import { useDebounce } from "@/hooks/useDebounce";
@@ -31,9 +32,18 @@ const CADRE_SELECT = {
   fontFamily: "var(--tcn-font-body)",
 } as const;
 
+/** Épreuve du calendrier à viser, posée par le lien « En faire mon objectif » de `/calendrier` (#2174). */
+const EPREUVE_PARAM = "epreuve";
+const DEJA_VISEE = "Cette épreuve est déjà dans vos objectifs.";
+const NON_REPRISE = "Cette épreuve n'a pas pu être reprise du calendrier. Cherchez-la ou saisissez-la à la main.";
+
 type EpreuveConnue =
   | { source: "course"; id: number; name: string }
   | { source: "calendar"; id: string; name: string; date: string };
+
+function depuisCalendrier(race: Race): EpreuveConnue {
+  return { source: "calendar", id: race.id, name: race.name, date: race.date };
+}
 
 function epreuveDe(goal: SeasonGoal | null): EpreuveConnue | null {
   if (!goal?.race_name) return null;
@@ -72,7 +82,35 @@ function CarteObjectifs({ saison, plusieurs }: { saison: number; plusieurs: bool
   const titre = useRef<HTMLHeadingElement>(null);
   const supprime = useRef(false);
 
+  const pathname = usePathname();
+  const sp = useSearchParams();
+  const [attendue, setAttendue] = useState(() => (modifiable ? sp.get(EPREUVE_PARAM) : null));
+  const [arrivee, setArrivee] = useState<{ race: Race | null } | { goalId: number } | null>(null);
+  const calendrier = useCalendarRaces(rattache && attendue !== null);
+  // Réglé pendant le rendu, une seule fois : le formulaire naît prérempli, sans passer par un formulaire vide.
+  if (attendue !== null && goals.data && !calendrier.isPending) {
+    setAttendue(null);
+    // Un formulaire ouvert pendant la lecture du calendrier est celui que l'adhérent remplit.
+    if (edition === null) {
+      const existant = goals.data.find((goal) => goal.calendar_race_id === attendue);
+      const race = goalCandidates(calendrier.data ?? [], "", new Date()).find((r) => r.id === attendue) ?? null;
+      setArrivee(existant ? { goalId: existant.id } : { race });
+      setAnnonce(existant ? DEJA_VISEE : race ? "" : NON_REPRISE);
+      if (!existant) setEdition("nouveau");
+    }
+  }
+  const arrive = rattache && attendue === null && sp.has(EPREUVE_PARAM);
+  useEffect(() => {
+    if (!arrive) return;
+    const params = new URLSearchParams(sp.toString());
+    params.delete(EPREUVE_PARAM);
+    window.history.replaceState(null, "", `${pathname}?${params.toString()}`);
+  }, [arrive, pathname, sp]);
+
+  const dejaVisee = arrivee && "goalId" in arrivee ? arrivee.goalId : null;
+
   function ouvrir(cible: SeasonGoal | "nouveau") {
+    setArrivee(null);
     setAnnonce("");
     setEdition(cible);
   }
@@ -112,9 +150,11 @@ function CarteObjectifs({ saison, plusieurs }: { saison: number; plusieurs: bool
               )}
             </p>
           )}
+          {attendue !== null && <p style={{ margin: "12px 0 0", color: "var(--tcn-text-muted)" }}>Lecture du calendrier…</p>}
+          {dejaVisee !== null && <p style={{ margin: "12px 0 0" }}>{DEJA_VISEE}</p>}
           <ul style={{ listStyle: "none", padding: 0, margin: "12px 0 0", display: "grid", gap: 12 }}>
             {goals.data.map((goal) => (
-              <li key={goal.id} style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 10 }}>
+              <li key={goal.id} ref={goal.id === dejaVisee ? viser : undefined} tabIndex={goal.id === dejaVisee ? -1 : undefined} style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 10 }}>
                 <div style={{ flex: "1 1 220px", minWidth: 0 }}>
                   <div style={{ fontWeight: 700 }}>{libelle(goal)}</div>
                   <div style={{ fontSize: 13, color: "var(--tcn-text-muted)" }}>{progression(goal)}</div>
@@ -129,7 +169,7 @@ function CarteObjectifs({ saison, plusieurs }: { saison: number; plusieurs: bool
                       aria-label={`Modifier l'objectif « ${libelle(goal)} »`}>
                       Modifier
                     </Button>
-                    <Button variant="secondary" size="sm" onClick={() => { supprimer.reset(); supprime.current = false; setAnnonce(""); setASupprimer(goal); }}
+                    <Button variant="secondary" size="sm" onClick={() => { supprimer.reset(); supprime.current = false; setArrivee(null); setAnnonce(""); setASupprimer(goal); }}
                       aria-label={`Supprimer l'objectif « ${libelle(goal)} »`}>
                       Supprimer
                     </Button>
@@ -146,6 +186,7 @@ function CarteObjectifs({ saison, plusieurs }: { saison: number; plusieurs: bool
             <GoalForm
               key={edition === "nouveau" ? "nouveau" : edition.id}
               goal={edition === "nouveau" ? null : edition}
+              arrivee={arrivee && "race" in arrivee ? arrivee : null}
               onCancel={fermer}
               onSaved={() => {
                 setAnnonce("Objectif enregistré.");
@@ -181,15 +222,27 @@ function CarteObjectifs({ saison, plusieurs }: { saison: number; plusieurs: bool
   );
 }
 
-function GoalForm({ goal, onCancel, onSaved }: { goal: SeasonGoal | null; onCancel: () => void; onSaved: () => void }) {
+/** Stable, sinon chaque rendu reprendrait le focus. */
+function viser(ligne: HTMLElement | null) {
+  ligne?.focus();
+}
+
+/** `arrivee` : ouverture depuis `/calendrier`, `race` nulle quand l'épreuve n'a pas pu être reprise. */
+function GoalForm({ goal, arrivee, onCancel, onSaved }: {
+  goal: SeasonGoal | null;
+  arrivee: { race: Race | null } | null;
+  onCancel: () => void;
+  onSaved: () => void;
+}) {
+  const reprise = arrivee?.race ?? null;
   const ids = useId();
   const enregistrer = useSaveSeasonGoal();
-  const [kind, setKind] = useState<SeasonGoal["kind"]>(goal?.kind ?? "time");
-  const [eventType, setEventType] = useState(goal?.event_type ?? "");
+  const [kind, setKind] = useState<SeasonGoal["kind"]>(goal?.kind ?? (arrivee ? "race" : "time"));
+  const [eventType, setEventType] = useState(goal?.event_type ?? (reprise && raceEventType(reprise)) ?? "");
   const [cible, setCible] = useState(goal?.target ? (goal.kind === "count" ? String(goal.target) : hms(goal.target)) : "");
   const [major, setMajor] = useState(goal?.major ?? false);
   const [publique, setPublique] = useState(goal?.public ?? false);
-  const [connue, setConnue] = useState(() => epreuveDe(goal));
+  const [connue, setConnue] = useState(() => (reprise ? depuisCalendrier(reprise) : epreuveDe(goal)));
   const [libre, setLibre] = useState(goal?.kind === "race" && !goal.course_id && !goal.calendar_race_id);
   const [nom, setNom] = useState(goal?.race_name ?? "");
   const [date, setDate] = useState(goal?.race_date ?? "");
@@ -239,6 +292,7 @@ function GoalForm({ goal, onCancel, onSaved }: { goal: SeasonGoal | null; onCanc
   const message = erreur?.texte ?? enregistrer.error?.message;
   return (
     <form onSubmit={soumettre} style={{ marginTop: 16, display: "grid", gap: 12, maxWidth: 420 }}>
+      {arrivee && !reprise && <p style={{ margin: 0 }}>{NON_REPRISE}</p>}
       <fieldset style={{ border: "none", padding: 0, margin: 0, display: "flex", gap: 16, flexWrap: "wrap" }}>
         <legend style={{ fontWeight: 700, marginBottom: 6 }}>Sorte d&apos;objectif</legend>
         <label {...CIBLE}>
@@ -264,7 +318,7 @@ function GoalForm({ goal, onCancel, onSaved }: { goal: SeasonGoal | null; onCanc
             if (course.event_type) setEventType(course.event_type);
           }}
           onChoisirCalendrier={(race) => {
-            setConnue({ source: "calendar", id: race.id, name: race.name, date: race.date });
+            setConnue(depuisCalendrier(race));
             setEventType(raceEventType(race) ?? "");
           }}
           onChanger={() => {
