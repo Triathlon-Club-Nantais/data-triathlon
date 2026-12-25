@@ -63,12 +63,15 @@ adresses qui reconnaissent un adhérent, importées de l'export AssoConnect
 ## Objectifs de saison (#1373)
 
 `season_goals` (`id`, `user_id`, `season`, `kind`, `event_type`, `target`,
-`course_id`, `race_name`, `race_date`, `major`, `created_at`) : un objectif
+`course_id`, `race_name`, `race_date`, `calendar_race_id`, `major`,
+`created_at`) : un objectif
 privé du compte rattaché. `kind` vaut `time` (secondes, format requis), `count`
 (nombre d'épreuves, format facultatif) ou `race` (épreuve cible, `target`
 facultatif donc nullable). Une épreuve cible est connue (`course_id`, FK
 `ON DELETE SET NULL`) ou saisie libre (`race_name`, `race_date`, recopiés, donc
-l'objectif survit à la suppression de l'épreuve). Le `SET NULL` est inerte en
+l'objectif survit à la suppression de l'épreuve). Prise dans le calendrier
+(#2036), elle garde aussi `calendar_race_id`, identifiant opaque effacé dès que
+`course_id` est fourni. Le `SET NULL` est inerte en
 SQLite : `course_repository.delete`/`.delete_all` mettent `course_id` à NULL
 explicitement. `major` : un seul par compte et par saison. Seul point de
 passage : `season_goal_repository`, toujours par compte. **Possédé** (cascade

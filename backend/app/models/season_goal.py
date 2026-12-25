@@ -32,6 +32,8 @@ class SeasonGoal(Base):
     course_id: Mapped[int | None] = mapped_column(ForeignKey("courses.id", ondelete="SET NULL"), nullable=True)
     race_name: Mapped[str | None] = mapped_column(String(200), nullable=True)
     race_date: Mapped[date | None] = mapped_column(Date, nullable=True)
+    #: Identifiant opaque, seule clé qui survit à un report de date.
+    calendar_race_id: Mapped[str | None] = mapped_column(String(200), nullable=True)
     #: Un seul objectif majeur par compte et par saison.
     major: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default=false())
     #: Montré sur la fiche publique si l'athlète le décide (#1692) ; privé par défaut.

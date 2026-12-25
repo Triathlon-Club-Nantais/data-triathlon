@@ -358,6 +358,24 @@ def test_an_ambiguous_member_lists_its_candidate_records_with_their_latest_resul
     ]}
 
 
+def test_an_unlinked_member_lists_the_records_under_its_name_even_swapped(db_session, admin, roster):
+    """#2166: the listed members with a candidate are the ones the badge counts."""
+    club_members_service.sync_from_fftri(db_session, user_id=admin.id)
+    swapped = _athlete(db_session, "ANNE", "Martin")
+    created_since = _athlete(db_session, "DURAND", "Paul")
+    _athlete(db_session, "INCONNU", "Léa")
+    members = club_member_repository.list_season(db_session, 2026)
+
+    candidates = club_members_service.candidates_of(db_session, members)
+
+    licences = {m.id: m.licence_id for m in members}
+    assert {licences[i]: [c.athlete_id for c in found] for i, found in candidates.items()} == {
+        "C1": [swapped.id], "C2": [created_since.id],
+    }
+    assert len(candidates) == club_member_repository.count_to_settle(db_session, 2026)
+    assert {m.link_status for m in members} == {LINK_UNLINKED}
+
+
 def test_import_file_skips_an_opposed_identity_under_a_spaced_spelling(db_session, admin):
     _oppose(db_session, admin, "LETESTEC", "Alix")
     content = b"Nom,Prenom\nLE TESTEC,Alix\nDURAND,Paul\n"
