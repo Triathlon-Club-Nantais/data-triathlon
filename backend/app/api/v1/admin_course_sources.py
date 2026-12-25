@@ -40,7 +40,7 @@ def switch_impact(
 ):
     """Le travail humain qu'une bascule détruirait (#1897). Lecture pure, même pouvoir que la bascule."""
     course_or_404(db, course_id, hide_pending_only=False)
-    return manual_work.count(db, course_id=course_id)
+    return manual_work.count(db, course_id=course_id, keeping_entries=True)
 
 
 @router.patch("/admin/courses/{course_id}/sources/{source_id}")

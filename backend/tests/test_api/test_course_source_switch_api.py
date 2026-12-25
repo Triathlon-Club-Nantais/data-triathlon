@@ -102,7 +102,7 @@ def test_the_switch_impact_needs_courses_sources(client, db_session, organisatio
     assert client.get(url).status_code == 403
 
 
-def test_the_switch_impact_counts_the_manual_work(client, db_session, organisation):
+def test_the_switch_impact_counts_no_kept_entry(client, db_session, organisation):
     connecte(client, db_session, organisation, P.COURSES_SOURCES.code)
     course = course_repository.get_or_create(
         db_session, name="Tri", event_date=date(2026, 5, 17), event_type="triathlon-m",
@@ -121,7 +121,7 @@ def test_the_switch_impact_counts_the_manual_work(client, db_session, organisati
     answer = client.get(f"/api/v1/admin/courses/{course.id}/sources/switch-impact")
 
     assert answer.json() == {
-        "manual_entries": 1, "locked_results": 0, "composed_relays": 0, "pending_claims": 0,
+        "manual_entries": 0, "locked_results": 0, "composed_relays": 0, "pending_claims": 0,
     }
     assert client.get("/api/v1/admin/courses/4242/sources/switch-impact").status_code == 404
 

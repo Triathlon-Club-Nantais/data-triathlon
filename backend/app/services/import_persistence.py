@@ -13,7 +13,7 @@ from dataclasses import dataclass, replace
 from sqlalchemy.orm import Session
 
 from app.core.athlete_identity import athlete_identity_keys
-from app.core.club import canonical_club_key, is_significant_club, is_unlicensed
+from app.core.club import canonical_club_key, is_significant_club
 from app.core.gender import normalize_gender
 from app.core.identity import identity_hashes
 from app.models.athlete import Athlete
@@ -356,15 +356,9 @@ class _Persister:
         return False
 
     def _another_persons_line(self, row: Participation, scraped: ScrapedResult, *, youth: bool) -> bool:
-        """A name match gives way to another club, or to a line published in the stored name order.
-
-        Outside youth races, « Non licencié » is no club: an unlicensed namesake is the accepted loss."""
-        clubs = (row.club, scraped.club)
-        compared = all(clubs) if youth else not any(map(is_unlicensed, clubs))
-        if compared and any(map(is_significant_club, clubs)):
-            aliases = self._club_aliases
-            if canonical_club_key(row.club, aliases) != canonical_club_key(scraped.club, aliases):
-                return True
+        """A name match gives way to another club, or to a line published in the stored name order."""
+        if import_fields.is_other_club(row.club, scraped.club, self._club_aliases, youth=youth):
+            return True
         stored = import_fields.stored_source_key(row)
         key = import_fields.namesake_key(scraped)
         return stored != key[-1] and self._namesakes[(*key[:-1], stored)] > 0

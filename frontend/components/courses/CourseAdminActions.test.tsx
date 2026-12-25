@@ -228,6 +228,10 @@ describe("CourseAdminActions", () => {
       participations_without_match: 0,
       tcn_participations_without_match: 0,
       athletes_orphaned: 0,
+      manual_entries_carried: 0,
+      manual_entries_ceding: 0,
+      results_replaced: 0,
+      blockers: [],
       same_source_url: false,
     });
     api.mergeCourses.mockResolvedValue({ participations_deleted: 420, athletes_purged: 0 });

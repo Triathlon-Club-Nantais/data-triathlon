@@ -123,7 +123,8 @@ page de la ligne concernée **avant** de toucher à ce qu'elle nomme.
     exclu des podiums du roster et des tuiles de la fiche athlète, compté une
     fois pour le club.
   - **Tout `DELETE` de masse sur `participations` efface d'abord la liaison**
-    (`participation_repository.delete_teammates`) : son `ON DELETE CASCADE`
+    (`participation_repository.delete_teammates`, et le filtre de
+    `delete_for_course`) : son `ON DELETE CASCADE`
     est inerte en SQLite de dev (aucun `PRAGMA foreign_keys=ON`), et un id réutilisé
     hériterait d'équipiers fantômes. Même raison, le `RESTRICT` vers
     `athletes.id` n'est vérifiable qu'en PostgreSQL : aucun test ne le couvre.
