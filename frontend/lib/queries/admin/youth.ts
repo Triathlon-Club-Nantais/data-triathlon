@@ -60,9 +60,11 @@ export function useUpdateTrainingSession() {
         group_ids?: number[];
       };
     }) => apiClient.updateTrainingSession(id, champs),
-    onSuccess: (_donnees, { id }) => {
+    onSuccess: (_donnees, { id, champs }) => {
       qc.invalidateQueries({ queryKey: queryKeys.trainingSessions() });
       qc.invalidateQueries({ queryKey: queryKeys.trainingSession(id) });
+      // La fiche liste les séances à relire (#2138).
+      if (champs.note !== undefined) qc.invalidateQueries({ queryKey: ["admin-profile"] });
     },
   });
 }

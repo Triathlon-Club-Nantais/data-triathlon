@@ -68,6 +68,7 @@ const PROFIL: ProfileDetailType = {
   groups: [],
   attendance: null,
   measurements: [],
+  sessions_with_note: [],
   log_entries: [
     {
       id: 2,

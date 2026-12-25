@@ -793,6 +793,8 @@ export interface ProfileDetail extends Profile {
   attendance: ProfileAttendance | null;
   /** `null` sans le pouvoir `jeunes:read`, comme `log_entries`. */
   measurements: ProfileMeasurement[] | null;
+  /** Ses séances qui portent une note, à relire avant d'exporter ou de supprimer (#2138). */
+  sessions_with_note: { id: number; date: string; start_time: string | null }[] | null;
 }
 
 /** Assiduité de la saison FFTri en cours, sur les seules séances pointées (#1364). */
