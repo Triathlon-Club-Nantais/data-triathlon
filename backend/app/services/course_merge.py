@@ -118,7 +118,11 @@ def _plan_entries(db: Session, *, target: Course, absorbed: Course) -> _Carry:
             continue
         twin = twins[0]
         same_bib = bool(entry.bib_number) and twin.bib_number == entry.bib_number
-        same = import_fields.same_result(entry, twin)
+        # The public form holds a relay as its declarant alone.
+        same = import_fields.same_result(entry, twin) or (
+            same_bib and not entry.teammate_links
+            and entry.athlete_id in {link.athlete_id for link in twin.teammate_links}
+        )
         # A validated entry, or a relay an admin composed on it (#2097), outlives the published line.
         held = import_fields.is_validated_entry(entry) or bool(
             entry.teammate_links and participation_repository.is_human_attributed(db, entry.id)
@@ -152,7 +156,7 @@ def _plan_entries(db: Session, *, target: Course, absorbed: Course) -> _Carry:
         elif result_claim_repository.has_pending(db, twin.id if held else entry.id):
             reason = "une réclamation est en attente sur le résultat qui disparaîtrait"
         if reason:
-            plan.blockers.append(f"{manual_work.name_entry(judge, entry)} : {reason}.")
+            plan.blockers.append(f"{manual_work.name_result(judge, entry)} : {reason}.")
             continue
         claimed.add(twin.id)
         if held:
@@ -162,23 +166,24 @@ def _plan_entries(db: Session, *, target: Course, absorbed: Course) -> _Carry:
             plan.ceding.append(entry)
 
     removed = [*plan.ceding, *plan.replaced]
-    gone = {row.id for row in removed}
-    # A moved entry keeps its people, so they are not stranded.
-    leaving = _athlete_ids(removed) - _athlete_ids(plan.moved)
-    for athlete_id in athlete_repository.stranded_by(db, leaving, gone):
-        row = next(r for r in removed if athlete_id in _athlete_ids([r]))
-        plan.blockers.append(
-            f"{manual_work.name_entry(judge, row)} : la fiche resterait sans résultat alors qu'une "
-            "validation de saison ou une autre donnée y est rattachée."
-        )
+    for athlete_id in _left_without_results(db, plan, absorbed=absorbed)[1]:
+        row = next((r for r in removed if athlete_id in _athlete_ids([r])), None)
+        if row is not None:
+            plan.blockers.append(
+                f"{manual_work.name_result(judge, row)} : la fiche resterait sans résultat alors qu'une "
+                "validation de saison ou une autre donnée y est rattachée."
+            )
     return plan
 
 
-def _orphaned_by(db: Session, plan: _Carry, *, target: Course) -> set[int]:
-    """Athletes of the target whose last result is replaced."""
-    staying = [row for row in participation_repository.list_for_course(db, target.id) if row not in plan.replaced]
-    alone = set(athlete_repository.only_on_course(db, target.id))
-    return (_athlete_ids(plan.replaced) - _athlete_ids([*staying, *plan.moved])) & alone
+def _left_without_results(db: Session, plan: _Carry, *, absorbed: Course) -> tuple[set[int], set[int]]:
+    """Sheets the merge empties, looked up over both races at once: `(purged, retained)`."""
+    moved = {row.id for row in plan.moved}
+    gone = [row for row in participation_repository.list_for_course(db, absorbed.id) if row.id not in moved]
+    gone += plan.replaced
+    return athlete_repository.left_without_results(
+        db, _athlete_ids(gone) - _athlete_ids(plan.moved), {row.id for row in gone}
+    )
 
 
 def _athlete_ids(rows: list[Participation]) -> set[int]:
@@ -232,9 +237,10 @@ def merge_impact(db: Session, *, course_id: int, absorbed_id: int) -> dict:
         target_bibs = {row.bib_number for row in participation_repository.list_for_course(db, target.id)}
     # A ceding one is announced as such, not a second time as lost.
     saved = [row for row in [*plan.moved, *plan.ceding] if not (row.bib_number and row.bib_number in target_bibs)]
-    orphaned = set(athlete_repository.only_on_course(db, absorbed.id)) - _athlete_ids(plan.moved)
-    if plan.replaced:
-        orphaned |= _orphaned_by(db, plan, target=target)
+    if plan.moved or plan.ceding:
+        orphaned = _left_without_results(db, plan, absorbed=absorbed)[0]
+    else:
+        orphaned = athlete_repository.only_on_course(db, absorbed.id)
     return {
         "target": _identity(db, target),
         "absorbed": _identity(db, absorbed),
@@ -318,7 +324,8 @@ def merge_courses(db: Session, *, course_id: int, absorbed_id: int, user_id: int
     candidates = athlete_repository.only_on_course(db, absorbed.id)
     athlete_ids = participation_repository.athlete_ids_on_course(db, absorbed.id)
     replaced_athletes = _athlete_ids(plan.replaced)
-    candidates = list({*candidates, *replaced_athletes})
+    # A sheet on both races only is on neither one alone.
+    candidates = list({*candidates, *replaced_athletes, *athlete_ids})
     for row in plan.replaced:
         participation_repository.delete(db, row)
     for row in plan.moved:

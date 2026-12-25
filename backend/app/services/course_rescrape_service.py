@@ -11,6 +11,7 @@ from collections.abc import Callable, Iterator
 
 from sqlalchemy.orm import Session
 
+from app.core.athlete_identity import athlete_identity_keys
 from app.core.config import Settings
 from app.core.exceptions import (
     DomainError,
@@ -230,7 +231,14 @@ def _stream_switch_course_source(
                     lost = manual_work.describe(db, course_id=course_id)
                     # Hand-typed entries stay: the reread rules apply to them (#1897).
                     entries = participation_repository.list_manual_entries(db, course_id)
-                    before = {row.id: (import_fields.persons(row), _typed_values(row)) for row in entries}
+                    before = {
+                        row.id: (
+                            import_fields.persons(row)
+                            | import_fields.published_aliases(athlete_repository.alias_keys(db, row.athlete_id)),
+                            _typed_values(row),
+                        )
+                        for row in entries
+                    }
                     typed = manual_work.describe_entries(db, entries)
                     deleted_count = participation_repository.delete_for_course(db, course)
                     course_source_repository.set_active(db, source)
@@ -241,7 +249,7 @@ def _stream_switch_course_source(
                         persisted.reached(course_id) and participation_repository.count_for_course(db, course_id)
                     ):
                         raise DomainError(_nothing_reached(persisted.passive_sources))
-                    ceded = _ceded_entries(db, course_id, before, typed)
+                    ceded = _ceded_entries(db, course_id, before, typed, results)
                     lost = _without_kept(lost, set(before), ceded)
                     tcn_count_repository.recompute_counts_for_tcn(db, athlete_ids=previous_athlete_ids)
                     purges = athlete_repository.delete_orphans_among(db, candidates)
@@ -298,7 +306,17 @@ def _typed_values(row: Participation) -> tuple:
     return row.athlete_id, row.total_time, row.evidence_url
 
 
-def _ceded_entries(db: Session, course_id: int, before: dict, typed: list[dict]) -> list[dict]:
+def _published_people(row: Participation, results: list) -> set[str]:
+    """Who the line that rewrote this result names, teammates included."""
+    people = import_fields.published_persons(row.source_identity_key)
+    for scraped in results:
+        if import_fields.source_key(scraped) == row.source_identity_key:
+            for pair in import_fields.proposed_teammates(scraped) or ():
+                people |= import_fields.published_persons("|".join(map(str, athlete_identity_keys(*pair))))
+    return people
+
+
+def _ceded_entries(db: Session, course_id: int, before: dict, typed: list[dict], results: list) -> list[dict]:
     """Pending entries the new source's result replaced, as they were typed. Refuses the
     switch when anything else would rewrite an entry: the declaration would be lost."""
     still_manual = {row.id for row in participation_repository.list_manual_entries(db, course_id)}
@@ -309,15 +327,15 @@ def _ceded_entries(db: Session, course_id: int, before: dict, typed: list[dict])
         if row is not None and row.id in still_manual and _typed_values(row) == values:
             continue
         official = line["was_pending_validation"] and row is not None and row.id not in still_manual
-        if official and persons & import_fields.published_persons(row.source_identity_key):
+        if official and persons & _published_people(row, results):
             ceded.append(line)
             continue
         bib = f", dossard {line['bib_number']}" if line["bib_number"] else ""
         name = f"{line['prenom']} {line['nom']}".strip()
         raise DomainError(
             f"Bascule impossible : la nouvelle source réécrirait la saisie manuelle de {name}{bib} "
-            "(autre personne sous ce dossard, ou anonymat d'une manche jeunes). Vérifiez, puis "
-            "refusez ou supprimez cette saisie avant de recommencer."
+            "(autre personne sous ce dossard, ou anonymat d'une manche jeunes). Validez, refusez "
+            "ou supprimez cette saisie, puis recommencez."
         )
     return ceded
 

@@ -12,6 +12,7 @@ import pytest
 from app.core.config import Settings
 from app.core.exceptions import DomainError, DuplicateError, NotFoundError
 from app.core.time import utcnow
+from app.models.athlete_alias import AthleteAlias
 from app.models.result_claim import STATUS_PENDING, ResultClaim
 from app.repositories import (
     admin_action_log_repository,
@@ -1314,6 +1315,42 @@ def test_switch_succeeds_when_the_source_publishes_only_the_held_person(db_sessi
 
     assert _basculer(db_session, auteur, course, passive)["phase"] == "done"
     assert _lignes(db_session, course) == [("3", "SAISIE", "00:59:00")]
+
+
+def _relay(course):
+    course.is_relay = True
+    return course
+
+
+@pytest.mark.parametrize(("published", "teammates"), [
+    ("LES BLEUS", None),
+    ("SAISIE Jean / BRAVO Paul", (("SAISIE", "Jean"), ("BRAVO", "Paul"))),
+])
+def test_switch_lets_a_pending_relay_cede_to_its_own_team(db_session, auteur, scrape, published, teammates):
+    course, passive = _epreuve_deux_sources(db_session)
+    _relay(course)
+    row = _saisie(db_session, course, "SAISIE", "70", validated=False)
+    row.team_name, row.is_relay = "Les Bleus", True
+    db_session.commit()
+    line = _resultat_bascule(course, passive, "70", published)
+    line.athlete_firstname, line.is_relay, line.teammates = "", True, teammates
+    scrape([line])
+
+    assert _basculer(db_session, auteur, course, passive)["phase"] == "done"
+
+
+def test_switch_lets_a_pending_entry_cede_to_a_known_variant_of_its_sheet(db_session, auteur, scrape):
+    course, passive = _epreuve_deux_sources(db_session)
+    row = _saisie(db_session, course, "SAISIE", "3", validated=False)
+    db_session.add(AthleteAlias(last_name_key="saisie", first_name_key="jeanpierre", athlete_id=row.athlete_id))
+    db_session.commit()
+    line = _resultat_bascule(course, passive, "3", "SAISIE")
+    line.athlete_firstname = "Jean-Pierre"
+    scrape([line])
+
+    final = _basculer(db_session, auteur, course, passive)
+
+    assert final["phase"] == "done", final
 
 
 def test_switch_uncounts_the_bare_tcn_of_an_athlete_the_new_source_drops(

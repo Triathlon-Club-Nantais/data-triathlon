@@ -23,11 +23,12 @@ def count(db: Session, *, course_id: int | None = None, keeping_entries: bool = 
     }
 
 
-def name_entry(judge: youth_anonymity.ClubYouth, row: Participation) -> str:
-    """Une saisie telle qu'un admin la reconnaît dans un refus."""
+def name_result(judge: youth_anonymity.ClubYouth, row: Participation) -> str:
+    """Un résultat tel qu'un admin le reconnaît dans un refus."""
     line = _result(judge, row)
+    kind = "Saisie manuelle" if row.is_pending_validation or row.validated_at or row.evidence_url else "Résultat"
     bib = f", dossard {row.bib_number}" if row.bib_number else ""
-    return f"Saisie manuelle de {f'{line['prenom']} {line['nom']}'.strip()}{bib}"
+    return f"{kind} de {f'{line['prenom']} {line['nom']}'.strip()}{bib}"
 
 
 def describe_entries(db: Session, rows: list[Participation]) -> list[dict]:

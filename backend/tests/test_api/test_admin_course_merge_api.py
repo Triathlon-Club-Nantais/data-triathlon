@@ -914,3 +914,43 @@ def test_an_ambiguous_carry_blocks_the_merge_and_writes_nothing(client, db_sessi
     assert answer.status_code == 400 and "Saisie manuelle" in answer.json()["detail"]
     assert (len(_rows(db_session, target_id)), len(_rows(db_session, absorbed_id))) == before
     assert _fusions(db_session, target_id) == []
+
+
+def test_a_sheet_on_both_races_emptied_by_the_merge_blocks_when_data_hangs_on_it(client, db_session, pair):
+    target_id = pair["target"].id
+    _result(db_session, pair["target"], nom="CROISE", bib="90")
+    _result(db_session, pair["absorbed"], nom="CROISE", bib="91")
+    _entry(db_session, pair["absorbed"], nom="SAISIE", bib="90")
+    published = next(p for p in _rows(db_session, target_id).values() if p.bib_number == "90")
+    impact = _impact(client, pair).json()
+    assert (impact["results_replaced"], impact["athletes_orphaned"]) == (1, 5)
+    user = user_repository.create(db_session, email="valideur@exemple.fr")
+    db_session.flush()
+    season_validation_repository.create(
+        db_session, athlete_id=published.athlete_id, season=2025, validated_by_user_id=user.id
+    )
+    db_session.commit()
+
+    assert _fusionne(client, pair).status_code == 400
+
+
+@pytest.mark.parametrize("validated", [True, False])
+@pytest.mark.parametrize("composed", [True, False])
+def test_a_relay_entry_meets_its_own_published_team(client, db_session, pair, validated, composed):
+    target_id = pair["target"].id
+    pair["target"].is_relay = pair["absorbed"].is_relay = True
+    entry_id = _entry(db_session, pair["absorbed"], nom="DECLARANT", bib="70", validated=validated)
+    entry = participation_repository.get(db_session, entry_id)
+    entry.team_name, entry.is_relay = "Les Bleus", True
+    team = _result(db_session, pair["target"], nom="DECLARANT" if composed else "LES BLEUS", bib="70")
+    team.is_relay = True
+    if not composed:
+        team.athlete.prenom = ""
+    if composed:
+        mate = athlete_repository.get_or_create(db_session, nom="EQUIPIER", prenom="Test")
+        participation_repository.replace_teammates(db_session, team, [team.athlete_id, mate.id])
+    db_session.commit()
+
+    assert _impact(client, pair).json()["blockers"] == []
+    assert _fusionne(client, pair).status_code == 200
+    assert (entry_id in _rows(db_session, target_id)) is validated
