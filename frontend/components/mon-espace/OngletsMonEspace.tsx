@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
+import { useState } from "react";
 import { EventsTable } from "@/components/athletes/EventsTable";
 import { AthleteChallenges } from "@/components/challenges/AthleteChallenges";
 import { SeasonGoals } from "@/components/dashboard/SeasonGoals";
@@ -13,6 +14,7 @@ import { messageDeRefus } from "@/lib/api/refus";
 import { useMyVolunteerActions } from "@/lib/queries/auth";
 import type { AthleteChallenge, Participation } from "@/lib/types";
 import { formatDate } from "@/lib/utils/date";
+import { currentSeason } from "@/lib/utils/season";
 import { OngletDisciplines } from "./OngletDisciplines";
 import { OngletProgression } from "./OngletProgression";
 import { OngletRecords } from "./OngletRecords";
@@ -90,7 +92,13 @@ export function OngletsMonEspace({
     { value: "disciplines", label: "Disciplines" },
     { value: "benevolat", label: "Bénévolat" },
   ];
-  const courant = onglets.find((o) => o.value === sp.get(ONGLET_PARAM))?.value ?? onglets[0].value;
+  // Figé par sélection : une relecture en arrière-plan ne change pas d'onglet sous les yeux de l'adhérent.
+  // Pas de `key` sur le composant : elle effacerait un objectif en cours de saisie.
+  const selection = `${seasons.join()}-${federalOnly}`;
+  const defaultTab = participations.length === 0 && seasons.length === 1 && seasons[0] === currentSeason() ? "objectifs" : "epreuves";
+  const [frozen, setFrozen] = useState({ selection, defaultTab });
+  if (frozen.selection !== selection) setFrozen({ selection, defaultTab });
+  const courant = onglets.find((o) => o.value === sp.get(ONGLET_PARAM))?.value ?? frozen.defaultTab;
 
   function choisir(valeur: unknown) {
     const params = new URLSearchParams(sp.toString());
@@ -118,8 +126,9 @@ export function OngletsMonEspace({
         <OngletDisciplines participations={participations} federalOnly={federalOnly} seasons={seasons} />
       </TabsContent>
       <TabsContent value="epreuves" className="space-y-6">
-        {/* Une sélection vide est déjà annoncée au-dessus des onglets, avec ses sorties. */}
-        {participations.length > 0 && (
+        {participations.length === 0 ? (
+          <EmptyState title="Aucune épreuve sur cette sélection" />
+        ) : (
           <EventsTable participations={participations} athleteId={athleteId} athleteName={athleteName} />
         )}
         <AthleteChallenges challenges={challenges} />

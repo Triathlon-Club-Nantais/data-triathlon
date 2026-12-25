@@ -1,12 +1,16 @@
 "use client";
 
 import { useQuery } from "@tanstack/react-query";
-import { useId, useRef, useState } from "react";
+import Link from "next/link";
+import { usePathname, useSearchParams } from "next/navigation";
+import { useEffect, useId, useRef, useState } from "react";
 import { DangerConfirm } from "@/components/admin/DangerConfirm";
 import { AnnonceStatut, Button, Card, Input, MetaPill } from "@/components/tcn";
 import { useDebounce } from "@/hooks/useDebounce";
 import { apiClient } from "@/lib/api/client";
+import { goalCandidates, raceEventType, type Race } from "@/lib/calendar/races";
 import { EVENT_TYPE_OPTIONS, eventTypeLabel } from "@/lib/constants";
+import { useCalendarRaces } from "@/lib/queries/calendar";
 import { useDeleteSeasonGoal, useHydratedSession, useSaveSeasonGoal, useSeasonGoals } from "@/lib/queries/auth";
 import type { CourseBrief, SeasonGoal, SeasonGoalWrite } from "@/lib/types";
 import { currentSeason, seasonLabel } from "@/lib/utils/season";
@@ -27,6 +31,28 @@ const CADRE_SELECT = {
   color: "var(--tcn-text)",
   fontFamily: "var(--tcn-font-body)",
 } as const;
+
+/** Épreuve du calendrier à viser, posée par le lien « En faire mon objectif » de `/calendrier` (#2174). */
+const EPREUVE_PARAM = "epreuve";
+const DEJA_VISEE = "Cette épreuve est déjà dans vos objectifs.";
+const NON_REPRISE = "Cette épreuve n'a pas pu être reprise du calendrier. Cherchez-la ou saisissez-la à la main.";
+
+type EpreuveConnue =
+  | { source: "course"; id: number; name: string }
+  | { source: "calendar"; id: string; name: string; date: string };
+
+function depuisCalendrier(race: Race): EpreuveConnue {
+  return { source: "calendar", id: race.id, name: race.name, date: race.date };
+}
+
+function epreuveDe(goal: SeasonGoal | null): EpreuveConnue | null {
+  if (!goal?.race_name) return null;
+  if (goal.course_id) return { source: "course", id: goal.course_id, name: goal.race_name };
+  if (goal.calendar_race_id && goal.race_date) {
+    return { source: "calendar", id: goal.calendar_race_id, name: goal.race_name, date: goal.race_date };
+  }
+  return null;
+}
 
 /** Même motif que la saisie manuelle (`ManualResultForm`, `DUREE`). */
 const DUREE = /^\d{1,3}:[0-5]\d:[0-5]\d$/;
@@ -56,7 +82,36 @@ function CarteObjectifs({ saison, plusieurs }: { saison: number; plusieurs: bool
   const titre = useRef<HTMLHeadingElement>(null);
   const supprime = useRef(false);
 
+  const pathname = usePathname();
+  const sp = useSearchParams();
+  const [attendue, setAttendue] = useState(() => (modifiable ? sp.get(EPREUVE_PARAM) : null));
+  const [arrivee, setArrivee] = useState<{ race: Race | null } | { goalId: number } | null>(null);
+  const calendrier = useCalendarRaces(rattache && attendue !== null);
+  // Réglé pendant le rendu, une seule fois : le formulaire naît prérempli, sans passer par un formulaire vide.
+  // Pas sur des objectifs en cours de relecture : l'épreuve y manquerait peut-être, et serait visée deux fois.
+  if (rattache && attendue !== null && goals.isSuccess && !goals.isFetching && !calendrier.isPending) {
+    setAttendue(null);
+    // Un formulaire ouvert pendant la lecture du calendrier est celui que l'adhérent remplit.
+    if (edition === null) {
+      const existant = goals.data.find((goal) => goal.calendar_race_id === attendue);
+      const race = goalCandidates(calendrier.data ?? [], "", new Date()).find((r) => r.id === attendue) ?? null;
+      setArrivee(existant ? { goalId: existant.id } : { race });
+      setAnnonce(existant ? DEJA_VISEE : race ? "" : NON_REPRISE);
+      if (!existant) setEdition("nouveau");
+    }
+  }
+  const arrive = rattache && attendue === null && sp.has(EPREUVE_PARAM);
+  useEffect(() => {
+    if (!arrive) return;
+    const params = new URLSearchParams(sp.toString());
+    params.delete(EPREUVE_PARAM);
+    window.history.replaceState(null, "", `${pathname}?${params.toString()}`);
+  }, [arrive, pathname, sp]);
+
+  const dejaVisee = arrivee && "goalId" in arrivee ? arrivee.goalId : null;
+
   function ouvrir(cible: SeasonGoal | "nouveau") {
+    setArrivee(null);
     setAnnonce("");
     setEdition(cible);
   }
@@ -88,11 +143,19 @@ function CarteObjectifs({ saison, plusieurs }: { saison: number; plusieurs: bool
               {modifiable
                 ? "Aucun objectif pour cette saison. Fixez un temps à battre, un nombre d'épreuves ou une épreuve cible."
                 : "Aucun objectif sur cette saison. Les objectifs se fixent sur la saison en cours."}
+              {modifiable && (
+                <>
+                  {" "}
+                  <Link href="/calendrier" className="text-accent-ink underline underline-offset-2">Voir les épreuves à venir</Link>
+                </>
+              )}
             </p>
           )}
+          {attendue !== null && <p style={{ margin: "12px 0 0", color: "var(--tcn-text-muted)" }}>Lecture du calendrier…</p>}
+          {dejaVisee !== null && <p style={{ margin: "12px 0 0" }}>{DEJA_VISEE}</p>}
           <ul style={{ listStyle: "none", padding: 0, margin: "12px 0 0", display: "grid", gap: 12 }}>
             {goals.data.map((goal) => (
-              <li key={goal.id} style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 10 }}>
+              <li key={goal.id} ref={goal.id === dejaVisee ? viser : undefined} tabIndex={goal.id === dejaVisee ? -1 : undefined} style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 10 }}>
                 <div style={{ flex: "1 1 220px", minWidth: 0 }}>
                   <div style={{ fontWeight: 700 }}>{libelle(goal)}</div>
                   <div style={{ fontSize: 13, color: "var(--tcn-text-muted)" }}>{progression(goal)}</div>
@@ -107,7 +170,7 @@ function CarteObjectifs({ saison, plusieurs }: { saison: number; plusieurs: bool
                       aria-label={`Modifier l'objectif « ${libelle(goal)} »`}>
                       Modifier
                     </Button>
-                    <Button variant="secondary" size="sm" onClick={() => { supprimer.reset(); supprime.current = false; setAnnonce(""); setASupprimer(goal); }}
+                    <Button variant="secondary" size="sm" onClick={() => { supprimer.reset(); supprime.current = false; setArrivee(null); setAnnonce(""); setASupprimer(goal); }}
                       aria-label={`Supprimer l'objectif « ${libelle(goal)} »`}>
                       Supprimer
                     </Button>
@@ -124,6 +187,7 @@ function CarteObjectifs({ saison, plusieurs }: { saison: number; plusieurs: bool
             <GoalForm
               key={edition === "nouveau" ? "nouveau" : edition.id}
               goal={edition === "nouveau" ? null : edition}
+              arrivee={arrivee && "race" in arrivee ? arrivee : null}
               onCancel={fermer}
               onSaved={() => {
                 setAnnonce("Objectif enregistré.");
@@ -148,6 +212,7 @@ function CarteObjectifs({ saison, plusieurs }: { saison: number; plusieurs: bool
           supprimer.mutate(aSupprimer.id, {
             onSuccess: () => {
               supprime.current = true;
+              setEdition((ouvert) => (ouvert !== "nouveau" && ouvert?.id === aSupprimer.id ? null : ouvert));
               setAnnonce("Objectif supprimé.");
               setASupprimer(null);
             },
@@ -158,18 +223,28 @@ function CarteObjectifs({ saison, plusieurs }: { saison: number; plusieurs: bool
   );
 }
 
-function GoalForm({ goal, onCancel, onSaved }: { goal: SeasonGoal | null; onCancel: () => void; onSaved: () => void }) {
+/** Stable, sinon chaque rendu reprendrait le focus. */
+function viser(ligne: HTMLElement | null) {
+  ligne?.focus();
+}
+
+/** `arrivee` : ouverture depuis `/calendrier`, `race` nulle quand l'épreuve n'a pas pu être reprise. */
+function GoalForm({ goal, arrivee, onCancel, onSaved }: {
+  goal: SeasonGoal | null;
+  arrivee: { race: Race | null } | null;
+  onCancel: () => void;
+  onSaved: () => void;
+}) {
+  const reprise = arrivee?.race ?? null;
   const ids = useId();
   const enregistrer = useSaveSeasonGoal();
-  const [kind, setKind] = useState<SeasonGoal["kind"]>(goal?.kind ?? "time");
-  const [eventType, setEventType] = useState(goal?.event_type ?? "");
-  const [cible, setCible] = useState(goal?.target ? (goal.kind === "time" ? hms(goal.target) : String(goal.target)) : "");
+  const [kind, setKind] = useState<SeasonGoal["kind"]>(goal?.kind ?? (arrivee ? "race" : "time"));
+  const [eventType, setEventType] = useState(goal?.event_type ?? (reprise && raceEventType(reprise)) ?? "");
+  const [cible, setCible] = useState(goal?.target ? (goal.kind === "count" ? String(goal.target) : hms(goal.target)) : "");
   const [major, setMajor] = useState(goal?.major ?? false);
   const [publique, setPublique] = useState(goal?.public ?? false);
-  const [connue, setConnue] = useState<{ id: number; name: string } | null>(
-    goal?.course_id && goal.race_name ? { id: goal.course_id, name: goal.race_name } : null,
-  );
-  const [libre, setLibre] = useState(goal?.kind === "race" && !goal.course_id);
+  const [connue, setConnue] = useState(() => (reprise ? depuisCalendrier(reprise) : epreuveDe(goal)));
+  const [libre, setLibre] = useState(goal?.kind === "race" && !goal.course_id && !goal.calendar_race_id);
   const [nom, setNom] = useState(goal?.race_name ?? "");
   const [date, setDate] = useState(goal?.race_date ?? "");
   const [erreur, setErreur] = useState<{ texte: string; champ: string } | null>(null);
@@ -202,7 +277,13 @@ function GoalForm({ goal, onCancel, onSaved }: { goal: SeasonGoal | null; onCanc
         body.race_date = date;
       } else {
         if (!connue) return echec("Choisissez votre épreuve dans la liste.", connue === null ? "recherche" : "type");
-        body.course_id = connue.id;
+        if (connue.source === "course") {
+          body.course_id = connue.id;
+        } else {
+          body.calendar_race_id = connue.id;
+          body.race_name = connue.name;
+          body.race_date = connue.date;
+        }
       }
     }
     setErreur(null);
@@ -212,6 +293,7 @@ function GoalForm({ goal, onCancel, onSaved }: { goal: SeasonGoal | null; onCanc
   const message = erreur?.texte ?? enregistrer.error?.message;
   return (
     <form onSubmit={soumettre} style={{ marginTop: 16, display: "grid", gap: 12, maxWidth: 420 }}>
+      {arrivee && !reprise && <p style={{ margin: 0 }}>{NON_REPRISE}</p>}
       <fieldset style={{ border: "none", padding: 0, margin: 0, display: "flex", gap: 16, flexWrap: "wrap" }}>
         <legend style={{ fontWeight: 700, marginBottom: 6 }}>Sorte d&apos;objectif</legend>
         <label {...CIBLE}>
@@ -233,10 +315,17 @@ function GoalForm({ goal, onCancel, onSaved }: { goal: SeasonGoal | null; onCanc
           invalide={invalide}
           connue={connue}
           onChoisir={(course) => {
-            setConnue({ id: course.id, name: course.name });
+            setConnue({ source: "course", id: course.id, name: course.name });
             if (course.event_type) setEventType(course.event_type);
           }}
-          onChanger={() => setConnue(null)}
+          onChoisirCalendrier={(race) => {
+            setConnue(depuisCalendrier(race));
+            setEventType(raceEventType(race) ?? "");
+          }}
+          onChanger={() => {
+            setConnue(null);
+            setEventType("");
+          }}
           libre={libre}
           onLibre={setLibre}
           nom={nom}
@@ -246,7 +335,7 @@ function GoalForm({ goal, onCancel, onSaved }: { goal: SeasonGoal | null; onCanc
         />
       )}
       <label htmlFor={`${ids}-type`} style={{ fontWeight: 600 }}>Discipline</label>
-      <select id={`${ids}-type`} className="tcn-input" style={CADRE_SELECT} value={eventType} disabled={kind === "race" && connue !== null && !libre} {...invalide("type")} onChange={(e) => setEventType(e.target.value)}>
+      <select id={`${ids}-type`} className="tcn-input" style={CADRE_SELECT} value={eventType} disabled={kind === "race" && connue?.source === "course" && !libre} {...invalide("type")} onChange={(e) => setEventType(e.target.value)}>
         <option value="">{kind === "time" ? "Choisir…" : "Toutes disciplines"}</option>
         {EVENT_TYPE_OPTIONS.map((option) => (
           <option key={option.value} value={option.value}>{option.label}</option>
@@ -280,12 +369,13 @@ function GoalForm({ goal, onCancel, onSaved }: { goal: SeasonGoal | null; onCanc
   );
 }
 
-/** Épreuve cible : recherche parmi les épreuves importées de la saison en cours, sinon saisie libre. */
+/** Épreuve cible : recherche parmi les épreuves à venir du calendrier et les importées de la saison en cours, sinon saisie libre. */
 function ChoixEpreuve(props: {
   prefix: string;
   invalide: (champ: string) => object;
-  connue: { id: number; name: string } | null;
+  connue: EpreuveConnue | null;
   onChoisir: (course: CourseBrief) => void;
+  onChoisirCalendrier: (race: Race) => void;
   onChanger: () => void;
   libre: boolean;
   onLibre: (libre: boolean) => void;
@@ -313,6 +403,22 @@ function ChoixEpreuve(props: {
   });
 
   const visibles = (resultats.data ?? []).filter((course) => !course.is_relay && course.is_reliable !== false);
+  const calendrier = useCalendarRaces(!props.libre && !props.connue);
+  const candidates = recherche ? goalCandidates(calendrier.data ?? [], recherche, new Date()) : [];
+  const aVenir = candidates.slice(0, 8);
+  const total = aVenir.length + visibles.length;
+
+  function annonce(): string {
+    if (!recherche) return "";
+    if (resultats.isFetching) return "Recherche en cours…";
+    if (total > 0) {
+      const trouvees = `${total} ${total > 1 ? "épreuves trouvées" : "épreuve trouvée"}`;
+      return candidates.length > aVenir.length ? `${trouvees}. Précisez le nom pour voir les autres.` : trouvees;
+    }
+    // « Aucune » is only true once the calendar has answered or failed.
+    if (calendrier.isPending) return calendrier.isFetching ? "Recherche en cours…" : "";
+    return resultats.data ? "Aucune épreuve de la saison ne correspond." : "";
+  }
 
   if (props.libre) {
     return (
@@ -332,7 +438,10 @@ function ChoixEpreuve(props: {
   if (props.connue) {
     return (
       <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 10 }}>
-        <strong>{props.connue.name}</strong>
+        <strong>
+          {props.connue.name}
+          {props.connue.source === "calendar" ? `, ${formatDate(props.connue.date)}` : ""}
+        </strong>
         <Button type="button" variant="secondary" size="sm" autoFocus={focuser} onClick={() => { setFocuser(true); props.onChanger(); }}>Changer d&apos;épreuve</Button>
       </div>
     );
@@ -342,23 +451,25 @@ function ChoixEpreuve(props: {
       <label htmlFor={`${ids}-recherche`} style={{ fontWeight: 600 }}>Rechercher une épreuve</label>
       <span id={`${ids}-aide`} style={{ fontSize: 13, color: "var(--tcn-text-muted)" }}>Saisissez une partie du nom</span>
       <Input key="recherche" id={`${ids}-recherche`} autoFocus={focuser} value={saisie} aria-describedby={`${ids}-aide`} {...props.invalide("recherche")} onChange={(e) => setSaisie(e.target.value)} />
+      <p aria-live="polite" style={{ margin: 0, fontSize: 13, color: "var(--tcn-text-muted)" }}>{annonce()}</p>
       <p aria-live="polite" style={{ margin: 0, fontSize: 13, color: "var(--tcn-text-muted)" }}>
-        {resultats.isFetching
-          ? "Recherche en cours…"
-          : resultats.data
-            ? visibles.length === 0
-              ? "Aucune épreuve de la saison ne correspond."
-              : `${visibles.length} ${visibles.length > 1 ? "épreuves trouvées" : "épreuve trouvée"}`
-            : ""}
+        {calendrier.isError ? "Le calendrier est indisponible : seules les épreuves importées sont proposées." : ""}
       </p>
       {resultats.error && (
         <p role="alert" style={{ margin: 0, color: "var(--tcn-danger)", fontSize: 13 }}>{resultats.error.message}</p>
       )}
       <ul style={{ listStyle: "none", padding: 0, margin: 0, display: "grid", gap: 6 }}>
+        {aVenir.map((race) => (
+          <li key={race.id} style={{ minWidth: 0 }}>
+            <Button type="button" variant="secondary" size="sm" style={WRAP} onClick={() => { setFocuser(true); props.onChoisirCalendrier(race); }}>
+              {race.name}, {formatDate(race.date)} (à venir{race.formats ? `, ${race.formats}` : ""})
+            </Button>
+          </li>
+        ))}
         {visibles.map((course) => (
           <li key={course.id} style={{ minWidth: 0 }}>
             <Button type="button" variant="secondary" size="sm" style={WRAP} onClick={() => { setFocuser(true); props.onChoisir(course); }}>
-              {course.name}{course.event_date ? `, ${formatDate(course.event_date)}` : ""} ({eventTypeLabel(course.event_type)})
+              {course.name}{course.event_date ? `, ${formatDate(course.event_date)}` : ""} (importée{course.event_type ? `, ${eventTypeLabel(course.event_type)}` : ""})
             </Button>
           </li>
         ))}

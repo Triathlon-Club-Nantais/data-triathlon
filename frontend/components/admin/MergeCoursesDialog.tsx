@@ -99,14 +99,17 @@ export function MergeCoursesDialog({
   const fusion = useMergeCourses();
 
   async function confirmer() {
-    if (cibleId === null || absorbee === null) return;
+    if (cibleId === null || absorbee === null || !impact.data) return;
+    // `participations_deleted` compte aussi les résultats que la cible porte déjà (#2165).
+    const perdus = impact.data.participations_without_match;
     try {
       const resultat = await fusion.mutateAsync({ courseId: cibleId, absorbedId: absorbee.id });
-      const p = resultat.participations_deleted;
       const a = resultat.athletes_purged;
       toast.success(
         `« ${absorbee.name} » a été fusionnée dans la source conservée — ` +
-          `${motCompte(p, "résultat")} sans correspondance ${plural(p, "a", "ont")} disparu, ` +
+          (perdus === 0
+            ? "aucun résultat perdu, "
+            : `${motCompte(perdus, "résultat")} sans correspondance ${plural(perdus, "a", "ont")} disparu, `) +
           `${motCompte(a, "fiche")} athlète ${plural(a, "purgée")}.`,
       );
       onOpenChange(false);

@@ -1695,7 +1695,7 @@ def test_season_goals_table_up_and_down(db_url):
     command.upgrade(cfg, "head")
     assert _columns(db_url, "season_goals") == {
         "id", "user_id", "season", "kind", "event_type", "target", "created_at",
-        "course_id", "race_name", "race_date", "major", "public",
+        "course_id", "race_name", "race_date", "major", "public", "calendar_race_id",
     }
 
     command.downgrade(cfg, "2901789fc3c8")

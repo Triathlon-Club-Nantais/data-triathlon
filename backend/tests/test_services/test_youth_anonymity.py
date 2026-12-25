@@ -577,6 +577,33 @@ def test_a_namesake_of_a_linked_licensee_stays_anonymous_at_every_pass(db_sessio
     assert _by_bib(db_session, "2").athlete_id != record.id
 
 
+def test_a_label_naming_no_club_never_becomes_a_known_club_of_a_licensee(db_session):
+    record = _licensee_record(db_session)
+    adult = _row("5", "HOMONYME", "Alix", club="Fém", event_name="Tri B", category="SE", source_url=URL + "b")
+    _persist(db_session, adult, url=URL + "b")
+    assert _by_bib(db_session, "5").athlete_id == record.id
+    rows = [_row("1", "NANTAIS", "Noa", club=TCN), _row("2", "HOMONYME", "Alix", club="Fém")]
+
+    for _ in range(2):
+        _persist(db_session, *rows)
+        youth_anonymity.anonymise_stored(db_session)
+
+    _assert_anonymous(db_session, _by_bib(db_session, "2"))
+
+
+def test_a_label_naming_no_club_confirmed_by_an_admin_keeps_a_licensee_named(db_session):
+    record = _licensee_record(db_session)
+    db_session.add(AthleteKnownClub(athlete_id=record.id, club_key=canonical_club_key("Fém", {})))
+    db_session.flush()
+    rows = [_row("1", "NANTAIS", "Noa", club=TCN), _row("2", "HOMONYME", "Alix", club="Fém")]
+
+    for _ in range(2):
+        _persist(db_session, *rows)
+        youth_anonymity.anonymise_stored(db_session)
+
+    assert _by_bib(db_session, "2").athlete.nom == "HOMONYME"
+
+
 def test_the_sweep_judges_a_linked_licensee_on_their_other_clubs_only(db_session, monkeypatch):
     with _as_before(monkeypatch):
         _persist(db_session, _row("1", "NANTAIS", "Noa", club=TCN), _row("2", "DUPONT", "Jean"))

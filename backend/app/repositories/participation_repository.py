@@ -1,4 +1,5 @@
 """Accès données pour Participation, incluant les filtres de la liste publique."""
+import re
 from collections.abc import Iterable, Sequence
 from datetime import date, datetime
 from typing import Literal, NamedTuple
@@ -1466,7 +1467,8 @@ def athlete_race_results(
     """Arrivées validées d'une fiche sur une épreuve cible (#1694), portées ou en
     équipier (#1893) : `total_time` (parfois vide), `is_relay`, `is_reliable` et
     `ranked_by_laps`, qui disent si le temps se compare. L'épreuve se désigne par `course_id`, sinon par sa
-    date (et son format s'il est fixé)."""
+    date (et son format s'il est fixé, ou la discipline seule : l'import ne lit
+    pas toujours la taille, jamais pour un aquathlon)."""
     query = (
         select(
             Participation.total_time,
@@ -1490,7 +1492,8 @@ def athlete_race_results(
     else:
         query = query.where(Course.event_date == event_date)
         if event_type is not None:
-            query = query.where(Course.event_type == event_type)
+            sizeless = re.sub(r"-(xs|s|m|l|xl)$", "", event_type)
+            query = query.where(Course.event_type.in_((event_type, sizeless)))
     return list(db.execute(query))
 
 

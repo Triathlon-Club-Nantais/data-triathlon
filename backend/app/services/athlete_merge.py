@@ -36,7 +36,7 @@ from app.repositories import (
     volunteer_action_repository,
 )
 from app.services import audit
-from app.services.admin_actions import AthleteBusyError
+from app.services.admin_actions import AthleteBusyError, has_declarations
 from app.services.course_locks import lock_courses_or_409
 from app.services.not_found import athlete_or_404
 
@@ -79,11 +79,7 @@ def blocking_reason(db: Session, kept: Athlete, absorbed: Athlete) -> str | None
         return "distinct_birth_dates"
     if is_team_label(kept.nom, kept.prenom) != is_team_label(absorbed.nom, absorbed.prenom):
         return "team_and_person"
-    if athlete_repository.stands_for_no_person(db, kept.id) and (
-        user_repository.ids_linked_to_athlete(db, absorbed.id)
-        or athlete_claim_repository.exists_for_athlete(db, absorbed.id)
-        or volunteer_action_repository.count_for_athlete(db, absorbed.id)
-    ):
+    if athlete_repository.stands_for_no_person(db, kept.id) and has_declarations(db, absorbed.id):
         return "no_person_kept"
     return None
 
