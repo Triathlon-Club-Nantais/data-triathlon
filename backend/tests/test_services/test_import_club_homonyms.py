@@ -121,6 +121,41 @@ def test_the_club_line_of_two_bibs_under_one_name_takes_the_member_record(db_ses
     assert carriers["8"] != member.id
 
 
+@pytest.mark.parametrize("label", ["Fém", ""])
+@pytest.mark.parametrize("order", [1, -1], ids=["no-club-first", "club-first"])
+def test_two_distances_under_one_event_name_are_two_races(db_session, patch_scraper, label, order):
+    member = _member(db_session, patch_scraper)
+    rows = [
+        _elsewhere(VENDOME_URL, label, bib="8", event_type="triathlon-s"),
+        _elsewhere(VENDOME_URL, TCN, bib="9", event_type="triathlon-m"),
+    ]
+
+    _import(db_session, patch_scraper, rows[::order], url=VENDOME_URL)
+
+    assert {p.athlete_id for p in db_session.query(Participation)} == {member.id}
+
+
+def test_relay_lines_under_one_name_stay_on_the_member_record(db_session, patch_scraper):
+    member = _member(db_session, patch_scraper)
+
+    _import(db_session, patch_scraper, [
+        _elsewhere(VENDOME_URL, "Fém", bib="8", is_relay=True),
+        _elsewhere(VENDOME_URL, TCN, bib="9", is_relay=True),
+    ], url=VENDOME_URL)
+
+    assert {p.athlete_id for p in db_session.query(Participation)} == {member.id}
+
+
+def test_a_bib_repeated_without_its_club_stays_on_the_member_record(db_session, patch_scraper):
+    member = _member(db_session, patch_scraper)
+
+    _import(db_session, patch_scraper, [
+        _elsewhere(VENDOME_URL, "Fém", bib="8"), _elsewhere(VENDOME_URL, TCN, bib="8"),
+    ], url=VENDOME_URL)
+
+    assert {p.athlete_id for p in db_session.query(Participation)} == {member.id}
+
+
 @pytest.mark.parametrize("label", ["Fém", ".", ""])
 def test_a_newer_result_under_no_club_does_not_freeze_the_record_club(db_session, patch_scraper, label):
     member = _member(db_session, patch_scraper)

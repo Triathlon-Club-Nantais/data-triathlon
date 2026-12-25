@@ -233,7 +233,7 @@ def names_entry(row: Participation, scraped: ScrapedResult) -> bool:
 
 def namesake_key(scraped: ScrapedResult) -> tuple:
     """Lines of one race published under one name."""
-    return scraped.event_name, scraped.event_date, scraped.is_relay, source_key(scraped)
+    return scraped.event_name, scraped.event_date, scraped.event_type, scraped.is_relay, source_key(scraped)
 
 
 def participation_fields(scraped: ScrapedResult, *, athlete_id: int, course_id: int) -> dict:
