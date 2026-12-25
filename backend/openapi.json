@@ -4726,6 +4726,17 @@
             ],
             "title": "Calendar Race Id"
           },
+          "course_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Course Id"
+          },
           "created_at": {
             "title": "Created At",
             "type": "string"
@@ -4745,9 +4756,36 @@
             "title": "Kind",
             "type": "string"
           },
+          "major": {
+            "title": "Major",
+            "type": "boolean"
+          },
           "public": {
             "title": "Public",
             "type": "boolean"
+          },
+          "race_date": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Race Date"
+          },
+          "race_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Race Name"
           },
           "season": {
             "title": "Season",
@@ -4770,7 +4808,11 @@
           "kind",
           "event_type",
           "target",
+          "course_id",
+          "race_name",
+          "race_date",
           "calendar_race_id",
+          "major",
           "public",
           "created_at"
         ],

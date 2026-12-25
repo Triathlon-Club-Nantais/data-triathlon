@@ -47,6 +47,9 @@ describe("parseSeasonsParam / serializeSeasons", () => {
   it("parse un CSV, tolère espaces, ignore non entiers, dédoublonne", () => {
     expect(parseSeasonsParam(" 2025 , 2025, abc, 2023 ")).toEqual([2025, 2023]);
   });
+  it("ignore une saison hors des bornes du backend (#2133)", () => {
+    expect(parseSeasonsParam("0,-5,1999,9998,9999")).toEqual([1999, 9998]);
+  });
   it("renvoie [] pour vide/null", () => {
     expect(parseSeasonsParam(null)).toEqual([]);
     expect(parseSeasonsParam("")).toEqual([]);

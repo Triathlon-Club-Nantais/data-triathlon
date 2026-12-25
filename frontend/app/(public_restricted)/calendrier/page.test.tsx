@@ -1,4 +1,5 @@
-import { render, screen } from "@testing-library/react";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { render as renderBare, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { parseFeed } from "@/lib/calendar/races";
 
@@ -6,6 +7,8 @@ const { fetchRaces } = vi.hoisted(() => ({ fetchRaces: vi.fn() }));
 vi.mock("@/lib/calendar/fetch-races", () => ({ fetchRaces }));
 
 import CalendrierPage from "./page";
+
+const render = (ui: React.ReactElement) => renderBare(<QueryClientProvider client={new QueryClient()}>{ui}</QueryClientProvider>);
 
 describe("CalendrierPage", () => {
   afterEach(() => vi.useRealTimers());

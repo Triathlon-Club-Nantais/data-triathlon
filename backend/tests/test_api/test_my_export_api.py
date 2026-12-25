@@ -198,3 +198,20 @@ def test_export_succeeds_for_a_race_goal_without_target_time(client, db_session)
     assert [(g["target"], g["public"], g["calendar_race_id"]) for g in response.json()["season_goals"]] == [
         (None, False, "2027-05-01-nantes")
     ]
+
+
+def test_export_carries_every_season_goal_column(client, db_session):
+    """#2190: a column added later must be exported too."""
+    me = _session_etroite(client, db_session, email="moi@exemple.fr", slug="moi")
+    db_session.add(SeasonGoal(
+        user_id=me.id, season=2026, kind="race", race_name="Tri", race_date=date(2027, 5, 1), major=True,
+    ))
+    db_session.add(SeasonGoal(user_id=me.id, season=2026, kind="count", target=5))
+    db_session.commit()
+
+    race, count = sorted(client.get(URL).json()["season_goals"], key=lambda goal: goal["kind"], reverse=True)
+
+    assert set(race) == set(SeasonGoal.__table__.columns.keys()) - {"id", "user_id"}
+    target_race = ("race_name", "race_date", "course_id", "major")
+    assert [race[key] for key in target_race] == ["Tri", "2027-05-01", None, True]
+    assert [count[key] for key in target_race] == [None, None, None, False]
