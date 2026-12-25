@@ -33,7 +33,7 @@ import {
 } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
 import { EmptyState } from "@/components/ui/empty-state";
-import { CourseSourcesPanel } from "@/components/courses/CourseSourcesPanel";
+import { CourseSourcesPanel, TITRE_RELECTURE } from "@/components/courses/CourseSourcesPanel";
 import { apiClient } from "@/lib/api/client";
 import { eventTypeLabel } from "@/lib/constants";
 import { providerLabel } from "@/lib/labels";
@@ -189,7 +189,9 @@ export function QualityQueueTable({
       if (rescrape.state.failures.length > 0) {
         toast.warning(messageRescrapePartiel(rescrape.state.failures));
       } else {
-        toast.success("Re-scrape terminé — l'indice de fiabilité a été recalculé.");
+        const { total } = rescrape.state;
+        const lus = total > 0 ? ` (${motCompte(total, "participant")} ${plural(total, "lu")} à cette adresse)` : "";
+        toast.success(`Source relue${lus} : l'indice de fiabilité a été recalculé.`);
       }
       // Le serveur vient de réécrire `is_reliable_computed` et
       // `quality_issues` : sans cette invalidation, la ligne reste dans la
@@ -399,15 +401,15 @@ export function QualityQueueTable({
                                   // ne porte pas (réserve documentée dans le rapport).
                                   disabled={rescrape.state.running}
                                   onClick={() => lancerRescrape(course)}
-                                  title={active ? "Re-scrape en cours" : "Re-scraper l'épreuve"}
+                                  title={active ? "Relecture en cours" : TITRE_RELECTURE}
                                   aria-label={
                                     active
-                                      ? `Re-scrape en cours — ${course.name}${
+                                      ? `Relecture en cours : ${course.name}${
                                           rescrape.state.total > 0
                                             ? ` (${rescrape.state.progress} sur ${rescrape.state.total})`
                                             : ""
                                         }`
-                                      : `Re-scraper ${course.name}`
+                                      : `Relire la source de ${course.name}`
                                   }
                                 >
                                   {active ? (
@@ -504,7 +506,7 @@ export function QualityQueueTable({
           les autres lignes sont désactivées le temps du flux. */}
       <p role="status" className="text-sm text-[var(--tcn-text-faint)]">
         {rescrape.state.running && courseEnCours
-          ? `Re-scrape de ${courseEnCours.name}${
+          ? `Relecture de la source de ${courseEnCours.name}${
               rescrape.state.total > 0
                 ? ` — ${rescrape.state.progress} sur ${rescrape.state.total} résultats`
                 : " en cours"

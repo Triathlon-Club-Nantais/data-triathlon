@@ -12,6 +12,24 @@ export function FitBounds({ points }: { points: [number, number][] }) {
   return null;
 }
 
+/**
+ * Au zoom fractionnaire, les tuiles mises à l'échelle laissent voir des joints : la classe les fait se
+ * recouvrir (globals.css). Pas au zoom entier, où les étirer les rendrait floues.
+ */
+export function RecouvrementTuiles() {
+  const map = useMap();
+  useEffect(() => {
+    const ajuster = () =>
+      map.getContainer().classList.toggle("tcn-zoom-fractionnaire", !Number.isInteger(map.getZoom()));
+    ajuster();
+    map.on("zoomend", ajuster);
+    return () => {
+      map.off("zoomend", ajuster);
+    };
+  }, [map]);
+  return null;
+}
+
 export const TUILES_OSM = {
   attribution: '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>',
   url: "https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png",

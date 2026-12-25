@@ -264,7 +264,7 @@ export function ProfileDetail({ profileId }: { profileId: number }) {
               </div>
             )}
             {peutEcrire && (
-              <Button size="sm" variant="outline" onClick={ouvrirEdition}>
+              <Button size="sm" variant="outline" className="tcn-cible-tactile" onClick={ouvrirEdition}>
                 Modifier le profil
               </Button>
             )}

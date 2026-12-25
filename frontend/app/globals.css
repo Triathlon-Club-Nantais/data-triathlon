@@ -978,3 +978,5 @@
 /* Le `plus-lighter` de Leaflet laisse un trait blanc entre les tuiles mises à l'échelle (zoom fractionnaire).
    `html` : leaflet.css est chargé après, à spécificité égale il l'emporterait. */
 html .leaflet-container img.leaflet-tile { mix-blend-mode: normal; }
+/* Il reste le fond qui transparaît entre deux bords lissés : 1 px de recouvrement. */
+html .leaflet-container.tcn-zoom-fractionnaire img.leaflet-tile { width: 257px !important; height: 257px !important; }
