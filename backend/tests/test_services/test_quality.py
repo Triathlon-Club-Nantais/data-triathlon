@@ -189,6 +189,11 @@ def test_ranks_that_do_not_follow_the_times_are_reported_with_their_count():
     assert report.anomalies == {quality.ANOMALY_RANKS_AGAINST_TIMES: 2}
 
 
+def test_times_too_good_for_their_rank_are_misplaced():
+    report = quality.analyze(_ranking([*_IN_ORDER[:18], 600, 700]))
+    assert report.anomalies == {quality.ANOMALY_RANKS_AGAINST_TIMES: 2}
+
+
 def test_one_wrong_time_at_the_top_counts_for_one_rank_only():
     """5% of the ranking exactly: isolated, so not reported, even if everyone behind is faster."""
     assert quality.analyze(_ranking([30000, *_IN_ORDER[1:]])).is_reliable is True

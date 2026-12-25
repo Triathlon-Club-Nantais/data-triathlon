@@ -155,7 +155,7 @@ def _ranks_against_times(finishers: list) -> int:
         ranked = sorted(
             (p.rank_overall, seconds)
             for p in finishers
-            if bool(p.is_relay) is is_relay and p.rank_overall and not _has_no_time(p)
+            if bool(p.is_relay) is is_relay and p.rank_overall
             and (seconds := parse_duration(normalize_time(p.total_time)))
         )
         misplaced = _misplaced_ranks([seconds for _, seconds in ranked])
