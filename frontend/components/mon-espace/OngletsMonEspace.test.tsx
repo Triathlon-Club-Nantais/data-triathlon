@@ -21,6 +21,7 @@ vi.mock("@/components/challenges/AthleteChallenges", () => ({
   AthleteChallenges: ({ challenges }: { challenges: unknown[] }) => <div data-testid="challenges">{challenges.length} challenges</div>,
 }));
 vi.mock("./OngletDisciplines", () => ({ OngletDisciplines: () => <div data-testid="disciplines" /> }));
+vi.mock("./ResultatEquipeManquant", () => ({ ResultatEquipeManquant: () => <div data-testid="missing-team-result" /> }));
 vi.mock("./OngletProgression", () => ({ OngletProgression: () => <div data-testid="progression" /> }));
 vi.mock("./OngletRecords", () => ({ OngletRecords: ({ federalOnly }: { federalOnly: boolean }) => <div data-testid="records">{String(federalOnly)}</div> }));
 vi.mock("@/components/dashboard/SeasonGoals", () => ({ SeasonGoals: ({ seasons }: { seasons: number[] }) => <div data-testid="goals">{seasons.join(",")}</div> }));
@@ -78,6 +79,7 @@ describe("OngletsMonEspace", () => {
     expect(screen.getByRole("tab", { name: "Épreuves" })).toHaveAttribute("aria-selected", "true");
     expect(screen.getByTestId("events")).toHaveTextContent("2 épreuves");
     expect(screen.getByTestId("challenges")).toHaveTextContent("1 challenges");
+    expect(screen.getByTestId("missing-team-result")).toBeInTheDocument();
     expect(getMyVolunteerActions).not.toHaveBeenCalled();
   });
 
@@ -116,6 +118,7 @@ describe("OngletsMonEspace", () => {
     expect(screen.queryByTestId("events")).not.toBeInTheDocument();
     expect(screen.queryByRole("link", { name: "Inclure les autres disciplines" })).not.toBeInTheDocument();
     expect(screen.getByTestId("challenges")).toBeInTheDocument();
+    expect(screen.getByTestId("missing-team-result")).toBeInTheDocument();
   });
 
   it("selects the tab named by ?onglet and shows my validated actions", async () => {

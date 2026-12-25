@@ -64,6 +64,7 @@ import type {
   CourseQuery,
   CourseReliability,
   CourseSource,
+  ClubBestTime,
   ClubPodiums,
   ClubRosterRank,
   ClubSplitMedians,
@@ -321,6 +322,9 @@ export const apiClient = {
   // n'en transporte que l'aperçu (#1354).
   getClubPodiums: (opts: { federal_only?: boolean; seasons?: number[]; gender?: Gender } = {}) =>
     request<ClubPodiums>(`/club/podiums${toQuery(opts as Record<string, unknown>)}`),
+  /** Meilleurs temps du club sur un segment (#1960) ; au total, la page les charge côté serveur. */
+  getClubBestTimes: (opts: { segment: "swim" | "bike" | "run"; season?: number; federal_only?: boolean }) =>
+    request<ClubBestTime[]>(`/club/best-times${toQuery(opts as Record<string, unknown>)}`),
   getClubSplitMedians: (opts: { event_type: string; federal_only?: boolean; seasons?: number[] }) =>
     request<ClubSplitMedians>(`/club/split-medians${toQuery(opts as Record<string, unknown>)}`),
   // Rang exact d'un athlète dans le roster club, au-delà de l'aperçu de 12

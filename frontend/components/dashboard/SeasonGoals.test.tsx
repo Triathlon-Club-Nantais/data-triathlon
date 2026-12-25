@@ -609,6 +609,21 @@ describe("SeasonGoals, épreuve du calendrier (#2036)", () => {
     await waitFor(() => expect(fetchCalendrier).toHaveBeenCalledWith("/calendar/races"));
   });
 
+  it("keeps a date updated from the calendar while the form was open (#2173)", async () => {
+    calendrier(race({ date: "2027-01-10" }));
+    getSeasonGoals.mockResolvedValue([OBJECTIF]);
+    afficher();
+
+    await userEvent.click(await screen.findByRole("button", { name: /^Modifier/ }));
+    getSeasonGoals.mockResolvedValueOnce([OBJECTIF]).mockResolvedValue([{ ...OBJECTIF, race_date: "2027-01-10" }]);
+    await userEvent.click(await screen.findByRole("button", { name: /^Mettre à jour la date/ }));
+    await waitFor(() => expect(screen.queryByRole("button", { name: /^Mettre à jour la date/ })).toBeNull());
+    await enregistrer();
+
+    expect(updateSeasonGoal).toHaveBeenCalledTimes(2);
+    expect(updateSeasonGoal.mock.calls[1][1]).toMatchObject({ race_date: "2027-01-10" });
+  });
+
   it("creates a goal on a calendar race, id untouched", async () => {
     calendrier(race());
     afficher();
@@ -871,6 +886,18 @@ describe("SeasonGoals opened from a calendar race (#2174)", () => {
 
     await waitFor(() => expect(searchParams.has("epreuve")).toBe(false));
     expect(screen.getByLabelText("Nombre d'épreuves visé")).toHaveValue("6");
+  });
+
+  it("shows the registrations of an upcoming goal taken from the calendar (#2173)", async () => {
+    calendrier(race({ status: "ouvert", registrationUrl: "https://example.org/inscription" }));
+    getSeasonGoals.mockResolvedValue([{
+      ...TEMPS, kind: "race", season: 2026, target: null, best_time: null, outcome: "upcoming",
+      calendar_race_id: "tri/nantes#s", race_name: "Triathlon de l’Erdre", race_date: AUJOURDHUI,
+    }]);
+    afficher();
+
+    const row = (await screen.findByText("Inscriptions ouvertes")).closest("li") as HTMLElement;
+    expect(within(row).getByRole("link", { name: /S'inscrire/ })).toHaveAttribute("href", "https://example.org/inscription");
   });
 
   it("never reads the calendar without a race in the address", async () => {

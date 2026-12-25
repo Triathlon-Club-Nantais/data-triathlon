@@ -5,13 +5,11 @@ import type { Participation } from "@/lib/types";
 import { compteMaSaison } from "@/lib/utils/ma-saison";
 import { currentSeason, seasonOf } from "@/lib/utils/season";
 import { DernierResultat } from "./DernierResultat";
-import { MaFichePublique } from "./MaFichePublique";
 import { MesDemandes } from "./MesDemandes";
 import { MaPlaceAuClub } from "./MaPlaceAuClub";
 import { MaSaisonAuClub } from "./MaSaisonAuClub";
 import { MesCoequipiers } from "./MesCoequipiers";
 import { MiniCarte } from "./MiniCarte";
-import { ResultatEquipeManquant } from "./ResultatEquipeManquant";
 import { ProchainPalier } from "./ProchainPalier";
 
 /** Encarts de droite de Mon espace : dernier résultat, place au club, prochain palier. */
@@ -58,12 +56,10 @@ export function ColonneDroite({
     <>
       <MaSaisonAuClub />
       <MesDemandes />
-      <ResultatEquipeManquant />
       {selection.length > 0 && <DernierResultat participation={dernier} record={record} />}
       <MaPlaceAuClub athleteId={athleteId} seasons={seasons} federalOnly={federalOnly} />
       <ProchainPalier palier={palier} />
       {selection.length > 0 && <MesCoequipiers athleteId={athleteId} seasons={seasons} federalOnly={federalOnly} />}
-      <MaFichePublique athleteId={athleteId} />
       <MiniCarte courseIds={[...new Set(selection.map((p) => p.course.id))]} />
     </>
   );

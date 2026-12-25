@@ -38,6 +38,13 @@ describe("describeQualityIssues", () => {
     ]);
   });
 
+  it("names the ranks that do not follow the times", () => {
+    expect(describeQualityIssues({ ranks_against_times: 1 })).toEqual(["1 rang qui ne suit pas l'ordre des temps"]);
+    expect(describeQualityIssues({ ranks_against_times: 296 })).toEqual([
+      "296 rangs qui ne suivent pas l'ordre des temps",
+    ]);
+  });
+
   it("combine plusieurs anomalies dans l'ordre reçu", () => {
     expect(describeQualityIssues({ duplicate_bib: 2, rank_gap: 1 })).toEqual([
       "2 dossards en doublon dans les données du chronométreur",

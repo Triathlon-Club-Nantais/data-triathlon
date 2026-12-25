@@ -234,6 +234,7 @@ def test_club_best_times_response_shape(client, db_session):
         "event_date": "2026-05-16",
         "gender": "F",
         "total_time": "02:05:30",
+        "segment_time": None,
     }]
 
 
@@ -246,6 +247,13 @@ def test_club_best_times_filters_by_season(client, db_session):
 
 def test_club_best_times_rejects_an_absurd_season(client, db_session):
     assert client.get("/api/v1/club/best-times?season=1").status_code == 422
+
+
+def test_club_best_times_takes_a_known_segment_only(client, db_session):
+    _best_time_result(db_session, date(2026, 5, 16))
+
+    assert client.get("/api/v1/club/best-times?segment=bike").json() == []
+    assert client.get("/api/v1/club/best-times?segment=t1").status_code == 422
 
 
 def test_last_outing_is_null_without_any_race(client, db_session, monkeypatch):

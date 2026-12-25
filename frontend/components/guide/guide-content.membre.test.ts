@@ -84,6 +84,7 @@ describe("GUIDE_MEMBRE claim a result (#1773)", () => {
 
   it("explains how to find a team result by its name", () => {
     expect(texte).toContain("« Un résultat d'équipe manque ? »");
+    expect(texte).toContain("onglet « Épreuves »");
     expect(texte).toContain("« C'était mon équipe »");
   });
 
@@ -107,6 +108,10 @@ describe("GUIDE_MEMBRE account, data and public page (#1934)", () => {
     expect(texte).toContain("« Afficher sur ma fiche publique »");
     expect(texte).toContain("« Une épreuve cible »");
     expect(texte).toContain("« Objectif majeur de la saison »");
+  });
+
+  it("opens the public page settings from the account page (#2177)", () => {
+    expect(etapes("fiche-publique")[0]).toContain("« Mon compte »");
   });
 
   it("covers the career export and says anonymising is irreversible", () => {
