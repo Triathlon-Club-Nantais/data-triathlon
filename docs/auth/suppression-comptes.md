@@ -63,6 +63,8 @@ Son `distinct_id` est l'identifiant du compte (`users.id`), et il porte la propr
 4. Répondre au demandeur dans le mois (délai annoncé par la politique).
 
 Supprimer le compte avant le profil : une visite avec accord recréerait sinon
-le profil. Demander aussi à la personne de retirer son accord sur ses autres
-appareils : un navigateur qui garde l'ancien identifiant PostHog continue
-d'envoyer des événements sous ce compte supprimé.
+le profil. Sur ses autres appareils, l'identifiant est oublié à la visite
+suivante (`PostHogSessionSync`, #2027). Limite acceptée : au premier chargement
+après la suppression, une dernière page vue peut partir sous l'ancien
+identifiant avant la remise à zéro, et un onglet resté ouvert garde l'ancien
+identifiant jusqu'à sa prochaine lecture de session.

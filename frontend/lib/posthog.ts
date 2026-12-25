@@ -137,7 +137,8 @@ export function withPostHog(call: (posthog: PostHog) => void): void {
  */
 export function whenPostHogLoaded(call: (posthog: PostHog) => void): void {
   if (instance) call(instance);
-  else void loaded.then(call);
+  // `loading` d'abord : un chargement en cours servirait sinon cet appel avant ceux de `withPostHog`.
+  else void (loading ?? loaded).then(call, () => {});
 }
 
 /**

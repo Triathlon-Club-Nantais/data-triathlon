@@ -91,7 +91,7 @@ qu'il compte une seule fois et hors de portée des bloqueurs (#1033).
   une panne de `/auth/me` ne remet rien à zéro, et un visiteur anonyme non plus.
   Centraliser ici plutôt que dans le bouton « Se déconnecter » est ce qui couvre
   les sorties de session qui ne passent pas par ce bouton. `reset()` efface aussi
-  l'accord côté PostHog : il est redonné aussitôt.
+  l'accord ou le refus côté PostHog : le choix du site est reposé aussitôt.
   Propriétés de personne posées par cet `identify` : `email`, `name`, `roles`,
   et depuis #1374 deux booléens, `is_member` (statut adhérent dérivé, #1322) et
   `has_claimed_athlete` (fiche rattachée, #1325). Rejouées à chaque changement
