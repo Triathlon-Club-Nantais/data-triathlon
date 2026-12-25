@@ -47,8 +47,9 @@ function PostHogSessionSync() {
       whenPostHogLoaded((posthog) => {
         if (posthog.get_property("$user_state") !== "identified") return;
         posthog.reset();
-        // `reset()` efface aussi l'accord : sans le redonner, rien ne part jusqu'au rechargement.
+        // `reset()` efface aussi le choix gardé par PostHog : on repose celui du site.
         if (readConsent() === "granted") posthog.opt_in_capturing({ captureEventName: false });
+        else posthog.opt_out_capturing();
       });
     }
   }, [session, consent]);

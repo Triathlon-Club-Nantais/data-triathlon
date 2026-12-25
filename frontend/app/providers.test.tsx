@@ -10,13 +10,16 @@ import { withPostHog } from "@/lib/posthog";
 import type { SessionUser } from "@/lib/types";
 
 // `$user_state` est persisté par posthog-js : il survit au rechargement, comme ici entre deux rendus.
-const { identify, reset, optIn, etat } = vi.hoisted(() => {
-  const etat = { identifie: false };
+const { identify, reset, optIn, optOut, capturedAsIdentified, state } = vi.hoisted(() => {
+  const state = { identified: false };
+  const capturedAsIdentified: boolean[] = [];
   return {
-    etat,
-    identify: vi.fn(() => void (etat.identifie = true)),
-    reset: vi.fn(() => void (etat.identifie = false)),
+    state,
+    capturedAsIdentified,
+    identify: vi.fn(() => void (state.identified = true)),
+    reset: vi.fn(() => void (state.identified = false)),
     optIn: vi.fn(),
+    optOut: vi.fn(),
   };
 });
 vi.mock("posthog-js", () => ({
@@ -24,11 +27,11 @@ vi.mock("posthog-js", () => ({
     identify,
     reset,
     init: vi.fn(),
-    get_property: (name: string) => (name === "$user_state" && etat.identifie ? "identified" : "anonymous"),
+    get_property: (name: string) => (name === "$user_state" && state.identified ? "identified" : "anonymous"),
     get_explicit_consent_status: vi.fn(),
-    capture: vi.fn(),
+    capture: () => void capturedAsIdentified.push(state.identified),
     opt_in_capturing: optIn,
-    opt_out_capturing: vi.fn(),
+    opt_out_capturing: optOut,
   },
 }));
 
@@ -257,7 +260,9 @@ describe("PostHogSessionSync", () => {
     identify.mockClear();
     reset.mockClear();
     optIn.mockClear();
-    etat.identifie = false;
+    optOut.mockClear();
+    capturedAsIdentified.length = 0;
+    state.identified = false;
     vi.stubEnv("NEXT_PUBLIC_POSTHOG_PROJECT_TOKEN", "test-token");
     vi.stubEnv("NEXT_PUBLIC_POSTHOG_HOST", "https://eu.posthog.com");
     localStorage.setItem("tcn-analytics-consent", JSON.stringify({ choice: "granted", at: Date.now() }));
@@ -318,7 +323,25 @@ describe("PostHogSessionSync", () => {
     await waitFor(() => expect(reset).toHaveBeenCalledTimes(1));
   });
 
+  it("remet à zéro après l'identification, même si la session finit pendant le chargement de posthog-js (#2027)", async () => {
+    // Modules neufs : posthog-js n'est pas encore chargé.
+    vi.resetModules();
+    const { Providers: FreshProviders } = await import("./providers");
+    const { captureEvent } = await import("@/lib/posthog");
+    useSession.mockReturnValue({ data: SESSION });
+    const { rerender } = render(<FreshProviders>{null}</FreshProviders>);
+    useSession.mockReturnValue({ data: null });
+    rerender(<FreshProviders>{null}</FreshProviders>);
+
+    captureEvent("season_changed");
+
+    await waitFor(() => expect(capturedAsIdentified).toEqual([false]));
+    expect(identify).toHaveBeenCalledTimes(1);
+  });
+
   it("ne réinitialise pas un visiteur anonyme, à aucun chargement", async () => {
+    // posthog-js chargé avant le rendu : la remise à zéro serait immédiate.
+    await new Promise<void>((resolve) => withPostHog(() => resolve()));
     useSession.mockReturnValue({ data: null });
     render(<Providers>{null}</Providers>).unmount();
     render(<Providers>{null}</Providers>);
@@ -327,13 +350,13 @@ describe("PostHogSessionSync", () => {
     expect(reset).not.toHaveBeenCalled();
   });
 
-  async function chargerAvecReponse(reponse: () => Promise<Response>) {
-    const fetchMock = vi.fn(reponse);
+  async function loadWithResponse(response: () => Promise<Response>) {
+    const fetchMock = vi.fn(response);
     vi.stubGlobal("fetch", fetchMock);
     onTestFinished(() => void vi.unstubAllGlobals());
     const actual = await vi.importActual<typeof import("@/lib/queries/auth")>("@/lib/queries/auth");
     useSession.mockImplementation(actual.useSession);
-    etat.identifie = true;
+    state.identified = true;
     // Comme `instrumentation-client.ts` au repos du navigateur.
     withPostHog(() => {});
     render(<Providers>{null}</Providers>);
@@ -342,7 +365,7 @@ describe("PostHogSessionSync", () => {
   }
 
   it("oublie au chargement suivant un compte supprimé ou révoqué ailleurs, et garde l'accord (#2027)", async () => {
-    await chargerAvecReponse(async () => new Response("{}", { status: 401 }));
+    await loadWithResponse(async () => new Response("{}", { status: 401 }));
 
     await waitFor(() => expect(reset).toHaveBeenCalledTimes(1));
     // `reset()` efface l'accord côté PostHog : il est redonné, sinon plus rien ne part de la page.
@@ -352,10 +375,19 @@ describe("PostHogSessionSync", () => {
   it.each([
     ["erreur serveur", async () => new Response("{}", { status: 503 })],
     ["coupure réseau", () => Promise.reject(new TypeError("Failed to fetch"))],
-  ])("garde l'identité sur une panne : %s (#2027)", async (_cas, reponse) => {
-    await chargerAvecReponse(reponse);
+  ])("garde l'identité sur une panne : %s (#2027)", async (_label, response) => {
+    await loadWithResponse(response);
 
     expect(reset).not.toHaveBeenCalled();
+  });
+
+  it("repose le refus après la remise à zéro quand l'accord a été retiré ailleurs (#2027)", async () => {
+    localStorage.setItem("tcn-analytics-consent", JSON.stringify({ choice: "denied", at: Date.now() }));
+    await loadWithResponse(async () => new Response("{}", { status: 401 }));
+
+    await waitFor(() => expect(reset).toHaveBeenCalledTimes(1));
+    expect(optOut.mock.invocationCallOrder.at(-1)).toBeGreaterThan(reset.mock.invocationCallOrder[0]);
+    expect(optIn).not.toHaveBeenCalled();
   });
 });
 
