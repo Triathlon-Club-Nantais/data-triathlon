@@ -253,6 +253,11 @@ class ClubYouth:
                 verdicts.update({
                     a.id: keep for a, keep, c in zip(athletes, keeps, clubs, strict=True) if is_significant_club(c)
                 })
+            elif per_member and not protected and not all(
+                keep or not is_significant_club(c) for keep, c in zip(keeps, clubs, strict=True)
+            ):
+                # A relay left whole is one sheet for two people: a published club still applies.
+                verdicts = dict.fromkeys(verdicts, False)
             kept_ids = frozenset(a.id for a in athletes if verdicts[a.id] and not _anonymous(a))
             if len(kept_ids) == len(athletes):
                 return Decision(scraped, kept_ids, proven)
@@ -261,7 +266,12 @@ class ClubYouth:
         if all(keeps):
             return Decision(scraped, kept_ids, proven)
         some = scraped.is_relay and len(pairs) > 1 and any(keeps)
-        club = scraped.club if some and self.labels.counts_by_label(scraped.club) else ""
+        # Without a bib only club youths stay, and their label, even ambiguous, is what keeps
+        # them named when the stored row is judged again.
+        club = scraped.club if some and (
+            self.labels.counts_by_label(scraped.club)
+            or (not scraped.bib_number and normalize_club(scraped.club) in self.labels.ambiguous)
+        ) else ""
         blank = {"club": "", "team_name": "", "raw_data": {}, "teammate_clubs": None}
         if some and not scraped.bib_number:
             # No bib, so an anonymous teammate has no identity: only the club youth stay.
