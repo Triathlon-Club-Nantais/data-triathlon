@@ -436,3 +436,20 @@ def test_a_timed_namesake_of_another_club_does_not_unsettle_a_waiting_entry(db_s
 
     assert (row.total_time, row.is_pending_validation) == ("00:59:00", True)
     assert "DNF" not in [p.status for p in db_session.query(Participation) if p is not row]
+
+
+@pytest.mark.parametrize("order", [1, -1])
+def test_a_club_line_published_in_the_swapped_name_order_is_not_added_again(db_session, order):
+    _entry(db_session, bib=None, nom="THOMAS", prenom="Martin")
+    lines = [
+        _line(None, "MARTIN", "Thomas", club="Non licencié", total_time="01:05:00"),
+        _line(None, "MARTIN", "Thomas", club="TCN", total_time="01:06:00"),
+        _line(None, "THOMAS", "Martin", club="Non licencié", total_time="01:07:00"),
+    ]
+    counts = []
+
+    for _ in range(3):
+        _persist(db_session, *lines[::order])
+        counts.append(db_session.query(Participation).count())
+
+    assert len(set(counts)) == 1

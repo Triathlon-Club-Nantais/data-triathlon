@@ -393,6 +393,8 @@ class _Persister:
         entries = {
             row.athlete_id: row.club for row in self._held[course.id]
             if import_fields.names_entry(row, scraped) and same_club(row.club, club_lines[0])
+            # The entry leaves a line in the swapped name order to the one in its own.
+            and not self._another_persons_line(row, replace(scraped, club=club_lines[0]), youth=False)
         }
         key = import_fields.source_key(scraped)
         rows = self._without_bib[course.id].get(key, [])
