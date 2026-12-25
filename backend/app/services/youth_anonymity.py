@@ -452,7 +452,7 @@ def _listed(
 
 
 def _written(club: str) -> str:
-    return "" if is_placeholder_club(club) and not is_unlicensed(club) else club
+    return "" if is_placeholder_club(club) else club
 
 
 def anonymise_course(

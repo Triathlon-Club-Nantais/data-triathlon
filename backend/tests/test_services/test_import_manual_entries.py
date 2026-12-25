@@ -650,3 +650,41 @@ def test_no_official_result_is_stored_twice_beside_a_pending_entry(db_session, o
 
     times = [p.total_time for p in db_session.query(Participation)]
     assert len(times) == len(set(times))
+
+
+def _times_beside_the_entry(db, stored, reread):
+    """Times of the official rows after three readings, the pending entry left as typed."""
+    _persist(db, *[_line(None, club=club, total_time=time) for club, time in stored])
+    row = _entry(db, bib=None, state="pending")
+
+    _three_reads(db, [_line(None, club=club, total_time=time) for club, time in reread])
+
+    assert (row.total_time, row.is_pending_validation, bool(row.evidence_url)) == ("00:59:00", True, True)
+    return sorted(p.total_time for p in db.query(Participation).filter(Participation.id != row.id))
+
+
+@pytest.mark.parametrize("clubless", ["", "Fém", "Non licencié"])
+@pytest.mark.parametrize("order", [1, -1])
+def test_a_club_line_never_takes_the_row_a_line_naming_no_club_claims(db_session, order, clubless):
+    reread = [("BLAIN TRI", "01:00:00"), (clubless, "01:01:00")][::order]
+
+    times = _times_beside_the_entry(db_session, [(clubless, "01:01:00")], reread)
+
+    assert times == ["01:00:00", "01:01:00"]
+
+
+def test_an_official_result_still_published_is_not_overwritten_beside_a_pending_entry(db_session):
+    stored = [("TCN", "01:00:00"), ("Non licencié", "01:01:00")]
+
+    times = _times_beside_the_entry(db_session, stored, [("BLAIN TRI", "01:00:00"), stored[1]])
+
+    assert "01:01:00" in times
+
+
+@pytest.mark.parametrize("club", ["BLAIN TRI", ""], ids=["club-given", "club-lost"])
+def test_a_club_given_or_lost_by_the_source_adds_no_row_beside_a_pending_entry(db_session, club):
+    stored = [("BLAIN TRI", "01:00:00"), ("", "01:01:00")]
+
+    times = _times_beside_the_entry(db_session, stored, [(club, "01:00:00"), (club, "01:01:00")])
+
+    assert times == ["01:00:00", "01:01:00"]

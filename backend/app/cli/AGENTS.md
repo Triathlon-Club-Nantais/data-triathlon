@@ -164,7 +164,8 @@ Sans statut publié, le statut est déduit du temps conservé (finisher ou DNF).
   est écartée comme pour une saisie validée (autre club, ou ligne sans club face
   à une ligne sous le club de la saisie) et a son propre résultat. Une ligne qui a
   perdu son club (vide, « Non licencié ») reste celle du résultat officiel
-  enregistré dont aucune ligne ne publie plus le club ;
+  enregistré dont aucune ligne ne publie plus le club ; à l'inverse, une ligne
+  sous un club ne prend pas un résultat sans club qu'une autre ligne publie encore ;
 - dans une **manche jeunes** (#1906), seules les saisies sous un libellé TCN (ou
   ambigu) sont concernées. En attente, seul un résultat officiel de membres du
   club (libellés sans ambiguïté) la remplace, sauf fiche réattribuée. La saisie

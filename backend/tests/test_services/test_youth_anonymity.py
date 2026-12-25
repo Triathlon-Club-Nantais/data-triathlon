@@ -1539,8 +1539,11 @@ def test_a_relay_left_whole_needs_every_teammate_listed_to_keep_its_name(db_sess
     assert "etranger" not in _stored_text(db_session)
 
 
-@pytest.mark.parametrize("label", ["Fém", "Homme"])
-@pytest.mark.parametrize("bib", ["", "5"], ids=["bibless", "bib"])
+@pytest.mark.parametrize("bib, label", [
+    ("", "Fém"), ("", "Homme"), ("5", "Fém"), ("5", "Homme"),
+    # Without a bib « - » stays an empty club column, hence a departure (#2142).
+    ("5", "-"),
+])
 def test_a_label_naming_no_club_never_anonymises_a_youth_already_recognised(db_session, bib, label):
     _persist(db_session, _row(bib, "PARTI", "Lou", club=TCN))
 
