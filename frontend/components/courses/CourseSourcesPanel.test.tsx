@@ -271,7 +271,7 @@ describe("CourseSourcesPanel", () => {
 
     await waitFor(() =>
       expect(toastSuccess).toHaveBeenCalledWith(
-        "Source relue : 3 ajoutés, 7 mis à jour (sur 10 participants, toutes épreuves confondues).",
+        "Source relue : 3 ajoutés, 7 mis à jour (sur 10 participants lus à cette adresse).",
       ),
     );
   });
@@ -313,7 +313,7 @@ describe("CourseSourcesPanel", () => {
 
     await waitFor(() =>
       expect(toastSuccess).toHaveBeenCalledWith(
-        "Source relue : déjà à jour, 586 participants vérifiés, toutes épreuves confondues.",
+        "Source relue : déjà à jour, 586 participants lus à cette adresse.",
       ),
     );
   });

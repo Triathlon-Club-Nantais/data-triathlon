@@ -166,7 +166,7 @@ export function UserRolesTable() {
                 return (
                   <TableRow role="row" key={utilisateur.id}>
                     {/* Les cellules `ui/table` ne passent pas à la ligne : une longue adresse poussait « Attribuer » hors écran. */}
-                    <TableCell role="cell" className="whitespace-normal wrap-anywhere">
+                    <TableCell role="cell" className="whitespace-normal wrap-anywhere sm:min-w-44">
                       <div className="flex items-center gap-2 max-sm:flex-wrap">
                         <div>
                           <div className="font-medium">{utilisateur.display_name}</div>

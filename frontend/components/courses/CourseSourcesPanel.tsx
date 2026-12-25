@@ -18,7 +18,7 @@ import { motCompte, plural } from "@/lib/utils/format";
 
 const TITRE_LIEN = "Ouvrir les résultats du chronométreur dans un nouvel onglet";
 // La relecture porte sur l'adresse de la source, pas sur l'épreuve : « souvent », parce qu'un
-// lien Breizh Chrono vers une seule manche ne relit qu'elle.
+// lien vers une seule manche (Breizh Chrono, RaceResult) ne relit qu'elle.
 export const TITRE_RELECTURE =
   "Relit toute la source chez le chronométreur : souvent toutes les épreuves de l'événement, pas seulement celle-ci";
 
@@ -33,13 +33,13 @@ export const TITRE_RELECTURE =
 function messageFinRescrape(state: RescrapeState): string {
   if (state.imported === 0 && state.updated === 0) {
     return state.total > 0
-      ? `Source relue : déjà à jour, ${motCompte(state.total, "participant")} ${plural(state.total, "vérifié")}, toutes épreuves confondues.`
+      ? `Source relue : déjà à jour, ${motCompte(state.total, "participant")} ${plural(state.total, "lu")} à cette adresse.`
       : "Source relue : déjà à jour.";
   }
   const parts: string[] = [];
   if (state.imported > 0) parts.push(motCompte(state.imported, "ajouté"));
   if (state.updated > 0) parts.push(`${state.updated} mis à jour`);
-  return `Source relue : ${parts.join(", ")} (sur ${state.total} participants, toutes épreuves confondues).`;
+  return `Source relue : ${parts.join(", ")} (sur ${motCompte(state.total, "participant")} ${plural(state.total, "lu")} à cette adresse).`;
 }
 
 /**

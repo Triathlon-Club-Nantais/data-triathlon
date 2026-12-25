@@ -189,7 +189,8 @@ export function QualityQueueTable({
       if (rescrape.state.failures.length > 0) {
         toast.warning(messageRescrapePartiel(rescrape.state.failures));
       } else {
-        toast.success("Source relue : l'indice de fiabilité a été recalculé.");
+        const lus = motCompte(rescrape.state.total, "participant");
+        toast.success(`Source relue (${lus} à cette adresse) : l'indice de fiabilité a été recalculé.`);
       }
       // Le serveur vient de réécrire `is_reliable_computed` et
       // `quality_issues` : sans cette invalidation, la ligne reste dans la
