@@ -124,7 +124,10 @@ additifs (Principe IV).
   `distinct_users` (deux comptes membres), `same_course_bibs` (un résultat
   chacune sur une même épreuve individuelle), `same_participation` (un même
   relais), `distinct_birth_dates`, `team_and_person` (une fiche d'équipe,
-  libellé à `&`, `/`, `+` ou « et », face à une fiche de personne, #1192).
+  libellé à `&`, `/`, `+` ou « et », face à une fiche de personne, #1192),
+  `no_person_kept` (la fiche conservée ne désigne personne et la fusion y
+  porterait un compte, une demande de rattachement ou une déclaration de
+  bénévolat ; dans l'autre sens, elle reste possible, #2151).
   `same_course_bibs` vaut aussi pour deux
   résultats sans dossard sur une même épreuve individuelle : on ne court pas
   deux fois la même course.
