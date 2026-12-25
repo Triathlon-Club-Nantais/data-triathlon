@@ -3,6 +3,7 @@ import { render, screen, waitFor, fireEvent, within } from "@testing-library/rea
 import userEvent from "@testing-library/user-event";
 import { buildResultsQuery, ResultsFilters } from "./ResultsFilters";
 import { nomComplet, writeAthlete } from "@/components/layout/AthletePicker";
+import { SeasonSelector } from "@/components/dashboard/SeasonSelector";
 
 describe("buildResultsQuery", () => {
   it("ignore les champs vides", () => {
@@ -30,6 +31,7 @@ let searchParams = new URLSearchParams();
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ push, replace }),
   useSearchParams: () => searchParams,
+  usePathname: () => "/resultats",
 }));
 
 describe("ResultsFilters: selected season (#1899)", () => {
@@ -278,6 +280,56 @@ describe("ResultsFilters: the URL is slow to change (#2064)", () => {
     await pastDebounce();
     expect(athlete()).toHaveValue("mar");
     expect(replace).not.toHaveBeenCalled();
+  });
+
+  const seasons = [{ start_year: 2023, label: "Saison 2023 — 2024", event_count: 3, participation_count: 12, is_current: false }];
+  const withSelector = () => (
+    <>
+      <SeasonSelector seasons={seasons} />
+      <ResultsFilters />
+    </>
+  );
+  const pickSeason = async () => {
+    await userEvent.click(screen.getByRole("button", { name: /choisir les saisons/ }));
+    await userEvent.click(await screen.findByRole("radio", { name: /2023/ }));
+  };
+
+  it("does not bring cleared filters back when a season is picked (season selector)", async () => {
+    searchParams = new URLSearchParams("name=marie&event_type=triathlon-m");
+    render(withSelector());
+    await userEvent.click(screen.getByRole("button", { name: "Réinitialiser" }));
+    await pickSeason();
+    expect(push).toHaveBeenLastCalledWith("/resultats?seasons=2023");
+  });
+
+  it("keeps the picked season on a filter change made before it lands", async () => {
+    searchParams = new URLSearchParams("name=marie&event_type=triathlon-m");
+    render(withSelector());
+    await userEvent.click(screen.getByRole("button", { name: "Réinitialiser" }));
+    await pickSeason();
+    await userEvent.keyboard("{Escape}");
+    await userEvent.type(athlete(), "luc");
+    await pastDebounce();
+    expect(replace).toHaveBeenLastCalledWith("/resultats?name=luc&seasons=2023");
+  });
+
+  it("keeps a season picked first when a chip is removed before it lands", async () => {
+    searchParams = new URLSearchParams("name=marie&event_type=triathlon-m");
+    render(withSelector());
+    await pickSeason();
+    await userEvent.keyboard("{Escape}");
+    await userEvent.click(screen.getByRole("button", { name: "Retirer Triathlon M" }));
+    expect(push).toHaveBeenLastCalledWith("/resultats?name=marie&seasons=2023");
+  });
+
+  it("forgets pending requests once /resultats is left", async () => {
+    searchParams = new URLSearchParams("name=marie");
+    const { unmount } = render(<ResultsFilters />);
+    await userEvent.click(screen.getByRole("button", { name: "Retirer Athlète : marie" }));
+    unmount();
+    render(<SeasonSelector seasons={seasons} />);
+    await pickSeason();
+    expect(push).toHaveBeenLastCalledWith("/resultats?name=marie&seasons=2023");
   });
 
   it("drops a keystroke made right before « Réinitialiser »", async () => {
