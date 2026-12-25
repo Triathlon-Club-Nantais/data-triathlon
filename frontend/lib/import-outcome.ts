@@ -25,6 +25,14 @@ export function motifEchec(state: Pick<ImportState, "phase" | "errorStatus" | "e
   return "lecture";
 }
 
+/** L'événement d'analytics d'une issue en erreur. Un import différé (#2001) n'est pas
+ *  un échec ; la cause reste fermée, jamais le message. */
+export function evenementErreur(motif: MotifEchec): [string, Record<string, string>] {
+  return motif === "differe"
+    ? ["results_import_deferred", {}]
+    : ["results_import_failed", { reason: motif }];
+}
+
 /** Seul un fournisseur ou une forme d'adresse inconnus se signalent (#1869) :
  *  des résultats indisponibles chez un fournisseur pris en charge, non. */
 export function aSignaler(state: Pick<ImportState, "phase" | "errorStatus" | "errorKind">): boolean {

@@ -489,3 +489,15 @@ def test_single_heat_is_sent_only_when_asked():
     _dispatch(handler, single_heat=True)
 
     assert json.loads(vues[0].content)["inputs"]["single_heat"] == "true"
+
+
+def test_a_visitor_launch_is_prefixed_and_not_presented_as_an_admin_one():
+    """#2001 : le préfixe déclenche l'alerte d'échec et distingue le lancement."""
+    handler, vues = _capture()
+
+    correlation_id = _dispatch(handler, correlation_prefix=batch_runs.VISITOR_PREFIX)
+
+    assert correlation_id.startswith("web-")
+    assert json.loads(vues[0].content)["inputs"]["correlation_id"] == correlation_id
+    run = {"event": "workflow_dispatch", "name": f"batch · production · urls · {correlation_id}"}
+    assert batch_runs._trigger_origin(run) == "visitor"

@@ -25,6 +25,10 @@ API_VERSION = "2022-11-28"
 # La branche par défaut : un `workflow_dispatch` n'est déclenchable que là.
 REF = "main"
 
+#: Préfixe du `correlation_id` d'un lancement demandé par un visiteur (#2001) :
+#: `batch.yml` alerte sur son échec, `/admin/batches` ne le dit pas lancé par l'interface.
+VISITOR_PREFIX = "web-"
+
 
 def dispatch_batch(
     settings: Settings,
@@ -36,6 +40,7 @@ def dispatch_batch(
     urls: list[str] | None = None,
     dry_run: bool = False,
     single_heat: bool = False,
+    correlation_prefix: str = "",
     transport=None,
 ) -> str:
     """Demande une exécution et rend son `correlation_id`.
@@ -50,7 +55,7 @@ def dispatch_batch(
     entre la demande et l'exécution qu'elle crée ; il voyage dans le `run-name`.
     """
     _require_configured(settings)
-    correlation_id = uuid4().hex[:8]
+    correlation_id = f"{correlation_prefix}{uuid4().hex[:8]}"
     payload = {
         "ref": REF,
         # Les huit entrées du contrat, toujours toutes présentes : une entrée
@@ -172,7 +177,7 @@ _OUTCOMES = {"success": "success", "cancelled": "cancelled"}
 
 
 def _trigger_origin(run: dict) -> str:
-    """`ui`, `schedule` ou `manual`.
+    """`ui`, `visitor`, `schedule` ou `manual`.
 
     Un lancement venu de l'interface porte un `correlation_id` ; un lancement
     fait à la main depuis l'onglet Actions n'en porte pas. C'est le seul
@@ -180,7 +185,10 @@ def _trigger_origin(run: dict) -> str:
     """
     if run["event"] == "schedule":
         return "schedule"
-    return "ui" if run["name"].rsplit("·", 1)[-1].strip() else "manual"
+    correlation_id = run["name"].rsplit("·", 1)[-1].strip()
+    if correlation_id.startswith(VISITOR_PREFIX):
+        return "visitor"
+    return "ui" if correlation_id else "manual"
 
 
 def _parse_timestamp(value: str) -> datetime:

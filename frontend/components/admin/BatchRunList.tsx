@@ -104,6 +104,7 @@ function ilYA(millisecondes: number): string {
 
 const ORIGINES: Record<BatchRun["triggered_by"], string> = {
   ui: "Interface",
+  visitor: "Visiteur",
   schedule: "Planifié",
   manual: "Manuel",
 };

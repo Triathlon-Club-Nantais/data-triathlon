@@ -16,7 +16,7 @@ demande. Il se relit comme tel.
 | `urls` | texte | une URL par ligne (mode `urls` seulement) |
 | `dry_run` | booléen | défaut `false` |
 | `single_heat` | booléen | défaut `false`, Klikego en mode `urls` seulement ; envoyée par l'API au besoin seulement (#2001) |
-| `correlation_id` | texte | identifiant fourni par l'appelant, repris dans `run-name` |
+| `correlation_id` | texte | identifiant fourni par l'appelant, repris dans `run-name` ; préfixé `web-` pour un import demandé par un visiteur (#2001), dont l'échec alerte comme une planification |
 
 Neuf entrées, sous la limite de 25 propriétés de premier niveau. Les valeurs
 arrivent déjà validées par l'API (D11) — la validation côté workflow serait un

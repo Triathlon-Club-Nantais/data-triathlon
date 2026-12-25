@@ -21,7 +21,14 @@ router = APIRouter(tags=["scrape"])
 
 
 @router.post(
-    "/scrape/event", response_model=ImportResult, dependencies=[Depends(scrape_rate_limit)]
+    "/scrape/event", response_model=ImportResult, dependencies=[Depends(scrape_rate_limit)],
+    responses={
+        409: {"description": (
+            "Épreuve déjà en cours d'import, ou trop grande et confiée au batch : "
+            "disponible plus tard."
+        )},
+        503: {"description": "Épreuve trop grande, et le batch n'a pas pu être lancé."},
+    },
 )
 def scrape_event(
     body: ScrapeRequest,
@@ -122,6 +129,9 @@ def _capture_outcome(
             # par fournisseur doit pouvoir l'écarter.
             "cached": bool(outcome.get("cached")),
         }
+    elif outcome.get("error_kind") == "deferred":
+        # Partie sur le batch (#2001) : ni un import, ni un échec.
+        event, properties = "event_scrape_deferred", {"provider": provider}
     else:
         event, properties = "event_scrape_failed", {
             "provider": provider,

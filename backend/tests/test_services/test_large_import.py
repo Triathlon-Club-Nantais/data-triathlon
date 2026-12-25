@@ -1,5 +1,6 @@
 """Aiguillage des gros imports vers le batch (#2001)."""
 import base64
+import time
 from urllib.parse import parse_qs, urlsplit
 
 import httpx
@@ -12,6 +13,7 @@ from app.models.course import Course
 from app.services import batch_runs, import_dispatch, import_service, large_import
 
 EVENT = "https://www.klikego.com/resultats/marathon-test/123"
+_REAL_CACHE_PROBE = import_dispatch._make_cache_probe
 
 
 @pytest.fixture
@@ -44,6 +46,7 @@ def klikego(monkeypatch):
     monkeypatch.setattr(http, "_resolve", lambda host, port: ["93.184.216.34"])
     monkeypatch.setattr(large_import, "MAX_WEB_PARTICIPANTS", 3)
     monkeypatch.setattr(large_import, "_dispatched", {})
+    monkeypatch.setattr(large_import, "_launches", [], raising=False)
     # La sonde du fan-out ouvre sa propre Session, hors de la base du test.
     monkeypatch.setattr(import_dispatch, "_make_cache_probe", lambda db, settings: lambda url: False)
     return heats, details
@@ -81,17 +84,21 @@ def test_above_threshold_the_batch_imports(db_session, klikego, dispatched):
 
     assert (event["phase"], event["error_kind"]) == ("error", "deferred")
     assert "disponible plus tard" in event["message"]
-    assert dispatched == [{"mode": "urls", "urls": [EVENT], "single_heat": False}]
+    assert dispatched == [
+        {"mode": "urls", "urls": [EVENT], "single_heat": False, "correlation_prefix": "web-"},
+    ]
     assert details == [], "aucune page de détail ne doit être demandée"
     assert db_session.query(Course).count() == 0
 
 
 def test_threshold_counts_the_whole_event(db_session, klikego, dispatched):
-    klikego[0].update({"court": 2, "long": 2})
+    heats, details = klikego
+    heats.update({"court": 2, "long": 2})
 
     with pytest.raises(ImportDeferredError):
         _blocking(db_session)
     assert len(dispatched) == 1
+    assert details == [], "les listes se comptent toutes avant le premier détail"
     assert db_session.query(Course).count() == 0
 
 
@@ -152,3 +159,84 @@ def test_an_address_holding_a_second_line_is_never_sent(klikego, dispatched):
     with pytest.raises(DeferralFailedError):
         large_import.defer(f"{EVENT}?a=1\nhttps://evil.test", get_settings(), single_heat=False)
     assert dispatched == []
+
+
+def test_below_threshold_every_heat_gets_its_details(db_session, klikego, dispatched):
+    heats, details = klikego
+    heats.update({"court": 2, "long": 1})
+
+    assert _stream(db_session)["imported"] == 3
+    assert len(details) == 3
+
+
+#: What the search box of the provider leaves in the address bar.
+SEARCHED = f"{EVENT}?heat=marathon&search=DUPONT&city=&category=&sexe="
+SECOND_EVENT = "https://www.klikego.com/resultats/autre-test/456"
+
+
+def _run_batch(db, call):
+    """What the workflow does with a dispatch: the CLI import, never limited."""
+    return _stream(db, call["urls"][0], defer_large=False, force=True, single_heat=call["single_heat"])
+
+
+def test_nothing_of_the_submitted_query_reaches_the_workflow(db_session, klikego, dispatched):
+    klikego[0].update({"marathon": 4})
+
+    _stream(db_session, SEARCHED, single_heat=True)
+
+    assert dispatched[0]["urls"] == [f"{EVENT}?heat=marathon"]
+
+
+def test_neither_slug_nor_extra_parameter_bypasses_the_pending_event(db_session, klikego, dispatched):
+    klikego[0].update({"marathon": 4})
+
+    for url in (SEARCHED, f"{EVENT}?heat=marathon&x=1", EVENT.replace("marathon-test", "x") + "?heat=marathon"):
+        assert _stream(db_session, url, single_heat=True)["error_kind"] == "deferred"
+    assert len(dispatched) == 1
+
+
+@pytest.mark.parametrize("window_expired", [False, True])
+@pytest.mark.parametrize(("url", "single_heat"), [(SEARCHED, True), (EVENT, False)])
+def test_once_the_batch_is_done_the_event_is_no_longer_announced_later(
+    db_session, klikego, dispatched, monkeypatch, url, single_heat, window_expired,
+):
+    # La sonde réelle, sur le chemin bloquant : un seul thread, la base du test.
+    monkeypatch.setattr(import_dispatch, "_make_cache_probe", _REAL_CACHE_PROBE)
+    klikego[0].update({"marathon": 4})
+    with pytest.raises(ImportDeferredError):
+        _blocking(db_session, url, single_heat=single_heat)
+    assert _run_batch(db_session, dispatched[0])["imported"] == 4
+    if window_expired:
+        large_import._dispatched.clear()
+
+    result = _blocking(db_session, url, single_heat=single_heat)
+
+    assert result["courses"]
+    assert len(dispatched) == 1
+
+
+def test_another_event_waits_a_minute_after_a_launch(db_session, klikego, dispatched):
+    klikego[0].update({"marathon": 4})
+    _stream(db_session)
+
+    refused = _stream(db_session, SECOND_EVENT)
+
+    assert refused["error_kind"] == "deferral_failed"
+    assert "autre traitement" in refused["message"]
+    large_import._launches[:] = [t - 61 for t in large_import._launches]
+    assert _stream(db_session, SECOND_EVENT)["error_kind"] == "deferred"
+    assert len(dispatched) == 2
+
+
+def test_launches_are_capped_per_day(db_session, klikego, dispatched):
+    klikego[0].update({"marathon": 4})
+    now = time.monotonic()
+    large_import._launches[:] = [now - 3600] * large_import.MAX_DAILY_DISPATCHES
+
+    refused = _stream(db_session)
+
+    assert refused["error_kind"] == "deferral_failed"
+    assert "limite" in refused["message"]
+    assert dispatched == []
+    large_import._launches[:] = [now - 25 * 3600] * large_import.MAX_DAILY_DISPATCHES
+    assert _stream(db_session)["error_kind"] == "deferred"

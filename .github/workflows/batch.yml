@@ -512,11 +512,12 @@ jobs:
     with:
       count: ${{ needs.run.outputs.entra_pending }}
 
-  # Alerte d'équipe sur un échec planifié (#922). Les lancements manuels en sont
-  # exclus : leur auteur suit le run, depuis l'écran ou l'onglet Actions.
+  # Alerte d'équipe sur un échec planifié (#922), ou d'un lancement demandé par un
+  # visiteur (#2001, préfixe `web-`), que personne ne suit. Les lancements manuels
+  # sont exclus : leur auteur suit le run, depuis l'écran ou l'onglet Actions.
   notify:
     needs: [run]
-    if: failure() && github.event_name == 'schedule'
+    if: failure() && (github.event_name == 'schedule' || startsWith(inputs.correlation_id, 'web-'))
     permissions:
       contents: read
       issues: write

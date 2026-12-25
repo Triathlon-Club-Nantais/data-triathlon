@@ -609,3 +609,10 @@ def test_import_routes_defer_large_events(client, monkeypatch, route):
     client.post(route, json={"url": "https://www.klikego.com/resultats/x/1"})
 
     assert seen == [True]
+
+
+def test_the_published_schema_documents_the_deferred_statuses(client):
+    """#2001 : 409 et 503 sont des réponses attendues de l'import bloquant."""
+    responses = client.app.openapi()["paths"]["/api/v1/scrape/event"]["post"]["responses"]
+
+    assert {"409", "503"} <= responses.keys()

@@ -1703,6 +1703,7 @@
           "triggered_by": {
             "enum": [
               "ui",
+              "visitor",
               "schedule",
               "manual"
             ],
@@ -21755,6 +21756,9 @@
             },
             "description": "Successful Response"
           },
+          "409": {
+            "description": "Épreuve déjà en cours d'import, ou trop grande et confiée au batch : disponible plus tard."
+          },
           "422": {
             "content": {
               "application/json": {
@@ -21764,6 +21768,9 @@
               }
             },
             "description": "Validation Error"
+          },
+          "503": {
+            "description": "Épreuve trop grande, et le batch n'a pas pu être lancé."
           }
         },
         "summary": "Scrape Event",

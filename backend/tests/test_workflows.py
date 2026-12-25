@@ -230,3 +230,10 @@ def test_single_heat_reaches_the_cli_in_urls_mode(workflow):
     )
     assert batch["env"]["SINGLE_HEAT"] == "${{ inputs.single_heat }}"
     assert '[ "$SINGLE_HEAT" = "true" ]; then args+=(--single-heat)' in batch["run"]
+
+
+def test_a_failed_visitor_launch_alerts_the_team(workflow):
+    """#2001 : personne ne suit ce run, contrairement à un lancement admin."""
+    condition = workflow["jobs"]["notify"]["if"]
+    assert "startsWith(inputs.correlation_id, 'web-')" in condition
+    assert "github.event_name == 'schedule'" in condition
