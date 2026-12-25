@@ -812,3 +812,18 @@ def test_a_namesakes_bib_line_leaves_the_member_their_club(db_session, order):
     assert {p.athlete.club for p in db_session.query(Participation)} == (
         {club} if order == 1 else {"BLAIN TRI"}
     )
+
+
+@pytest.mark.parametrize("order", [1, -1])
+@pytest.mark.parametrize("entry_bib, other_bib", [("5", "6"), (None, "6")])
+def test_a_validated_entry_keeps_its_time_and_proof_beside_a_youth_namesake(db_session, entry_bib, other_bib, order):
+    row = _validated(db_session, entry_bib, None)
+    club = "TRIATHLON CLUB NANTAIS"
+    lines = [
+        _youth_line(entry_bib, club, total_time="01:05:00"), _youth_line(other_bib, club, total_time="01:06:00"),
+    ][::order]
+
+    counts = _three_reads(db_session, lines)
+
+    assert (row.total_time, row.club, bool(row.evidence_url)) == ("00:59:00", club, True)
+    assert row.athlete.nom == "SAISIE" and counts == [2, 2, 2]

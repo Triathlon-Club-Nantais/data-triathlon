@@ -1608,3 +1608,14 @@ def test_a_youth_namesake_under_tcn_stays_anonymous_at_a_reread(db_session):
 
         rows = db_session.query(Participation).order_by(Participation.bib_number).all()
         assert rows[1].athlete.nom.startswith("Anonyme ")
+
+
+@pytest.mark.parametrize("order", [1, -1])
+def test_an_anonymised_youth_namesake_published_the_other_way_round_stays_anonymous(db_session, order):
+    lines = [_row("5", "Lou", "PARTI", club=TCN), _row("6", "PARTI", "Lou", club="TCN")][::order]
+
+    for _ in range(3):
+        _persist(db_session, *lines)
+
+        row = db_session.query(Participation).filter_by(bib_number="6").one()
+        assert row.athlete.nom.startswith("Anonyme ")

@@ -157,8 +157,8 @@ Sans statut publié, le statut est déduit du temps conservé (finisher ou DNF).
   relire l'épreuve ;
 - à la relecture, un libellé qui ne nomme aucun club (« Fém ») n'écrase pas le
   club enregistré d'un résultat, comme un club vide (#2184) ;
-- relu sans dossard sous **plusieurs clubs**, un même nom ne change plus le club
-  d'aucune fiche : la ligne d'un homonyme n'est pas renvoyée sur la sienne ;
+- relu sans dossard sous **plusieurs clubs**, un même nom ne donne plus à une
+  fiche un club autre que TCN : la ligne d'un homonyme n'est pas renvoyée sur la sienne ;
 - une saisie **en attente** est remplacée par la ligne publiée de même dossard
   (sans dossard, de même nom) dès qu'elle porte un temps ou un rang, ou un statut
   quand la saisie n'a pas de temps (un DNF, DNS ou DSQ publié n'efface donc pas un
@@ -178,7 +178,7 @@ Sans statut publié, le statut est déduit du temps conservé (finisher ou DNF).
   sous son dossard ne l'écrit pas. Si cette ligne est sous un libellé TCN (ou
   ambigu), la saisie validée d'un autre club, sans club ou « Non licencié » prend
   ce libellé et rien d'autre : temps, rangs, statut et preuve restent (#2181). Un
-  nom publié sous plusieurs dossards ou clubs, ou une ligne à dossard déjà comptée
+  nom publié sous plusieurs dossards ou clubs (hors ligne au dossard de la saisie), ou une ligne à dossard déjà comptée
   à côté d'une saisie sans dossard, ne donne pas ce libellé. Limite : deux lignes
   homonymes sans dossard n'en font qu'une, qui reprend la saisie comme avant.
 - une ligne jeune déjà enregistrée **sans dossard** est anonymisée quand la source

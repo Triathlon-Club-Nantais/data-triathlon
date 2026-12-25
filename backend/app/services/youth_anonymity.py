@@ -248,7 +248,7 @@ class ClubYouth:
                 return {row.athlete.id: all(keeps)}
         pairs = [(a.nom, a.prenom) for a in athletes]
         records = [{a.id} for a in athletes]
-        if normalize_club(club) in self.labels.ambiguous:
+        if not row.bib_number and normalize_club(club) in self.labels.ambiguous:
             # As for the published line, or a name published the other way round is anonymised
             # once stored, then added again at every reread.
             records = [found if own <= found else own for own, found in zip(records, self._records(pairs), strict=True)]

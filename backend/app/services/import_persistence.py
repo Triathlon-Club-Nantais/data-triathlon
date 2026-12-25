@@ -338,11 +338,11 @@ class _Persister:
                     # The source puts this youth in the club: the entry takes that label, nothing else.
                     # A name published twice, or a bib line already counted, may be somebody else.
                     key = import_fields.namesake_key(scraped)
-                    somebody_else = self._namesakes[key] > 1 or any(
+                    somebody_else = not same_bib and (self._namesakes[key] > 1 or any(
                         club != scraped.club and not self._youth.labels.counts_by_label(club)
                         and not import_fields.is_other_club(row.club, club, self._club_aliases, youth=youth)
                         for club in self._namesake_clubs.get(key, ())
-                    ) or bool(bib and not row.bib_number and bib in self._by_bib[course_id])
+                    ) or bool(bib and not row.bib_number and bib in self._by_bib[course_id]))
                     if not somebody_else:
                         row.club = label
                 # An anonymised row names nobody any more: its bib is all that designates it.
@@ -366,6 +366,8 @@ class _Persister:
                 continue
             if row.teammate_links and self._pending_entry_awaits(course_id, import_fields.source_key(scraped)):
                 continue
+            if youth and not self._youth.club_entry(row):
+                row.club = self._youth.tcn_label_of(scraped) or row.club
             self._served_entries.add(row.id)
             if bib and row.bib_number:
                 # Deux dossards pour un nom : la saisie s'est trompée, ou ce sont deux personnes.
