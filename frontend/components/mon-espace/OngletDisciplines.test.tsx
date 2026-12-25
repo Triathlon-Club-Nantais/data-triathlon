@@ -34,7 +34,9 @@ function afficher(selection: Participation[]) {
   );
 }
 
-beforeEach(() => getClubSplitMedians.mockReset().mockResolvedValue({ event_type: "triathlon-m", sample: 8, swim: "0:12:00", bike: "0:32:00", run: "0:17:00" }));
+beforeEach(() => {
+  getClubSplitMedians.mockReset().mockResolvedValue({ event_type: "triathlon-m", sample: 8, swim: "0:12:00", bike: "0:32:00", run: "0:17:00" });
+});
 
 describe("OngletDisciplines", () => {
   it("splits my races by discipline and format with a text summary, relays excluded", async () => {
