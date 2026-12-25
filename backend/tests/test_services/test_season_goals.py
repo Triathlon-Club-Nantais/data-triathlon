@@ -330,3 +330,34 @@ def test_race_goal_with_target_is_judged_on_the_comparable_result_only(db_sessio
     _race_goal(db_session, lea, event_type="triathlon-m", target=9000)
     progress = _progress_of(db_session, lea)
     assert (progress.outcome, progress.best_time, progress.not_judged) == ("missed", "3:00:00", None)
+
+
+CALENDAR_ID = "2027-05-15-angers"
+
+
+def test_calendar_race_id_is_kept_while_the_update_sends_it_back(db_session, lea):
+    goal = _race_goal(db_session, lea, calendar_race_id=CALENDAR_ID)
+    assert goal.calendar_race_id == CALENDAR_ID
+
+    base = {"kind": "race", "race_name": "Ma course", "race_date": RACE_DAY}
+    season_goals.update(db_session, lea, goal.id, _write(**base, calendar_race_id=CALENDAR_ID))
+    assert goal.calendar_race_id == CALENDAR_ID
+
+    season_goals.update(db_session, lea, goal.id, _write(**base))
+    assert goal.calendar_race_id is None
+
+
+def test_a_known_course_drops_the_calendar_race_id(db_session, lea):
+    row = _result(db_session, db_session.get(Athlete, lea.athlete_id), day=RACE_DAY)
+
+    goal = season_goals.create(
+        db_session, lea, _write(kind="race", course_id=row.course_id, calendar_race_id=CALENDAR_ID)
+    )
+
+    assert (goal.course_id, goal.calendar_race_id) == (row.course_id, None)
+
+
+def test_a_count_goal_drops_the_calendar_race_id(db_session, lea):
+    goal = season_goals.create(db_session, lea, _write(kind="count", target=2, calendar_race_id=CALENDAR_ID))
+
+    assert goal.calendar_race_id is None
