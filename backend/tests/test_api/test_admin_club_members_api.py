@@ -152,7 +152,7 @@ def test_every_route_requires_a_session(client):
 
 
 def test_count_the_members_to_settle_in_the_current_season(client, db_session):
-    """#1232 : la pastille compte les licenciés sans fiche ou à plusieurs fiches."""
+    """#1232, #2155 : la pastille compte les licenciés à plusieurs fiches, pas ceux sans fiche à leur nom."""
     from app.core.season import current_season
 
     db_session.add_all([
@@ -170,7 +170,7 @@ def test_count_the_members_to_settle_in_the_current_season(client, db_session):
         )
         assert imported.json()["unlinked"] + imported.json()["ambiguous"] == 2
 
-    assert client.get("/api/v1/admin/badge-counts").json()["members"] == 2
+    assert client.get("/api/v1/admin/badge-counts").json()["members"] == 1
 
 
 def test_counting_needs_the_members_power(client, db_session):

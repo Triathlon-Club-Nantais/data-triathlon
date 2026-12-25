@@ -1,4 +1,5 @@
 """Licenciés du club par saison (#1202)."""
+import os
 from datetime import date
 
 import pytest
@@ -21,6 +22,11 @@ from app.repositories import (
     course_repository,
     participation_repository,
     tcn_count_repository,
+)
+
+_SQLITE_ONLY = pytest.mark.skipif(
+    bool(os.environ.get("TEST_POSTGRES_URL")),
+    reason="`EXPLAIN QUERY PLAN` est propre à SQLite ; le job PostgreSQL (#947) ne le lit pas.",
 )
 
 
@@ -349,3 +355,54 @@ def test_licensee_activity_counts_a_relay_carrier_and_teammate(db_session):
     tcn_count_repository.recompute_counts_for_tcn(db_session)
 
     assert club_member_repository.licensee_activity(db_session, 2026) == (3, 2)
+
+
+@pytest.mark.parametrize(
+    ("fiche", "counted"),
+    [
+        (None, 0),
+        (("MARTIN", "Anne"), 1),
+        (("ANNE", "Martin"), 1),
+        (("MARTIN", "Paul"), 0),
+    ],
+    ids=["no-record", "same-name", "swapped-names", "other-first-name"],
+)
+def test_an_unlinked_licensee_is_to_settle_only_with_a_candidate_record(db_session, fiche, counted):
+    """#2155: nothing to do for a licensee whose name is on no record."""
+    if fiche:
+        db_session.add(Athlete(nom=fiche[0], prenom=fiche[1]))
+    db_session.add(_member())
+    db_session.flush()
+
+    assert club_member_repository.count_to_settle(db_session, 2026) == counted
+
+
+def test_an_ambiguous_licensee_is_always_to_settle(db_session):
+    db_session.add(_member(link_status=LINK_AMBIGUOUS))
+    db_session.flush()
+
+    assert club_member_repository.count_to_settle(db_session, 2026) == 1
+
+
+@_SQLITE_ONLY
+def test_count_to_settle_reads_records_through_the_identity_index(db_session):
+    """#2155: the badge is computed on every back-office page, over every record."""
+    from sqlalchemy import event
+
+    statements = []
+    engine = db_session.get_bind()
+
+    def capture(conn, cursor, statement, parameters, *args):
+        statements.append((statement, parameters))
+
+    event.listen(engine, "before_cursor_execute", capture)
+    try:
+        club_member_repository.count_to_settle(db_session, 2026)
+    finally:
+        event.remove(engine, "before_cursor_execute", capture)
+
+    ((sql, parameters),) = [s for s in statements if "club_members" in s[0]]
+    plan = [row[-1] for row in db_session.connection().exec_driver_sql(f"EXPLAIN QUERY PLAN {sql}", parameters)]
+    reads = [line for line in plan if "athletes" in line]
+    assert len(reads) == 2, plan
+    assert all("(last_name_key=? AND first_name_key=?)" in line for line in reads), plan

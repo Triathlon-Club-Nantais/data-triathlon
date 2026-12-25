@@ -24,12 +24,15 @@ from app.core.youth import is_youth
     "DUATHLON KIDS (nés 2014-2017)",
     "Triathlon 6/9 ans - Avenir 1",
     "Course des enfants (nées en 2016)",
+    "Course enfant 2018 / 2019 / 2020",
+    "Foulées - Enfants",
 ])
 def test_youth_heats_are_recognised_by_name(event_name):
     assert is_youth(event_name, "S1") is True
 
 
-@pytest.mark.parametrize("category", ["MPO", "MIH","MIF", "BEF", "POH", "PUF", "MPH", "MI", "BE", "Minime", "Benjamin H", "MI H", "be f"])
+@pytest.mark.parametrize("category", ["MPO", "MIH","MIF", "BEF", "POH", "PUF", "MPH", "MI", "BE", "Minime", "Benjamin H", "MI H", "be f",
+                                      "EA", "EAF", "EAH", "BB", "BBH", "EA F", "bb f"])
 def test_youth_rows_are_recognised_by_category(category):
     assert is_youth("Triathlon S", category) is True
 
@@ -44,6 +47,7 @@ def test_youth_rows_are_recognised_by_category(category):
     ("Trail des Minimoys", "SEH"),   # le mot doit être entier
     ("Course 16-19 ans", ""),        # cadets et juniors : importés
     ("Trail 2026 (nés avant 2008)", ""),
+    ("Trail de l'Enfer", "SEH"),     # « enfant » en mot entier
 ])
 def test_other_rows_are_imported(event_name, category):
     assert is_youth(event_name, category) is False

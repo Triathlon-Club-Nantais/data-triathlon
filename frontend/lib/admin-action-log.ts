@@ -122,7 +122,7 @@ const PAYLOAD_KEY_LABELS: Record<string, string> = {
   participations_deleted: "Résultats détruits",
   athletes_purged: "Fiches athlète purgées",
   courses_deleted: "Épreuves détruites",
-  courses_reset: "Épreuves remises en attente de rescrape",
+  courses_reset: "Épreuves remises en attente de relecture",
   previous_url: "Ancienne URL",
   new_url: "Nouvelle URL",
   participations_imported: "Résultats importés",

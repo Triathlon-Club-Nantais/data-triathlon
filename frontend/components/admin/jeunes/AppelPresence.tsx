@@ -70,7 +70,7 @@ const avec = (map: ReadonlyMap<number, boolean>, cle: number, valeur?: boolean) 
  * (FR-007, aucun état conservé côté serveur). Chaque activation relit aussi la
  * liste, un autre encadrant a pu y ajouter un jeune.
  */
-export function AppelPresence({ sessionId }: { sessionId: number }) {
+export function AppelPresence({ sessionId, retourProfil }: { sessionId: number; retourProfil?: string }) {
   const { data, isPending, isFetching, fetchStatus, error, refetch } = useTrainingSession(sessionId);
   const profils = useProfiles();
   const session = useSession();
@@ -495,8 +495,8 @@ export function AppelPresence({ sessionId }: { sessionId: number }) {
       <PageHeader
         title={data ? `Appel du ${formatDate(data.date)}` : "Appel"}
         description={heureEtLieu || undefined}
-        backHref="/encadrement/jeunes/calendrier"
-        backLabel="Retour au calendrier"
+        backHref={retourProfil ? `/encadrement/jeunes/${retourProfil}` : "/encadrement/jeunes/calendrier"}
+        backLabel={retourProfil ? "Retour au profil" : "Retour au calendrier"}
       />
       <div>{corps}</div>
     </div>

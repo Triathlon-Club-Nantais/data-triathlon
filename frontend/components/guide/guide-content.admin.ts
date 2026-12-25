@@ -45,7 +45,7 @@ export const GUIDE_ADMIN: GuideSection[] = [
       "Deux dossards sur une même épreuve : deux personnes partagent la fiche. Sur la ligne du résultat en conflit, « Séparer » le déplace vers une nouvelle fiche, « Rattacher » vers la fiche existante de l'autre personne, et « Supprimer » retire un doublon, sans retour. Deux dossards légitimes (un relais et une épreuve individuelle) : « Écarter » sort le cas de la liste sans toucher aux résultats, jusqu'à ce qu'une autre épreuve entre en conflit.",
       "Un autre club sur une fiche de membre : si la personne a changé de club, « Confirmer ce club ». Aucun résultat ne bouge, et le club n'est plus signalé pour cette fiche. Si c'est un homonyme, « Séparer des résultats » coche ses résultats et les déplace vers une nouvelle fiche.",
       "Homonyme du club : même personne, « Fusionner », en choisissant la fiche conservée (l'autre est supprimée, ses résultats, validations de saison, bénévolat et compte membre passent sur la fiche conservée). Deux personnes : « Écarter ». La paire sort de la liste, aucune donnée n'est modifiée.",
-      "Nom et prénom inversés, ou nom complet face à une fiche découpée : « Corriger la fiche » fautive pour remettre nom et prénom en place, ou « Fusionner ». Une même épreuve courue par les deux fiches prouve deux personnes : « Écarter ».",
+      "Nom et prénom inversés, ou nom complet face à une fiche découpée (l'une des deux fiches relève du club) : « Corriger la fiche » fautive pour remettre nom et prénom en place, ou « Fusionner ». Une même épreuve courue par les deux fiches prouve deux personnes : « Écarter ».",
       "Fiche recréée sur une graphie déjà fusionnée : même personne, « Fusionner ». Variante posée par erreur : « Voir les variantes » ouvre la fiche qui la porte, où « Retirer » la détache.",
       "Revenir sur un arbitrage : sous la liste, déplier « Paires écartées », « Cas écartés » ou « Clubs confirmés », puis « Annuler ». La paire ou le cas revient dans la revue, ou le club est de nouveau signalé pour la fiche. Si les deux fiches d'une paire portent la même clé, la prochaine reprise peut les fusionner, sans retour.",
     ],
@@ -81,7 +81,7 @@ export const GUIDE_ADMIN: GuideSection[] = [
       "Relancer la récupération des épreuves déjà enregistrées, importer une liste d'épreuves depuis un fichier, et relire le bilan des lancements précédents.",
     etapes: [
       "Ouvrir « Batches » depuis la navigation admin.",
-      "Lancer un rescrape ou un import de liste, puis suivre sa progression.",
+      "Cliquer sur « Lancer la reprise » ou importer une liste, puis suivre la progression.",
       "Consulter le bilan des lancements précédents en bas de l'écran.",
     ],
     captures: [{ src: "/guide/admin/batches.jpg", alt: "Écran de lancement des batches" }],

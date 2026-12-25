@@ -34,7 +34,7 @@ export function ExportProfile({
             {sessionsWithNote.map((session) => (
               <li key={session.id}>
                 <Link
-                  href={`/encadrement/jeunes/appel/${session.id}`}
+                  href={`/encadrement/jeunes/appel/${session.id}?profil=${profileId}`}
                   className="tcn-cible-tactile inline-flex items-center underline underline-offset-2"
                 >
                   Séance du {formatDate(session.date)}

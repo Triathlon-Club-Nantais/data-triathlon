@@ -96,6 +96,19 @@ def is_significant_club(label: str | None) -> bool:
     return bool(normalized) and not _CITY_LABEL.search(normalized) and not is_tcn(label)
 
 
+#: Une mention de sexe ou de licence individuelle de ligue publiée en colonne club.
+_NO_CLUB_MENTION = re.compile(r"fem|mas|feminin|masculin|femmes?|hommes?|[fmh]|indiv[a-z]*ligue[a-z]*|liguepaysde(la)?loire")
+
+
+def is_placeholder_club(label: str | None) -> bool:
+    """Vrai si `label` ne nomme aucun club : ni lettre ni chiffre, sexe, licence individuelle (#2154).
+
+    Lu par la revue d'identité seulement : l'import et l'anonymat des jeunes gardent
+    `is_significant_club`, où l'élargissement laisserait un nom de jeune en clair."""
+    key = broad_club_key(label)
+    return not key or _NO_CLUB_MENTION.fullmatch(key) is not None
+
+
 def canonical_club_key(label: str | None, aliases: Mapping[str, str]) -> str:
     """Clé de comparaison de deux clubs (#1209) : nom canonique des alias de club
     (`club_alias_repository.canonical_map`), puis `broad_club_key`. Tous les

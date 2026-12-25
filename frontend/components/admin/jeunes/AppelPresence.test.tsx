@@ -217,6 +217,19 @@ describe("AppelPresence", () => {
     expect(screen.getByText("18:00, Base nautique")).toBeInTheDocument();
   });
 
+  it.each([
+    ["7", "Retour au profil", "/encadrement/jeunes/7"],
+    [undefined, "Retour au calendrier", "/encadrement/jeunes/calendrier"],
+  ])("with retourProfil=%s, goes back through « %s »", (retourProfil, name, href) => {
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <AppelPresence sessionId={1} retourProfil={retourProfil} />
+      </QueryClientProvider>,
+    );
+
+    expect(screen.getByRole("link", { name })).toHaveAttribute("href", href);
+  });
+
   it("garde un titre d'appel tant que la séance n'est pas chargée", () => {
     getTrainingSession.mockReturnValue(new Promise(() => {}));
 

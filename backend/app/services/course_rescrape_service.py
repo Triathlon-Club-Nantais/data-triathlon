@@ -479,7 +479,7 @@ def iter_rescrape_course(
     course = not_found.course_or_404(db, course_id, hide_pending_only=False)
     source = course_source_repository.get_active(db, course_id)
     if source is None:
-        raise NotFoundError("Cette épreuve n'a aucune source active à re-scraper.")
+        raise NotFoundError("Cette épreuve n'a aucune source active à relire.")
 
     lock_courses_or_409(db, course_id)
     return _stream_rescrape(

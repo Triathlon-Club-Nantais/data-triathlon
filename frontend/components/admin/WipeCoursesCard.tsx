@@ -62,9 +62,9 @@ export function WipeCoursesCard() {
         </CardHeader>
         <CardContent className="space-y-4">
           <p className="text-[var(--tcn-text-faint)] text-sm">
-            Vide entièrement le catalogue — épreuves, sources et résultats compris.
-            Contrairement à la purge des résultats seule, les épreuves ne pourront
-            pas être re-scrapées automatiquement : il faudra recoller chaque URL.
+            Vide entièrement le catalogue (épreuves, sources et résultats compris).
+            Contrairement à la purge des résultats seule, leurs sources ne pourront
+            plus être relues automatiquement : il faudra recoller chaque URL.
           </p>
           <Button variant="destructive" onClick={() => setOuvert(true)}>
             Supprimer toutes les épreuves
