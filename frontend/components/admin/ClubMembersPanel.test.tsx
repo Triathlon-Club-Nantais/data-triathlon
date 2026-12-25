@@ -171,6 +171,26 @@ describe("ClubMembersPanel", () => {
     expect(boutons).toEqual(["Rattacher GUERIN Antoine à une fiche", "Rattacher ABOT Cynthia à une fiche"]);
   });
 
+  it("propose la fiche aux nom et prénom inversés d'un licencié sans fiche, en tête de liste (#2166)", () => {
+    const sansFiche = membre({ id: 3, nom: "INCONNU", prenom: "Zoé", athlete_id: null, link_status: "unlinked" });
+    const inverse = membre({
+      id: 9, nom: "MARTIN", prenom: "Anne", athlete_id: null, link_status: "unlinked",
+      candidates: [{ athlete_id: 88, nom: "ANNE", prenom: "Martin", course_name: null, event_date: null, club: null }],
+    });
+    render(<ClubMembersPanel {...props} data={saison({ total: 2, unlinked: 2, members: [sansFiche, inverse] })} />);
+
+    const boutons = screen.getAllByRole("button", { name: /à une fiche$/i }).map((b) => b.getAttribute("aria-label"));
+    expect(boutons).toEqual(["Rattacher MARTIN Anne à une fiche", "Rattacher INCONNU Zoé à une fiche"]);
+    expect(screen.getByText("Fiche possible à vérifier")).toBeInTheDocument();
+    expect(screen.getAllByText("Aucune fiche à ce nom")).toHaveLength(1);
+    expect(screen.getByText(/ANNE Martin/)).toBeInTheDocument();
+    expect(link).not.toHaveBeenCalled();
+
+    fireEvent.click(screen.getByRole("button", { name: "Rattacher à cette fiche (MARTIN Anne, fiche n° 88)" }));
+
+    expect(link).toHaveBeenCalledWith({ memberId: 9, athleteId: 88 }, expect.anything());
+  });
+
   it("montre les fiches candidates d'un licencié à départager et rattache à la fiche choisie en un clic", () => {
     render(<ClubMembersPanel {...props} data={saison({ total: 1, ambiguous: 1, members: [departager] })} />);
 
