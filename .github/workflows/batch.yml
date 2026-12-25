@@ -332,7 +332,7 @@ jobs:
       # le webhook du bureau (`SLACK_DIGEST_WEBHOOK_URL`), distinct du webhook
       # d'ops de `notify-failure`. Indépendant des étapes précédentes : leur
       # échec ne le prive pas. Sans `continue-on-error`, un échec Slack rougit
-      # le run. Limite : à 3 h UTC, seules les épreuves déjà importées sont citées.
+      # le run. Une épreuve importée à partir du lundi attend le point suivant (#2129).
       - name: Post weekend digest
         id: digest
         if: ${{ !cancelled() && steps.install.outcome == 'success' && github.event_name == 'schedule' }}

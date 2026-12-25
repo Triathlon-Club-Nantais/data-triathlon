@@ -20,6 +20,9 @@ from app.services import admin_badge_counts
 from app.services.club_service import best_rank
 from app.services.opposition_service import TEAMMATE_SEPARATOR, is_anonymous
 
+#: Au-delà, une épreuve importée relève d'un rattrapage d'historique, pas d'une nouvelle de la semaine.
+_LATE_IMPORT_LIMIT = timedelta(days=60)
+
 _MEDALS = {1: "🥇", 2: "🥈", 3: "🥉"}
 _SCOPE_LABELS = {"overall": "scratch", "gender": "classement par sexe", "category": "catégorie"}
 #: Clé de `admin_badge_counts` : libellé et écran, comme dans `nav.config.ts`.
@@ -50,6 +53,8 @@ class DigestCourse:
     name: str
     finishers: int
     podiums: list[DigestPodium]
+    #: Date de l'épreuve, seulement si elle précède la semaine annoncée.
+    earlier_date: date | None = None
 
 
 def week_before(day: date) -> tuple[date, date]:
@@ -59,9 +64,13 @@ def week_before(day: date) -> tuple[date, date]:
 
 
 def collect(db: Session, start: date, end: date) -> list[DigestCourse]:
-    courses = course_repository.list_all(
-        db, club_only=True, date_from=start, date_to=end, page_size=500, hide_pending_only=True
+    """Les épreuves TCN courues ou importées dans la semaine (#2129).
+
+    La plus tardive des deux dates désigne la semaine : chaque épreuve n'est annoncée qu'une fois."""
+    recent = course_repository.list_all(
+        db, club_only=True, date_from=start - _LATE_IMPORT_LIMIT, date_to=end, page_size=500, hide_pending_only=True
     )
+    courses = [course for course in recent if start <= max(course.event_date, course.created_at.date()) <= end]
     rows_by_course = defaultdict(list)
     rows = club_stats_repository.weekend_digest_rows(db, [course.id for course in courses])
     teams = participation_repository.teammate_identities(db, [row.id for row in rows])
@@ -116,7 +125,8 @@ def collect(db: Session, start: date, end: date) -> list[DigestCourse]:
             ]
             podiums.append(DigestPodium(", ".join(names), rank, scope))
         podiums.sort(key=lambda podium: (podium.rank, podium.name))
-        digest.append(DigestCourse(course.id, course.name, finishers, podiums))
+        earlier_date = course.event_date if course.event_date < start else None
+        digest.append(DigestCourse(course.id, course.name, finishers, podiums, earlier_date))
     return digest
 
 
@@ -129,6 +139,8 @@ def render(courses: list[DigestCourse], *, start: date, end: date, base_url: str
     for course in courses:
         name = _escape(course.name)
         title = f"<{base_url}/courses/{course.course_id}|{name}>" if base_url else name
+        if course.earlier_date:
+            title += f" ({course.earlier_date:%d/%m/%Y})"
         plural = "s" if course.finishers > 1 else ""
         lines.append(f"• {title} : {course.finishers} TCN classé{plural}")
         lines.extend(
