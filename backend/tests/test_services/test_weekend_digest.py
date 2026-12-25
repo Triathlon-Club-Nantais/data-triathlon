@@ -344,6 +344,16 @@ def test_a_youth_relay_is_never_named(db_session):
     assert digest.podiums == []
 
 
+def test_a_mixed_team_category_is_not_a_youth_one(db_session):
+    """#2133: « MIX » reads as « MI » (minime) to the import filter."""
+    course = _course(db_session)
+    _relay(db_session, course, [("Alice", "Martin"), ("Carl", "Petit")], category="MIX", rank_overall=1)
+
+    (digest,) = collect(db_session, START, END)
+
+    assert [podium.name for podium in digest.podiums] == ["Alice Martin, Carl Petit"]
+
+
 @pytest.mark.parametrize("marked_on", ["result", "course"])
 @pytest.mark.parametrize(("raced_solo", "named"), [(True, "Alice Martin"), (False, "")])
 def test_a_relay_without_team_names_its_carrier_only_if_a_member(db_session, marked_on, raced_solo, named):
@@ -414,7 +424,7 @@ def test_an_opposed_carrier_does_not_get_the_youth_teammate_named(db_session):
     (digest,) = collect(db_session, START, END)
 
     assert db_session.query(Participation).filter_by(course_id=course.id).one().category == ""
-    assert digest.podiums == []
+    assert digest.podiums == [DigestPodium("", 1, "overall")]
 
 
 @pytest.mark.parametrize(("born", "named"), [(2011, "Alice Martin"), (2010, "Alice Martin, Lou Petit")])
