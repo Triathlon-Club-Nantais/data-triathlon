@@ -15,6 +15,7 @@ class IntersectionObserverStub {
 globalThis.IntersectionObserver = IntersectionObserverStub as unknown as typeof IntersectionObserver;
 
 const push = vi.fn();
+const replace = vi.fn();
 let searchParams = new URLSearchParams();
 // Au niveau du fichier : un bloc qui pose `?event_name=` ne doit pas fuir dans
 // les suivants quand l'ordre change (#1105).
@@ -23,8 +24,9 @@ beforeEach(() => {
 });
 
 vi.mock("next/navigation", () => ({
-  useRouter: () => ({ push, refresh: vi.fn() }),
+  useRouter: () => ({ push, replace, refresh: vi.fn() }),
   useSearchParams: () => searchParams,
+  usePathname: () => "/resultats",
 }));
 
 const eventsMock = vi.hoisted(() => ({
@@ -38,6 +40,8 @@ vi.mock("@/lib/queries/events", () => ({
 
 import { EventList } from "./EventList";
 import { sentQueries } from "@/lib/sent-queries";
+import { ResultsFilters } from "./ResultsFilters";
+import { ScopeToggle } from "@/components/layout/ScopeToggle";
 
 // Dans la page, `ResultsFilters` les purge en quittant l'écran.
 afterEach(() => sentQueries.clear());
@@ -1211,4 +1215,60 @@ describe("recherche d'un athlète et retour à la liste", () => {
       expect(window.location.search).toBe(`${query}&ouverts=1`);
     },
   );
+});
+
+describe("EventList: empty-state buttons while the URL is slow to change (#2064)", () => {
+  function renderPage() {
+    setEvents({
+      data: { pages: [{ items: [], total_events: 0, total_participations: 0 }] },
+      fetchNextPage: vi.fn(),
+      hasNextPage: false,
+      isFetchingNextPage: false,
+      isLoading: false,
+    });
+    push.mockClear();
+    replace.mockClear();
+    render(
+      <>
+        <ScopeToggle />
+        <ResultsFilters />
+        <EventList filters={{ seasons: [2026] }} availableSeasons={[2026, 2025]} />
+      </>,
+    );
+  }
+  const clubScope = () => userEvent.click(screen.getByRole("button", { name: /Membres TCN/ }));
+
+  it("does not bring the filters cleared by « Réinitialiser » back", async () => {
+    searchParams = new URLSearchParams("name=zzz&event_type=triathlon-m");
+    renderPage();
+
+    // The filter chips carry a « Réinitialiser » too: the empty state comes last.
+    await userEvent.click(screen.getAllByRole("button", { name: "Réinitialiser" }).at(-1)!);
+    await clubScope();
+
+    expect(push).toHaveBeenLastCalledWith("/resultats?scope=club");
+    expect(screen.getByPlaceholderText("Rechercher un athlète")).toHaveValue("");
+    await new Promise((resolve) => setTimeout(resolve, 400));
+    expect(replace).not.toHaveBeenCalled();
+  });
+
+  it("keeps the seasons widened by « Chercher dans toutes les saisons »", async () => {
+    searchParams = new URLSearchParams("name=zzz");
+    renderPage();
+
+    await userEvent.click(screen.getByRole("button", { name: "Chercher dans toutes les saisons" }));
+    await clubScope();
+
+    expect(push).toHaveBeenLastCalledWith("/resultats?name=zzz&seasons=2026%2C2025&scope=club");
+  });
+
+  it("builds both buttons on the pending request", async () => {
+    searchParams = new URLSearchParams("name=zzz");
+    renderPage();
+
+    await clubScope();
+    await userEvent.click(screen.getByRole("button", { name: "Réinitialiser" }));
+
+    expect(push).toHaveBeenLastCalledWith("/resultats?scope=club");
+  });
 });

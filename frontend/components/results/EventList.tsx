@@ -12,7 +12,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { useInfiniteEvents } from "@/lib/queries/events";
-import { latestQuery, recordQuery } from "@/lib/sent-queries";
+import { FILTERS_REPLACED, latestQuery, recordQuery } from "@/lib/sent-queries";
 import { eventTypeLabel } from "@/lib/constants";
 import { formatCount, formatToken, motCompte, plural } from "@/lib/utils/format";
 import { formatDate } from "@/lib/utils/date";
@@ -121,8 +121,29 @@ export function EventList({
     return () => io.disconnect();
   }, [hasNextPage, isFetchingNextPage, isFetchNextPageError, fetchNextPage]);
 
+  const appliedParams = () => new URLSearchParams(latestQuery(sp.toString()));
+
+  function pushQuery(params: URLSearchParams) {
+    const qs = params.toString();
+    recordQuery(qs, sp.toString());
+    router.push(`/resultats${qs ? `?${qs}` : ""}`);
+  }
+
+  function resetFilters() {
+    const params = appliedParams();
+    FILTRES_DE_RECHERCHE.forEach((cle) => params.delete(cle));
+    window.dispatchEvent(new CustomEvent(FILTERS_REPLACED, { detail: params.toString() }));
+    pushQuery(params);
+  }
+
+  function searchAllSeasons() {
+    const params = appliedParams();
+    params.set("seasons", serializeSeasons(availableSeasons));
+    pushQuery(params);
+  }
+
   function setSort(value: string) {
-    const params = new URLSearchParams(latestQuery(sp.toString()));
+    const params = appliedParams();
     // « Pertinence » n'est pas une clé de tri backend : elle représente
     // l'absence de tri explicitement choisi (`sort` par défaut, similarité en
     // tête). La reposer, c'est retirer le paramètre.
@@ -131,8 +152,7 @@ export function EventList({
     } else {
       params.set("sort", value);
     }
-    recordQuery(params.toString(), sp.toString());
-    router.push(`/resultats?${params.toString()}`);
+    pushQuery(params);
   }
 
   const rechercheEpreuveActive = !!sp.get("event_name");
@@ -176,13 +196,8 @@ export function EventList({
     // restent, ce ne sont pas des filtres de recherche.
     const filtreActif = FILTRES_DE_RECHERCHE.some((cle) => sp.get(cle));
     if (filtreActif) {
-      const restants = new URLSearchParams(sp.toString());
-      FILTRES_DE_RECHERCHE.forEach((cle) => restants.delete(cle));
-      const qs = restants.toString();
       const selected = filters.seasons ?? [];
       const widen = availableSeasons.some((season) => !selected.includes(season));
-      const allSeasons = new URLSearchParams(sp.toString());
-      allSeasons.set("seasons", serializeSeasons(availableSeasons));
       return (
         <>
           {annonce}
@@ -192,15 +207,11 @@ export function EventList({
             action={
               <div className="flex flex-wrap items-center justify-center gap-2">
                 {widen && (
-                  <Button size="sm" onClick={() => router.push(`/resultats?${allSeasons}`)}>
+                  <Button size="sm" onClick={searchAllSeasons}>
                     Chercher dans toutes les saisons
                   </Button>
                 )}
-                <Button
-                  variant="secondary"
-                  size="sm"
-                  onClick={() => router.push(`/resultats${qs ? `?${qs}` : ""}`)}
-                >
+                <Button variant="secondary" size="sm" onClick={resetFilters}>
                   Réinitialiser
                 </Button>
               </div>

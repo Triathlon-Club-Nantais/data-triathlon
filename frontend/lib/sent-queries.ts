@@ -4,6 +4,9 @@
  */
 export const sentQueries = new Set<string>();
 
+/** Demande née hors de `ResultsFilters` et qui change ses filtres : ses champs la suivent tout de suite. */
+export const FILTERS_REPLACED = "resultats:filters-replaced";
+
 /** Tant qu'une navigation tarde, l'URL rend l'ancienne adresse : la dernière demande fait foi. */
 export function latestQuery(current: string): string {
   return [...sentQueries].at(-1) ?? current;

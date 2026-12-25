@@ -1,6 +1,6 @@
 "use client";
 import { useRouter, useSearchParams } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { useDebounce } from "@/hooks/useDebounce";
 import { X } from "lucide-react";
 import { captureEvent } from "@/lib/posthog";
@@ -21,7 +21,7 @@ import { Sheet, SheetClose, SheetContent, SheetTitle } from "@/components/ui/she
 import { SlidersHorizontal } from "lucide-react";
 import { EVENT_TYPE_OPTIONS, eventTypeLabel } from "@/lib/constants";
 import { formatDate } from "@/lib/utils/date";
-import { latestQuery, recordQuery, sentQueries } from "@/lib/sent-queries";
+import { FILTERS_REPLACED, latestQuery, recordQuery, sentQueries } from "@/lib/sent-queries";
 
 export function buildResultsQuery(filters: Record<string, string | undefined>): string {
   const params = new URLSearchParams();
@@ -143,6 +143,15 @@ export function ResultsFilters() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [debouncedName, debouncedEventName]);
 
+  const followQuery = useCallback((query: string) => {
+    const params = new URLSearchParams(query);
+    setName(params.get("name") ?? "");
+    setEventName(params.get("event_name") ?? "");
+    setEventType(params.get("event_type") ?? "");
+    setDateFrom(params.get("date_from") ?? "");
+    setDateTo(params.get("date_to") ?? "");
+  }, []);
+
   // Next garde ce composant monté quand seuls les search params changent :
   // sans resynchronisation, Retour/Avance ou le lien « Résultats » laissaient
   // les champs sur l'ancienne saisie, réappliquée en douce au prochain
@@ -160,15 +169,28 @@ export function ResultsFilters() {
       return;
     }
     sentQueries.clear();
-    const params = new URLSearchParams(urlCourante);
     // La règle ne tolère ce setState que sous une garde lue dans un ref ; la garde vit ici dans un module.
     // eslint-disable-next-line react-hooks/set-state-in-effect
-    setName(params.get("name") ?? "");
-    setEventName(params.get("event_name") ?? "");
-    setEventType(params.get("event_type") ?? "");
-    setDateFrom(params.get("date_from") ?? "");
-    setDateTo(params.get("date_to") ?? "");
-  }, [urlCourante]);
+    followQuery(urlCourante);
+  }, [urlCourante, followQuery]);
+
+  useEffect(() => {
+    const onReplaced = (event: Event) => followQuery((event as CustomEvent<string>).detail);
+    // Un lien vers `/resultats` abandonne la navigation en cours ; vers l'adresse affichée, l'URL ne change pas.
+    function onClick(event: MouseEvent) {
+      const newTab = event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey;
+      if (newTab || sentQueries.size === 0) return;
+      if ((event.target as Element).closest("a")?.pathname !== "/resultats") return;
+      sentQueries.clear();
+      followQuery(urlCourante);
+    }
+    window.addEventListener(FILTERS_REPLACED, onReplaced);
+    document.addEventListener("click", onClick, true);
+    return () => {
+      window.removeEventListener(FILTERS_REPLACED, onReplaced);
+      document.removeEventListener("click", onClick, true);
+    };
+  }, [urlCourante, followQuery]);
 
   function reset() {
     push({});
