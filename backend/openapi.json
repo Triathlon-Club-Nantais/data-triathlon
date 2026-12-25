@@ -10927,6 +10927,13 @@
       },
       "TrainingGroupDetailRead": {
         "properties": {
+          "export_seasons": {
+            "items": {
+              "type": "integer"
+            },
+            "title": "Export Seasons",
+            "type": "array"
+          },
           "id": {
             "title": "Id",
             "type": "integer"
@@ -10946,7 +10953,8 @@
         "required": [
           "id",
           "name",
-          "members"
+          "members",
+          "export_seasons"
         ],
         "title": "TrainingGroupDetailRead",
         "type": "object"

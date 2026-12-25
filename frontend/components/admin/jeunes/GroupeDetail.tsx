@@ -24,7 +24,6 @@ import {
   useTrainingGroup,
 } from "@/lib/queries/admin/youth";
 import { localToday } from "@/lib/utils/date";
-import { currentFftriSeason } from "@/lib/utils/season";
 
 /**
  * Un groupe : son nom, ses membres, et les gestes de `jeunes:write` (#1291).
@@ -98,7 +97,7 @@ export function GroupeDetail({
           </p>
         ) : (
           <div className="space-y-4">
-            <ExportAssiduite groupId={groupId} />
+            <ExportAssiduite groupId={groupId} saisons={data.export_seasons} />
 
             {peutEcrire && (
               <Renommer
@@ -176,9 +175,8 @@ export function GroupeDetail({
 }
 
 /** L'assiduité d'une saison FFTri en CSV (#1958) : la lecture suffit, l'export est journalisé. */
-function ExportAssiduite({ groupId }: { groupId: number }) {
-  const enCours = currentFftriSeason();
-  const [saison, setSaison] = useState(enCours);
+function ExportAssiduite({ groupId, saisons }: { groupId: number; saisons: number[] }) {
+  const [saison, setSaison] = useState(saisons[0]);
   return (
     <div className="flex flex-wrap items-end gap-2">
       <div className="space-y-1.5">
@@ -189,7 +187,7 @@ function ExportAssiduite({ groupId }: { groupId: number }) {
           value={saison}
           onChange={(e) => setSaison(Number(e.target.value))}
         >
-          {[enCours, enCours - 1].map((annee) => (
+          {saisons.map((annee) => (
             <option key={annee} value={annee}>
               {annee - 1}-{annee}
             </option>
@@ -204,8 +202,8 @@ function ExportAssiduite({ groupId }: { groupId: number }) {
         Exporter l&apos;assiduité (CSV)
       </a>
       <p className="text-[var(--tcn-text-faint)] basis-full text-sm">
-        La saison précédente peut être incomplète : les jeunes partis depuis plus d&apos;une saison sont
-        effacés, présences comprises.
+        Le fichier ne liste que les membres actuels. Le taux affiché dans la liste des groupes compte
+        aussi les invités et les anciens membres.
       </p>
     </div>
   );

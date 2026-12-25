@@ -394,6 +394,18 @@ def presence_history_of_profile(
     )
 
 
+def list_dates_of_group(db: Session, training_group_id: int, *, until: date_) -> list[date_]:
+    """Les jours, jusqu'à `until`, d'une séance visant ce groupe."""
+    return list(
+        db.scalars(
+            select(TrainingSession.date)
+            .join(training_session_groups, training_session_groups.c.training_session_id == TrainingSession.id)
+            .where(training_session_groups.c.training_group_id == training_group_id, TrainingSession.date <= until)
+            .distinct()
+        )
+    )
+
+
 def group_attendance_by_profile(
     db: Session, training_group_id: int, *, date_from: date_, date_to: date_
 ) -> list[tuple[PersonalProfile, int, int]]:

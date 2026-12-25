@@ -770,6 +770,8 @@ export interface TrainingGroupDetail {
   id: number;
   name: string;
   members: Profile[];
+  /** Saisons FFTri exportables (année de fin), la saison en cours en tête (#1958). */
+  export_seasons: number[];
 }
 
 /** Une récurrence hebdomadaire de séances (#1291). `weekday` : 0 = lundi. */
