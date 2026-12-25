@@ -164,6 +164,37 @@ describe("MonEspace access", () => {
     expect(lien.parentElement).toHaveTextContent("Pas d'épreuve cette saison, sans compter les autres disciplines.");
   });
 
+  it.each([
+    ["the empty current season", [2026], true],
+    ["an empty past season", [2025], false],
+    ["several empty seasons", [2026, 2025], false],
+  ])("offers the calendar on %s: %s", async (_case, seasons, offered) => {
+    vi.useFakeTimers({ toFake: ["Date"], now: new Date("2026-10-15T10:00:00Z") });
+    getSession.mockResolvedValue(session({ athlete: LEA }));
+    getAthlete.mockResolvedValue(detail([]));
+    afficher(seasons);
+
+    await screen.findByText(/Pas d'épreuve/);
+    const link = screen.queryByRole("link", { name: /Voir le calendrier/ });
+    if (offered) expect(link).toHaveAttribute("href", "/calendrier");
+    else expect(link).toBeNull();
+  });
+
+  it("keeps the tabs mounted when a season is added, so a goal being typed is not lost (#2180)", async () => {
+    getSession.mockResolvedValue(session({ athlete: LEA }));
+    getAthlete.mockResolvedValue(detail([]));
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const page = (seasons: number[]) => (
+      <QueryClientProvider client={client}>
+        <MonEspace seasons={seasons} federalOnly />
+      </QueryClientProvider>
+    );
+    const { rerender } = render(page([2026]));
+    const tabs = await screen.findByTestId("onglets");
+    rerender(page([2026, 2025]));
+    expect(screen.getByTestId("onglets")).toBe(tabs);
+  });
+
   it("names the federal filter on an empty season and offers the other disciplines", async () => {
     getSession.mockResolvedValue(session({ athlete: LEA }));
     getAthlete.mockResolvedValue(detail([]));
