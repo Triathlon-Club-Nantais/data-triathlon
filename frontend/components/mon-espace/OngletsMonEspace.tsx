@@ -88,8 +88,6 @@ export function OngletsMonEspace({
     { value: "epreuves", label: "Épreuves" },
     { value: "objectifs", label: "Objectifs" },
     { value: "progression", label: "Progression" },
-    { value: "records", label: "Records" },
-    { value: "disciplines", label: "Disciplines" },
     { value: "benevolat", label: "Bénévolat" },
   ];
   // Figé par sélection : une relecture en arrière-plan ne change pas d'onglet sous les yeux de l'adhérent.
@@ -108,21 +106,17 @@ export function OngletsMonEspace({
 
   return (
     <Tabs value={courant} onValueChange={choisir}>
-      {/* Bord droit estompé : la suite de la barre se devine. Le retrait de même largeur dégage le dernier onglet en fin de défilement. */}
-      <TabsList variant="line" aria-label="Mon espace" activateOnFocus className="h-auto group-data-horizontal/tabs:h-auto max-w-full pb-2 justify-start overflow-x-auto overflow-y-hidden pr-7 scroll-pr-7 [mask-image:linear-gradient(to_right,#000_calc(100%-28px),transparent)]">
+      {/* Les quatre onglets tiennent à 375 px (#2178) ; le défilement ne sert qu'à un texte agrandi. */}
+      <TabsList variant="line" aria-label="Mon espace" activateOnFocus className="h-auto group-data-horizontal/tabs:h-auto max-w-full pb-2 justify-start overflow-x-auto overflow-y-hidden">
         {onglets.map((o) => (
           <TabsTrigger key={o.value} value={o.value} className="min-h-11">
             {o.label}
           </TabsTrigger>
         ))}
       </TabsList>
-      <TabsContent value="progression">
-        <OngletProgression courant={participations} precedent={precedent} seasons={seasons} />
-      </TabsContent>
-      <TabsContent value="records">
+      <TabsContent value="progression" className="space-y-6">
         <OngletRecords selection={participations} carriere={carriere} />
-      </TabsContent>
-      <TabsContent value="disciplines">
+        <OngletProgression courant={participations} precedent={precedent} seasons={seasons} />
         <OngletDisciplines participations={participations} federalOnly={federalOnly} seasons={seasons} />
       </TabsContent>
       <TabsContent value="epreuves" className="space-y-6">

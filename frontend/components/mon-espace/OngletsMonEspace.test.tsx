@@ -58,7 +58,7 @@ describe("OngletsMonEspace", () => {
   it("puts my races and goals first and opens the races by default", () => {
     afficher();
 
-    expect(screen.getAllByRole("tab").map((t) => t.textContent)).toEqual(["Épreuves", "Objectifs", "Progression", "Records", "Disciplines", "Bénévolat"]);
+    expect(screen.getAllByRole("tab").map((t) => t.textContent)).toEqual(["Épreuves", "Objectifs", "Progression", "Bénévolat"]);
     expect(screen.getByRole("tab", { name: "Épreuves" })).toHaveAttribute("aria-selected", "true");
     expect(screen.getByTestId("events")).toBeInTheDocument();
     expect(getMyVolunteerActions).not.toHaveBeenCalled();
@@ -139,8 +139,17 @@ describe("OngletsMonEspace", () => {
     expect(screen.getByRole("link", { name: /Déclarer/ })).toHaveAttribute("href", "/benevolat");
   });
 
-  it("falls back to the first tab for an unknown ?onglet", () => {
-    searchParams = new URLSearchParams("onglet=zzz");
+  it("gathers the records, the curve and the disciplines in the progression tab, records first (#2178)", () => {
+    searchParams = new URLSearchParams("onglet=progression");
+    afficher();
+
+    const blocks = ["records", "progression", "disciplines"].map((id) => screen.getByTestId(id));
+    expect(blocks[0].compareDocumentPosition(blocks[1])).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+    expect(blocks[1].compareDocumentPosition(blocks[2])).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+  });
+
+  it.each(["zzz", "records", "disciplines"])("falls back to the first tab for ?onglet=%s", (onglet) => {
+    searchParams = new URLSearchParams({ onglet });
     afficher();
 
     expect(screen.getByRole("tab", { name: "Épreuves" })).toHaveAttribute("aria-selected", "true");
@@ -157,7 +166,7 @@ describe("OngletsMonEspace", () => {
     searchParams = new URLSearchParams("seasons=2026");
     const { rerender } = afficher();
 
-    screen.getByRole("tab", { name: "Disciplines" }).focus();
+    screen.getByRole("tab", { name: "Progression" }).focus();
     await userEvent.keyboard("{ArrowRight}");
     rerender(arbre());
 

@@ -55,6 +55,14 @@ describe("OngletDisciplines", () => {
     expect(getClubSplitMedians).toHaveBeenCalledWith({ event_type: "triathlon-m", federal_only: true, seasons: [2025] });
   });
 
+  it("shows my races while the club medians are still loading (#2178)", () => {
+    getClubSplitMedians.mockReturnValue(new Promise(() => {}));
+    afficher([resultat()]);
+
+    expect(screen.getByRole("img", { name: /Triathlon M 1/ })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Mes splits face au club" })).toBeInTheDocument();
+  });
+
   it("hides the comparison with a small club sample", async () => {
     getClubSplitMedians.mockResolvedValue({ event_type: "triathlon-m", sample: 4, swim: "0:12:00", bike: "0:32:00", run: "0:17:00" });
     afficher([resultat()]);
