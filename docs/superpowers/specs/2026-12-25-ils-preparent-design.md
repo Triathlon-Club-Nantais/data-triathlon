@@ -21,7 +21,7 @@ choix qu'il laissait ouverts.
   sa fiche, sa demande d'adhésion ou un profil de la section jeunes au même nom. Sans
   date sur la fiche, il faut au moins un résultat validé dans une catégorie adulte
   (Espoir, Senior, Master ou Vétéran), hors relais et duo parent et enfant, et aucun
-  résultat dans une épreuve jeune ou sous un libellé non reconnu comme adulte : deux
+  résultat dans une épreuve jeune, cadet ou junior, ni sous un libellé non reconnu comme adulte : deux
   homonymes d'une même famille partagent une fiche, et la liste des libellés de
   mineurs n'est jamais complète.
   Sans aucune preuve, la personne n'apparaît pas, même si elle a coché la case.

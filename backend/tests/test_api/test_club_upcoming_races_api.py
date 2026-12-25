@@ -156,6 +156,7 @@ def test_real_adult_labels_are_a_proof(client, prepares, db_session, category):
     ("CAM", {"is_pending_validation": True}),
     (None, {"race": "Triathlon Jeunes 8-11 ans"}),
     ("SE", {"race": "Triathlon Jeunes 8-11 ans"}),
+    (None, {"race": "Duo parents-enfants"}),
 ])
 def test_a_doubt_from_any_result_beats_an_adult_one(client, prepares, db_session, category, fields):
     athlete = prepares("Namesake", birth_date=None)
@@ -163,6 +164,30 @@ def test_a_doubt_from_any_result_beats_an_adult_one(client, prepares, db_session
     _result(db_session, athlete, category, **{"race": "Autre", **fields})
 
     assert _shown(client) == set()
+
+
+@pytest.mark.parametrize("category", [None, "DUO", "SE"])
+@pytest.mark.parametrize("race", [
+    "Demi-finale triathlon cadets centre-ouest", "Europe Triathlon Junior Cup", "Course 16-19 ans",
+    "Triathlon U18", "Duathlon (nés 2009-2010)",
+])
+def test_a_cadet_or_junior_race_is_a_doubt(client, prepares, db_session, race, category):
+    """The import filter stops at under 16: these races are stored."""
+    athlete = prepares("Namesake", birth_date=None)
+    _result(db_session, athlete, "V2M")
+    _result(db_session, athlete, category, race=race)
+
+    assert _shown(client) == set()
+
+
+def test_a_race_open_to_adults_too_is_settled_by_the_category(client, prepares, db_session):
+    race = "Championnat Normandie Cadets,Juniors,Seniors, Masters"
+    _result(db_session, prepares("Adult", birth_date=None), "S3M", race=race)
+    unknown = prepares("Unknown", birth_date=None)
+    _result(db_session, unknown, "S3M", race="Autre")
+    _result(db_session, unknown, None, race=race, day=date(2025, 6, 1))
+
+    assert _shown(client) == {"Adult"}
 
 
 def test_a_youth_relay_run_as_a_teammate_is_a_doubt(client, prepares, db_session):

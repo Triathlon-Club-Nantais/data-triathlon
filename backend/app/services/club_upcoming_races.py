@@ -25,8 +25,13 @@ from app.services.youth_anonymity import is_adult_category
 _ADULT_AGE = 18
 
 # Codes adultes que `is_adult_category` ignore : sexe en tête, « MA2 » (master), « SH » (senior).
-_ADULT_CODE_RE = re.compile(r"[HFM](?:SE|SENIOR|VETERAN|MASTER|ESPOIR)S?\d?|MA\d{1,2}|S[HF]")
+_ADULT_CODE_RE = re.compile(r"[HFM](?:SE|SENIOR|VETERAN|MASTER|ESPOIR)S?\d?|MA(?:10|\d)|S[HF]")
 _AGE_RANGE_RE = re.compile(r"[HFM]?(\d{2})-\d{2}[HFM]?")
+# `is_youth` s'arrête à Minime, pour l'import : ici cadets et juniors comptent aussi.
+_MINOR_NAME_RE = re.compile(r"cadet|junior|\bu ?(?:1\d|20)\b|\bmoins de (?:1\d|20) ans\b")
+_NAME_AGE_RANGE_RE = re.compile(r"\b(\d{1,2}) ?(?:[-/–]|a|et) ?\d{1,2} ?ans\b")
+_NAME_BIRTH_YEAR_RE = re.compile(r"\bnee?s? (?:en |entre )?(\d{4})\b")
+_ADULT_NAME_RE = re.compile(r"senior|master|veteran|adulte")
 # Une équipe, sans rien dire de l'âge.
 _TEAM_RE = re.compile(r"(?:RE|EQ)[HFMX]|MIX(?:TE)?|(?:RELAIS?|RELAY|EQUIPE|BINOME|DUO)(?:MIXTE|HOMMES?|FEMMES?)?")
 
@@ -76,16 +81,39 @@ def _is_adult(athlete: Athlete, results: list[AgeEvidence], born_by: date) -> bo
     des libellés de mineurs n'étant jamais complète."""
     if athlete.birth_date is not None:
         return athlete.birth_date <= born_by
-    if any(
-        not (_is_adult_label(result.category) or _is_ageless(result.category))
-        or any(is_youth(name, None, event_year=result.event_year) for name in result.names)
-        for result in results
-    ):
+    if any(map(_is_doubtful, results)):
         return False
     return any(
         result.own and _is_adult_label(result.category) and not any(map(is_family_duo, result.names))
         for result in results
     )
+
+
+def _is_doubtful(result: AgeEvidence) -> bool:
+    adult = _is_adult_label(result.category)
+    if not adult and not _is_ageless(result.category):
+        return True
+    for name in result.names:
+        if is_youth(name, None, event_year=result.event_year) or (not adult and is_family_duo(name)):
+            return True
+        # « Cadets, Juniors, Seniors » : la catégorie adulte y départage.
+        if _names_minors(name, result.event_year) and not (adult and _ADULT_NAME_RE.search(_plain(name))):
+            return True
+    return False
+
+
+def _names_minors(name: str, event_year: int | None) -> bool:
+    text = _plain(name)
+    year = event_year or date.today().year
+    return (
+        _MINOR_NAME_RE.search(text) is not None
+        or any(int(start) < _ADULT_AGE for start in _NAME_AGE_RANGE_RE.findall(text))
+        or any(int(born) > year - _ADULT_AGE for born in _NAME_BIRTH_YEAR_RE.findall(text))
+    )
+
+
+def _plain(name: str) -> str:
+    return " ".join((deaccent(name) or "").lower().split())
 
 
 def _code(category: str | None) -> str:
