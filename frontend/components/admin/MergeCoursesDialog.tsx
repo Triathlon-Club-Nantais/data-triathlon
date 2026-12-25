@@ -125,7 +125,7 @@ export function MergeCoursesDialog({
         <>
           Choisissez l&apos;épreuve à conserver. L&apos;autre est supprimée ; son URL
           devient une source passive de celle conservée, et ses résultats sans
-          correspondance disparaissent — la fusion ne relit aucune source. Ses saisies manuelles
+          correspondance disparaissent. La fusion ne relit aucune source. Ses saisies manuelles
           sont reportées sur l&apos;épreuve conservée ; une saisie en attente cède au résultat publié.
         </>
       }

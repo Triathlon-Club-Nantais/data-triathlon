@@ -170,7 +170,7 @@ def test_a_course_without_active_source_is_a_not_found(client, monkeypatch):
     """G4 — saisie manuelle : rien à re-scraper."""
 
     def fake_iter_rescrape_course(db, *, course_id, user_id, settings):
-        raise NotFoundError("Cette épreuve n'a aucune source active à re-scraper.")
+        raise NotFoundError("Cette épreuve n'a aucune source active à relire.")
 
     monkeypatch.setattr(course_rescrape_service, "iter_rescrape_course", fake_iter_rescrape_course)
 

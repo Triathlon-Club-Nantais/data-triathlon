@@ -33,7 +33,7 @@ function NoteRaison({ reason }: { reason: DuplicateCandidate["reason"] }) {
     <p className="text-[var(--tcn-text-faint)] text-xs">
       Ces deux lignes viennent de la même URL : une correction du type d&apos;épreuve
       (bouton « Corriger » du catalogue) résout la cause. La fusion n&apos;efface que
-      le symptôme — elle se déferait à la prochaine relecture de la source.
+      le symptôme : elle se déferait à la prochaine relecture de la source.
     </p>
   );
 }

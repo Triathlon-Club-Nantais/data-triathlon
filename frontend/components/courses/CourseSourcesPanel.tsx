@@ -20,7 +20,7 @@ const TITRE_LIEN = "Ouvrir les résultats du chronométreur dans un nouvel ongle
 // La relecture porte sur l'adresse de la source, pas sur l'épreuve : « souvent », parce qu'un
 // lien vers une seule manche (Breizh Chrono, RaceResult) ne relit qu'elle.
 const PORTEE_RELECTURE =
-  "Relit toute la source chez le chronométreur : souvent toutes les épreuves de l'événement, pas seulement celle-ci.";
+  "« Relire la source » relit toute la source chez le chronométreur : souvent toutes les épreuves de l'événement, pas seulement celle-ci.";
 
 /**
  * Le message de fin de re-scrape doit rester vrai même quand rien n'a changé
@@ -151,7 +151,9 @@ export function CourseSourcesPanel({
   );
 
   // `flexBasis` : sa propre ligne sous les pastilles, sans les décaler.
-  const porteeRelecture = peutBasculer && !porteeId && sources.some((s) => s.is_active) && (
+  // Même condition que le bouton, qu'un panneau à plusieurs sources ne rend que sur l'active.
+  const boutonRendu = sources.length === 1 || sources.some((s) => s.is_active);
+  const porteeRelecture = peutBasculer && !porteeId && boutonRendu && (
     <p id={ownPorteeId} style={{ flexBasis: "100%", margin: 0, fontSize: 12, color: "var(--tcn-text-faint)" }}>
       {PORTEE_RELECTURE}
     </p>
@@ -339,8 +341,8 @@ export function CourseSourcesPanel({
           }
         >
           <p style={{ color: "var(--tcn-text-body)", fontSize: 14, lineHeight: 1.5, margin: 0 }}>
-            {providerLabel(cible.provider)} va être relu en entier, et ses résultats remplaceront
-            ceux actuellement affichés. Les saisies manuelles sont conservées ; une
+            La source {providerLabel(cible.provider)} va être relue en entier, et ses résultats
+            remplaceront ceux actuellement affichés. Les saisies manuelles sont conservées ; une
             saisie en attente cède au résultat publié.
           </p>
           <div aria-live="polite" style={{ marginTop: 12 }}>

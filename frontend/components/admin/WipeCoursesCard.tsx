@@ -62,7 +62,7 @@ export function WipeCoursesCard() {
         </CardHeader>
         <CardContent className="space-y-4">
           <p className="text-[var(--tcn-text-faint)] text-sm">
-            Vide entièrement le catalogue — épreuves, sources et résultats compris.
+            Vide entièrement le catalogue (épreuves, sources et résultats compris).
             Contrairement à la purge des résultats seule, leurs sources ne pourront
             plus être relues automatiquement : il faudra recoller chaque URL.
           </p>

@@ -273,7 +273,8 @@ export function QualityQueueTable({
           <>
             {peutRescraper && affichees.length > 0 && (
               <p id={PORTEE_ID} className="text-sm text-[var(--tcn-text-faint)]">
-                « Relire la source » relit toute la source chez le chronométreur : souvent toutes les
+                « Relire la source » <RefreshCw size={14} aria-hidden="true" className="inline align-text-bottom" />{" "}
+                relit toute la source chez le chronométreur : souvent toutes les
                 épreuves de l&apos;événement, pas seulement celle de la ligne.
               </p>
             )}

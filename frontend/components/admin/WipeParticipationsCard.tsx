@@ -56,7 +56,7 @@ export function WipeParticipationsCard() {
         </CardHeader>
         <CardContent className="space-y-4">
           <p className="text-[var(--tcn-text-faint)] text-sm">
-            Vide entièrement les résultats pour repartir d&apos;une base propre —
+            Vide entièrement les résultats pour repartir d&apos;une base propre,
             avant de relire toutes les sources, par exemple. Les épreuves et leurs sources
             restent intactes ; seuls les résultats et les fiches athlète qu&apos;ils
             laissent vides sont détruits.
