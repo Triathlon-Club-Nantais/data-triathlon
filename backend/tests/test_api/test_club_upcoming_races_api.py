@@ -6,7 +6,11 @@ import pytest
 from app.core.identity import identity_hashes
 from app.models.athlete import Athlete
 from app.models.course import Course
+from app.models.course_published_identity import CoursePublishedIdentity
+from app.models.member_request import MemberRequest
+from app.models.organisation import Organisation
 from app.models.participation import Participation
+from app.models.personal_profile import PersonalProfile
 from app.models.season_goal import SeasonGoal
 from app.models.user import User
 from app.repositories import opposition_repository
@@ -46,8 +50,8 @@ def prepares(db_session):
     return _create
 
 
-def _result(db_session, athlete, category, **fields):
-    course = Course(name="Tri passé", event_date=date(2026, 6, 1), event_type="triathlon-m")
+def _result(db_session, athlete, category, *, race="Tri passé", relay_race=False, day=date(2026, 6, 1), **fields):
+    course = Course(name=race, event_date=day, event_type="triathlon-m", is_relay=relay_race)
     db_session.add(course)
     db_session.flush()
     db_session.add(Participation(athlete_id=athlete.id, course_id=course.id, category=category, **fields))
@@ -111,6 +115,9 @@ def test_a_minor_is_never_shown(client, prepares, db_session):
     (None, {}, False),
     ("S3M", {"is_relay": True}, False),
     ("S3M", {"is_pending_validation": True}, False),
+    ("S3M", {"relay_race": True}, False),
+    ("SE", {"race": "Triathlon Jeunes 8-11 ans"}, False),
+    ("SENIOR", {"race": "Duo parents-enfants"}, False),
 ])
 def test_without_a_birth_date_a_validated_solo_adult_category_is_needed(
     client, prepares, db_session, category, fields, shown
@@ -118,6 +125,58 @@ def test_without_a_birth_date_a_validated_solo_adult_category_is_needed(
     _result(db_session, prepares("Unknown", birth_date=None), category, **fields)
 
     assert _shown(client) == ({"Unknown"} if shown else set())
+
+
+@pytest.mark.parametrize("category", ["CAM", "MIM", "JUF", "Cadette", "U18"])
+@pytest.mark.parametrize("day", [date(2024, 6, 1), date(2026, 9, 1)])
+def test_a_minor_category_beats_an_adult_one(client, prepares, db_session, category, day):
+    """A parent and a child of the same name share one record."""
+    athlete = prepares("Namesake", birth_date=None)
+    _result(db_session, athlete, "V2M")
+    _result(db_session, athlete, category, race="Autre", day=day)
+
+    assert _shown(client) == set()
+
+
+def test_a_race_renamed_by_an_admin_keeps_its_published_youth_name(client, prepares, db_session):
+    _result(db_session, prepares("Renamed", birth_date=None), "SE")
+    course = db_session.query(Course).one()
+    db_session.add(CoursePublishedIdentity(
+        course_id=course.id, url="https://example.org", name="Course des enfants", event_type="triathlon-m",
+        is_relay=False, corrected_fields=["name"],
+    ))
+    db_session.commit()
+
+    assert _shown(client) == set()
+
+
+@pytest.mark.parametrize("record_birth_date", [None, date(1990, 1, 1)])
+@pytest.mark.parametrize("source", ["membership request", "youth section"])
+def test_a_minor_birth_date_known_elsewhere_wins(client, prepares, db_session, source, record_birth_date):
+    athlete = prepares("Elsewhere", birth_date=record_birth_date)
+    _result(db_session, athlete, "S3M")
+    assert _shown(client) == {"Elsewhere"}
+    organisation = db_session.query(Organisation).first() or Organisation(slug="club", name="Club")
+    db_session.add(organisation)
+    db_session.flush()
+    person = {
+        "organisation_id": organisation.id, "first_name": "Alex", "last_name": "Elsewhere",
+        "birth_date": date(2009, 3, 2),
+    }
+    if source == "youth section":
+        db_session.add(PersonalProfile(**person))
+    else:
+        user = db_session.query(User).filter_by(athlete_id=athlete.id).one()
+        db_session.add(MemberRequest(user_id=user.id, status="rejected", **person))
+    db_session.commit()
+
+    assert _shown(client) == set()
+
+
+def test_a_team_record_is_not_shown(client, prepares):
+    prepares("Dupont Jean / Dupont Leo")
+
+    assert _shown(client) == set()
 
 
 def test_an_opposed_or_anonymised_person_is_never_shown(client, prepares, db_session, administrateur):

@@ -30,6 +30,7 @@ from app.core.youth import is_youth
 from app.models.admin_action_log import AdminActionLog
 from app.models.athlete import Athlete
 from app.models.course import Course
+from app.models.course_published_identity import CoursePublishedIdentity
 from app.models.participation import Participation, ParticipationTeammate
 from app.repositories import club_alias_repository, course_repository
 from app.repositories.athlete_repository import (
@@ -773,18 +774,24 @@ def list_pending(db: Session) -> list[Participation]:
     )
 
 
-def solo_categories(db: Session, athlete_ids: set[int]) -> dict[int, set[str]]:
-    """Catégories des résultats validés de chaque fiche, hors relais (celle d'une équipe)."""
-    categories: dict[int, set[str]] = {}
-    for athlete_id, category in db.execute(
-        select(Participation.athlete_id, Participation.category).distinct().where(
+def solo_categories(db: Session, athlete_ids: set[int]) -> dict[int, set[tuple[str, str, str | None]]]:
+    """Par fiche, (catégorie, nom de l'épreuve, nom publié si un admin l'a corrigé) des
+    résultats validés, hors relais : la catégorie y est celle d'une équipe."""
+    categories: dict[int, set[tuple[str, str, str | None]]] = {}
+    for athlete_id, *row in db.execute(
+        select(Participation.athlete_id, Participation.category, Course.name, CoursePublishedIdentity.name)
+        .distinct()
+        .join(Course, Course.id == Participation.course_id)
+        .outerjoin(CoursePublishedIdentity, CoursePublishedIdentity.course_id == Course.id)
+        .where(
             Participation.athlete_id.in_(athlete_ids),
             Participation.category.is_not(None),
             Participation.is_relay.is_(False),
+            func.coalesce(Course.is_relay, False).is_(False),
             validated_clause(Participation.is_pending_validation),
         )
     ):
-        categories.setdefault(athlete_id, set()).add(category)
+        categories.setdefault(athlete_id, set()).add(tuple(row))
     return categories
 
 

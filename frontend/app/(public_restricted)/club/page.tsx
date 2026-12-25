@@ -42,7 +42,8 @@ export default async function ClubPage({
     // L'onglet « saison » suit la plus récente de la sélection.
     apiServer.getClubBestTimes({ season: Math.max(...selected), federal_only }, revalidateOpts),
     apiServer.getClubBestTimes({ federal_only }, revalidateOpts),
-    apiServer.getClubUpcomingRaces(revalidateOpts).catch(() => []),
+    // Sans cache : un consentement retiré doit disparaître dès la visite suivante (#1955).
+    apiServer.getClubUpcomingRaces().catch(() => []),
     // Sélecteur décoratif : sa panne ne doit pas emporter la page.
     apiServer.listSeasons({ scope: SCOPE_CLUB, federal_only }, revalidateOpts).catch(() => []),
   ]);

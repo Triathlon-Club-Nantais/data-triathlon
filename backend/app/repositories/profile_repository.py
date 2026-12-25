@@ -31,6 +31,13 @@ def list_all(db: Session) -> list[PersonalProfile]:
     )
 
 
+def names_born_after(db: Session, day: date) -> list[tuple[str, str]]:
+    """(nom, prénom) des profils dont la date de naissance est postérieure à `day`."""
+    return list(db.execute(
+        select(PersonalProfile.last_name, PersonalProfile.first_name).where(PersonalProfile.birth_date > day)
+    ).tuples())
+
+
 def create(
     db: Session,
     *,

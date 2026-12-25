@@ -375,8 +375,9 @@ function GoalForm({ goal, arrivee, onCancel, onSaved }: {
             Montrer au club que je prépare cette épreuve
           </label>
           <p id={`${ids}-club-aide`} style={{ margin: 0, fontSize: 13, color: "var(--tcn-text-muted)" }}>
-            Votre nom et l&apos;épreuve s&apos;affichent sur la page Club jusqu&apos;au jour de la course. Réservé aux
-            majeurs : sans date de naissance ni résultat en catégorie adulte sur votre fiche, rien ne s&apos;affiche.
+            Votre nom et l&apos;épreuve s&apos;affichent sur la page Club jusqu&apos;à sa date. Réservé aux
+            majeurs : si votre date de naissance est inconnue, il faut sur votre fiche un résultat en catégorie adulte et
+            aucun en catégorie jeune, cadet ou junior.
           </p>
         </div>
       )}

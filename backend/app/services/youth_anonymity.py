@@ -64,6 +64,15 @@ _ADULT_CATEGORY_RE = re.compile(
 )
 
 
+_MINOR_CATEGORY_RE = re.compile(r"(?:(?:CA|JU)[HFMX]?|(?:CADET|JUNIOR).*|U(?:1\d|20)[HFMX]?)")
+
+
+def is_minor_category(category: str | None) -> bool:
+    """Junior inclus : la catégorie s'ouvre avant la majorité."""
+    code = _category_code(category)
+    return _MINOR_CATEGORY_RE.fullmatch(code) is not None or (code != "MIX" and is_youth("", category))
+
+
 def is_adult_category(category: str | None) -> bool:
     return _ADULT_CATEGORY_RE.fullmatch(_category_code(category)) is not None
 

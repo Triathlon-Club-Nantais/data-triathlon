@@ -17,9 +17,14 @@ choix qu'il laissait ouverts.
 
 ## Qui n'apparaît jamais
 
-- **Mineurs.** Une date de naissance connue tranche. Sans elle, il faut au moins un
-  résultat validé dans une catégorie adulte (Espoir, Senior, Master ou Vétéran).
+- **Mineurs.** Une date de naissance de mineur connue du site écarte la personne : sur
+  sa fiche, sa demande d'adhésion ou un profil de la section jeunes au même nom. Sans
+  date sur la fiche, il faut au moins un résultat validé dans une catégorie adulte
+  (Espoir, Senior, Master ou Vétéran), hors relais, épreuve jeune et duo parent et
+  enfant, et aucun résultat en catégorie jeune, cadet ou junior : deux homonymes
+  d'une même famille partagent une fiche.
   Sans aucune preuve, la personne n'apparaît pas, même si elle a coché la case.
+- **Fiche d'équipe.** Son libellé nomme des équipiers qui n'ont rien accepté.
 - **Personnes opposées.** Fiche anonymisée ou nom présent dans la liste des
   oppositions.
 - **Fiche partagée par plusieurs comptes.** Même règle que la fiche publique : on
