@@ -275,7 +275,7 @@ class P:
         "participations:wipe_all",
         "Purger tous les résultats",
         "Vider entièrement la base des résultats pour repartir d'une base "
-        "propre — par exemple avant un rescrape complet suite à un "
+        "propre — par exemple avant de relire toutes les sources suite à un "
         "changement de logique d'import. Les épreuves et leurs sources "
         "restent intactes.",
         FEATURE_PARTICIPATIONS,

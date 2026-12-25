@@ -22,11 +22,11 @@ def _passive_source_redirect(target: rescrape_service.PassiveTarget) -> str:
         return (
             f"« {target.url} » est une source passive de l'épreuve "
             f"« {target.course_name} », qui n'a aucune source active : elle est "
-            "re-scrapée telle quelle."
+            "relue telle quelle."
         )
     return (
         f"« {target.url} » est une source passive de l'épreuve "
-        f"« {target.course_name} » : re-scrape de sa source active "
+        f"« {target.course_name} » : relecture de sa source active "
         f"« {target.active_url} »."
     )
 
@@ -37,7 +37,7 @@ def rescrape_db(
     ),
     older_than: int | None = typer.Option(
         None, "--older-than",
-        help="Ne re-scrape que les épreuves scrapées il y a plus de N jours.",
+        help="Ne relit que les épreuves lues il y a plus de N jours.",
     ),
     provider: str | None = typer.Option(
         None, "--provider", callback=validate_provider,
@@ -77,7 +77,7 @@ def rescrape_db(
         ),
     ),
 ) -> None:
-    """Re-scrape des épreuves (toute la base, ou celles ciblées par `--url`).
+    """Relit la source des épreuves (toute la base, ou celles ciblées par `--url`).
 
     Une épreuve = une source **active** unique. Elle porte souvent plusieurs
     courses en base (heats Breizh Chrono, variantes individuel/relais) : le

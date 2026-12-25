@@ -428,6 +428,19 @@ describe("QualityQueueTable", () => {
     );
   });
 
+  it("says the reread scope once for the whole table, tied to every row button", async () => {
+    getSession.mockResolvedValue(AVEC_RESCRAPE);
+    rendre();
+    await screen.findByText("Triathlon de Vertou");
+
+    const boutons = await screen.findAllByRole("button", { name: /^Relire la source de / });
+    expect(screen.getAllByText(/relit toute la source/i)).toHaveLength(1);
+    for (const bouton of boutons) {
+      expect(bouton).toHaveAccessibleDescription(/relit toute la source/i);
+      expect(bouton).toHaveAttribute("title", "Relire la source");
+    }
+  });
+
   it("annonce la progression du re-scrape dans une région live (constat 9)", async () => {
     getSession.mockResolvedValue(AVEC_RESCRAPE);
     const { generateur, liberer } = fluxControle({

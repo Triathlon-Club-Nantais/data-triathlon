@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useState } from "react";
+import { useEffect, useId, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Loader2, RotateCw } from "lucide-react";
 import { toast } from "sonner";
@@ -19,8 +19,8 @@ import { motCompte, plural } from "@/lib/utils/format";
 const TITRE_LIEN = "Ouvrir les résultats du chronométreur dans un nouvel onglet";
 // La relecture porte sur l'adresse de la source, pas sur l'épreuve : « souvent », parce qu'un
 // lien vers une seule manche (Breizh Chrono, RaceResult) ne relit qu'elle.
-export const TITRE_RELECTURE =
-  "Relit toute la source chez le chronométreur : souvent toutes les épreuves de l'événement, pas seulement celle-ci";
+const PORTEE_RELECTURE =
+  "Relit toute la source chez le chronométreur : souvent toutes les épreuves de l'événement, pas seulement celle-ci.";
 
 /**
  * Le message de fin de re-scrape doit rester vrai même quand rien n'a changé
@@ -57,12 +57,16 @@ export function CourseSourcesPanel({
   courseId,
   initialSources,
   onUpdated,
+  porteeId,
 }: {
   courseId: number;
   initialSources: CourseSource[];
   /** Appelé après un re-scrape ou une bascule réussis, en plus du `router.refresh()`. */
   onUpdated?: () => void;
+  /** Id d'un texte de l'écran hôte qui dit déjà la portée de la relecture : la ligne n'est pas répétée. */
+  porteeId?: string;
 }) {
+  const ownPorteeId = useId();
   const router = useRouter();
   const [sources, setSources] = useState(initialSources);
   // `router.refresh()` ne remonte pas le composant : une source gagnée par une
@@ -131,7 +135,7 @@ export function CourseSourcesPanel({
     <Button
       size="sm"
       variant="secondary"
-      title={TITRE_RELECTURE}
+      aria-describedby={porteeId ?? ownPorteeId}
       disabled={rescrape.state.running}
       onClick={() => rescrape.start(courseId)}
       icon={
@@ -144,6 +148,13 @@ export function CourseSourcesPanel({
     >
       {rescrape.state.running ? "Relecture en cours…" : "Relire la source"}
     </Button>
+  );
+
+  // `flexBasis` : sa propre ligne sous les pastilles, sans les décaler.
+  const porteeRelecture = peutBasculer && !porteeId && sources.some((s) => s.is_active) && (
+    <p id={ownPorteeId} style={{ flexBasis: "100%", margin: 0, fontSize: 12, color: "var(--tcn-text-faint)" }}>
+      {PORTEE_RELECTURE}
+    </p>
   );
 
   const pctRescrape =
@@ -198,6 +209,7 @@ export function CourseSourcesPanel({
           </MetaPill>
           {boutonRescraper}
         </span>
+        {porteeRelecture}
         {progressionRescrape}
       </>
     );
@@ -296,6 +308,7 @@ export function CourseSourcesPanel({
           {source.is_active && boutonRescraper}
         </span>
       ))}
+      {porteeRelecture}
       {progressionRescrape}
 
       {cible && (
@@ -326,8 +339,8 @@ export function CourseSourcesPanel({
           }
         >
           <p style={{ color: "var(--tcn-text-body)", fontSize: 14, lineHeight: 1.5, margin: 0 }}>
-            {providerLabel(cible.provider)} va relancer un scrape complet de cette épreuve et
-            remplacer les résultats actuellement affichés. Les saisies manuelles sont conservées ; une
+            {providerLabel(cible.provider)} va être relu en entier, et ses résultats remplaceront
+            ceux actuellement affichés. Les saisies manuelles sont conservées ; une
             saisie en attente cède au résultat publié.
           </p>
           <div aria-live="polite" style={{ marginTop: 12 }}>
