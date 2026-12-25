@@ -141,7 +141,9 @@ Sans statut publié, le statut est déduit du temps conservé (finisher ou DNF).
 - la ligne publiée qu'une telle saisie prend n'est pas enregistrée : celle de
   même dossard, quelle que soit la personne ; sinon celle de même nom (ordre
   indifférent, mais l'ordre enregistré l'emporte s'il est publié ; jamais un
-  autre club ; pour un relais, le nom d'équipe ou la composition entière). Sous
+  autre club, « Non licencié » ou un club absent n'en étant pas un hors des
+  manches jeunes, au risque de ne pas enregistrer un homonyme non licencié ;
+  pour un relais, le nom d'équipe ou la composition entière). Sous
   un autre dossard, seulement si le nom n'est publié que sous un dossard sur
   l'épreuve : deux homonymes ont chacun leur résultat. Un relais
   composé laisse la ligne à une saisie individuelle en attente de même nom

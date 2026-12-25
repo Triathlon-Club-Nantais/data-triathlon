@@ -13,7 +13,7 @@ from dataclasses import dataclass, replace
 from sqlalchemy.orm import Session
 
 from app.core.athlete_identity import athlete_identity_keys
-from app.core.club import canonical_club_key, is_significant_club
+from app.core.club import canonical_club_key, is_significant_club, is_unlicensed
 from app.core.gender import normalize_gender
 from app.core.identity import identity_hashes
 from app.models.athlete import Athlete
@@ -320,7 +320,8 @@ class _Persister:
         la personne ; deux homonymes ont chacun leur résultat."""
         entries = self._held[course_id]
         course = self._courses[course_id]
-        if self._youth.is_youth_row(course, scraped.category, [scraped.event_name]):
+        youth = self._youth.is_youth_row(course, scraped.category, [scraped.event_name])
+        if youth:
             # Youth anonymity (#1906) comes before another club's entry of the same person.
             for row in [r for r in entries if not self._youth.club_entry(r)]:
                 same_bib = bib and row.bib_number == bib
@@ -343,7 +344,7 @@ class _Persister:
         for row in entries:
             if row.id in self._served_entries or not import_fields.names_entry(row, scraped):
                 continue
-            if self._another_persons_line(row, scraped):
+            if self._another_persons_line(row, scraped, youth=youth):
                 continue
             if row.teammate_links and self._pending_entry_awaits(course_id, import_fields.source_key(scraped)):
                 continue
@@ -354,9 +355,13 @@ class _Persister:
             return True
         return False
 
-    def _another_persons_line(self, row: Participation, scraped: ScrapedResult) -> bool:
-        """A name match gives way to another club, or to a line published in the stored name order."""
-        if row.club and scraped.club and (is_significant_club(row.club) or is_significant_club(scraped.club)):
+    def _another_persons_line(self, row: Participation, scraped: ScrapedResult, *, youth: bool) -> bool:
+        """A name match gives way to another club, or to a line published in the stored name order.
+
+        Outside youth races, « Non licencié » is no club: an unlicensed namesake is the accepted loss."""
+        clubs = (row.club, scraped.club)
+        compared = all(clubs) if youth else not any(map(is_unlicensed, clubs))
+        if compared and any(map(is_significant_club, clubs)):
             aliases = self._club_aliases
             if canonical_club_key(row.club, aliases) != canonical_club_key(scraped.club, aliases):
                 return True
