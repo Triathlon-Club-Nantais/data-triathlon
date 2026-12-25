@@ -431,25 +431,17 @@ class _Persister:
 
     def _bibless_rows(self, course_id: int, scraped: ScrapedResult) -> list[Participation]:
         """The stored bibless rows a published line may be matched to. A pending entry is compared
-        by club as a validated one (#2143), so are the rows beside it when the line is the entry's,
-        which comes first among namesakes."""
+        by club as a validated one (#2143), and so is every row beside it; the entry comes first
+        among namesakes."""
         rows = self._without_bib[course_id].get(import_fields.source_key(scraped), [])
         entries = self._entry_ids[course_id]
         if not any(row.id in entries for row in rows):
             return rows
         youth = self._youth.is_youth_row(self._courses[course_id], scraped.category, [scraped.event_name])
-        mine = [
-            row for row in rows
-            if row.id not in entries or not self._another_persons_line(row, scraped, youth=youth)
-        ]
-        if not any(row.id in entries for row in mine):
-            return mine
-        mine = [
-            row for row in mine
-            if row.id in entries
-            or not import_fields.is_other_club(row.club, scraped.club, self._club_aliases, youth=youth)
-        ]
+        mine = [row for row in rows if not self._another_persons_line(row, scraped, youth=youth)]
         alike = [row for row in mine if is_unlicensed(row.club) == is_unlicensed(scraped.club)]
+        if not any(row.id in entries for row in mine):
+            return sorted(mine, key=lambda row: row not in alike)
         # Failing a row of its own kind, the line is the entry's rather than a counted namesake.
         return sorted(alike or [row for row in mine if row.id in entries], key=lambda row: row.id not in entries)
 
@@ -603,6 +595,7 @@ class _Persister:
             decision = self._youth.apply(
                 course, scraped, stored,
                 same_line=stored is not None and import_fields.stored_source_key(stored) == import_fields.source_key(scraped),
+                active=resolution.passive_source is None,
             )
             if bib is None and stored is not None:
                 if youth:

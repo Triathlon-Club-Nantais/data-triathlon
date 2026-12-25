@@ -1396,21 +1396,72 @@ def test_rereading_an_adult_race_does_not_query_each_row(db_session):
     assert len(queries) < len(rows)
 
 
+@pytest.mark.parametrize("new_club", ["BLAIN TRI", ""], ids=["moved", "emptied"])
 @pytest.mark.parametrize("new_bib", ["", "7"], ids=["bibless", "bib-added"])
-def test_a_youth_in_a_relay_composed_by_an_admin_keeps_the_name_on_their_own_row(db_session, new_bib):
+@pytest.mark.parametrize("relay_bib", ["5", ""], ids=["relay-bibbed", "relay-bibless"])
+def test_a_youth_in_a_relay_composed_by_an_admin_keeps_the_name_on_their_own_row(
+    db_session, relay_bib, new_bib, new_club
+):
     solo = _row("", "PARTI", "Lou", club=TCN, event_name="Tri A", category="MIM")
-    relay = _row("5", "LES X", "", club="", event_name="Tri A", category="SEM")
+    relay = _row(relay_bib, "LES X", "", club="", event_name="Tri A", category="SEM")
     _persist(db_session, relay)
     db_session.query(Course).one().is_relay = True
     team = [_athlete(db_session, "PARTI", "Lou"), _athlete(db_session, "EQUIPIER", "Sam")]
+    composed = db_session.query(Participation).one()
     admin_actions.set_teammates(
-        db_session, participation_id=_by_bib(db_session, "5").id, teammates=[a.id for a in team],
+        db_session, participation_id=composed.id, teammates=[a.id for a in team],
         user_id=user_repository.create(db_session, email="admin@example.org", display_name="Admin").id,
     )
+    # Back to the source's own format, so that the next readings land on this race.
+    db_session.query(Course).one().is_relay = False
+    db_session.flush()
     db_session.expire_all()
     _persist(db_session, solo, relay)
+    assert db_session.query(Course).count() == 1
 
-    moved = _row(new_bib, "PARTI", "Lou", club="BLAIN TRI", event_name="Tri A", category="MIM")
-    _persist(db_session, moved, relay)
+    moved = _row(new_bib, "PARTI", "Lou", club=new_club, event_name="Tri A", category="MIM")
+    _persist(db_session, moved, relay, _bystander())
 
-    assert "PARTI" in [p.athlete.nom for p in db_session.query(Participation).filter(Participation.bib_number.is_(None))]
+    bibless = db_session.query(Participation).filter(Participation.bib_number.is_(None), ~Participation.teammate_links.any())
+    assert "PARTI" in [p.athlete.nom for p in bibless]
+
+
+@pytest.mark.parametrize("new_bib", ["", "7"], ids=["bibless", "bib-added"])
+def test_a_record_locked_on_a_bibless_row_keeps_its_name_on_another_row(db_session, new_bib):
+    solo = _row("", "PARTI", "Lou", club=TCN)
+    other = _row("", "AUTRE", "Nom", club="", category="SEM")
+    _persist(db_session, solo, other)
+    kept, held = (db_session.query(Participation).join(Athlete).filter(Athlete.nom == nom).one()
+                  for nom in ("PARTI", "AUTRE"))
+    held.athlete, held.athlete_locked = kept.athlete, True
+    db_session.flush()
+
+    for _ in range(2):
+        _persist(db_session, _row(new_bib, "PARTI", "Lou", club="BLAIN TRI"), other)
+
+    assert kept.athlete.nom == "PARTI"
+
+
+@pytest.mark.parametrize("passive_club", ["BLAIN TRI", "Non licencié", ""], ids=["moved", "unlicensed", "emptied"])
+def test_a_passive_line_in_an_active_reading_moves_no_one(db_session, passive_club):
+    other = "https://exemple.fr/autre-chrono"
+    _persist(db_session, _row("", "PARTI", "Lou", club=TCN))
+    course_source_repository.add(
+        db_session, course=db_session.query(Course).one(), url=other, provider="timepulse", is_active=False,
+    )
+
+    _persist(db_session, _row("5", "PARTI", "Lou", club=passive_club, source_url=other), _bystander())
+
+    assert "PARTI|Lou" in _names(db_session)
+
+
+def test_a_club_read_on_a_passive_line_does_not_prove_the_column_of_the_active_one(db_session):
+    other = "https://exemple.fr/autre-chrono"
+    _persist(db_session, _row("", "PARTI", "Lou", club=TCN))
+    course_source_repository.add(
+        db_session, course=db_session.query(Course).one(), url=other, provider="timepulse", is_active=False,
+    )
+
+    _persist(db_session, _row("5", "PARTI", "Lou", club=""), _row("", "Temoin", "Ana", source_url=other))
+
+    assert "PARTI|Lou" in _names(db_session)

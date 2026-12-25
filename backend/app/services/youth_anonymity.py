@@ -171,11 +171,19 @@ class ClubYouth:
         wanted = canonical_club_key(club, self._club_aliases)
         return any(wanted in known for known in keys.values())
 
+    def _tcn_label(self, club: str | None) -> bool:
+        return self.labels.counts_by_label(club) or normalize_club(club) in self.labels.ambiguous
+
     def club_entry(self, row: Participation) -> bool:
         """Typed by hand under a TCN label, and not rejected."""
-        return (
-            self.labels.counts_by_label(row.club) or normalize_club(row.club) in self.labels.ambiguous
-        ) and participation_repository.is_manual_entry(self.db, row.id)
+        return self._tcn_label(row.club) and participation_repository.is_manual_entry(self.db, row.id)
+
+    def held_rows(self, course_id: int) -> list[Participation]:
+        """The rows of a race `_protected` answers for, read at once."""
+        work = participation_repository.list_manual_work(self.db, course_id)
+        return work["locked_results"] + work["composed_relays"] + [
+            row for row in work["manual_entries"] if self._tcn_label(row.club)
+        ]
 
     def _protected(self, row: Participation) -> bool:
         return participation_repository.is_human_attributed(self.db, row.id) or self.club_entry(row)
@@ -231,15 +239,17 @@ class ClubYouth:
         return dict(zip((a.id for a in athletes), verdicts, strict=True))
 
     def apply(
-        self, course: Course, scraped: ScrapedResult, existing: Participation | None, *, same_line: bool
+        self, course: Course, scraped: ScrapedResult, existing: Participation | None, *, same_line: bool,
+        active: bool,
     ) -> Decision:
         """The scraped row, stripped of every youth who is not a club youth.
 
         `existing` is the stored row under the same bib, `same_line` whether it was
-        written from this published line. Race date is the stored one.
+        written from this published line, `active` whether it comes from the race's active source,
+        the only one that can say a youth left. Race date is the stored one.
         """
         athletes = _persons(existing) if existing else []
-        if any(
+        if active and any(
             is_tcn(club) or (is_significant_club(club) and not is_unlicensed(club))
             for club in (scraped.club, *(scraped.teammate_clubs or ()))
         ):
@@ -251,12 +261,7 @@ class ClubYouth:
         )
         if not anonymised and not self.is_youth_row(course, scraped.category, [scraped.event_name]):
             self.keep(course.id, scraped)
-            if existing and (existing.athlete_locked or existing.teammate_links):
-                self._named_records[course.id] |= {a.id for a in athletes}
             return Decision(scraped)
-        protected = existing is not None and self._protected(existing)
-        if protected:
-            self._named_records[course.id] |= {a.id for a in athletes}
         pairs = scraped_pairs(scraped)
         per_member = scraped.teammate_clubs if scraped.teammates else None
         clubs = list(per_member) if per_member else [scraped.club] * len(pairs)
@@ -270,9 +275,11 @@ class ClubYouth:
                 self._named[course.id] |= identity_hashes(*pair)
                 self._named_records[course.id] |= ids
             elif is_unlicensed(club) and not (ids & linked or identity_hashes(*pair) & licensees):
-                self._unclubbed[course.id] |= identity_hashes(*pair)
+                if active:
+                    self._unclubbed[course.id] |= identity_hashes(*pair)
             elif is_significant_club(club) and not is_unlicensed(club):
-                self._moved[course.id] |= identity_hashes(*pair)
+                if active:
+                    self._moved[course.id] |= identity_hashes(*pair)
             else:
                 # A city, or an ambiguous TCN label, says nothing.
                 self._named[course.id] |= identity_hashes(*pair)
@@ -287,6 +294,7 @@ class ClubYouth:
                 return Decision(scraped)
             if not (clear and same_line):
                 return Decision(scraped, untouched=True)
+        protected = existing is not None and self._protected(existing)
         if protected and not same_line and not all(keeps):
             # The bib changed hands, or the spelling did: nothing naming that line is written.
             blank = replace(
@@ -426,11 +434,17 @@ def anonymise_course(
     """
     judge = ClubYouth(db)
     changed, replaced = 0, []
+    held: set[int] = set()
+    if moved or unclubbed:
+        # A record an admin or a club entry holds anywhere in the race keeps its name on every row.
+        holders = judge.held_rows(course.id)
+        held = {row.id for row in holders}
+        named_records = {*named_records, *(a.id for row in holders for a in _persons(row))}
     for row in rows:
         if not judge.is_youth_row(course, row.category, published):
             continue
         gone = set()
-        if (moved or unclubbed) and not row.bib_number and not judge._protected(row):
+        if (moved or unclubbed) and not row.bib_number and row.id not in held:
             others = {a.id: _hashes_of(course, row, a) for a in _persons(row) if a.id not in named_records}
             gone = {i for i, hashes in others.items() if not hashes.isdisjoint(moved)}
             left = {i for i, hashes in others.items() if not hashes.isdisjoint(unclubbed)} - gone

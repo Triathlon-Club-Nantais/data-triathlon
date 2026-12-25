@@ -567,3 +567,16 @@ def test_a_club_abandon_beside_an_unlicensed_namesake_adds_no_duplicate(db_sessi
     ]
 
     assert _three_reads(db_session, lines) == [2, 2, 2]
+
+
+@pytest.mark.parametrize("order", [1, -1], ids=["official-first", "namesake-first"])
+def test_a_clubless_abandon_does_not_overwrite_the_official_line_beside_a_pending_entry(db_session, order):
+    official = _line(None, club="TCN")
+    _persist(db_session, official)
+    row = db_session.query(Participation).one()
+    _entry(db_session, bib=None, state="pending")
+    lines = [official, _line(None, club="", total_time="", rank_overall=None, status="DNF")]
+
+    _three_reads(db_session, lines[::order])
+
+    assert (row.total_time, row.status) == ("01:00:00", "finisher")
