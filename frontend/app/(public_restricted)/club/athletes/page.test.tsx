@@ -30,6 +30,10 @@ const { redirect } = vi.hoisted(() => ({
   }),
 }));
 
+vi.mock("@/lib/queries/admin/data", () => ({
+  useValidateSeason: () => ({ mutateAsync: vi.fn() }),
+}));
+
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ push: vi.fn() }),
   usePathname: () => "/club/athletes",
@@ -72,6 +76,15 @@ describe("/club/athletes", () => {
     expect(listAthleteSeasonActivity).toHaveBeenCalledWith(
       expect.objectContaining({ scope: "club", seasons: [currentSeason()] }),
     );
+  });
+
+  it("ouvre la liste et l'export à qui détient le seul pouvoir de validation (#1953)", async () => {
+    getSession.mockResolvedValue({ ...SESSION_AVEC_POUVOIR, permissions: ["athletes:season_validate"] });
+
+    await renderPage();
+
+    expect(screen.getByText("DUPONT")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /CSV/ })).toBeInTheDocument();
   });
 
   it("rend la liste des athlètes actifs renvoyée par l'API", async () => {

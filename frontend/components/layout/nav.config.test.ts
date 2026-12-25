@@ -127,6 +127,10 @@ describe("nav.config — pages en avant-première (#811)", () => {
     expect(estVisible(ATHLETES_SAISON, new Set(["pages:preview"]), ROLE.CONNECTED)).toBe(true);
   });
 
+  it("montre « Athlètes par saison » à qui valide les saisons (#1953)", () => {
+    expect(estVisible(ATHLETES_SAISON, new Set(["athletes:season_validate"]), ROLE.CONNECTED)).toBe(true);
+  });
+
   it("garde une entrée `soon` sans permission nommée invisible même pourvu(e)", () => {
     // `stats` reste `soon` sans `permission` : aucun pouvoir ne doit pouvoir la
     // débloquer par accident (elle n'a de toute façon pas de `href`).

@@ -26,7 +26,7 @@ export default async function AthletesSeasonPage({
   const seasons = fromUrl.length > 0 ? fromUrl : [currentSeason()];
   const federal_only = federalOnlyFromParam(sp.sports);
 
-  // Gardée par `pages:preview` (#811) : l'API refuse déjà `listAthleteSeasonActivity`
+  // Gardée par `pages:preview` (#811) ou le pouvoir de validation (#1953) : l'API refuse déjà `listAthleteSeasonActivity`
   // sans ce pouvoir, mais l'y laisser tomber rendrait l'écran d'erreur générique
   // plutôt qu'un message explicite — d'où la vérification avant le
   // `Promise.all` des deux fetchs de données, jamais en parallèle avec eux.
@@ -38,7 +38,8 @@ export default async function AthletesSeasonPage({
   // (`app/(public_restricted)/layout.tsx`) : un écran gardé rend son message
   // à la place du contenu plutôt que de faire disparaître la destination.
   const session = await apiServer.getSession();
-  if (!hasPagesPreview(session)) {
+  const canValidate = session?.permissions.includes("athletes:season_validate") ?? false;
+  if (!canValidate && !hasPagesPreview(session)) {
     return (
       <PreviewRefusal
         session={session}
@@ -86,7 +87,11 @@ export default async function AthletesSeasonPage({
               boutons de sélection. */}
           <SeasonTags seasons={availableSeasons} className="justify-start sm:justify-end" />
         </div>
-        <AthleteSeasonList athletes={athletes} />
+        <AthleteSeasonList
+          athletes={athletes}
+          season={seasons.length === 1 ? seasons[0] : null}
+          canValidate={canValidate}
+        />
       </div>
     </PageShell>
   );

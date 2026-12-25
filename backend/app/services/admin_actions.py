@@ -870,6 +870,31 @@ def unvalidate_season(db: Session, *, athlete_id: int, season: int, user_id: int
     logger.info("Admin %s unvalidated season %s for athlete %s", user_id, season, athlete_id)
 
 
+def season_validations_export(db: Session, *, season: int) -> list[tuple]:
+    """Lignes de l'export du bureau (#1953) : une par saison validée."""
+    validations = season_validation_repository.list_for_season(db, season)
+    federal_counts = {
+        athlete.id: federal
+        for athlete, *_, federal in athlete_repository.list_with_season_participation_count(
+            db, seasons=[season]
+        )
+    }
+    volunteers = volunteer_action_repository.athlete_ids_with_validated_action(
+        db, athlete_ids=[athlete.id for _, athlete in validations], season=season
+    )
+    return [
+        (
+            athlete.nom,
+            athlete.prenom,
+            federal_counts.get(athlete.id, 0),
+            "Oui" if athlete.id in volunteers else "Non",
+            validation.validated_by.display_name or validation.validated_by.email,
+            validation.validated_at.date(),
+        )
+        for validation, athlete in validations
+    ]
+
+
 def season_quota(db: Session, *, athlete_id: int, season: int) -> dict:
     """Les trois signaux du barème de validation (#709, FR-012) — ne modifie rien.
 

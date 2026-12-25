@@ -1,4 +1,5 @@
-"""Mise en forme CSV des résultats d'un athlète (#1375), pour Excel en français.
+"""Mise en forme CSV, pour Excel en français : résultats d'un athlète (#1375) et
+saisons validées (#1953).
 
 UTF-8 avec BOM, séparateur `;` et virgule décimale : sans le BOM, Excel lit les
 accents en Windows-1252 ; avec `,`, il range tout dans la première colonne.
@@ -56,6 +57,16 @@ def _cell(value) -> str:
     if isinstance(value, str):
         return _text(value)
     return str(value)
+
+
+def render_season_validations(rows: list[tuple]) -> str:
+    """Export des saisons validées (#1953), même format et même garde anti-formules."""
+    out = io.StringIO()
+    out.write("\ufeff")
+    writer = csv.writer(out, delimiter=";", lineterminator="\r\n")
+    writer.writerow(["Nom", "Prénom", "Épreuves validées", "Bénévolat", "Validé par", "Date"])
+    writer.writerows([_cell(v) for v in row] for row in rows)
+    return out.getvalue()
 
 
 def render(participations: list[Participation], finishers: dict[tuple[int, bool], int]) -> str:

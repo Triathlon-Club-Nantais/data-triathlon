@@ -201,14 +201,14 @@ export const NAV: NavSection[] = [
       { id: "stats", label: "Statistiques", soon: true },
       // Page dédiée, distincte de « Espace club » (#274) : liste nominative
       // par saison, pas une synthèse.
-      // Restreinte à `pages:preview` (#811) : la liste par saison reste
-      // invisible tant que ce pouvoir n'est pas accordé, anonyme ou connecté.
+      // Restreinte à `pages:preview` (#811) ou à qui valide les saisons (#1953) :
+      // invisible sans l'un de ces pouvoirs, anonyme ou connecté.
       {
         id: "athletes-saison",
         label: "Athlètes par saison",
         href: "/club/athletes",
         icon: Users,
-        permission: "pages:preview",
+        permission: ["pages:preview", "athletes:season_validate"],
       },
       // Formulaire de crédit bénévole (#815/#823) : ouvert à l'adhérent
       // rattaché à sa fiche (#1976), et resté ouvert à `pages:preview` (#879).

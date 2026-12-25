@@ -52,7 +52,7 @@ def list_athletes_season_activity(
     seasons: str | None = Query(None),
     federal_only: bool = Query(False, description="Retire trail, course à pied et cyclisme."),
     db: Session = Depends(get_db),
-    _: User = Depends(require_permission(P.PAGES_PREVIEW)),
+    _: User = Depends(require_permission(P.PAGES_PREVIEW, P.ATHLETES_SEASON_VALIDATE)),
 ):
     """Athlètes ayant ≥1 participation sur `seasons`, avec leurs compteurs (#274, #382, #709)."""
     parsed_seasons = parse_seasons(seasons)

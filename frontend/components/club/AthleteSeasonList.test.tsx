@@ -5,9 +5,15 @@ import type { AthleteSeasonActivity } from "@/lib/types";
 import { writeAthlete } from "@/components/layout/AthletePicker";
 
 let searchParams = new URLSearchParams();
+const refresh = vi.fn();
+const validateSeason = vi.fn();
+
+vi.mock("@/lib/queries/admin/data", () => ({
+  useValidateSeason: () => ({ mutateAsync: validateSeason }),
+}));
 
 vi.mock("next/navigation", () => ({
-  useRouter: () => ({ push: vi.fn() }),
+  useRouter: () => ({ push: vi.fn(), refresh }),
   usePathname: () => "/club/athletes",
   useSearchParams: () => searchParams,
 }));
@@ -564,5 +570,44 @@ describe("AthleteSeasonList — retrouver sa ligne (#504)", () => {
       render(<AthleteSeasonList athletes={mixed} />);
       expect(rowNames().sort()).toEqual(["FEMME", "HOMME"]);
     });
+  });
+});
+
+describe("validation en masse et export (#1953)", () => {
+  const athletes = [
+    athlete({ id: 1, nom: "DUPONT", season_validated: false, quota_met: true }),
+    athlete({ id: 2, nom: "MARTIN", season_validated: false, quota_met: true }),
+    athlete({ id: 3, nom: "PETIT", season_validated: false, quota_met: false }),
+  ];
+
+  beforeEach(() => {
+    searchParams = new URLSearchParams();
+    refresh.mockClear();
+    validateSeason.mockReset().mockResolvedValue({});
+  });
+
+  it("valide les saisons cochées, une requête par athlète, puis relit la liste", async () => {
+    render(<AthleteSeasonList athletes={athletes} season={2025} canValidate />);
+    expect(screen.queryByRole("checkbox")).not.toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole("radio", { name: "Quota atteint, à valider" }));
+    const button = screen.getByRole("button", { name: /Valider la sélection/ });
+    expect(button).toBeDisabled();
+    await userEvent.click(screen.getByRole("checkbox", { name: /DUPONT/ }));
+    await userEvent.click(button);
+
+    expect(validateSeason.mock.calls).toEqual([[{ athleteId: 1, season: 2025 }]]);
+    expect(refresh).toHaveBeenCalled();
+  });
+
+  it("propose l'export de la saison au seul détenteur du pouvoir", () => {
+    const { rerender } = render(<AthleteSeasonList athletes={athletes} season={2025} canValidate />);
+    expect(screen.getByRole("link", { name: /CSV/ })).toHaveAttribute(
+      "href",
+      "/api/v1/admin/season-validations.csv?season=2025",
+    );
+
+    rerender(<AthleteSeasonList athletes={athletes} season={2025} />);
+    expect(screen.queryByRole("link", { name: /CSV/ })).not.toBeInTheDocument();
   });
 });

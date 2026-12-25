@@ -1251,3 +1251,37 @@ def test_unvalidating_an_absurd_season_is_refused(client, db_session, coureur):
 )
 def test_public_pagination_rejects_an_overflowing_page(client, chemin):
     assert client.get(chemin, params={"page": 10**20}).status_code == 422
+
+
+# --- GET /admin/season-validations.csv (#1953) ------------------------------
+
+
+def test_season_validations_export_lists_the_validated_athletes_and_neutralizes_formulas(
+    client, db_session, epreuve
+):
+    athlete = athlete_repository.get_or_create(db_session, nom="=HOSTILE", prenom="Eva")
+    participation_repository.create(db_session, athlete_id=athlete.id, course_id=epreuve.id, bib_number="9")
+    athlete_repository.get_or_create(db_session, nom="NONVALIDE", prenom="Noé")
+    user = _session_etroite(client, db_session, P.ATHLETES_SEASON_VALIDATE)
+    user.display_name = "+Bureau"
+    validation = season_validation_repository.create(
+        db_session, athlete_id=athlete.id, season=2025, validated_by_user_id=user.id
+    )
+    db_session.commit()
+
+    reponse = client.get("/api/v1/admin/season-validations.csv", params={"season": 2025})
+
+    assert reponse.status_code == 200
+    assert reponse.headers["content-disposition"] == 'attachment; filename="validations-2025-2026.csv"'
+    assert reponse.text.lstrip("\ufeff").splitlines() == [
+        "Nom;Prénom;Épreuves validées;Bénévolat;Validé par;Date",
+        f"'=HOSTILE;Eva;1;Non;'+Bureau;{validation.validated_at.date()}",
+    ]
+
+
+def test_season_validations_export_without_the_permission_returns_403(client, db_session):
+    _session_etroite(client, db_session, P.PAGES_PREVIEW)
+
+    reponse = client.get("/api/v1/admin/season-validations.csv", params={"season": 2025})
+
+    assert reponse.status_code == 403
