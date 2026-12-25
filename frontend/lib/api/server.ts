@@ -1,3 +1,4 @@
+import type { ClubSeasonReport } from "@/lib/club-season-report";
 import type { Gender } from "@/lib/scope";
 import { cookies } from "next/headers";
 import { ApiError } from "@/lib/api/client";
@@ -11,7 +12,6 @@ import type {
   AuthMethod,
   ClubBestTime,
   ClubLastOuting,
-  ClubSeasonReport,
   ClubSummary,
   CourseDetail,
   CourseQuery,

@@ -9,7 +9,7 @@ import { CLUB_NAME } from "@/lib/club";
 import { eventTypeLabel } from "@/lib/constants";
 import { podiumScopeLabel } from "@/lib/labels";
 import { SPORTS_ALL, SPORTS_PARAM, federalOnlyFromParam } from "@/lib/scope";
-import type { ClubSeasonFigures } from "@/lib/types";
+import type { ClubSeasonFigures } from "@/lib/club-season-report";
 import { formatDate } from "@/lib/utils/date";
 import { disciplineOf, formatCount, motCompte, ordinalFr } from "@/lib/utils/format";
 import { currentSeason, parseSeasonsParam, seasonLabel } from "@/lib/utils/season";
