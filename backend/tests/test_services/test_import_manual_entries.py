@@ -258,7 +258,7 @@ def test_an_anonymised_entry_follows_its_youth_line_once_the_club_is_corrected(d
     assert ("7", "SAISIE", "01:00:00") in _rows(db_session)
 
 
-@pytest.mark.parametrize("club", ["Non licencié", "NON LICENCIEE", "Non licencié(e)", "", None])
+@pytest.mark.parametrize("club", ["Non licencié", "NON LICENCIEE", "Non licencié(e)", "", None, "Fém", "."])
 @pytest.mark.parametrize(("entry_bib", "line_bib"), [("70", "7"), (None, "7"), (None, None)])
 def test_an_unlicensed_or_clubless_line_is_not_another_club(db_session, club, entry_bib, line_bib):
     _entry(db_session, bib=entry_bib)
@@ -285,6 +285,26 @@ def test_an_unlicensed_youth_line_is_still_judged_as_another_club(db_session):
     _persist(db_session, _line("7", category="MIM", club="Non licencié"))
 
     assert len(_rows(db_session)) == 2
+
+
+@pytest.mark.parametrize("bib", ["7", None])
+def test_a_youth_line_under_no_club_is_the_entrys_and_names_nobody_else(db_session, bib):
+    _entry(db_session, bib=bib)
+
+    _persist(db_session, _line(bib, category="MIM", club="Fém"),
+             _line("9", "ENFANT", "Leo", category="MIM", club="Fém"))
+
+    assert [nom for _, nom, _ in _rows(db_session) if nom in ("SAISIE", "ENFANT")] == ["SAISIE"]
+    assert len(_rows(db_session)) == 2
+
+
+@pytest.mark.parametrize("order", [1, -1])
+def test_a_line_under_no_club_gives_way_to_the_entrys_club_line(db_session, order):
+    _entry(db_session, bib=None)
+
+    _persist(db_session, *[_line(None, club="Fém", total_time="01:01:00"), _line(None, club="TCN")][::order])
+
+    assert sorted(time for *_, time in _rows(db_session)) == ["00:59:00", "01:01:00"]
 
 
 @pytest.mark.parametrize("status", ["DNF", "DNS", "DSQ"])

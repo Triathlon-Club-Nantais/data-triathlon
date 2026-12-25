@@ -13,7 +13,7 @@ from dataclasses import dataclass, replace
 from sqlalchemy.orm import Session
 
 from app.core.athlete_identity import athlete_identity_keys
-from app.core.club import canonical_club_key, is_significant_club, is_unlicensed
+from app.core.club import canonical_club_key, is_placeholder_club, is_significant_club
 from app.core.gender import normalize_gender
 from app.core.identity import identity_hashes
 from app.models.athlete import Athlete
@@ -369,8 +369,8 @@ class _Persister:
             return True
         stored = import_fields.stored_source_key(row)
         key = import_fields.namesake_key(scraped)
-        if not youth and is_unlicensed(scraped.club) and any(
-            not is_unlicensed(club) and not is_unlicensed(row.club)
+        if not youth and import_fields.is_clubless(scraped.club) and any(
+            not import_fields.is_clubless(club) and not import_fields.is_clubless(row.club)
             and not import_fields.is_other_club(row.club, club, self._club_aliases, youth=False)
             for club in self._namesake_clubs.get(key, ())
         ):
@@ -381,12 +381,12 @@ class _Persister:
         """A line without a club never rewrites the member's club row already stored beside a
         validated entry (an earlier duplicate), when the one club line of that name is the entry's."""
         clubs = self._namesake_clubs.get(import_fields.namesake_key(scraped), ())
-        club_lines = [club for club in clubs if not is_unlicensed(club)]
+        club_lines = [club for club in clubs if not import_fields.is_clubless(club)]
         if len(club_lines) != 1 or self._youth.is_youth_row(course, scraped.category, [scraped.event_name]):
             return
 
         def same_club(one: str | None, other: str | None) -> bool:
-            return not is_unlicensed(one) and not import_fields.is_other_club(
+            return not import_fields.is_clubless(one) and not import_fields.is_other_club(
                 one, other, self._club_aliases, youth=False
             )
 
@@ -548,7 +548,7 @@ class _Persister:
                 self._excluded_ranks[course.id].add(scraped.rank_overall)
             self.skipped += 1
             return
-        if bib is None and self._held[course.id] and is_unlicensed(scraped.club):
+        if bib is None and self._held[course.id] and import_fields.is_clubless(scraped.club):
             self._spare_club_duplicates(course, scraped)
         decision = youth_anonymity.Decision(scraped)
         youth_entry = None  # the hand-typed youth entry this bibless line belongs to
@@ -905,7 +905,7 @@ class _Persister:
                 athlete = self._athlete_for_bib(course_id, item, athlete)
             created_for_bib = athlete is not resolved and athlete.id in self._created_for_bibs
             self._present_ids[course_id].add(athlete.id)
-            club = item.scraped.club or None
+            club = None if is_placeholder_club(item.scraped.club) else item.scraped.club
             if (
                 club and self._club_of(athlete) != club and not athlete.club_locked
                 and athlete_repository.club_is_current(course_date, latest_clubs.get(athlete.id))
@@ -1005,7 +1005,11 @@ class _Persister:
         """Vrai si le club de la ligne peut l'envoyer sur un homonyme (#1209). Une
         ligne sans dossard dont la clé source a déjà des résultats sur l'épreuve ne
         fait que mettre à jour ou sauter l'un d'eux : l'homonyme resterait vide."""
-        if self._courses[course_id].is_relay or item.scraped.is_relay or not is_significant_club(item.scraped.club):
+        club = item.scraped.club
+        if (
+            self._courses[course_id].is_relay or item.scraped.is_relay
+            or is_placeholder_club(club) or not is_significant_club(club)
+        ):
             return False
         return item.bib is not None or not self._without_bib[course_id].get(import_fields.source_key(item.scraped))
 
@@ -1050,8 +1054,8 @@ class _Persister:
         membre (#1209) : l'homonyme de même nom qui porte déjà ce club, sinon un
         nouvel homonyme, jugé distinct d'office pour que la reprise ne le refusionne
         pas. Une fiche trouvée par variante ou par repli n'a pas la clé de la
-        ligne : rien n'est décidé sur elle. Club vide, ville ou libellé du club :
-        la ligne reste sur la fiche de membre."""
+        ligne : rien n'est décidé sur elle. Libellé sans club, ville ou libellé
+        du club : la ligne reste sur la fiche de membre."""
         if not self._club_routable(course_id, item):
             return athlete
         club_key = canonical_club_key(item.scraped.club, self._club_aliases)

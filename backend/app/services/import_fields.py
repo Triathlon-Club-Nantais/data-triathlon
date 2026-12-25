@@ -1,6 +1,11 @@
 """Utilitaires de champs d'un import : fusion prudente, statut, clés d'identité et équipiers."""
 from app.core.athlete_identity import athlete_identity_keys
-from app.core.club import canonical_club_key, is_significant_club, is_unlicensed
+from app.core.club import (
+    canonical_club_key,
+    is_placeholder_club,
+    is_significant_club,
+    is_unlicensed,
+)
 from app.core.text import deaccent
 from app.models.athlete import Athlete
 from app.models.participation import Participation
@@ -146,13 +151,18 @@ def awaits_result(row: Participation, scraped: ScrapedResult) -> bool:
     return not scraped.status or bool(row.total_time and not scraped.youth_masked)
 
 
+def is_clubless(label: str | None) -> bool:
+    """Outside youth races: a label naming no club, or « Non licencié »."""
+    return is_placeholder_club(label) or is_unlicensed(label)
+
+
 def is_other_club(stored: str | None, published: str | None, aliases: dict[str, str], *, youth: bool) -> bool:
     """Whether two clubs set two namesakes apart.
 
     Outside youth races, « Non licencié » is no club: an unlicensed namesake is the accepted loss."""
     clubs = (stored, published)
-    compared = all(clubs) if youth else not any(map(is_unlicensed, clubs))
-    return compared and any(map(is_significant_club, clubs)) and (
+    no_club = is_placeholder_club if youth else is_clubless
+    return not any(map(no_club, clubs)) and any(map(is_significant_club, clubs)) and (
         canonical_club_key(stored, aliases) != canonical_club_key(published, aliases)
     )
 

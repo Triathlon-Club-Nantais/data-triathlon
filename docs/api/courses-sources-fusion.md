@@ -89,7 +89,8 @@ opposition.
 
 Le réimport résout les identités comme un import neuf : une ligne non
 verrouillée publiée sous un autre club que ceux d'une fiche de membre TCN part
-sur une fiche d'homonyme (#1209), exactement comme à l'import.
+sur une fiche d'homonyme (#1209), exactement comme à l'import. Un libellé qui ne
+nomme aucun club (`is_placeholder_club`) vaut un club vide (#2164).
 
 ## Supprimer une source inactive : `DELETE /admin/courses/{id}/sources/{source_id}` (#739)
 

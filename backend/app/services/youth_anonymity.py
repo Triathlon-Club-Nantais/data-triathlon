@@ -20,7 +20,13 @@ from datetime import date
 from sqlalchemy.orm import Session
 
 from app.core.athlete_identity import athlete_identity_keys
-from app.core.club import ClubLabels, canonical_club_key, is_significant_club, normalize_club
+from app.core.club import (
+    ClubLabels,
+    canonical_club_key,
+    is_placeholder_club,
+    is_significant_club,
+    normalize_club,
+)
 from app.core.identity import identity_hashes
 from app.core.season import season_of
 from app.core.text import deaccent
@@ -148,6 +154,9 @@ class ClubYouth:
 
     def _known_club(self, athlete_ids: set[int], club: str | None, row_id: int | None) -> bool:
         """The criterion of `_athlete_for_club`, the judged row itself left aside."""
+        # Adult results under « Fém » and the like now stay on the member's record: not a known club.
+        if is_placeholder_club(club):
+            return False
         keys = mapping.club_keys(self.db, athlete_ids, self._club_aliases, exclude_participation_id=row_id)
         wanted = canonical_club_key(club, self._club_aliases)
         return any(wanted in known for known in keys.values())

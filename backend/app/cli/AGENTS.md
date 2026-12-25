@@ -141,8 +141,9 @@ Sans statut publié, le statut est déduit du temps conservé (finisher ou DNF).
 - la ligne publiée qu'une telle saisie prend n'est pas enregistrée : celle de
   même dossard, quelle que soit la personne ; sinon celle de même nom (ordre
   indifférent, mais l'ordre enregistré l'emporte s'il est publié ; jamais un
-  autre club, « Non licencié » ou un club absent n'en étant pas un hors des
-  manches jeunes, au risque de ne pas enregistrer un homonyme non licencié ;
+  autre club, un libellé qui ne nomme aucun club (`is_placeholder_club`, « Fém »…)
+  valant un club absent, et « Non licencié » ou un club absent n'en étant pas un
+  hors des manches jeunes, au risque de ne pas enregistrer un homonyme non licencié ;
   une ligne sans club cède toutefois à la ligne de même nom publiée sous le club
   de la saisie, quel que soit leur ordre ;
   pour un relais, le nom d'équipe ou la composition entière). Sous
