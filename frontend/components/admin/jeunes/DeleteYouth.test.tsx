@@ -38,7 +38,7 @@ beforeEach(() => {
 
 describe("DeleteProfile", () => {
   it("returns to the list and drops the cached detail once the screen is left", async () => {
-    const { client, unmount } = monter(<DeleteProfile profileId={7} name="Alix Martin" />);
+    const { client, unmount } = monter(<DeleteProfile profileId={7} name="Alix Martin" notedSessions={0} />);
     await userEvent.click(screen.getByRole("button", { name: "Supprimer le profil" }));
     expect(screen.getByRole("dialog")).toHaveTextContent("Alix Martin");
     await userEvent.click(screen.getByRole("button", { name: "Supprimer définitivement" }));
@@ -52,7 +52,7 @@ describe("DeleteProfile", () => {
   });
 
   it("forgets the roll call note still being written about the deleted youth", async () => {
-    const { client } = monter(<DeleteProfile profileId={7} name="Alix Martin" />);
+    const { client } = monter(<DeleteProfile profileId={7} name="Alix Martin" notedSessions={0} />);
     client.setQueryData(queryKeys.appelLocal("notes"), { 7: { texte: "brouillon" }, 8: { texte: "autre" } });
     await userEvent.click(screen.getByRole("button", { name: "Supprimer le profil" }));
     await userEvent.click(screen.getByRole("button", { name: "Supprimer définitivement" }));
@@ -62,7 +62,7 @@ describe("DeleteProfile", () => {
   });
 
   it("does nothing when the confirmation is dismissed", async () => {
-    monter(<DeleteProfile profileId={7} name="Alix Martin" />);
+    monter(<DeleteProfile profileId={7} name="Alix Martin" notedSessions={0} />);
     await userEvent.click(screen.getByRole("button", { name: "Supprimer le profil" }));
     await userEvent.click(screen.getByRole("button", { name: "Renoncer" }));
 
@@ -72,7 +72,7 @@ describe("DeleteProfile", () => {
 
   it("stays on the profile and says why when the server refuses", async () => {
     deleteProfile.mockRejectedValue(new Error("Refusé."));
-    monter(<DeleteProfile profileId={7} name="Alix Martin" />);
+    monter(<DeleteProfile profileId={7} name="Alix Martin" notedSessions={0} />);
     await userEvent.click(screen.getByRole("button", { name: "Supprimer le profil" }));
     await userEvent.click(screen.getByRole("button", { name: "Supprimer définitivement" }));
 

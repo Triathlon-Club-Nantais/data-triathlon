@@ -40,6 +40,10 @@ from app.services.retention_service import youth_profile_cutoff
 router = APIRouter(tags=["admin"])
 
 
+def _may_delete(db: Session, actor: User) -> bool:
+    return authorization.has_permission(db, actor, P.YOUTH_DELETE)
+
+
 class PurgeDueError(DomainError):
     status_code = 403
     message = (
@@ -139,7 +143,7 @@ def update_profile(
         and ended != profile.membership_ended_on
         # Marge : le seuil avance d'un an le 1er septembre, la purge passe après la saisie.
         and ended < youth_profile_cutoff((utcnow() + timedelta(days=30)).date())
-        and not authorization.has_permission(db, actor, P.YOUTH_DELETE)
+        and not _may_delete(db, actor)
     ):
         raise PurgeDueError()
     profile_service.update_profile(
@@ -156,6 +160,7 @@ def update_profile(
             if "membership_ended_on" in body.model_fields_set
             else profile_service.UNCHANGED
         ),
+        may_empty=_may_delete(db, actor),
     )
     view = _detail_for(db, actor, profile)
     db.commit()
@@ -182,7 +187,7 @@ def delete_log_entry(
     actor: User = Depends(require_permission(P.YOUTH_WRITE)),
 ):
     profile = profile_service.get_profile_or_404(db, profile_id)
-    profile_service.delete_log_entry(db, actor, profile, entry_id)
+    profile_service.delete_log_entry(db, actor, profile, entry_id, may_empty=_may_delete(db, actor))
     db.commit()
     return Response(status_code=204)
 
@@ -249,6 +254,6 @@ def delete_measurement(
     actor: User = Depends(require_permission(P.YOUTH_WRITE)),
 ):
     profile = profile_service.get_profile_or_404(db, profile_id)
-    profile_service.delete_measurement(db, actor, profile, measurement_id)
+    profile_service.delete_measurement(db, actor, profile, measurement_id, may_empty=_may_delete(db, actor))
     db.commit()
     return Response(status_code=204)

@@ -7841,7 +7841,7 @@
         "type": "object"
       },
       "ProfileDetailRead": {
-        "description": "Un profil et son journal — la ressource qui justifie l'objet entier.\n\nContact d'urgence, notes et journal valent `None` sans le pouvoir\n`jeunes:read`, qu'une écriture seule n'ouvre pas (#1472).",
+        "description": "Un profil et son journal — la ressource qui justifie l'objet entier.\n\nContact d'urgence, notes, journal et séances à relire valent `None` sans le pouvoir\n`jeunes:read`, qu'une écriture seule n'ouvre pas (#1472).",
         "properties": {
           "attendance": {
             "anyOf": [
@@ -7964,6 +7964,20 @@
           "organisation_id": {
             "title": "Organisation Id",
             "type": "integer"
+          },
+          "sessions_with_note": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/ProfileNotedSessionRead"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sessions With Note"
           }
         },
         "required": [
@@ -7980,7 +7994,8 @@
           "groups",
           "log_entries",
           "attendance",
-          "measurements"
+          "measurements",
+          "sessions_with_note"
         ],
         "title": "ProfileDetailRead",
         "type": "object"
@@ -8404,6 +8419,26 @@
           "created_at"
         ],
         "title": "ProfileMeasurementRead",
+        "type": "object"
+      },
+      "ProfileNotedSessionRead": {
+        "description": "Une séance du jeune qui porte une note, à relire.",
+        "properties": {
+          "date": {
+            "format": "date",
+            "title": "Date",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "date"
+        ],
+        "title": "ProfileNotedSessionRead",
         "type": "object"
       },
       "ProfileRead": {

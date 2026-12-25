@@ -492,6 +492,7 @@ def test_a_measurement_tied_to_a_foreign_session_is_refused(client, profile, cas
 
 
 def test_deleting_a_measurement(client, profile):
+    client.patch(f"{BASE}/{profile['id']}", json={"notes": "Reste"})  # la fiche ne se vide pas
     created = client.post(f"{BASE}/{profile['id']}/measurements", json=MEASUREMENT).json()
     measurement_id = created["measurements"][0]["id"]
 
@@ -664,3 +665,94 @@ def test_the_export_is_guarded_like_a_write_since_it_logs(client, db_session, pr
 
     assert response.status_code == status
     assert len(_youth_log(db_session)) == (status == 200)
+
+
+# --- #2136, trace des fins d'adhésion et des tests supprimés -------------------
+
+
+def test_membership_end_changes_are_logged_without_the_date(client, db_session, profile):
+    url = f"{BASE}/{profile['id']}"
+    for ended in ("2026-06-30", "2026-06-30", "2026-07-31", None, None):
+        assert client.patch(url, json={"membership_ended_on": ended}).status_code == 200
+
+    lines = _youth_log(db_session)
+
+    assert sorted((line.action, line.payload) for line in lines) == [
+        ("youth_profile.membership_end", None),
+        ("youth_profile.membership_end", None),
+        ("youth_profile.membership_end_clear", None),
+    ]
+    assert {line.entity_id for line in lines} == {profile["id"]}
+
+
+def test_deleting_a_measurement_is_logged_without_its_values(client, db_session, profile):
+    client.patch(f"{BASE}/{profile['id']}", json={"notes": "Reste"})
+    created = client.post(f"{BASE}/{profile['id']}/measurements", json=MEASUREMENT).json()
+    measurement_id = created["measurements"][0]["id"]
+
+    client.delete(f"{BASE}/{profile['id']}/measurements/{measurement_id}")
+
+    [line] = _youth_log(db_session)
+    assert (line.action, line.entity_id, line.payload) == (
+        "youth_profile.measurement_delete",
+        profile["id"],
+        {"measurement_id": measurement_id},
+    )
+
+
+# --- #2137, vider un profil vaut une suppression -------------------------------
+
+
+@pytest.mark.parametrize("content", ["texts", "log-entries", "measurements"])
+def test_emptying_a_profile_needs_the_delete_right(client, db_session, ouvrir_session, profile, content):
+    url = f"{BASE}/{profile['id']}"
+    if content == "texts":
+        client.patch(url, json={"emergency_contact": "Parent X", "notes": "Note"})
+        gesture = lambda: client.patch(url, json={"emergency_contact": "", "notes": ""})  # noqa: E731
+    elif content == "log-entries":
+        entry = _log_entry(client, profile["id"], "Seule entrée")
+        gesture = lambda: client.delete(f"{url}/log-entries/{entry}")  # noqa: E731
+    else:
+        test_id = client.post(f"{url}/measurements", json=MEASUREMENT).json()["measurements"][0]["id"]
+        gesture = lambda: client.delete(f"{url}/measurements/{test_id}")  # noqa: E731
+    before = client.get(url).json()
+
+    refused = gesture()
+
+    assert refused.status_code == 403
+    assert "responsable" in refused.json()["detail"]
+    assert client.get(url).json() == before
+    assert _youth_log(db_session) == []
+
+    ouvrir_session(P.YOUTH_READ, P.YOUTH_WRITE, P.YOUTH_DELETE)
+    assert gesture().status_code in (200, 204)
+
+
+def test_clearing_one_field_stays_a_correction(client, profile):
+    url = f"{BASE}/{profile['id']}"
+    client.patch(url, json={"emergency_contact": "Parent X", "notes": "Note"})
+
+    assert client.patch(url, json={"emergency_contact": ""}).status_code == 200
+    _log_entry(client, profile["id"], "Une entrée")
+    assert client.patch(url, json={"notes": ""}).status_code == 200
+    # Une fiche déjà vide se corrige sans le droit de suppression.
+    other = client.post(BASE, json={"first_name": "Bo", "last_name": "Durand"}).json()
+    empty = client.patch(f"{BASE}/{other['id']}", json={"emergency_contact": "", "notes": ""})
+    assert empty.status_code == 200
+
+
+# --- #2138, notes de séance à relire -------------------------------------------
+
+
+def test_the_detail_lists_the_sessions_of_the_youth_that_carry_a_note(client, profile):
+    noted, blank, foreign = (
+        client.post(SESSIONS, json={"date": day}).json() for day in ("2026-10-03", "2026-10-10", "2026-10-17")
+    )
+    for session in (noted, blank):
+        client.post(f"{SESSIONS}/{session['id']}/participants", json={"profile_id": profile["id"]})
+    for session in (noted, foreign):
+        client.patch(f"{SESSIONS}/{session['id']}", json={"note": "Texte libre"})
+
+    body = client.get(f"{BASE}/{profile['id']}").json()
+
+    assert body["sessions_with_note"] == [{"id": noted["id"], "date": "2026-10-03"}]

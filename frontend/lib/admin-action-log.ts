@@ -83,6 +83,9 @@ const ACTION_LABELS: Record<string, string> = {
   "youth_profile.delete": "Suppression d'un profil jeune",
   "youth_profile.export": "Export d'un profil jeune",
   "youth_profile.log_entry_delete": "Suppression d'une entrée du journal d'un jeune",
+  "youth_profile.measurement_delete": "Suppression d'un test d'un jeune",
+  "youth_profile.membership_end": "Saisie de la fin d'adhésion d'un jeune",
+  "youth_profile.membership_end_clear": "Effacement de la fin d'adhésion d'un jeune",
 };
 
 /** Le libellé français d'un geste, ou son code brut si le catalogue l'ignore. */
@@ -171,6 +174,7 @@ const PAYLOAD_KEY_LABELS: Record<string, string> = {
   teammates: "Équipiers",
   action_id: "Déclaration de bénévolat",
   log_entry_id: "Entrée du journal",
+  measurement_id: "Test chronométré",
   url: "URL",
   provider: "Fournisseur",
   github_url: "Lien GitHub",

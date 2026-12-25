@@ -48,6 +48,22 @@ class MeasurementSessionError(DomainError):
     message = "Cette séance n'est pas une séance de ce jeune à cette date."
 
 
+class EmptyingError(DomainError):
+    status_code = 403
+    message = "Ce geste viderait tout le profil, ce qui revient à le supprimer : demandez à un responsable."
+
+
+def _refuse_emptying(db: Session, profile: PersonalProfile, *, texts: tuple[str, str], removed: int = 0) -> None:
+    """Vider vaut supprimer (#2137) : contact, notes, journal ou tests, il doit rester quelque chose."""
+    if any(text.strip() for text in texts):
+        return
+    kept = len(profile_repository.list_log_entries(db, profile.id)) + len(
+        profile_repository.list_measurements(db, profile.id)
+    )
+    if kept <= removed:
+        raise EmptyingError()
+
+
 def default_organisation_id(db: Session) -> int:
     organisation = role_repository.default_organisation(db)
     if organisation is None:
@@ -125,6 +141,7 @@ def profile_detail_view(
             "log_entries": None,
             "attendance": None,
             "measurements": None,
+            "sessions_with_note": None,
         }
     date_from, date_to = fftri_season_to_date(utcnow().date())
     history = training_session_repository.presence_history_of_profile(
@@ -135,6 +152,12 @@ def profile_detail_view(
         "emergency_contact": profile.emergency_contact,
         "notes": profile.notes,
         "groups": groups,
+        # La note porte sur la séance entière : un encadrant la relit, rien ne s'efface d'office (#2138).
+        "sessions_with_note": [
+            {"id": row.training_session.id, "date": row.training_session.date}
+            for row in training_session_repository.list_participations_of_profile(db, profile.id)
+            if row.training_session.note.strip()
+        ],
         "log_entries": [
             _log_entry_view(entry)
             for entry in profile_repository.list_log_entries(db, profile.id)
@@ -213,6 +236,7 @@ def update_profile(
     emergency_contact: str | None = None,
     notes: str | None = None,
     membership_ended_on: date | None | object = UNCHANGED,
+    may_empty: bool = False,
 ) -> PersonalProfile:
     """Corrige les champs fournis. Patron `PATCH` partiel de `GroupUpdate` :
     un champ nullable (`birth_date`) omis à `None` ne peut pas être **effacé**
@@ -231,11 +255,20 @@ def update_profile(
     }
     if membership_ended_on is not UNCHANGED:
         fields["membership_ended_on"] = membership_ended_on
+    before = (profile.emergency_contact, profile.notes)
+    after = (fields.get("emergency_contact", before[0]), fields.get("notes", before[1]))
+    if not may_empty and any(text.strip() for text in before):
+        _refuse_emptying(db, profile, texts=after)
     previous_end = profile.membership_ended_on
     profile_repository.update(db, profile, **fields)
     if profile.membership_ended_on != previous_end:
         training_session_service.sync_membership_end(
             db, profile.id, previous=previous_end, current=profile.membership_ended_on
+        )
+        # Sans la date : le journal se garde 12 mois.
+        gesture = "membership_end" if profile.membership_ended_on else "membership_end_clear"
+        audit.record(
+            db, actor.id, action=f"youth_profile.{gesture}", entity_type="youth_profile", entity_id=profile.id
         )
     logger.info("PersonalProfile updated: actor=%s profile=%s", actor.id, profile.id)
     return profile
@@ -268,10 +301,14 @@ def add_log_entry(
     return profile
 
 
-def delete_log_entry(db: Session, actor: User, profile: PersonalProfile, entry_id: int) -> None:
+def delete_log_entry(
+    db: Session, actor: User, profile: PersonalProfile, entry_id: int, *, may_empty: bool = False
+) -> None:
     entry = profile_repository.get_log_entry(db, profile.id, entry_id)
     if entry is None:
         raise NotFoundError("Cette entrée n'existe pas.")
+    if not may_empty:
+        _refuse_emptying(db, profile, texts=(profile.emergency_contact, profile.notes), removed=1)
     profile_repository.delete_log_entry(db, entry)
     audit.record(
         db,
@@ -334,17 +371,21 @@ def add_measurement(
 
 
 def delete_measurement(
-    db: Session, actor: User, profile: PersonalProfile, measurement_id: int
+    db: Session, actor: User, profile: PersonalProfile, measurement_id: int, *, may_empty: bool = False
 ) -> None:
     measurement = profile_repository.get_measurement(db, profile.id, measurement_id)
     if measurement is None:
         raise NotFoundError("Ce test n'existe pas.")
+    if not may_empty:
+        _refuse_emptying(db, profile, texts=(profile.emergency_contact, profile.notes), removed=1)
     profile_repository.delete_measurement(db, measurement)
-    logger.info(
-        "Profile measurement deleted: actor=%s profile=%s measurement=%s",
+    audit.record(
+        db,
         actor.id,
-        profile.id,
-        measurement_id,
+        action="youth_profile.measurement_delete",
+        entity_type="youth_profile",
+        entity_id=profile.id,
+        payload={"measurement_id": measurement_id},
     )
 
 

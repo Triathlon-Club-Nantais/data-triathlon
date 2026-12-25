@@ -400,7 +400,7 @@ class P:
         "jeunes:delete",
         "Supprimer un profil jeune",
         "Effacer définitivement un profil jeune : journal de bord, tests, groupes "
-        "et présences compris. Réservé aux responsables.",
+        "et présences compris, ou en vider tout le contenu. Réservé aux responsables.",
         FEATURE_YOUTH,
         kind="supervision",
     )

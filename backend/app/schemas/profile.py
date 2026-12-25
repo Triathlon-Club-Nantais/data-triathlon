@@ -89,10 +89,17 @@ class ProfileAttendanceRead(BaseModel):
     absence_streak: int
 
 
+class ProfileNotedSessionRead(BaseModel):
+    """Une séance du jeune qui porte une note, à relire."""
+
+    id: int
+    date: date_
+
+
 class ProfileDetailRead(ProfileRead):
     """Un profil et son journal — la ressource qui justifie l'objet entier.
 
-    Contact d'urgence, notes et journal valent `None` sans le pouvoir
+    Contact d'urgence, notes, journal et séances à relire valent `None` sans le pouvoir
     `jeunes:read`, qu'une écriture seule n'ouvre pas (#1472)."""
 
     emergency_contact: str | None
@@ -101,6 +108,7 @@ class ProfileDetailRead(ProfileRead):
     log_entries: list[ProfileLogEntryRead] | None
     attendance: ProfileAttendanceRead | None
     measurements: list[ProfileMeasurementRead] | None
+    sessions_with_note: list[ProfileNotedSessionRead] | None
 
 
 class ProfileExportLogEntry(BaseModel):

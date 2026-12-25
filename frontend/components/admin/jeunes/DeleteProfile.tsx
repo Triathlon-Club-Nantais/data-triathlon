@@ -9,7 +9,15 @@ import { useDeleteProfile } from "@/lib/queries/admin/youth";
 import { queryKeys } from "@/lib/queries/keys";
 
 /** L'effacement d'un profil à la demande (#1966), puis le retour à la liste. */
-export function DeleteProfile({ profileId, name }: { profileId: number; name: string }) {
+export function DeleteProfile({
+  profileId,
+  name,
+  notedSessions,
+}: {
+  profileId: number;
+  name: string;
+  notedSessions: number;
+}) {
   const supprimer = useDeleteProfile();
   const confirmer = useDangerConfirm();
   const router = useRouter();
@@ -30,7 +38,10 @@ export function DeleteProfile({ profileId, name }: { profileId: number; name: st
       !(await confirmer({
         titre: `Supprimer le profil de ${name} ?`,
         description:
-          "Le profil, son journal, ses tests, ses groupes et ses présences sont effacés définitivement. Les notes de séance restent : relisez celles qui citent ce jeune.",
+          "Le profil, son journal, ses tests, ses groupes et ses présences sont effacés définitivement. Les notes de séance restent : relisez celles qui citent ce jeune." +
+          (notedSessions > 0
+            ? ` Ses séances avec une note (${notedSessions}) sont listées sur la fiche : ouvrez-les avant de supprimer, la liste disparaît avec le profil.`
+            : ""),
       }))
     ) {
       return;

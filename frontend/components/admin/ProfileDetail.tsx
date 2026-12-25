@@ -336,9 +336,15 @@ export function ProfileDetail({ profileId }: { profileId: number }) {
         />
       )}
 
-      <ExportProfile profileId={profileId} />
+      <ExportProfile profileId={profileId} sessionsWithNote={data.sessions_with_note ?? []} />
 
-      {canDeleteProfile && <DeleteProfile profileId={profileId} name={`${data.first_name} ${data.last_name}`} />}
+      {canDeleteProfile && (
+        <DeleteProfile
+          profileId={profileId}
+          name={`${data.first_name} ${data.last_name}`}
+          notedSessions={data.sessions_with_note?.length ?? 0}
+        />
+      )}
     </div>
   );
 }
