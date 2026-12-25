@@ -419,6 +419,20 @@ def _hashes_of(course: Course, row: Participation, athlete: Athlete) -> set[str]
     return hashes
 
 
+def _listed(course: Course, row: Participation, licensees: set[str]) -> set[int]:
+    """The persons of a stored row the licensee list names. A relay left whole is one record
+    for two people: every teammate has to be listed."""
+    listed = set()
+    for athlete in _persons(row):
+        pairs = course.is_relay and not row.teammate_links and split_relay_teammates(f"{athlete.nom} {athlete.prenom}")
+        if pairs:
+            if all(identity_hashes(*pair) & licensees for pair in pairs):
+                listed.add(athlete.id)
+        elif _hashes_of(course, row, athlete) & licensees:
+            listed.add(athlete.id)
+    return listed
+
+
 def anonymise_course(
     db: Session, course: Course, rows: list[Participation], published: Collection[str] = (),
     moved: Collection[str] = frozenset(), named_records: Collection[int] = frozenset(),
@@ -449,10 +463,8 @@ def anonymise_course(
         if (moved or unclubbed) and not row.bib_number and row.id not in held:
             others = {a.id: _hashes_of(course, row, a) for a in _persons(row) if a.id not in named_records}
             # The licensee list prevails over the club a source publishes.
-            gone = {
-                i for i, hashes in others.items()
-                if not hashes.isdisjoint(moved) and i not in linked and hashes.isdisjoint(licensees)
-            }
+            listed = linked | _listed(course, row, licensees)
+            gone = {i for i, hashes in others.items() if not hashes.isdisjoint(moved) and i not in listed}
             left = {i for i, hashes in others.items() if not hashes.isdisjoint(unclubbed)} - gone
             if left:
                 # Judged with no club: a licensee stays named.

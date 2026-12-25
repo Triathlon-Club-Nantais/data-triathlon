@@ -1497,3 +1497,16 @@ def test_a_bibless_licensee_published_under_another_club_keeps_the_stored_name(d
     assert counts == ([2, 2, 2] if new_bib else [1, 1, 1])
     others = db_session.query(Participation).filter(Participation.id != stored.id)
     assert all(row.athlete_id != stored.athlete_id for row in others)
+
+
+def test_a_relay_left_whole_needs_every_teammate_listed_to_keep_its_name(db_session):
+    _licensee(db_session, "Licencie", "Sam")
+    stays = _row("2", "LICENCIE Sam / TROIS Al", "", club="TCN", is_relay=True)
+    name = "LICENCIE Sam / ETRANGER Zoe"
+    _persist(db_session, stays, _row("", name, "", club=TCN, is_relay=True))
+    assert "etranger" in _stored_text(db_session)
+
+    for _ in range(2):
+        _persist(db_session, stays, _row("", name, "", club="BLAIN TRI", is_relay=True))
+
+    assert "etranger" not in _stored_text(db_session)
