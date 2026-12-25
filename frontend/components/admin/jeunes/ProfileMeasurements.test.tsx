@@ -53,6 +53,7 @@ const SEANCE: TrainingSession = {
   group_ids: [],
   recurrence_id: null,
   detached: false,
+  coaches: [],
 };
 
 function afficher(measurements: ProfileMeasurement[], peutEcrire = true) {

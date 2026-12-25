@@ -12,7 +12,8 @@ from datetime import date as date_
 
 from sqlalchemy.orm import Session
 
-from app.core.exceptions import NotFoundError
+from app.core.exceptions import DomainError, NotFoundError
+from app.core.permissions import P
 from app.models.training_group import TrainingGroup
 from app.models.training_session import TrainingSession
 from app.models.user import User
@@ -20,6 +21,7 @@ from app.repositories import (
     profile_repository,
     training_group_repository,
     training_session_repository,
+    user_role_repository,
 )
 from app.services.fftri_category import fftri_category
 
@@ -47,8 +49,41 @@ def _ensure_profile_exists(db: Session, profile_id: int) -> None:
         raise NotFoundError("Ce profil n'existe pas.")
 
 
-def training_session_view(training_session: TrainingSession, participant_count: int) -> dict:
-    """La forme rendue par la liste, `contracts/api.md`."""
+class IneligibleCoachError(DomainError):
+    status_code = 422
+    message = "Un encadrant doit être un compte actif qui peut encadrer les jeunes."
+
+
+def _coach_view(user: User) -> dict:
+    # Jamais l'adresse à la place d'un nom vide : elle n'a pas à circuler ici.
+    return {"id": user.id, "name": user.display_name or f"Compte n° {user.id}"}
+
+
+def _eligible_coaches(db: Session) -> list[User]:
+    return user_role_repository.list_active_holders(db, P.YOUTH_WRITE.code)
+
+
+def list_eligible_coaches(db: Session) -> list[dict]:
+    return [_coach_view(user) for user in _eligible_coaches(db)]
+
+
+def _coaches_or_422(db: Session, coach_ids: list[int], *, current: list[User]) -> list[User]:
+    """Un compte déjà noté sur la séance peut le rester ; un ajout exige `jeunes:write`."""
+    allowed = {user.id: user for user in [*current, *_eligible_coaches(db)]}
+    if not set(coach_ids) <= allowed.keys():
+        raise IneligibleCoachError()
+    return [allowed[coach_id] for coach_id in set(coach_ids)]
+
+
+def training_session_view(
+    training_session: TrainingSession, participant_count: int, eligible_ids: set[int]
+) -> dict:
+    """La forme rendue par la liste, `contracts/api.md`.
+
+    Une séance passée garde ses encadrants ; à venir, un compte qui n'a plus
+    `jeunes:write` n'y compte plus (#1957).
+    """
+    upcoming = training_session.date >= date_.today()
     return {
         "id": training_session.id,
         "date": training_session.date,
@@ -60,6 +95,11 @@ def training_session_view(training_session: TrainingSession, participant_count: 
         "group_ids": [group.id for group in training_session.groups],
         "recurrence_id": training_session.recurrence_id,
         "detached": training_session.detached,
+        "coaches": [
+            _coach_view(user)
+            for user in training_session.coaches
+            if not upcoming or user.id in eligible_ids
+        ],
     }
 
 
@@ -72,7 +112,8 @@ def training_session_detail_view(
     demande de l'appelant, qui s'est assuré du pouvoir `jeunes:read` ; sinon `None`.
     """
     participants = training_session_repository.list_participants(db, training_session.id)
-    return training_session_view(training_session, len(participants)) | {
+    eligible_ids = {user.id for user in _eligible_coaches(db)}
+    return training_session_view(training_session, len(participants), eligible_ids) | {
         "participants": [
             {
                 "profile_id": participant.profile_id,
@@ -96,8 +137,9 @@ def list_training_session_views(
     counts = training_session_repository.count_participants_by_training_session(
         db, [training_session.id for training_session in training_sessions]
     )
+    eligible_ids = {user.id for user in _eligible_coaches(db)}
     return [
-        training_session_view(training_session, counts.get(training_session.id, 0))
+        training_session_view(training_session, counts.get(training_session.id, 0), eligible_ids)
         for training_session in training_sessions
     ]
 
@@ -180,14 +222,17 @@ def create_training_session(
     location: str | None = None,
     session_type: str | None = None,
     group_ids: list[int] | None = None,
+    coach_ids: list[int] | None = None,
 ) -> TrainingSession:
     """Crée un entraînement, note vide (`""`) : la note de séance (#869)
     s'ajoute après coup. Les membres des groupes visés y sont inscrits d'office."""
     groups = groups_or_404(db, group_ids or [])
+    coaches = _coaches_or_422(db, coach_ids or [], current=[])
     training_session = training_session_repository.create(
         db, date=date, start_time=start_time, location=location, session_type=session_type
     )
     training_session_repository.set_groups(db, training_session, groups)
+    training_session_repository.set_coaches(db, training_session, coaches)
     sync_group_enrolment(db, training_session)
     logger.info(
         "Training session created: actor=%s training_session=%s date=%s", actor.id, training_session.id, date
@@ -206,12 +251,16 @@ def update_training_session(
     session_type=...,
     note=...,
     group_ids: list[int] | None = None,
+    coach_ids: list[int] | None = None,
 ) -> TrainingSession:
     """Corrige un entraînement. Seuls les champs fournis sont écrits ;
     `group_ids` absent laisse les groupes visés inchangés. Une séance issue
-    d'une récurrence réellement modifiée seule (hors note) en devient détachée (FR-009)."""
+    d'une récurrence réellement modifiée seule (hors note et encadrants) en devient détachée (FR-009)."""
     groups = groups_or_404(db, group_ids) if group_ids is not None else None
     groups_changed = groups is not None and set(groups) != set(training_session.groups)
+    coaches = (
+        _coaches_or_422(db, coach_ids, current=training_session.coaches) if coach_ids is not None else None
+    )
     date_changed = date is not None and date != training_session.date
     fields_changed = any(
         value is not ... and value != getattr(training_session, name)
@@ -221,6 +270,8 @@ def update_training_session(
         training_session_repository.mark_detached(db, training_session)
     if groups_changed:
         training_session_repository.set_groups(db, training_session, groups)
+    if coaches is not None:
+        training_session_repository.set_coaches(db, training_session, coaches)
     training_session_repository.update(
         db,
         training_session,

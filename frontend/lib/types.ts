@@ -694,6 +694,14 @@ export interface TrainingSession {
   /** Récurrence d'origine ; `detached` = modifiée seule, plus suivie par sa récurrence. */
   recurrence_id: number | null;
   detached: boolean;
+  /** Encadrants (#1957) ; vide, la séance est à encadrer. */
+  coaches: Coach[];
+}
+
+/** Un compte encadrant, son nom seul. */
+export interface Coach {
+  id: number;
+  name: string;
 }
 
 /**

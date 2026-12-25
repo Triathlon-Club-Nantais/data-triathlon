@@ -17,6 +17,7 @@ from app.models.training_group import TrainingGroup, TrainingGroupMember
 from app.models.training_participant import TrainingParticipant
 from app.models.training_recurrence import training_session_groups
 from app.models.training_session import TrainingSession
+from app.models.user import User
 
 
 def get(db: Session, training_session_id: int) -> TrainingSession | None:
@@ -36,7 +37,9 @@ def list_all(
     `profile_id` ne garde que les séances où ce profil est inscrit, `on` celles
     de ce jour.
     """
-    query = select(TrainingSession).options(selectinload(TrainingSession.groups))
+    query = select(TrainingSession).options(
+        selectinload(TrainingSession.groups), selectinload(TrainingSession.coaches)
+    )
     if profile_id is not None:
         query = query.where(
             select(TrainingParticipant.id)
@@ -322,6 +325,11 @@ def make_group_enrolments_manual(db: Session, training_group_id: int) -> None:
         .values(added_manually=True)
         .execution_options(synchronize_session="fetch")
     )
+
+
+def set_coaches(db: Session, training_session: TrainingSession, coaches: list[User]) -> None:
+    training_session.coaches = coaches
+    db.flush()
 
 
 def mark_detached(db: Session, training_session: TrainingSession) -> None:

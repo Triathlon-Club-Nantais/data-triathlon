@@ -1,16 +1,17 @@
 "use client";
-import type { TrainingGroup } from "@/lib/types";
 
 /**
  * Choix multiple des groupes visés (#1291) : cases natives dans un `fieldset`,
- * patron de `PermissionGrid`, utilisables au doigt à 375 px.
+ * patron de `PermissionGrid`, utilisables au doigt à 375 px. Sert aussi aux encadrants (#1957).
  */
 export function GroupesPicker({
   groupes,
   value,
   onChange,
+  legende = "Groupes visés",
 }: {
-  groupes: TrainingGroup[];
+  groupes: { id: number; name: string }[];
+  legende?: string;
   value: number[];
   onChange: (ids: number[]) => void;
 }) {
@@ -18,7 +19,7 @@ export function GroupesPicker({
   const choisis = new Set(value);
   return (
     <fieldset className="space-y-1.5">
-      <legend className="text-sm font-medium">Groupes visés</legend>
+      <legend className="text-sm font-medium">{legende}</legend>
       <div className="flex flex-wrap gap-x-4 gap-y-2">
         {groupes.map((groupe) => (
           <label key={groupe.id} className="flex min-h-11 items-center gap-2 text-sm">
