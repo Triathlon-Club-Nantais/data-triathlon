@@ -9,11 +9,20 @@ aux adultes n'ait ni table à doubler ni colonne à renommer.
 from datetime import date as date_
 from datetime import datetime, time
 
-from sqlalchemy import Boolean, Date, DateTime, ForeignKey, String, Text, Time, false
+from sqlalchemy import Boolean, Column, Date, DateTime, ForeignKey, String, Table, Text, Time, false
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.core.database import Base
 from app.core.time import utcnow
+
+#: Encadrants d'une séance (#1957). Une récurrence n'en porte pas : ils se
+#: choisissent séance par séance, et n'en détachent pas la séance.
+training_session_coaches = Table(
+    "training_session_coaches",
+    Base.metadata,
+    Column("training_session_id", ForeignKey("training_sessions.id"), primary_key=True),
+    Column("user_id", ForeignKey("users.id"), primary_key=True, index=True),
+)
 
 
 class TrainingSession(Base):
@@ -60,4 +69,7 @@ class TrainingSession(Base):
     #: Groupes visés (#1291) : leurs membres actifs sont inscrits d'office.
     groups: Mapped[list["TrainingGroup"]] = relationship(  # noqa: F821
         secondary="training_session_groups", back_populates="sessions", order_by="TrainingGroup.name"
+    )
+    coaches: Mapped[list["User"]] = relationship(  # noqa: F821
+        secondary=training_session_coaches, back_populates="coached_sessions", order_by="User.display_name, User.id"
     )

@@ -216,7 +216,7 @@ function Compte({
         <h2 style={TITRE}>Mes données</h2>
         <p style={{ ...DISCRET, marginBottom: 12 }}>
           Une copie de ce que le site conserve à votre sujet : compte, connexions, demandes de rattachement,
-          objectifs, déclarations de bénévolat, signalements et résultats de votre fiche. Fichier au format JSON,
+          objectifs, déclarations de bénévolat, séances encadrées, signalements et résultats de votre fiche. Fichier au format JSON,
           lisible par un logiciel.
         </p>
         <a href="/api/v1/auth/me/export" download className="tcn-btn tcn-btn--md tcn-btn--secondary">

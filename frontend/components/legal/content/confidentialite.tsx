@@ -10,7 +10,7 @@ export const PRIVACY_POLICY: LegalDocument = {
   title: "Politique de confidentialité",
   description:
     "Ce que le Triathlon Club Nantais fait des données de ce site, pourquoi, combien de temps, et comment faire valoir vos droits.",
-  updatedAt: "2026-12-24",
+  updatedAt: "2026-12-25",
   sections: [
     {
       id: "responsable",
@@ -120,7 +120,7 @@ export const PRIVACY_POLICY: LegalDocument = {
             <strong>L&apos;école de triathlon.</strong> Pour les jeunes licenciés encadrés par le club : identité,
             date de naissance, contact d&apos;urgence, notes des encadrants, groupes d&apos;entraînement, présence
             aux séances et tests chronométrés (épreuve, date et temps). Ces données ne sont visibles que des
-            encadrants habilités.
+            encadrants habilités. Le nom de l&apos;encadrant qui tient une séance est noté sur celle-ci.
           </p>
           <p>
             <strong>La mesure d&apos;audience.</strong> Par défaut, le site compte les pages consultées, quelques
@@ -291,7 +291,7 @@ export const PRIVACY_POLICY: LegalDocument = {
               réutilisable (<strong>portabilité</strong>). Si vous avez un compte, téléchargez-la vous-même depuis
               la page Mon compte (« Télécharger mes données (JSON) ») : une copie de ce que le site conserve à
               votre sujet (compte, connexions, demandes de rattachement, objectifs, réglages de la fiche publique, déclarations de bénévolat,
-              signalements et résultats de votre fiche), dans un fichier au format JSON, lisible par un logiciel.
+              séances de l&apos;école de triathlon encadrées, signalements et résultats de votre fiche), dans un fichier au format JSON, lisible par un logiciel.
               La liste des licenciés et la liste des adresses d&apos;adhérents ne figurent pas dans ce fichier :
               écrivez au club pour les obtenir. Le profil d&apos;un jeune de l&apos;école de triathlon n&apos;est lié à
               aucun compte : ses parents en demandent la copie au club (adresses ci-dessous), et un encadrant

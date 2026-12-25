@@ -77,6 +77,7 @@ const DETAIL_UN_PARTICIPANT: TrainingSessionDetail = {
   group_ids: [],
   recurrence_id: null,
   detached: false,
+  coaches: [],
   participants: [{ profile_id: 42, present: null, added_manually: true, category: null, created_at: "2026-09-15T10:00:00Z", emergency_contact: null }],
 };
 
@@ -340,6 +341,7 @@ describe("AppelPresence", () => {
       group_ids: [],
       recurrence_id: null,
       detached: false,
+      coaches: [],
       participants: [
         { profile_id: 42, present: true, added_manually: true, category: null, created_at: "2026-09-15T10:00:00Z", emergency_contact: null },
         { profile_id: 43, present: false, added_manually: true, category: null, created_at: "2026-09-15T10:00:00Z", emergency_contact: null },
@@ -361,6 +363,7 @@ describe("AppelPresence", () => {
       group_ids: [],
       recurrence_id: null,
       detached: false,
+      coaches: [],
       participants: [
         { profile_id: 42, present: true, added_manually: true, category: null, created_at: "2026-09-15T10:00:00Z", emergency_contact: null },
         { profile_id: 43, present: true, added_manually: true, category: null, created_at: "2026-09-15T10:00:00Z", emergency_contact: null },
