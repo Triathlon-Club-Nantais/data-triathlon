@@ -230,6 +230,9 @@ describe("GroupesList", () => {
 
     const lien = () => within(dialog).getByRole("link", { name: "Exporter l'assiduité (CSV)" });
     expect(lien()).toHaveAttribute("href", "/api/v1/admin/training-groups/7/attendance-export?season=2027");
+    // La saison d'avant est entamée par la purge de rétention : seules deux sont proposées.
+    expect(within(within(dialog).getByLabelText("Saison")).getAllByRole("option")).toHaveLength(2);
+    expect(within(dialog).getByText(/la saison précédente peut être incomplète/i)).toBeInTheDocument();
     await userEvent.selectOptions(within(dialog).getByLabelText("Saison"), "2025-2026");
     expect(lien()).toHaveAttribute("href", "/api/v1/admin/training-groups/7/attendance-export?season=2026");
     vi.useRealTimers();

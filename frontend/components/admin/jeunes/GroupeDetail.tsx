@@ -189,7 +189,7 @@ function ExportAssiduite({ groupId }: { groupId: number }) {
           value={saison}
           onChange={(e) => setSaison(Number(e.target.value))}
         >
-          {[enCours, enCours - 1, enCours - 2].map((annee) => (
+          {[enCours, enCours - 1].map((annee) => (
             <option key={annee} value={annee}>
               {annee - 1}-{annee}
             </option>
@@ -203,6 +203,10 @@ function ExportAssiduite({ groupId }: { groupId: number }) {
       >
         Exporter l&apos;assiduité (CSV)
       </a>
+      <p className="text-[var(--tcn-text-faint)] basis-full text-sm">
+        La saison précédente peut être incomplète : les jeunes partis depuis plus d&apos;une saison sont
+        effacés, présences comprises.
+      </p>
     </div>
   );
 }

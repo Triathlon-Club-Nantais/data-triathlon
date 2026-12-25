@@ -314,3 +314,21 @@ def test_deleting_a_session_keeps_its_measurements_without_session(db_session):
     db_session.refresh(mesure)
 
     assert db_session.get(ProfileMeasurement, mesure.id).training_session_id is None
+
+
+def test_group_attendance_by_profile_counts_pointed_sessions_of_the_group(db_session):
+    club = db_session.query(Organisation).filter_by(slug="tcn").one()
+    group = training_group_repository.create(db_session, organisation_id=club.id, name="Benjamins")
+    for day, presences in ((1, {1: True, 2: None}), (2, {1: False}), (9, {1: True})):
+        session = _create(db_session, date=date(2026, 9, day))
+        training_session_repository.set_groups(db_session, session, [group])
+        for profile_id, present in presences.items():
+            training_session_repository.add_participant(
+                db_session, training_session_id=session.id, profile_id=profile_id, present=present
+            )
+
+    rows = training_session_repository.group_attendance_by_profile(
+        db_session, group.id, date_from=date(2026, 9, 1), date_to=date(2026, 9, 8)
+    )
+
+    assert [(profile.id, attended, pointed) for profile, attended, pointed in rows] == [(1, 1, 2)]
