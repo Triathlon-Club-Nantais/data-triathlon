@@ -176,7 +176,7 @@ function CarteObjectifs({ saison, plusieurs }: { saison: number; plusieurs: bool
                 </div>
                 {goal.major && <MetaPill accent>Majeur</MetaPill>}
                 {goal.public && <MetaPill>Public</MetaPill>}
-                {goal.shared_with_club && <MetaPill>Montré au club</MetaPill>}
+                {goal.shared_with_club && <MetaPill>Partage demandé</MetaPill>}
                 {goal.reached && <MetaPill accent dot>Atteint</MetaPill>}
                 {goal.outcome === "missed" && <MetaPill>Non atteint</MetaPill>}
                 {modifiable && (
@@ -393,8 +393,8 @@ function GoalForm({ goal, arrivee, onCancel, onSaved }: {
           </label>
           <p id={`${ids}-club-aide`} style={{ margin: 0, fontSize: 13, color: "var(--tcn-text-muted)" }}>
             Votre nom et l&apos;épreuve s&apos;affichent sur la page Club jusqu&apos;à sa date. Réservé aux
-            majeurs : si votre date de naissance est inconnue, il faut sur votre fiche un résultat en catégorie adulte, et
-            aucun dans une épreuve ou une catégorie jeune, cadet ou junior, ni dans une catégorie inconnue du site.
+            majeurs. Sans date de naissance connue, votre fiche doit porter un résultat en catégorie adulte. Elle ne doit
+            en porter aucun en jeune, cadet ou junior, ni dans une catégorie inconnue du site.
           </p>
         </div>
       )}

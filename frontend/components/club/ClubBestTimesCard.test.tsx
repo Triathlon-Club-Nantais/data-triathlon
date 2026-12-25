@@ -112,7 +112,7 @@ describe("ClubBestTimesCard", () => {
 
     await userEvent.click(screen.getByRole("button", { name: "Natation" }));
 
-    const link = await screen.findByRole("link", { name: /meilleur temps sur M/ });
+    const link = await screen.findByRole("link", { name: /meilleur temps de natation sur M/ });
     expect(link).toHaveTextContent("00:22:21");
     expect(link).not.toHaveTextContent("02:05:30");
     expect(screen.getByText(/Les distances varient/)).toBeInTheDocument();
@@ -155,7 +155,7 @@ describe("ClubBestTimesCard", () => {
     getClubBestTimes.mockResolvedValue([line(3, { segment_time: "00:40:42" })]);
     await userEvent.click(screen.getByRole("button", { name: "Réessayer" }));
 
-    expect(await screen.findByRole("link", { name: /meilleur temps sur M/ })).toHaveTextContent("00:40:42");
+    expect(await screen.findByRole("link", { name: /meilleur temps de course à pied sur M/ })).toHaveTextContent("00:40:42");
     expect(screen.getByRole("heading", { name: "Meilleurs temps du club" })).toHaveFocus();
   });
 });
