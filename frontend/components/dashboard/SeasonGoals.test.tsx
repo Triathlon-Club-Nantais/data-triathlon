@@ -1,5 +1,5 @@
 import { onlineManager, QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { render, screen, waitFor, within } from "@testing-library/react";
+import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import type { Race } from "@/lib/calendar/races";
@@ -137,6 +137,25 @@ describe("SeasonGoals (#1373)", () => {
     await userEvent.click(await screen.findByRole("button", { name: "Réessayer" }));
 
     await waitFor(() => expect(screen.getByRole("radio", { name: "Une épreuve cible" })).toHaveFocus());
+  });
+
+  it("keeps the goals and the form being filled when a later read fails", async () => {
+    const client = nouveauClient();
+    afficher(undefined, client);
+    await userEvent.click(await screen.findByRole("button", { name: "Ajouter un objectif" }));
+    await userEvent.click(screen.getByRole("radio", { name: "Nombre d'épreuves" }));
+    await userEvent.type(screen.getByLabelText("Nombre d'épreuves visé"), "7");
+
+    getSeasonGoals.mockRejectedValueOnce(new Error("Erreur réseau"));
+    await act(() => client.invalidateQueries({ queryKey: queryKeys.seasonGoals() }));
+
+    expect(await screen.findByRole("alert")).toHaveTextContent("Erreur réseau");
+    expect(screen.getByText("6 épreuves")).toBeInTheDocument();
+    expect(screen.getByLabelText("Nombre d'épreuves visé")).toHaveValue("7");
+
+    await userEvent.click(screen.getByRole("button", { name: "Réessayer" }));
+    await waitFor(() => expect(screen.queryByRole("alert")).toBeNull());
+    expect(screen.getByLabelText("Nombre d'épreuves visé")).toHaveValue("7");
   });
 
   it("adds a time goal from the form", async () => {
@@ -798,6 +817,32 @@ describe("SeasonGoals opened from a calendar race (#2174)", () => {
 
     await userEvent.click(screen.getByRole("button", { name: /^Supprimer l'objectif « Triathlon/ }));
     expect(screen.queryByText("Cette épreuve est déjà dans vos objectifs.")).toBeNull();
+  });
+
+  const saisi = (extra: Partial<SeasonGoal>): SeasonGoal => ({
+    ...NOMBRE, id: 3, kind: "race", target: null, count: null, reached: false, outcome: "upcoming",
+    race_name: "triathlon de l'Erdre ", race_date: AUJOURDHUI, calendar_race_id: null, ...extra,
+  });
+
+  it("recognizes a goal typed by hand on the same race, whatever the case, accents and apostrophe (#2203)", async () => {
+    calendrier(race({ name: "Triathlon dé l’Erdre" }));
+    getSeasonGoals.mockResolvedValue([saisi({})]);
+    arriver();
+
+    expect(await screen.findByText("Cette épreuve est déjà dans vos objectifs.", { ignore: "[role=status]" })).toBeVisible();
+    expect(screen.queryByRole("button", { name: "Enregistrer" })).toBeNull();
+  });
+
+  it.each([
+    ["another name on the same day", { race_name: "Triathlon de Nantes" }],
+    ["the same name on another day", { race_date: "2027-06-14" }],
+    ["another calendar race of the same name and day", { calendar_race_id: "autre" }],
+  ])("still opens the form next to a goal on %s (#2203)", async (_case, extra) => {
+    calendrier(race());
+    getSeasonGoals.mockResolvedValue([saisi(extra)]);
+    arriver();
+
+    expect(await screen.findByRole("button", { name: "Enregistrer" })).toBeInTheDocument();
   });
 
   it.each([

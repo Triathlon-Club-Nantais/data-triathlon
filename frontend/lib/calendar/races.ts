@@ -151,7 +151,7 @@ export function upcomingRaces(races: Race[], today: string): Race[] {
 export const NO_FILTERS = { query: "", department: "", kind: "", status: "" };
 export type RaceFilters = typeof NO_FILTERS;
 
-const searchKey = (value: string) => foldAccents(value).replace(/’/g, "'");
+export const searchKey = (value: string) => foldAccents(value).replace(/’/g, "'");
 
 export function filterRaces(races: Race[], { query, department, kind, status }: RaceFilters): Race[] {
   const words = searchKey(query).split(/\s+/).filter(Boolean);

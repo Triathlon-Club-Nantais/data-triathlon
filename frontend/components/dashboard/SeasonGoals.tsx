@@ -8,7 +8,7 @@ import { DangerConfirm } from "@/components/admin/DangerConfirm";
 import { AnnonceStatut, Button, Card, Input, MetaPill } from "@/components/tcn";
 import { useDebounce } from "@/hooks/useDebounce";
 import { apiClient } from "@/lib/api/client";
-import { goalCandidates, raceEventType, type Race } from "@/lib/calendar/races";
+import { goalCandidates, raceEventType, searchKey, type Race } from "@/lib/calendar/races";
 import { EVENT_TYPE_OPTIONS, eventTypeLabel } from "@/lib/constants";
 import { useCalendarRaces } from "@/lib/queries/calendar";
 import { useDeleteSeasonGoal, useHydratedSession, useSaveSeasonGoal, useSeasonGoals } from "@/lib/queries/auth";
@@ -59,6 +59,12 @@ function epreuveDe(goal: SeasonGoal | null): EpreuveConnue | null {
 const DUREE = /^\d{1,3}:[0-5]\d:[0-5]\d$/;
 const MESSAGE_DUREE = "Format attendu H:MM:SS (par exemple 2:30:00).";
 
+/** Objectif sans identifiant du calendrier (saisi à la main ou épreuve importée) sur cette épreuve (#2203). */
+const memeEpreuve = (goal: SeasonGoal, race: Race) =>
+  !goal.calendar_race_id &&
+  goal.race_date === race.date &&
+  searchKey(goal.race_name ?? "").trim() === searchKey(race.name).trim();
+
 /**
  * « Mes objectifs » de Mon espace (#1373) : privés, pour le seul compte rattaché
  * à sa fiche (#1325). La progression vient du serveur, sur les résultats validés
@@ -94,8 +100,9 @@ function CarteObjectifs({ saison, plusieurs }: { saison: number; plusieurs: bool
     setAttendue(null);
     // Un formulaire ouvert pendant la lecture du calendrier est celui que l'adhérent remplit.
     if (edition === null) {
-      const existant = goals.data.find((goal) => goal.calendar_race_id === attendue);
       const race = goalCandidates(calendrier.data ?? [], "", new Date()).find((r) => r.id === attendue) ?? null;
+      const existant =
+        goals.data.find((goal) => goal.calendar_race_id === attendue) ?? goals.data.find((goal) => race && memeEpreuve(goal, race));
       setArrivee(existant ? { goalId: existant.id } : { race });
       setAnnonce(existant ? DEJA_VISEE : race ? "" : NON_REPRISE);
       if (!existant) setEdition("nouveau");
@@ -135,11 +142,13 @@ function CarteObjectifs({ saison, plusieurs }: { saison: number; plusieurs: bool
           Plusieurs saisons sont sélectionnées : les objectifs affichés sont ceux de la saison en cours.
         </p>
       )}
-      {goals.error || readFailed(goals) ? (
+      {(goals.error || readFailed(goals)) && (
         <div className="mt-3">
           <ReadFailure query={goals} message={(error) => error.message} onRecovered={() => titre.current?.focus()} />
         </div>
-      ) : goals.isPending ? null : (
+      )}
+      {/* Une relecture en échec garde les objectifs déjà lus, et le formulaire en cours de saisie. */}
+      {goals.data && (
         <>
           {goals.data.length === 0 && edition === null && (
             <p style={{ marginTop: 12, color: "var(--tcn-text-muted)" }}>
@@ -154,7 +163,7 @@ function CarteObjectifs({ saison, plusieurs }: { saison: number; plusieurs: bool
               )}
             </p>
           )}
-          {attendue !== null && <p style={{ margin: "12px 0 0", color: "var(--tcn-text-muted)" }}>Lecture du calendrier…</p>}
+          {attendue !== null && !goals.error && <p style={{ margin: "12px 0 0", color: "var(--tcn-text-muted)" }}>Lecture du calendrier…</p>}
           {dejaVisee !== null && <p style={{ margin: "12px 0 0" }}>{DEJA_VISEE}</p>}
           <ul style={{ listStyle: "none", padding: 0, margin: "12px 0 0", display: "grid", gap: 12 }}>
             {goals.data.map((goal) => (
