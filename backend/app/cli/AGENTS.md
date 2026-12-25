@@ -160,13 +160,35 @@ Sans statut publié, le statut est déduit du temps conservé (finisher ou DNF).
   quand la saisie n'a pas de temps (un DNF, DNS ou DSQ publié n'efface donc pas un
   temps tapé, hors manches jeunes anonymisées) : rien de ce qui a été tapé ne survit (rangs,
   temps, splits, catégorie, équipe, lien de preuve) et l'attente est levée. Sa
-  fiche change si le nom publié est autre ;
+  fiche change si le nom publié est autre. Sans dossard, la ligne d'un homonyme
+  est écartée comme pour une saisie validée (autre club, ou ligne sans club face
+  à une ligne sous le club de la saisie) et a son propre résultat. Une ligne qui a
+  perdu son club (vide, « Non licencié ») reste celle du résultat officiel
+  enregistré dont aucune ligne ne publie plus le club ; à l'inverse, une ligne
+  sous un club ne prend pas un résultat sans club qu'une autre ligne publie encore ;
 - dans une **manche jeunes** (#1906), seules les saisies sous un libellé TCN (ou
   ambigu) sont concernées. En attente, seul un résultat officiel de membres du
   club (libellés sans ambiguïté) la remplace, sauf fiche réattribuée. La saisie
   validée d'un autre club suit l'anonymat quand la ligne jeune publiée nomme la
   même personne (même dossard, ou sans dossard d'un côté) ; une autre personne
   sous son dossard ne l'écrit pas.
+- une ligne jeune déjà enregistrée **sans dossard** est anonymisée quand la source
+  active publie cette personne sous un autre club, ou sans club (« Non licencié »
+  compris), avec ou sans dossard (#2142). Un **licencié** de la liste (nom, ou
+  fiche liée) garde sa ligne enregistrée nommée quel que soit le club publié, sans
+  que la nouvelle ligne le soit pour autant ; un relais resté entier n'est gardé à
+  ce titre que si tous ses équipiers sont licenciés. Restent aussi nommés : une fiche
+  réattribuée ou composée en relais par un admin, ou tenue par une saisie du club,
+  où qu'elle soit sur l'épreuve, et tout nom qu'une autre ligne de la même lecture
+  garde ou laisse indécis (saisie, ligne adulte, ville, sigle « TCN »). La ligne
+  elle-même passée de « TRIATHLON CLUB NANTAIS » au sigle « TCN » est en revanche
+  anonymisée si la fiche n'est ni rattachée au club ni celle d'un licencié. Une
+  ville à la place du club, un libellé qui n'en nomme aucun (« Fém », « Homme » ; il
+  n'est pas non plus écrit sur le résultat jeune et ne prouve pas qu'un vrai club est
+  publié, #2184), ou une lecture de la source active qui ne publie aucun
+  vrai club sur l'épreuve (colonne perdue) ne disent rien, pas plus que « - » ou
+  « . » (une colonne vide, elle, compte) ; une source passive ne fait pas tenir un
+  jeune pour parti, ni une ligne dont le dossard était déjà en base avant la lecture.
 
 La **bascule de source** garde les saisies manuelles, en attente ou validées :
 les règles ci-dessus s'appliquent aux résultats de la nouvelle source. Elle est

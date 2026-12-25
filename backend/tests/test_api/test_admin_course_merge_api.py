@@ -991,3 +991,22 @@ def test_two_bibs_sharing_only_a_team_name_block_the_merge(client, db_session, p
     db_session.commit()
 
     assert _fusionne(client, pair).status_code == 400
+
+
+def test_a_pending_bibless_entry_is_not_given_to_a_namesake_of_another_club(client, db_session, pair):
+    target_id = pair["target"].id
+    published = next(p for p in _rows(db_session, target_id).values() if p.bib_number == "2")
+    participation_repository.update(db_session, published, club="BLAIN TRI", total_time="01:00:00")
+    athlete = published.athlete
+    homonym = athlete_repository.create_homonym(
+        db_session, {"nom": athlete.nom, "prenom": athlete.prenom, "gender": "", "birth_date": None, "club": "TCN"}
+    )
+    entry_id = _entry(db_session, pair["absorbed"], nom="SAISIE", bib=None, validated=False)
+    participation_repository.get(db_session, entry_id).athlete = homonym
+    db_session.commit()
+
+    assert _impact(client, pair).json()["manual_entries_carried"] == 1
+    assert _fusionne(client, pair).status_code == 200
+
+    rows = _rows(db_session, target_id)
+    assert rows[entry_id].is_pending_validation and len(rows) == 3

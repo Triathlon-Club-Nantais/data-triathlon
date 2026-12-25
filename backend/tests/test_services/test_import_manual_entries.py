@@ -486,3 +486,253 @@ def test_a_club_line_published_in_the_swapped_name_order_is_not_added_again(db_s
         counts.append(db_session.query(Participation).count())
 
     assert len(set(counts)) == 1
+
+
+def _clubbed(db):
+    return sorted((p.club or "", p.total_time, p.is_pending_validation) for p in db.query(Participation))
+
+
+def _three_reads(db, lines):
+    counts = []
+    for _ in range(3):
+        _persist(db, *lines)
+        counts.append(db.query(Participation).count())
+    return counts
+
+
+@pytest.mark.parametrize("category", ["SEM", "MIM"])
+@pytest.mark.parametrize("club", ["BLAIN TRI", "ASPTT Nantes"])
+def test_a_pending_entry_is_not_taken_by_a_namesake_of_another_club(db_session, category, club):
+    row = _entry(db_session, bib=None, state="pending")
+
+    counts = _three_reads(db_session, [_line(None, club=club, category=category, total_time="01:05:00")])
+
+    assert (row.total_time, row.is_pending_validation, row.club) == ("00:59:00", True, "TCN")
+    assert len(set(counts)) == 1
+
+
+@pytest.mark.parametrize("order", [1, -1], ids=["namesake-first", "club-first"])
+def test_the_club_line_takes_the_pending_entry_whatever_the_publication_order(db_session, order):
+    row = _entry(db_session, bib=None, state="pending")
+    lines = [_line(None, club="BLAIN TRI", total_time="01:05:00"), _line(None, club="Triathlon Club Nantais")]
+
+    counts = _three_reads(db_session, lines[::order])
+
+    assert (row.total_time, row.is_pending_validation) == ("01:00:00", False)
+    assert counts == [2, 2, 2]
+    namesake = next(p for p in db_session.query(Participation) if p is not row)
+    assert (namesake.total_time, namesake.club) == ("01:05:00", "BLAIN TRI")
+
+
+def test_the_club_line_published_later_takes_the_pending_entry(db_session):
+    row = _entry(db_session, bib=None, state="pending")
+    namesake = _line(None, club="BLAIN TRI", total_time="01:05:00")
+    _persist(db_session, namesake)
+
+    counts = _three_reads(db_session, [namesake, _line(None, club="TCN")])
+
+    assert (row.total_time, row.is_pending_validation) == ("01:00:00", False)
+    assert counts == [2, 2, 2]
+
+
+def test_the_namesake_beside_a_pending_entry_follows_its_corrections(db_session):
+    _entry(db_session, bib=None, state="pending")
+    _persist(db_session, _line(None, club="BLAIN TRI", total_time="01:05:00"))
+
+    _persist(db_session, _line(None, club="BLAIN TRI", total_time="01:06:00"))
+
+    assert _clubbed(db_session) == [("BLAIN TRI", "01:06:00", False), ("TCN", "00:59:00", True)]
+
+
+@pytest.mark.parametrize("order", [1, -1])
+def test_two_namesakes_of_another_club_beside_a_pending_entry_are_both_stored(db_session, order):
+    _entry(db_session, bib=None, state="pending")
+    lines = [
+        _line(None, club="BLAIN TRI", total_time="01:05:00"), _line(None, club="BLAIN TRI", total_time="01:07:00"),
+    ]
+
+    assert _three_reads(db_session, lines[::order]) == [3, 3, 3]
+
+
+@pytest.mark.parametrize("order", [1, -1], ids=["namesake-first", "abandon-first"])
+def test_a_waiting_entry_and_a_namesake_of_another_club_stay_apart(db_session, order):
+    row = _entry(db_session, bib=None, state="pending")
+    lines = [
+        _line(None, club="BLAIN TRI", total_time="01:05:00"),
+        _line(None, club="TCN", total_time="", rank_overall=None, status="DNF"),
+    ]
+
+    assert _three_reads(db_session, lines[::order]) == [2, 2, 2]
+    assert (row.total_time, row.is_pending_validation) == ("00:59:00", True)
+
+
+@pytest.mark.parametrize("order", [1, -1], ids=["unlicensed-first", "namesake-first"])
+def test_an_unlicensed_line_and_another_club_beside_a_waiting_entry_are_stable(db_session, order):
+    _entry(db_session, bib=None, state="pending")
+    lines = [
+        _line(None, club="Non licencié", total_time="", rank_overall=None, status="DNF"),
+        _line(None, club="BLAIN TRI", total_time="01:05:00"),
+    ]
+
+    counts = _three_reads(db_session, lines[::order])
+
+    assert len(set(counts)) == 1
+
+
+@pytest.mark.parametrize("club", ["Non licencié", ""])
+@pytest.mark.parametrize("order", [1, -1])
+def test_a_clubless_line_published_after_a_namesake_still_takes_the_pending_entry(db_session, club, order):
+    row = _entry(db_session, bib=None, state="pending")
+    namesake = _line(None, club="BLAIN TRI", total_time="01:05:00")
+    _persist(db_session, namesake)
+
+    counts = _three_reads(db_session, [namesake, _line(None, club=club, total_time="01:07:00")][::order])
+
+    assert (row.total_time, row.is_pending_validation) == ("01:07:00", False)
+    assert counts == [2, 2, 2]
+
+
+def test_a_club_abandon_beside_an_unlicensed_namesake_adds_no_duplicate(db_session):
+    _entry(db_session, bib=None, state="pending")
+    lines = [
+        _line(None, club="TCN", total_time="", rank_overall=None, status="DNF"),
+        _line(None, club="Non licencié", total_time="01:07:00"),
+    ]
+
+    assert _three_reads(db_session, lines) == [2, 2, 2]
+
+
+@pytest.mark.parametrize("order", [1, -1], ids=["official-first", "namesake-first"])
+def test_a_clubless_abandon_does_not_overwrite_the_official_line_beside_a_pending_entry(db_session, order):
+    official = _line(None, club="TCN")
+    _persist(db_session, official)
+    row = db_session.query(Participation).one()
+    _entry(db_session, bib=None, state="pending")
+    lines = [official, _line(None, club="", total_time="", rank_overall=None, status="DNF")]
+
+    _three_reads(db_session, lines[::order])
+
+    assert (row.total_time, row.status) == ("01:00:00", "finisher")
+
+
+@pytest.mark.parametrize("lost", ["", "Non licencié"])
+@pytest.mark.parametrize("official", ["BLAIN TRI", "TCN"])
+def test_a_line_that_lost_its_club_stays_the_official_rows_beside_a_pending_entry(db_session, official, lost):
+    _persist(db_session, _line(None, club=official))
+    row = _entry(db_session, bib=None, state="pending")
+
+    counts = _three_reads(db_session, [_line(None, club=lost)])
+
+    assert (row.total_time, row.is_pending_validation, bool(row.evidence_url)) == ("00:59:00", True, True)
+    assert counts == [2, 2, 2]
+
+
+@pytest.mark.parametrize("label", ["", "Fém", "Homme"])
+@pytest.mark.parametrize("order", [1, -1])
+def test_a_club_line_takes_the_pending_entry_beside_a_stored_line_naming_no_club(db_session, order, label):
+    other = _line(None, club=label, total_time="01:01:00", rank_overall=2)
+    _persist(db_session, other)
+    row = _entry(db_session, bib=None, state="pending")
+
+    counts = _three_reads(db_session, [other, _line(None, club="TCN")][::order])
+
+    assert (row.total_time, row.is_pending_validation) == ("01:00:00", False)
+    assert counts == [2, 2, 2]
+
+
+@pytest.mark.parametrize("order", [(0, 1, 2), (1, 2, 0), (1, 0, 2)])
+def test_no_official_result_is_stored_twice_beside_a_pending_entry(db_session, order):
+    stored = [_line(None, club="BLAIN TRI"), _line(None, club="Non licencié", total_time="01:01:00")]
+    _persist(db_session, *stored)
+    _entry(db_session, bib=None, state="pending")
+    lines = [*stored, _line(None, club="BLAIN TRI", total_time="01:02:00")]
+    _three_reads(db_session, [lines[i] for i in order])
+
+    times = [p.total_time for p in db_session.query(Participation)]
+    assert len(times) == len(set(times))
+
+
+def _times_beside_the_entry(db, stored, reread):
+    """Times of the official rows after three readings, the pending entry left as typed."""
+    _persist(db, *[_line(None, club=club, total_time=time) for club, time in stored])
+    row = _entry(db, bib=None, state="pending")
+
+    _three_reads(db, [_line(None, club=club, total_time=time) for club, time in reread])
+
+    assert (row.total_time, row.is_pending_validation, bool(row.evidence_url)) == ("00:59:00", True, True)
+    return sorted(p.total_time for p in db.query(Participation).filter(Participation.id != row.id))
+
+
+@pytest.mark.parametrize("clubless", ["", "Fém", "Non licencié"])
+@pytest.mark.parametrize("order", [1, -1])
+def test_a_club_line_never_takes_the_row_a_line_naming_no_club_claims(db_session, order, clubless):
+    reread = [("BLAIN TRI", "01:00:00"), (clubless, "01:01:00")][::order]
+
+    times = _times_beside_the_entry(db_session, [(clubless, "01:01:00")], reread)
+
+    assert times == ["01:00:00", "01:01:00"]
+
+
+def test_an_official_result_still_published_is_not_overwritten_beside_a_pending_entry(db_session):
+    stored = [("TCN", "01:00:00"), ("Non licencié", "01:01:00")]
+
+    times = _times_beside_the_entry(db_session, stored, [("BLAIN TRI", "01:00:00"), stored[1]])
+
+    assert "01:01:00" in times
+
+
+@pytest.mark.parametrize("club", ["BLAIN TRI", ""], ids=["club-given", "club-lost"])
+def test_a_club_given_or_lost_by_the_source_adds_no_row_beside_a_pending_entry(db_session, club):
+    stored = [("BLAIN TRI", "01:00:00"), ("", "01:01:00")]
+
+    times = _times_beside_the_entry(db_session, stored, [(club, "01:00:00"), (club, "01:01:00")])
+
+    assert times == ["01:00:00", "01:01:00"]
+
+
+def _team_line(time, club):
+    return _line(None, "LES REQUINS", "", club=club, category="S1", is_relay=True, total_time=time)
+
+
+def _composed_requins(db, club):
+    """An official bibless relay given to its teammates by an admin."""
+    _persist(db, _team_line("01:00:00", club))
+    db.query(Course).one().is_relay = True
+    admin = user_repository.create(db, email="admin@example.org", display_name="Admin")
+    team = [athlete_repository.get_or_create(db, nom=nom, prenom="Al", gender="").id for nom in ("UN", "DEUX")]
+    composed = db.query(Participation).one()
+    admin_actions.set_teammates(db, participation_id=composed.id, teammates=team, user_id=admin.id)
+    db.expire_all()
+    return db.query(Participation).one()
+
+
+@pytest.mark.parametrize("club", ["Non licencié", ""], ids=["unlicensed", "clubless"])
+def test_a_second_team_of_the_name_leaves_the_composed_relay_beside_a_pending_entry(db_session, club):
+    composed = _composed_requins(db_session, club)
+    _entry(db_session, bib=None, state="pending", nom="LES REQUINS", prenom="")
+
+    _persist(db_session, _team_line("01:00:00", club), _team_line("01:10:00", club))
+
+    assert composed.total_time == "01:00:00"
+
+
+def test_a_homonymous_team_does_not_overwrite_a_composed_club_relay(db_session):
+    composed = _composed_requins(db_session, "TCN")
+
+    _persist(db_session, _team_line("01:00:00", "TCN"), _team_line("01:10:00", "BLAIN TRI"))
+
+    assert composed.total_time == "01:00:00"
+    assert db_session.query(Participation).count() == 2
+
+
+@pytest.mark.parametrize("order", [1, -1])
+@pytest.mark.parametrize("pending", [False, True], ids=["no-entry", "pending-entry"])
+@pytest.mark.parametrize("other", ["BLAIN TRI", "Non licencié", ""], ids=["other-club", "unlicensed", "clubless"])
+def test_a_composed_relay_is_left_to_the_line_of_its_club(db_session, other, pending, order):
+    composed = _composed_requins(db_session, "TCN")
+    if pending:
+        _entry(db_session, bib=None, state="pending", nom="LES REQUINS", prenom="")
+
+    _persist(db_session, *[_team_line("01:02:00", other), _team_line("01:01:00", "TCN")][::order])
+
+    assert (composed.total_time, composed.club) == ("01:01:00", "TCN")

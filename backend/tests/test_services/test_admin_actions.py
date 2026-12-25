@@ -3086,3 +3086,18 @@ def test_switch_reports_failed_heats_on_a_partial_success(db_session, auteur, mo
 
     assert events[-1]["phase"] == "done", events[-1]
     assert events[-1]["failures"] == [{"heat_slug": "xs-relais", "reason": "503"}]
+
+
+def test_switch_does_not_give_a_pending_bibless_entry_to_a_namesake_of_another_club(db_session, auteur, scrape):
+    course, passive = _epreuve_deux_sources(db_session)
+    row = _saisie(db_session, course, "SAISIE", None, validated=False)
+    db_session.commit()
+    line = _resultat_bascule(course, passive, None, "SAISIE")
+    line.club = "BLAIN TRI"
+    scrape([line])
+
+    assert _basculer(db_session, auteur, course, passive)["phase"] == "done"
+
+    kept = participation_repository.get(db_session, row.id)
+    assert (kept.total_time, kept.club, kept.is_pending_validation) == ("00:59:00", "TCN", True)
+    assert len(participation_repository.list_for_course(db_session, course.id)) == 2

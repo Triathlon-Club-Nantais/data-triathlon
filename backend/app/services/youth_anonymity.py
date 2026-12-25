@@ -25,6 +25,8 @@ from app.core.club import (
     canonical_club_key,
     is_placeholder_club,
     is_significant_club,
+    is_tcn,
+    is_unlicensed,
     normalize_club,
 )
 from app.core.identity import identity_hashes
@@ -124,16 +126,28 @@ class ClubYouth:
         self._seasons: dict[int | None, tuple[set[str], set[int]]] = {}
         self._club_aliases = club_alias_repository.canonical_map(db)
         self._names: dict[int, list[str]] = {}
-        # Who the scrape's youth lines name, per race: kept, or bibless and now under another club.
+        # Who the scrape's lines name, per race: kept or left undecided, under another club, without one.
         self._named: defaultdict[int, set[str]] = defaultdict(set)
         self._named_records: defaultdict[int, set[int]] = defaultdict(set)
         self._moved: defaultdict[int, set[str]] = defaultdict(set)
+        self._unclubbed: defaultdict[int, set[str]] = defaultdict(set)
+        # Races where the scrape publishes an actual club.
+        self._clubbed: set[int] = set()
 
-    def moved(self, course_id: int) -> tuple[set[str], set[int]]:
-        """Fingerprints of the youth a bibless line puts under another club and no line of the
-        scrape keeps (their stored line, which no bib points to, is not rewritten), and the records
-        the kept lines reach, under whatever name they are published."""
-        return self._moved[course_id] - self._named[course_id], self._named_records[course_id]
+    def moved(self, course_id: int) -> tuple[set[str], set[int], set[str]]:
+        """Fingerprints of the youth a line puts under another club and no line of the scrape
+        keeps or leaves undecided (no bib points to their bibless stored line, which is not
+        rewritten), the records kept under whatever name, and the fingerprints of those published
+        with no club or unlicensed. A race publishing no actual club says nothing: the source lost
+        the column."""
+        unclubbed = self._unclubbed[course_id] if course_id in self._clubbed else set()
+        named = self._named[course_id]
+        return self._moved[course_id] - named, self._named_records[course_id], unclubbed - named
+
+    def keep(self, course_id: int, scraped: ScrapedResult) -> None:
+        """A line that says nothing against its names protects them."""
+        for pair in scraped_pairs(scraped):
+            self._named[course_id] |= identity_hashes(*pair)
 
     def race_names(self, course: Course) -> list[str]:
         """The stored name, and those the sources publish for a race an admin renamed."""
@@ -171,11 +185,19 @@ class ClubYouth:
         wanted = canonical_club_key(club, self._club_aliases)
         return any(wanted in known for known in keys.values())
 
+    def _tcn_label(self, club: str | None) -> bool:
+        return self.labels.counts_by_label(club) or normalize_club(club) in self.labels.ambiguous
+
     def club_entry(self, row: Participation) -> bool:
         """Typed by hand under a TCN label, and not rejected."""
-        return (
-            self.labels.counts_by_label(row.club) or normalize_club(row.club) in self.labels.ambiguous
-        ) and participation_repository.is_manual_entry(self.db, row.id)
+        return self._tcn_label(row.club) and participation_repository.is_manual_entry(self.db, row.id)
+
+    def held_rows(self, course_id: int) -> list[Participation]:
+        """The rows of a race `_protected` answers for, read at once."""
+        work = participation_repository.list_manual_work(self.db, course_id)
+        return work["locked_results"] + work["composed_relays"] + [
+            row for row in work["manual_entries"] if self._tcn_label(row.club)
+        ]
 
     def _protected(self, row: Participation) -> bool:
         return participation_repository.is_human_attributed(self.db, row.id) or self.club_entry(row)
@@ -231,34 +253,66 @@ class ClubYouth:
         return dict(zip((a.id for a in athletes), verdicts, strict=True))
 
     def apply(
-        self, course: Course, scraped: ScrapedResult, existing: Participation | None, *, same_line: bool
+        self, course: Course, scraped: ScrapedResult, existing: Participation | None, *, same_line: bool,
+        active: bool,
     ) -> Decision:
         """The scraped row, stripped of every youth who is not a club youth.
 
         `existing` is the stored row under the same bib, `same_line` whether it was
-        written from this published line. Race date is the stored one.
+        written from this published line, `active` whether it comes from the race's active source,
+        the only one that can say a youth left. Race date is the stored one.
         """
         athletes = _persons(existing) if existing else []
+        if active and any(
+            is_tcn(club) or (
+                is_significant_club(club) and not (is_unlicensed(club) or is_placeholder_club(club))
+            )
+            for club in (scraped.club, *(scraped.teammate_clubs or ()))
+        ):
+            self._clubbed.add(course.id)
         # An anonymised row stays judged even once the source stops saying it is youth.
         anonymised = any(map(_anonymous, athletes)) and not (
             existing.category or existing.raw_data
             or (existing.club and not self.labels.counts_by_label(existing.club))
         )
         if not anonymised and not self.is_youth_row(course, scraped.category, [scraped.event_name]):
+            self.keep(course.id, scraped)
             return Decision(scraped)
         pairs = scraped_pairs(scraped)
         per_member = scraped.teammate_clubs if scraped.teammates else None
         clubs = list(per_member) if per_member else [scraped.club] * len(pairs)
+        # A label naming no club (« Fém ») is never written over the stored one, or the row is
+        # judged under it from the next reading and loses its name.
+        scraped = replace(
+            scraped, club=_written(scraped.club),
+            teammate_clubs=scraped.teammate_clubs and tuple(map(_written, scraped.teammate_clubs)),
+        )
         row_id = existing.id if existing else None
         records = self._records(pairs)
         keeps = self._verdicts(course.event_date, pairs, records, clubs, row_id)
         proven = tuple(pair if keep else None for pair, keep in zip(pairs, keeps, strict=True))
+        licensees, linked = self._licensees(course.event_date)
+        # A line already stored under its bib proves no departure: its namesake is another person.
+        departs = active and not (scraped.bib_number and existing)
+        if scraped.teammates and any(keeps):
+            # Left whole, the row is stored under its team name: a homonymous team does not move it.
+            self._named[course.id] |= identity_hashes(scraped.athlete_name, scraped.athlete_firstname)
         for pair, keep, ids, club in zip(pairs, keeps, records, clubs, strict=True):
             if keep:
                 self._named[course.id] |= identity_hashes(*pair)
                 self._named_records[course.id] |= ids
-            elif not scraped.bib_number and is_significant_club(club):
-                self._moved[course.id] |= identity_hashes(*pair)
+            # « - » or « . » is unlicensed to `is_unlicensed` but says nothing, unlike an empty column.
+            elif is_unlicensed(club) and not (
+                (club and is_placeholder_club(club)) or ids & linked or identity_hashes(*pair) & licensees
+            ):
+                if departs:
+                    self._unclubbed[course.id] |= identity_hashes(*pair)
+            elif is_significant_club(club) and not (is_unlicensed(club) or is_placeholder_club(club)):
+                if departs:
+                    self._moved[course.id] |= identity_hashes(*pair)
+            else:
+                # A city, a label naming no club, or an ambiguous TCN label says nothing.
+                self._named[course.id] |= identity_hashes(*pair)
         kept_ids: frozenset[int] = frozenset()
         if existing and self.club_entry(existing):
             clear = all(map(self.labels.counts_by_label, clubs))
@@ -395,29 +449,64 @@ def _hashes_of(course: Course, row: Participation, athlete: Athlete) -> set[str]
     return hashes
 
 
+def _listed(
+    judge: "ClubYouth", course: Course, row: Participation, licensees: set[str], linked: set[int]
+) -> set[int]:
+    """The persons of a stored row the licensee list names. A relay left whole is one record
+    for two people: every teammate has to be listed."""
+    listed = set()
+    for athlete in _persons(row):
+        pairs = course.is_relay and not row.teammate_links and split_relay_teammates(f"{athlete.nom} {athlete.prenom}")
+        if pairs:
+            records = judge._records(pairs)
+            if all(identity_hashes(*pair) & licensees or ids & linked for pair, ids in zip(pairs, records, strict=True)):
+                listed.add(athlete.id)
+        elif _hashes_of(course, row, athlete) & licensees:
+            listed.add(athlete.id)
+    return listed
+
+
+def _written(club: str) -> str:
+    return "" if is_placeholder_club(club) else club
+
+
 def anonymise_course(
     db: Session, course: Course, rows: list[Participation], published: Collection[str] = (),
     moved: Collection[str] = frozenset(), named_records: Collection[int] = frozenset(),
+    unclubbed: Collection[str] = frozenset(),
 ) -> tuple[int, int, int, list[int]]:
     """Anonymises the stored youth rows of a race. `published`: the names a scrape gave it.
-    `moved`, `named_records`: the youth its bibless lines put under another club, and the records
-    it keeps (`ClubYouth.moved`).
+    `moved`, `named_records`, `unclubbed`: the youth its lines put under another club, the records
+    it keeps and those it publishes with no club (`ClubYouth.moved`). A licensee keeps the stored
+    name whatever club is published.
 
     Returns (results changed, records deleted, emptied records kept, replaced record ids).
     The caller recomputes the club verdicts: it takes the club lock, which an import may
     only take after its last race lock.
     """
     judge = ClubYouth(db)
+    licensees, linked = judge._licensees(course.event_date)
     changed, replaced = 0, []
+    held: set[int] = set()
+    if moved or unclubbed:
+        # A record an admin or a club entry holds anywhere in the race keeps its name on every row.
+        holders = judge.held_rows(course.id)
+        held = {row.id for row in holders}
+        named_records = {*named_records, *(a.id for row in holders for a in _persons(row))}
     for row in rows:
         if not judge.is_youth_row(course, row.category, published):
             continue
         gone = set()
-        if moved and not row.bib_number and not judge._protected(row):
-            gone = {
-                a.id for a in _persons(row)
-                if a.id not in named_records and not _hashes_of(course, row, a).isdisjoint(moved)
-            }
+        if (moved or unclubbed) and not row.bib_number and row.id not in held:
+            others = {a.id: _hashes_of(course, row, a) for a in _persons(row) if a.id not in named_records}
+            # The licensee list prevails over the club a source publishes.
+            listed = linked | _listed(judge, course, row, licensees, linked)
+            gone = {i for i, hashes in others.items() if not hashes.isdisjoint(moved) and i not in listed}
+            left = {i for i, hashes in others.items() if not hashes.isdisjoint(unclubbed)} - gone
+            if left:
+                # Judged with no club: a licensee stays named.
+                bare = judge.stored(course, row, club=None)
+                gone |= {i for i in left if not bare[i]}
         clear = judge.labels.counts_by_label(row.club)
         if clear and not gone:
             continue
