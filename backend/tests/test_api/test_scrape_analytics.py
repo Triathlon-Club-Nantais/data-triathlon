@@ -153,9 +153,10 @@ def test_blocking_route_emits_event_scrape_failed(client, monkeypatch, posthog, 
     }]
 
 
-def test_a_deferred_import_is_not_counted_as_a_failure(client, monkeypatch, posthog):
+@pytest.mark.parametrize("error_kind", ["deferred", "updating"])
+def test_a_deferred_import_is_not_counted_as_a_failure(client, monkeypatch, posthog, error_kind):
     """#2001 : l'épreuve est partie sur le batch."""
-    _stream(client, monkeypatch, {"phase": "error", "message": "x", "error_kind": "deferred"})
+    _stream(client, monkeypatch, {"phase": "error", "message": "x", "error_kind": error_kind})
 
     assert _captures(posthog) == [{
         "distinct_id": ANONYMOUS_DISTINCT_ID,

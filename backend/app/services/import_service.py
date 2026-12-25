@@ -52,7 +52,7 @@ def import_event(
     """
     url = import_dispatch.validate_url(url)
     if defer_large:
-        url = large_import.web_url(url, single_heat=single_heat)
+        url, single_heat = large_import.web_target(url, single_heat=single_heat)
 
     if not force:
         cached = import_dispatch.cached_result(db, url, settings)
@@ -61,8 +61,8 @@ def import_event(
         # Relâche la lecture du cache : le scrape peut durer des minutes (#1015).
         db.rollback()
 
-    if defer_large:
-        large_import.ensure_not_pending(db, url, single_heat=single_heat)
+    if defer_large and (stored := large_import.ensure_not_pending(db, url, single_heat=single_heat)):
+        return {**import_dispatch.stored_result(db, stored), **import_dispatch.fanout_counters(None)}
     with scraping(url, single_heat=single_heat):
         try:
             return _scrape_and_persist(
@@ -70,7 +70,7 @@ def import_event(
                 max_participants=large_import.MAX_WEB_PARTICIPANTS if defer_large else None,
             )
         except ImportTooLargeError:
-            large_import.defer(url, settings, single_heat=single_heat)
+            large_import.defer(db, url, settings, single_heat=single_heat)
 
 
 def _scrape_and_persist(
@@ -154,6 +154,13 @@ def _lock_url_and_recheck_cache(
     return import_dispatch.cached_result(db, url, settings)
 
 
+def _done_without_scrape(result: dict) -> dict:
+    return {
+        "phase": "done", "total": result["skipped"], "reassignments": [],
+        **result, **import_dispatch.fanout_counters(None),
+    }
+
+
 def iter_import_event(
     db: Session, url: str, settings: Settings, force: bool = False, persist: bool = True,
     *, single_heat: bool = False, defer_large: bool = False,
@@ -191,22 +198,20 @@ def iter_import_event(
         yield {"phase": "error", "message": exc.message, "error_kind": exc.error_kind}
         return
     if defer_large:
-        url = large_import.web_url(url, single_heat=single_heat)
+        url, single_heat = large_import.web_target(url, single_heat=single_heat)
 
     if not force:
         cached = import_dispatch.cached_result(db, url, settings)
         if cached is not None:
-            yield {
-                "phase": "done", "total": cached["skipped"], "reassignments": [],
-                **cached, **import_dispatch.fanout_counters(None),
-            }
+            yield _done_without_scrape(cached)
             return
         # Relâche la lecture du cache : le scrape peut durer des minutes (#1015).
         db.rollback()
 
     try:
-        if defer_large:
-            large_import.ensure_not_pending(db, url, single_heat=single_heat)
+        if defer_large and (stored := large_import.ensure_not_pending(db, url, single_heat=single_heat)):
+            yield _done_without_scrape(import_dispatch.stored_result(db, stored))
+            return
         with scraping(url, single_heat=single_heat):
             try:
                 yield from _iter_scrape_and_persist(
@@ -214,7 +219,7 @@ def iter_import_event(
                     max_participants=large_import.MAX_WEB_PARTICIPANTS if defer_large else None,
                 )
             except ImportTooLargeError:
-                large_import.defer(url, settings, single_heat=single_heat)
+                large_import.defer(db, url, settings, single_heat=single_heat)
     except (ImportAlreadyRunningError, ImportDeferredError, DeferralFailedError) as exc:
         yield {"phase": "error", "message": exc.message, "error_kind": exc.error_kind}
 

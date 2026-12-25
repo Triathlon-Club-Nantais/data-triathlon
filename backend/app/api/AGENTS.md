@@ -197,8 +197,11 @@ Quatre choses à ne pas défaire :
 Au-delà de 1000 participants Klikego, `POST /scrape/event` répond **409** (confiée au
 batch, disponible plus tard) ou **503** (le batch n'est pas parti : non configuré,
 occupé, plafond atteint) avec `detail` ; le flux SSE émet `phase: error` avec
-`error_kind` `deferred` ou `deferral_failed`. Sur ce chemin, l'adresse Klikego est
-reconstruite (`large_import.web_url`) : rien de la query saisie n'est stocké ni transmis.
+`error_kind` `deferred`, `updating` ou `deferral_failed`. Sur ce chemin, l'adresse Klikego est
+reconstruite (`large_import.web_target`) : rien de la query saisie n'est stocké ni transmis,
+et sans heat dans l'adresse c'est l'événement qui est importé. Une épreuve déjà en base
+(sources passives comprises) répond `updating` au lancement, puis est rendue en `done`
+pendant une heure.
 
 ## Saisie publique : `POST /participations`
 

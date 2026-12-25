@@ -18,11 +18,15 @@ export function motifEchec(state: Pick<ImportState, "phase" | "errorStatus" | "e
   if (state.phase !== "error") return null;
   if (state.errorKind === "already_running") return "en_cours";
   // Épreuve trop grande pour le site (#2001) : confiée au batch, ou non.
-  if (state.errorKind === "deferred") return "differe";
+  if (state.errorKind === "deferred" || state.errorKind === "updating") return "differe";
   if (state.errorKind === "deferral_failed") return "trop_grande";
   if (state.errorStatus === 429) return "plafond";
   if (state.errorStatus === 0 || (state.errorStatus !== null && state.errorStatus >= 500)) return "service";
   return "lecture";
+}
+
+export function titreDiffere(errorKind: ImportState["errorKind"]): string {
+  return errorKind === "updating" ? "Épreuve déjà en ligne" : "Épreuve disponible plus tard";
 }
 
 /** L'événement d'analytics d'une issue en erreur. Un import différé (#2001) n'est pas
@@ -111,7 +115,7 @@ export function echecImport(
       description: state.error ?? "Cette épreuve est en cours d'import. Réessayez dans quelques minutes.",
     };
   if (motif === "differe")
-    return { titre: "Épreuve disponible plus tard", description: state.error ?? "" };
+    return { titre: titreDiffere(state.errorKind), description: state.error ?? "" };
   if (motif === "trop_grande")
     return { titre: "Épreuve trop grande pour être importée maintenant", description: state.error ?? "" };
   if (motif === "lecture")

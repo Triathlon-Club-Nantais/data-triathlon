@@ -1117,6 +1117,7 @@ describe("TcnScrapeForm — import ignoré ou en doublon", () => {
 describe("TcnScrapeForm — épreuve trop grande pour le site (#2001)", () => {
   it.each([
     ["deferred", "Épreuve disponible plus tard", "results_import_deferred"],
+    ["updating", "Épreuve déjà en ligne", "results_import_deferred"],
     ["deferral_failed", "Épreuve trop grande pour être importée maintenant", "results_import_failed"],
   ])("%s : dit pourquoi, sans proposer de réessayer ni de saisir", async (errorKind, titre, evenement) => {
     const { rerenderForm } = renderForm();

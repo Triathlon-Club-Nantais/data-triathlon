@@ -14,7 +14,7 @@ import { formatAttente, motCompte, plural } from "@/lib/utils/format";
 import { isHttpUrl } from "@/lib/utils/url";
 import { useSaveParticipation } from "@/lib/queries/participations";
 import { useImportStream, type ImportState } from "@/hooks/useImportStream";
-import { aSignaler, avisSources, echecImport, estDoublon, estIgnore, estPartiel, evenementErreur, motifEchec as motifEchecDe } from "@/lib/import-outcome";
+import { aSignaler, avisSources, echecImport, estDoublon, estIgnore, estPartiel, evenementErreur, motifEchec as motifEchecDe, titreDiffere } from "@/lib/import-outcome";
 import { ProviderDetector, ID_VERDICT } from "./ProviderDetector";
 import { Skeleton } from "@/components/ui/skeleton";
 import type { ImportedCourse, ParticipationSubmitted, ScrapedPreview } from "@/lib/types";
@@ -533,7 +533,7 @@ export function TcnScrapeForm() {
         )}
         {motifEchec === "differe" && (
           <div style={{ marginTop: 14 }}>
-            <Alert status="success" title="Épreuve disponible plus tard">
+            <Alert status="success" title={titreDiffere(importStream.state.errorKind)}>
               {error}
             </Alert>
           </div>
