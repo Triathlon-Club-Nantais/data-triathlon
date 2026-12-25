@@ -1,7 +1,11 @@
 """NUL and lone surrogates are refused with a 422 on every route, never a 500."""
 import json
+import tracemalloc
 
 import pytest
+
+from app.api.text_guard import _check
+from app.services.sheet_source import read_table
 
 _JSON = {"content-type": "application/json"}
 _PARTICIPATION = {
@@ -44,12 +48,6 @@ def test_body_that_is_neither_json_nor_utf8_is_refused(client, headers):
     _refused(response, ["body"])
 
 
-def _upload(client, filename, content):
-    return client.post(
-        "/api/v1/admin/club-members/import", data={"season": "2026"}, files={"file": (filename, content)}
-    )
-
-
 def test_uploaded_filename_is_refused(client):
     # Written by hand: httpx would percent-escape the NUL.
     body = (
@@ -65,10 +63,20 @@ def test_uploaded_filename_is_refused(client):
     _refused(response, ["body", "file"])
 
 
-def test_uploaded_cell_with_nul_is_an_unreadable_file(client):
-    response = _upload(client, "a.csv", b"nom,prenom,email\na\x00,b,c@exemple.fr\n")
-    assert response.status_code == 422
-    assert response.json()["detail"].startswith("Fichier illisible.")
+def test_nul_in_an_uploaded_sheet_is_dropped():
+    assert read_table(b"nom,note\nDUP\x00ONT,\x00\n", "a.csv") == (["nom", "note"], [["DUPONT", ""]])
+
+
+def test_deep_and_wide_json_does_not_exhaust_memory():
+    # One sibling per level, then a wide list: a path copied per pending value costs over 1 GB.
+    value = [0] * 20_000
+    for _ in range(9_000):
+        value = [value, 0]
+    tracemalloc.start()
+    _check(("body",), {"x": value})
+    peak = tracemalloc.get_traced_memory()[1]
+    tracemalloc.stop()
+    assert peak < 20_000_000
 
 
 def test_literal_escape_and_surrogate_pair_are_legitimate_text(client):

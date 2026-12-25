@@ -73,9 +73,6 @@ def read_table(content: bytes, filename: str) -> tuple[list[str], list[list[str]
         rows = _xlsx_rows(content)
     else:
         raise UnsupportedFileError
-    # PostgreSQL refuse ce caractère : la ligne rendrait un 500 à l'insertion.
-    if any("\x00" in cell for row in rows for cell in row):
-        raise UnreadableFileError
 
     if not rows:
         return [], []
@@ -106,6 +103,8 @@ def _csv_rows(content: bytes) -> list[list[str]]:
         text = content.decode("utf-8-sig")
     except UnicodeDecodeError:
         text = content.decode("cp1252")
+    # PostgreSQL refuse ce caractère, qui ne porte aucun sens dans un tableur.
+    text = text.replace("\x00", "")
     # Une cellule au-delà de `csv.field_size_limit` (131 072 caractères) n'est
     # pas un lien d'épreuve : refusée comme illisible plutôt qu'en 500 (#1098).
     try:

@@ -233,7 +233,7 @@ refus explicite (`ensure_not_opposed`).
 NUL et surrogate isolé sont refusés en 422 par `reject_invalid_text`, montée sur
 toute l'API dans `main.py` : **pas de validateur par schéma**. Elle relit les
 caches de Starlette (`_json`, `_form`, `_body`), jamais le flux. Le **contenu**
-d'un fichier téléversé lui échappe : `sheet_source.read_table` refuse le NUL.
+d'un fichier téléversé lui échappe : `sheet_source` retire le NUL à la lecture.
 Elle précède les gardes d'accès.
 
 ## Identifiants : toujours `DbId` (#1557, #1567)
