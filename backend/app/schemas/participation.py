@@ -9,6 +9,7 @@ from pydantic import (
     BaseModel,
     ConfigDict,
     Field,
+    FiniteFloat,
     computed_field,
     field_validator,
 )
@@ -189,7 +190,7 @@ class ParticipationCreate(BaseModel):
     # (« Autre » du formulaire, #270). Propriété de l'épreuve.
     format_label: str = Field("", max_length=100)
     # Distance totale pour les disciplines sans format normalisé (#270).
-    distance_km: float | None = None
+    distance_km: FiniteFloat | None = None
     # Participation
     bib_number: str = Field("", max_length=50)
     category: str = Field("", max_length=100)
