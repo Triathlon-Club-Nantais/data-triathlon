@@ -36,7 +36,7 @@ const MOTIF: Record<ClubMember["link_status"], string> = {
 };
 
 /** Un geste est possible : le critère de la pastille (`count_to_settle`, #2166). */
-const estARegler = (m: ClubMember) => m.link_status === "ambiguous" || m.candidates.length > 0;
+const canBeSettled = (m: ClubMember) => m.link_status === "ambiguous" || m.candidates.length > 0;
 
 export function ClubMembersPanel({
   season,
@@ -53,7 +53,7 @@ export function ClubMembersPanel({
   // Les cas à régler d'abord : noyés parmi les sans fiche, on ne les voyait pas.
   const aRattacher = (data?.members ?? [])
     .filter((m) => m.athlete_id === null)
-    .sort((a, b) => Number(estARegler(b)) - Number(estARegler(a)));
+    .sort((a, b) => Number(canBeSettled(b)) - Number(canBeSettled(a)));
   const saisons = Array.from(new Set([season, ...(data?.seasons ?? [])])).sort((a, b) => b - a);
 
   return (

@@ -30,7 +30,7 @@ class ClubMemberOut(BaseModel):
     athlete_id: int | None
     link_status: Literal["auto", "manual", "unlinked", "ambiguous"]
     source: Literal["fftri", "file"]
-    # Fiches entre lesquelles trancher : vide sauf pour un licencié `ambiguous`.
+    # Fiches entre lesquelles trancher : vide sauf pour un licencié `ambiguous`, ou `unlinked` avec une fiche possible.
     candidates: list[ClubMemberCandidateOut] = []
 
 
