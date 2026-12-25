@@ -158,13 +158,21 @@ Sans statut publié, le statut est déduit du temps conservé (finisher ou DNF).
   quand la saisie n'a pas de temps (un DNF, DNS ou DSQ publié n'efface donc pas un
   temps tapé, hors manches jeunes anonymisées) : rien de ce qui a été tapé ne survit (rangs,
   temps, splits, catégorie, équipe, lien de preuve) et l'attente est levée. Sa
-  fiche change si le nom publié est autre ;
+  fiche change si le nom publié est autre. Sans dossard, la ligne d'un homonyme
+  est écartée comme pour une saisie validée (autre club, ou ligne sans club face
+  à une ligne sous le club de la saisie) et a son propre résultat ;
 - dans une **manche jeunes** (#1906), seules les saisies sous un libellé TCN (ou
   ambigu) sont concernées. En attente, seul un résultat officiel de membres du
   club (libellés sans ambiguïté) la remplace, sauf fiche réattribuée. La saisie
   validée d'un autre club suit l'anonymat quand la ligne jeune publiée nomme la
   même personne (même dossard, ou sans dossard d'un côté) ; une autre personne
   sous son dossard ne l'écrit pas.
+- une ligne jeune déjà enregistrée **sans dossard** est anonymisée quand la source
+  active publie cette personne sous un autre club, ou sans club, avec ou sans
+  dossard (#2142). Restent nommés : un rattachement admin, une saisie du club, un
+  nom gardé par une autre ligne de la même lecture, un licencié publié sans club.
+  Une ville à la place du club, ou une lecture sans aucun club sur l'épreuve
+  (colonne perdue par la source), ne disent rien.
 
 La **bascule de source** garde les saisies manuelles, en attente ou validées :
 les règles ci-dessus s'appliquent aux résultats de la nouvelle source. Elle est
