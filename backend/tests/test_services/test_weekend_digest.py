@@ -118,9 +118,11 @@ def test_a_race_is_announced_by_exactly_one_weekly_run(db_session):
         course = _course(db_session, SUN, f"C{days_late}", imported=SUN + timedelta(days=days_late))
         _result(db_session, course, "Alice", "Martin")
 
-    announced = [course.name for monday in mondays for course in collect(db_session, *week_before(monday))]
+    announced = [sorted(course.name for course in collect(db_session, *week_before(monday))) for monday in mondays]
 
-    assert sorted(announced) == sorted(f"C{days_late}" for days_late in range(16))
+    # Imported on the Sunday itself, then from Monday to Sunday of each following week.
+    weeks = [[0], range(1, 8), range(8, 15), [15]]
+    assert announced == [[], *(sorted(f"C{days_late}" for days_late in week) for week in weeks), []]
 
 
 def test_importing_an_old_season_does_not_fill_the_digest(db_session):

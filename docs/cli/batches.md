@@ -87,7 +87,8 @@ UTC) couvre la **semaine du lundi au dimanche** qui précède celle de cette dat
 une relance le mardi vise la même semaine que le lundi. Une épreuve courue plus tôt
 (60 jours au plus) mais importée pendant cette semaine est citée avec sa date (#2129) ;
 importée le lundi même, elle attend le récap suivant. Une épreuve n'est donc citée
-qu'une fois. Un résultat TCN ajouté à une épreuve déjà en base ne la fait pas
+qu'une fois, sauf doublon, fusion ou suppression suivie d'un réimport. Un résultat TCN
+ajouté, ou une saisie validée, après coup sur une épreuve déjà en base ne la fait pas
 réapparaître. Une ligne par épreuve ayant au
 moins un TCN validé : nom (lié à `AUTH_REDIRECT_BASE_URL/courses/<id>`, sans lien
 si vide), nombre de TCN classés, podiums (rang 1 à 3 au général, par sexe M/F ou
