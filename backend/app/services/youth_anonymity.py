@@ -236,10 +236,13 @@ class ClubYouth:
             if pairs:
                 keeps = self._verdicts(course.event_date, pairs, self._records(pairs), [club] * len(pairs), row.id)
                 return {row.athlete.id: all(keeps)}
-        verdicts = self._verdicts(
-            course.event_date, [(a.nom, a.prenom) for a in athletes], [{a.id} for a in athletes],
-            [club] * len(athletes), row.id,
-        )
+        pairs = [(a.nom, a.prenom) for a in athletes]
+        records = [{a.id} for a in athletes]
+        if normalize_club(club) in self.labels.ambiguous:
+            # As for the published line, or a name published the other way round is anonymised
+            # once stored, then added again at every reread.
+            records = [own | found for own, found in zip(records, self._records(pairs), strict=True)]
+        verdicts = self._verdicts(course.event_date, pairs, records, [club] * len(athletes), row.id)
         return dict(zip((a.id for a in athletes), verdicts, strict=True))
 
     def apply(

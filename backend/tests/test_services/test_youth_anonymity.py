@@ -1497,3 +1497,18 @@ def test_a_bibless_licensee_published_under_another_club_keeps_the_stored_name(d
     assert counts == ([2, 2, 2] if new_bib else [1, 1, 1])
     others = db_session.query(Participation).filter(Participation.id != stored.id)
     assert all(row.athlete_id != stored.athlete_id for row in others)
+
+
+@pytest.mark.parametrize("swapped_bib_line", [False, True], ids=["bibless-swapped", "bib-swapped"])
+def test_a_name_published_the_other_way_round_under_tcn_is_not_added_at_every_reread(db_session, swapped_bib_line):
+    bibless, bibbed = ("Lou", "PARTI"), ("PARTI", "Lou")
+    if swapped_bib_line:
+        bibless, bibbed = bibbed, bibless
+    rows = [_row("", *bibless, club="TCN"), _row("1", *bibbed, club=TCN)]
+    counts = []
+
+    for _ in range(3):
+        _persist(db_session, *rows)
+        counts.append(db_session.query(Participation).count())
+
+    assert counts == [2, 2, 2]
