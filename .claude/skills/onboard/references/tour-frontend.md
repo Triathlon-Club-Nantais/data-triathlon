@@ -24,9 +24,9 @@ le port dans `.dev-backend.json`.
 
 Depuis `AGENTS.md`, lis en priorité :
 
-- **Architecture frontend** — la carte de `frontend/app/`, `frontend/components/`
+- **Architecture frontend** (`frontend/AGENTS.md`) — la carte de `frontend/app/`, `frontend/components/`
   et `frontend/lib/api/`. C'est ta table des matières.
-- **Portée club et disciplines** — les deux paramètres transverses
+- **Portée club et disciplines** (`backend/app/api/AGENTS.md`) — les deux paramètres transverses
   `scope=club` et `federal_only=true` que tu passeras aux endpoints de lecture.
   Comprends bien : ce sont **des choix du front**, pas des défauts imposés
   par l'API.
@@ -70,7 +70,7 @@ Chaque sous-dossier est une route. Les pages de résultats vivent sous le
 groupe `app/(public_restricted)/`, invisible dans l'URL et gardé par le code
 d'accès du site (#509). Fais le tour rapide :
 
-- `app/(public_restricted)/page.tsx` — l'accueil carrefour (`/`) : bandeau du direct et tuiles vers les espaces.
+- `app/(public_restricted)/(accueil)/page.tsx` — l'accueil carrefour (`/`) : bandeau du direct et tuiles vers les espaces.
 - `app/(public_restricted)/mon-espace/` — la page personnelle : agrégats, KPIs, ma saison.
 - `app/(public_restricted)/resultats/` — liste des résultats avec filtres (recherche, sport, date).
 - `app/(public_restricted)/athletes/[id]/` — fiche athlète (route dynamique).
@@ -107,8 +107,8 @@ côté serveur au rendu) — même convention, contexte différent.
 C'est ce qui alimente la barre de progression de l'import en direct. Le
 backend expose un endpoint qui pousse un flux d'événements (une phase par
 étape : `starting`, `parsing`, `writing`, `done`, `error`), et le front les
-consomme via un `AsyncGenerator<ImportProgressEvent>`. Regarde le fichier —
-il fait 35 lignes, le pattern est court.
+consomme via un `AsyncGenerator<ImportProgressEvent>`. Regarde le fichier :
+le pattern est court.
 
 Côté serveur, la logique est dans `import_service.iter_import_event()` (cité
 dans `backend/app/cli/AGENTS.md`) — tu n'ouvres pas ce fichier, mais
@@ -121,8 +121,8 @@ Les DTOs TypeScript qui reflètent les schémas Pydantic backend :
 `AthleteDetail`, `CourseDetail`, `EventPage`, `Participation`, `Stats`,
 `ImportProgressEvent`, `PendingProvider`, `ScrapedPreview`, `Season`, etc.
 
-Une leçon structurante (issue #76, voir `AGENTS.md` § « Portée club et
-disciplines ») : le champ `is_tcn` d'un DTO est **calculé côté backend**
+Une leçon structurante (issue #76, voir `backend/app/api/AGENTS.md`
+§ « Portée club et disciplines ») : le champ `is_tcn` d'un DTO est **calculé côté backend**
 par `app/core/club.py`. Tu le **consommes** — tu ne le recalcules **pas**
 en front à partir du nom du club. Le jour où trois listes se contredisent,
 c'est le front qui commence à mentir. Passe par `scope=club` à l'endpoint
@@ -140,8 +140,9 @@ Organisation par domaine :
   `ResultsFilters`, `SportBadge`, `StatusBadge`.
 - `components/club/` — `ClubDashboard`, `PodiumsList`, `ClubComposition`,
   `RosterApercu`.
-- `components/dashboard/` — `StatCardsRank`, `MaSaison`, `RecentCourses`,
-  `SeasonSelector`.
+- `components/dashboard/` — `RecentCourses`, `SeasonSelector`, `SeasonGoals`,
+  `SeasonRecap`.
+- `components/mon-espace/` — `MonEspace`, `MesChiffres`, `MaSaisonAuClub`.
 - `components/map/` — `MapView` (Leaflet, chargement dynamique côté client).
 - `components/charts/` — `BarList`, `MonthlyTrend`.
 - `components/admin/`, `components/tcn/`, `components/layout/` — utilitaires.
@@ -154,8 +155,8 @@ Deux choix — ouvre au moins l'un :
   (`lib/api/sse.ts`) par un `for await`, et `TcnScrapeForm` en rend l'état.
   C'est le pattern de référence pour tout futur composant qui doit lire un
   stream.
-- `frontend/components/dashboard/StatCardsRank.tsx` — rend les agrégats de
-  `/api/v1/stats` que la page demande avec `scope` et `federal_only` explicites.
+- `frontend/app/(public_restricted)/(accueil)/page.tsx` — demande les agrégats de
+  `/api/v1/stats` avec `scope` et `federal_only` explicites.
   Bon exemple de la « neutralité par défaut » du Principe V appliquée depuis
   l'UI.
 
@@ -209,7 +210,7 @@ Deux ressources pour enchaîner :
   exécution), ou « sans plan » (bugfix, typo, un ou deux fichiers). Les deux
   premières ne se croisent jamais.
 - Une première contribution accessible : ajouter un filtre à
-  `app/resultats/page.tsx` (par sport, par saison), ou un composant graphique
+  `app/(public_restricted)/resultats/page.tsx` (par sport, par saison), ou un composant graphique
   dans `frontend/components/charts/` (ex : répartition par distance).
 
 Lance `/speckit-specify` avec un énoncé court en français si tu veux passer

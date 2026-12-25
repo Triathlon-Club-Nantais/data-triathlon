@@ -55,7 +55,7 @@ from app.schemas.ids import DbId
 from app.schemas.member_request import MemberRequestCreate, MemberRequestRead
 from app.schemas.opposition import OppositionPreviewRead
 from app.schemas.public_page import PublicPageSettingsRead, PublicPageSettingsWrite
-from app.schemas.season_goal import SeasonGoalRead, SeasonGoalWrite
+from app.schemas.season_goal import MySeasonGoalRead, SeasonGoalWrite
 from app.schemas.teammate import Teammate
 from app.schemas.volunteer_action import MyVolunteerActionOut, MyVolunteerDeclarationOut
 from app.services import (
@@ -535,22 +535,22 @@ def apply_my_opposition(user: User = Depends(_linked_member), db: Session = Depe
     return Response(status_code=204, headers=NO_STORE_HEADERS)
 
 
-def _progress_of(db: Session, user: User, goal) -> SeasonGoalRead:
+def _progress_of(db: Session, user: User, goal) -> MySeasonGoalRead:
     (progress,) = [p for p in season_goals.list_with_progress(db, user, goal.season) if p.goal.id == goal.id]
-    return SeasonGoalRead.of(progress)
+    return MySeasonGoalRead.of(progress)
 
 
-@router.get("/auth/me/goals", response_model=list[SeasonGoalRead])
+@router.get("/auth/me/goals", response_model=list[MySeasonGoalRead])
 def list_goals(
     season: int | None = Query(None, ge=SEASON_MIN, le=SEASON_MAX),
     user: User = Depends(current_user),
     db: Session = Depends(get_db),
 ):
     """Objectifs de saison du compte et leur progression (#1373), privés."""
-    return [SeasonGoalRead.of(p) for p in season_goals.list_with_progress(db, user, season or current_season())]
+    return [MySeasonGoalRead.of(p) for p in season_goals.list_with_progress(db, user, season or current_season())]
 
 
-@router.post("/auth/me/goals", response_model=SeasonGoalRead, status_code=201)
+@router.post("/auth/me/goals", response_model=MySeasonGoalRead, status_code=201)
 def create_goal(body: SeasonGoalWrite, user: User = Depends(current_user), db: Session = Depends(get_db)):
     goal = season_goals.create(db, user, body)
     db.commit()
@@ -570,7 +570,7 @@ def put_public_page(body: PublicPageSettingsWrite, user: User = Depends(current_
     return saved
 
 
-@router.put("/auth/me/goals/{goal_id}", response_model=SeasonGoalRead)
+@router.put("/auth/me/goals/{goal_id}", response_model=MySeasonGoalRead)
 def update_goal(
     goal_id: DbId, body: SeasonGoalWrite, user: User = Depends(current_user), db: Session = Depends(get_db)
 ):

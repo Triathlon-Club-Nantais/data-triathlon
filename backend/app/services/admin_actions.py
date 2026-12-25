@@ -34,6 +34,7 @@ from app.models.participation import Participation
 from app.repositories import (
     admin_action_log_repository,
     athlete_alias_repository,
+    athlete_claim_repository,
     athlete_repository,
     challenge_repository,
     course_repository,
@@ -41,6 +42,7 @@ from app.repositories import (
     participation_repository,
     season_validation_repository,
     tcn_count_repository,
+    user_repository,
     volunteer_action_repository,
 )
 from app.scrapers.base import STATUS_FINISHER
@@ -537,6 +539,24 @@ class AthleteBusyError(DomainError):
     message = "Cette fiche est en cours d'import. Réessayez dans un instant."
 
 
+class NoPersonRenameError(DomainError):
+    status_code = 409
+    message = (
+        "Ce nom ne désigne personne (nom masqué, dossard non attribué ou nom sans lettre ni chiffre) : "
+        "la fiche est reliée à un compte, à une demande de rattachement ou à une déclaration de "
+        "bénévolat et doit rester nommée."
+    )
+
+
+def has_declarations(db: Session, athlete_id: int) -> bool:
+    """Un compte, une demande de rattachement ou une déclaration de bénévolat désigne la fiche."""
+    return bool(
+        user_repository.ids_linked_to_athlete(db, athlete_id)
+        or athlete_claim_repository.exists_for_athlete(db, athlete_id)
+        or volunteer_action_repository.count_for_athlete(db, athlete_id)
+    )
+
+
 def update_athlete(db: Session, *, athlete_id: int, fields: dict, user_id: int) -> Athlete:
     """Corrige la fiche d'un coureur — nom, prénom, date de naissance, club (FR-004).
 
@@ -591,6 +611,13 @@ def update_athlete(db: Session, *, athlete_id: int, fields: dict, user_id: int) 
             raise AthleteBusyError() from exc
         raise
     after = snapshot(athlete, _ATHLETE_FIELDS)
+    # Jugé sur la fiche écrite, par le prédicat SQL des autres refus ; la route n'a rien commité.
+    if (
+        (after["nom"], after["prenom"]) != (before["nom"], before["prenom"])
+        and athlete_repository.stands_for_no_person(db, athlete_id)
+        and has_declarations(db, athlete_id)
+    ):
+        raise NoPersonRenameError()
     if after == before:
         return athlete
 

@@ -560,7 +560,10 @@ def test_public_page_serves_the_settings_of_the_single_linked_account(client, db
             links=["https://www.strava.com/athletes/1", "https://connect.garmin.com/x"],
             pinned_participation_id=result.id,
         ),
-        SeasonGoal(user_id=user.id, season=current_season(), kind="count", target=5, public=True),
+        SeasonGoal(
+            user_id=user.id, season=current_season(), kind="count", target=5, public=True,
+            calendar_race_id="2027-05-15-angers",
+        ),
         SeasonGoal(user_id=user.id, season=current_season(), kind="count", target=9, public=False),
     ])
     db_session.commit()
@@ -573,6 +576,7 @@ def test_public_page_serves_the_settings_of_the_single_linked_account(client, db
         {"url": "https://connect.garmin.com/x", "label": "Garmin Connect"},
     ]
     assert page["goal"]["target"] == 5 and page["goal"]["public"] is True
+    assert "calendar_race_id" not in page["goal"]
     assert page["pinned_participation_id"] == result.id
 
 
