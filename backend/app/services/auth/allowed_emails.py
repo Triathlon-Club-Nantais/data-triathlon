@@ -241,6 +241,7 @@ def remove(db: Session, actor: User, entry: AllowedEmail) -> int:
         accounts = user_repository.find_by_email(db, entry.email)
         deactivated = user_repository.set_active(db, accounts, active=False)
         allowed_email_repository.delete(db, entry)
+    authorization.drop_ineligible_coaches(db)
 
     logger.info(
         "Allow-list: address removed (actor=%s, deactivated=%s)", actor.id, deactivated

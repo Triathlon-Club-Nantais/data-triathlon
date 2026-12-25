@@ -1,9 +1,10 @@
 """Accès données pour UserRole — l'attribution d'un rôle, seule couche Session."""
-from sqlalchemy import func, select
+from sqlalchemy import func, or_, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, selectinload
 
 from app.models.role import Role
+from app.models.role_permission import RolePermission
 from app.models.user import SYSTEM_USER_EMAIL, User
 from app.models.user_role import UserRole
 
@@ -110,5 +111,28 @@ def count_active_superusers(db: Session, organisation_id: int) -> int:
             Role.is_superuser.is_(True),
             User.is_active.is_(True),
             User.email != SYSTEM_USER_EMAIL,
+        )
+    )
+
+
+def list_active_holders(db: Session, permission_code: str) -> list[User]:
+    """Les comptes actifs qui portent ce pouvoir, superutilisateurs compris, en une requête."""
+    holds = (
+        select(UserRole.id)
+        .join(Role, Role.id == UserRole.role_id)
+        .where(
+            UserRole.user_id == User.id,
+            or_(
+                Role.is_superuser.is_(True),
+                Role.permissions.any(RolePermission.permission_code == permission_code),
+            ),
+        )
+        .exists()
+    )
+    return list(
+        db.scalars(
+            select(User)
+            .where(User.is_active.is_(True), User.email != SYSTEM_USER_EMAIL, holds)
+            .order_by(User.display_name, User.id)
         )
     )

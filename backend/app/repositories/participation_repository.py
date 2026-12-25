@@ -773,6 +773,21 @@ def list_pending(db: Session) -> list[Participation]:
     )
 
 
+def list_published_at(db: Session, *, ranks: set[int], times: set[str]) -> list[Participation]:
+    """Résultats publiés classés à l'un de ces rangs, dans l'un de ces temps (#2153)."""
+    return (
+        db.query(Participation)
+        .options(joinedload(Participation.course))
+        .filter(
+            validated_clause(Participation.is_pending_validation),
+            Participation.rank_overall.in_(ranks),
+            Participation.total_time.in_(times),
+        )
+        .order_by(Participation.id)
+        .all()
+    )
+
+
 def count_pending(db: Session) -> int:
     """La taille de `list_pending`, pour la pastille de la nav (#1232)."""
     return (

@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
 import type { ReactNode } from "react";
+import { ReadFailure, readFailed } from "@/components/dashboard/ReadFailure";
 import { AddEventLink, LINK_CLASS } from "@/components/dashboard/SeasonEmptyState";
 import { IncludeOtherDisciplinesLink } from "@/components/layout/DisciplineToggle";
 import { messageDeRefus } from "@/lib/api/refus";
@@ -84,12 +85,25 @@ export function MonEspace({ seasons, federalOnly }: { seasons: number[]; federal
   }
 
   if (session.data === undefined) {
-    return session.error ? <p role="alert">{session.error.message}</p> : <SqueletteMonEspace />;
+    return readFailed(session) ? (
+      <ReadFailure key="session" query={session} message={(error) => error.message} pending={<SqueletteMonEspace />} />
+    ) : (
+      <SqueletteMonEspace />
+    );
   }
   if (athlete === null) return <InvitationMonEspace session={session.data} />;
   // Une relance en échec garde les données déjà lues : l'écran d'erreur ne vaut que sans elles.
   if (!carriere.data || !selection) {
-    return carriere.error ? <p role="alert">{messageDeRefus(carriere.error, REFUS).description}</p> : <SqueletteMonEspace />;
+    return readFailed(carriere) ? (
+      <ReadFailure
+        key="carriere"
+        query={carriere}
+        message={(error) => messageDeRefus(error, REFUS).description}
+        pending={<SqueletteMonEspace />}
+      />
+    ) : (
+      <SqueletteMonEspace />
+    );
   }
   const toutes = carriere.data.participations;
 

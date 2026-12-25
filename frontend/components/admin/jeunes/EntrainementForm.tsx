@@ -4,7 +4,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { GroupesPicker } from "@/components/admin/jeunes/GroupesPicker";
-import type { TrainingGroup, TrainingSession } from "@/lib/types";
+import type { Coach, TrainingGroup, TrainingSession } from "@/lib/types";
 
 /**
  * Création **et** correction d'un entraînement (#868) — même formulaire, deux
@@ -17,6 +17,8 @@ import type { TrainingGroup, TrainingSession } from "@/lib/types";
  * `group_ids` ; absent (liste non chargée), il ne les soumet pas, pour qu'une
  * correction n'efface jamais des groupes qu'elle n'a pas pu montrer.
  *
+ * `encadrants` (#1957) suit la même règle pour `coach_ids`.
+ *
  * `soumettre` rend `true` pour vider la date, donc désactiver le bouton : après
  * une création, un second appui créait un doublon. Le reste sert à la suivante.
  */
@@ -26,6 +28,7 @@ export function EntrainementForm({
   enCours,
   libelleSoumission,
   groupes,
+  encadrants,
 }: {
   entrainement?: TrainingSession;
   soumettre: (champs: {
@@ -34,10 +37,12 @@ export function EntrainementForm({
     location: string | null;
     session_type: string | null;
     group_ids?: number[];
+    coach_ids?: number[];
   }) => Promise<boolean | void> | boolean | void;
   enCours: boolean;
   libelleSoumission: string;
   groupes?: TrainingGroup[];
+  encadrants?: Coach[];
 }) {
   // Le formulaire de correction s'ouvre par dessus celui de création : des `id`
   // fixes rattacheraient ses libellés aux champs de la page (#876).
@@ -48,6 +53,13 @@ export function EntrainementForm({
   const [typeSeance, setTypeSeance] = useState(entrainement?.session_type ?? "");
   const [groupIds, setGroupIds] = useState<number[]>(entrainement?.group_ids ?? []);
 
+  const [coachIds, setCoachIds] = useState<number[]>(entrainement?.coaches.map((c) => c.id) ?? []);
+  // Un encadrant déjà noté reste proposé, pour pouvoir le décocher.
+  const choixEncadrants = encadrants && [
+    ...encadrants,
+    ...(entrainement?.coaches.filter((c) => !encadrants.some((e) => e.id === c.id)) ?? []),
+  ];
+
   async function onSubmit(evenement: React.SyntheticEvent) {
     evenement.preventDefault();
     if (!date) return;
@@ -57,6 +69,7 @@ export function EntrainementForm({
       location: lieu.trim() ? lieu.trim() : null,
       session_type: typeSeance.trim() ? typeSeance.trim() : null,
       ...(groupes ? { group_ids: groupIds } : {}),
+      ...(encadrants ? { coach_ids: coachIds } : {}),
     });
     // Une date tapée pendant l'envoi est celle de la séance suivante : la garder.
     if (creee) setDate((courante) => (courante === date ? "" : courante));
@@ -109,6 +122,11 @@ export function EntrainementForm({
         {groupes && (
           <div className="col-span-2 @2xl:col-span-5">
             <GroupesPicker groupes={groupes} value={groupIds} onChange={setGroupIds} />
+          </div>
+        )}
+        {choixEncadrants && (
+          <div className="col-span-2 @2xl:col-span-5">
+            <GroupesPicker legende="Encadrants" groupes={choixEncadrants} value={coachIds} onChange={setCoachIds} />
           </div>
         )}
         <Button
