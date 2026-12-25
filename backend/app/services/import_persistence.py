@@ -1328,7 +1328,7 @@ class _Persister:
             return False
         youth = self._youth.is_youth_row(self._courses[course_id], scraped.category, [scraped.event_name])
         return any(
-            not import_fields.is_other_club(rows[0].club, club, self._club_aliases, youth=youth)
+            not self._another_persons_line(rows[0], replace(scraped, club=club), youth=youth)
             for club in self._result_clubs.get(import_fields.namesake_key(scraped), ())
         )
 

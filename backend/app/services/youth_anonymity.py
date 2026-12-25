@@ -249,11 +249,14 @@ class ClubYouth:
             existing.category or existing.raw_data
             or (existing.club and not self.labels.counts_by_label(existing.club))
         )
-        if existing and self._protected(existing):
-            self._named_records[course.id] |= {a.id for a in athletes}
         if not anonymised and not self.is_youth_row(course, scraped.category, [scraped.event_name]):
             self.keep(course.id, scraped)
+            if existing and existing.athlete_locked:
+                self._named_records[course.id] |= {a.id for a in athletes}
             return Decision(scraped)
+        protected = existing is not None and self._protected(existing)
+        if protected:
+            self._named_records[course.id] |= {a.id for a in athletes}
         pairs = scraped_pairs(scraped)
         per_member = scraped.teammate_clubs if scraped.teammates else None
         clubs = list(per_member) if per_member else [scraped.club] * len(pairs)
@@ -261,13 +264,14 @@ class ClubYouth:
         records = self._records(pairs)
         keeps = self._verdicts(course.event_date, pairs, records, clubs, row_id)
         proven = tuple(pair if keep else None for pair, keep in zip(pairs, keeps, strict=True))
+        licensees, linked = self._licensees(course.event_date)
         for pair, keep, ids, club in zip(pairs, keeps, records, clubs, strict=True):
             if keep:
                 self._named[course.id] |= identity_hashes(*pair)
                 self._named_records[course.id] |= ids
-            elif is_unlicensed(club):
+            elif is_unlicensed(club) and not (ids & linked or identity_hashes(*pair) & licensees):
                 self._unclubbed[course.id] |= identity_hashes(*pair)
-            elif is_significant_club(club):
+            elif is_significant_club(club) and not is_unlicensed(club):
                 self._moved[course.id] |= identity_hashes(*pair)
             else:
                 # A city, or an ambiguous TCN label, says nothing.
@@ -283,7 +287,6 @@ class ClubYouth:
                 return Decision(scraped)
             if not (clear and same_line):
                 return Decision(scraped, untouched=True)
-        protected = existing is not None and self._protected(existing)
         if protected and not same_line and not all(keeps):
             # The bib changed hands, or the spelling did: nothing naming that line is written.
             blank = replace(

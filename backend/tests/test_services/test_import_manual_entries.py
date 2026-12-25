@@ -557,3 +557,13 @@ def test_a_clubless_line_published_after_a_namesake_still_takes_the_pending_entr
 
     assert (row.total_time, row.is_pending_validation) == ("01:07:00", False)
     assert counts == [2, 2, 2]
+
+
+def test_a_club_abandon_beside_an_unlicensed_namesake_adds_no_duplicate(db_session):
+    _entry(db_session, bib=None, state="pending")
+    lines = [
+        _line(None, club="TCN", total_time="", rank_overall=None, status="DNF"),
+        _line(None, club="Non licencié", total_time="01:07:00"),
+    ]
+
+    assert _three_reads(db_session, lines) == [2, 2, 2]

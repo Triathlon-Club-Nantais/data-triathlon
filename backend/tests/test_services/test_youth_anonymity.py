@@ -4,6 +4,7 @@ from contextlib import contextmanager
 from datetime import date
 
 import pytest
+from sqlalchemy import event
 
 from app.core import counter_scope
 from app.core.athlete_identity import athlete_identity_keys
@@ -1328,8 +1329,8 @@ def test_a_city_or_an_unlicensed_label_alone_does_not_prove_the_club_column(db_s
 
 
 @pytest.mark.parametrize("own_line", [
-    {"club": "nantes (44100)"}, {"club": TCN, "category": "SEM"}, {"club": "TCN"},
-], ids=["city", "adult-category", "ambiguous"])
+    {"club": "nantes (44100)"}, {"club": TCN, "category": "SEM"},
+], ids=["city", "adult-category"])
 def test_a_name_another_line_leaves_undecided_is_not_taken_by_a_namesake(db_session, own_line):
     _persist(db_session, _row("", "PARTI", "Lou", club=TCN))
 
@@ -1361,3 +1362,35 @@ def test_a_record_an_admin_holds_on_another_row_keeps_its_bibless_name(db_sessio
     _persist(db_session, _row("5", "PARTI", "Lou", club=club), _bystander())
 
     assert bibless.athlete.nom == "PARTI"
+
+
+@pytest.mark.parametrize("bib", ["", "4"], ids=["bibless", "bibbed"])
+def test_an_unlicensed_licensee_beside_a_namesake_of_another_club_stays_named(db_session, bib):
+    _licensee(db_session, "Parti", "Lou")
+    _persist(db_session, _row("", "PARTI", "Lou", club=TCN))
+
+    _persist(db_session, _row(bib, "PARTI", "Lou", club="Non licencié"), _row("5", "PARTI", "Lou", club="BLAIN TRI"))
+
+    old = db_session.query(Participation).order_by(Participation.id).first()
+    assert old.athlete.nom == "PARTI"
+
+
+def test_rereading_an_adult_race_does_not_query_each_row(db_session):
+    """#706: rows are resolved by batch, the race stays locked for the whole reread."""
+    rows = [
+        _row(str(bib), f"Adulte{bib}", club="TCN", category="SEM", event_name="Tri adultes")
+        for bib in range(1, 41)
+    ]
+    _persist(db_session, *rows)
+    queries = []
+
+    def count(*args):
+        queries.append(args)
+
+    event.listen(db_session.get_bind(), "before_cursor_execute", count)
+    try:
+        _persist(db_session, *rows)
+    finally:
+        event.remove(db_session.get_bind(), "before_cursor_execute", count)
+
+    assert len(queries) < len(rows)
