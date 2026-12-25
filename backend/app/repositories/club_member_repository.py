@@ -1,5 +1,5 @@
 """Accès données des licenciés du club par saison (#1202)."""
-from sqlalchemy import and_, case, delete, func, literal, select, union_all, update
+from sqlalchemy import and_, case, delete, func, literal, or_, select, union_all, update
 from sqlalchemy.orm import Session, aliased
 
 from app.core.season import season_bounds
@@ -21,11 +21,22 @@ def seasons(db: Session) -> list[int]:
 
 
 def count_to_settle(db: Session, season: int) -> int:
-    """Licenciés de la saison sans fiche ou à plusieurs fiches possibles (#1232)."""
+    """Licenciés de la saison qu'un geste peut rattacher (#1232, #2155) : plusieurs
+    fiches possibles, ou sans rattachement mais avec une fiche à ce nom, inversé compris."""
+    # Un `EXISTS` par sens : un `OR` entre les deux ferait parcourir toutes les fiches.
+    same_name = select(literal(1)).where(
+        Athlete.last_name_key == ClubMember.last_name_key, Athlete.first_name_key == ClubMember.first_name_key
+    )
+    swapped_name = select(literal(1)).where(
+        Athlete.last_name_key == ClubMember.first_name_key, Athlete.first_name_key == ClubMember.last_name_key
+    )
     return db.scalar(
         select(func.count()).select_from(ClubMember).where(
             ClubMember.season == season,
-            ClubMember.link_status.in_((LINK_UNLINKED, LINK_AMBIGUOUS)),
+            or_(
+                ClubMember.link_status == LINK_AMBIGUOUS,
+                and_(ClubMember.link_status == LINK_UNLINKED, or_(same_name.exists(), swapped_name.exists())),
+            ),
         )
     )
 

@@ -97,7 +97,7 @@ supprimées (#1385) : le rail en était le seul consommateur.
 | `providers` | `pending_providers:read` | Signalements de fournisseurs non traités. |
 | `feedback` | `feedback:read` | Retours au statut `nouveau` (le détail par statut reste `GET /admin/feedback/counts`). |
 | `identities` | `athletes:write` | Cas d'identité à trancher, même cache que la revue. |
-| `members` | `club_members:manage` | Licenciés à arbitrer de la saison en cours. |
+| `members` | `club_members:manage` | Licenciés de la saison en cours qu'un geste peut rattacher (#2155) : plusieurs fiches possibles, ou sans rattachement avec une fiche aux mêmes nom et prénom, même inversés. Les autres licenciés sans fiche restent sur `/admin/membres` sans être comptés. Le récap Slack du lundi suit le même compte. |
 | `volunteer` | `athletes:volunteer_validate` | Déclarations de bénévolat `en_attente`. |
 | `validation` | `benevole_access:manage` ou cookie bénévoles valide | Résultats en attente de validation (`GET /benevoles/queue`). |
 
