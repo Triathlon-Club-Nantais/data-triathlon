@@ -183,7 +183,7 @@ function ExportAssiduite({ groupId, saisons }: { groupId: number; saisons: numbe
         <Label htmlFor="groupe-saison">Saison</Label>
         <select
           id="groupe-saison"
-          className="border-input h-9 rounded-md border bg-transparent px-2 text-sm"
+          className="border-input tcn-cible-tactile h-9 rounded-md border bg-transparent px-2 text-sm"
           value={saison}
           onChange={(e) => setSaison(Number(e.target.value))}
         >
