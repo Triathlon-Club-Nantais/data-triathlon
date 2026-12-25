@@ -1,9 +1,11 @@
-"""Refus, en 422, des textes que la base ou la réponse ne savent pas écrire.
+"""Refus, en 422, des valeurs que la base ou la réponse ne savent pas écrire.
 
-PostgreSQL refuse le caractère NUL ; un surrogate isolé ne s'encode pas en UTF-8.
+PostgreSQL refuse le caractère NUL ; un surrogate isolé ne s'encode pas en UTF-8 ;
+`NaN` et l'infini (dont `1e400`, lu comme `inf`) ne s'écrivent pas en JSON.
 Montée sur toute l'API, la garde relit ce que FastAPI a déjà lu : le corps n'est ni
 relu ni réanalysé, et les routes qui le lisent elles-mêmes (flux) gardent leur borne.
 """
+import math
 import re
 
 from fastapi import Request
@@ -13,11 +15,11 @@ from starlette.datastructures import UploadFile
 _FORBIDDEN = re.compile(r"[\x00\ud800-\udfff]")
 
 
-def _refusal(loc: tuple) -> RequestValidationError:
+def _refusal(loc: tuple, message: str = "Caractère non autorisé.") -> RequestValidationError:
     # Ni la valeur ni la clé fautive telles quelles : la réponse ne s'encoderait pas.
     loc = [part if isinstance(part, int) else _FORBIDDEN.sub("?", part) for part in loc]
     return RequestValidationError(
-        [{"type": "value_error", "loc": loc, "msg": "Value error, Caractère non autorisé.", "input": None}]
+        [{"type": "value_error", "loc": loc, "msg": f"Value error, {message}", "input": None}]
     )
 
 
@@ -40,6 +42,8 @@ def _check(loc: tuple, value) -> None:
             if isinstance(item, str):
                 if _FORBIDDEN.search(item):
                     raise _refusal((*path, key))
+            elif isinstance(item, float) and not math.isfinite(item):
+                raise _refusal((*path, key), "Nombre non autorisé.")
             elif isinstance(item, (dict, list)):
                 path.append(key)
                 stack.append(_children(item))
