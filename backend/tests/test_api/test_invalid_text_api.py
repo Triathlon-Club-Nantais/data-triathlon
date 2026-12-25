@@ -5,7 +5,7 @@ import tracemalloc
 import pytest
 
 from app.api.text_guard import _check
-from app.services.sheet_source import read_table
+from app.services.sheet_source import UnreadableFileError, read_table
 
 _JSON = {"content-type": "application/json"}
 _PARTICIPATION = {
@@ -65,6 +65,11 @@ def test_uploaded_filename_is_refused(client):
 
 def test_nul_in_an_uploaded_sheet_is_dropped():
     assert read_table(b"nom,note\nDUP\x00ONT,\x00\n", "a.csv") == (["nom", "note"], [["DUPONT", ""]])
+
+
+def test_utf16_sheet_is_refused_rather_than_imported_with_altered_names():
+    with pytest.raises(UnreadableFileError):
+        read_table("licence,nom\nA1,LECŒUR\n".encode("utf-16"), "a.csv")
 
 
 def test_deep_and_wide_json_does_not_exhaust_memory():
