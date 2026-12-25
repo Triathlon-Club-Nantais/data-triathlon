@@ -16,6 +16,8 @@ from app.services import batch_runs, import_dispatch, import_service, large_impo
 
 EVENT = "https://www.klikego.com/resultats/marathon-test/123"
 _REAL_CACHE_PROBE = import_dispatch._make_cache_probe
+VISITOR = large_import.Caller("ip:192.0.2.1")
+MEMBER = large_import.Caller("user:1", member=True, signed_in=True)
 
 
 @pytest.fixture
@@ -63,12 +65,12 @@ def dispatched(monkeypatch):
 
 
 def _stream(db, url=EVENT, **kwargs):
-    kwargs.setdefault("defer_large", True)
+    kwargs.setdefault("caller", VISITOR)
     return list(import_service.iter_import_event(db, url, get_settings(), **kwargs))[-1]
 
 
 def _blocking(db, url=EVENT, **kwargs):
-    return import_service.import_event(db, url, get_settings(), defer_large=True, **kwargs)
+    return import_service.import_event(db, url, get_settings(), caller=VISITOR, **kwargs)
 
 
 def test_at_threshold_the_web_process_imports(db_session, klikego, dispatched):
@@ -126,7 +128,7 @@ def test_resubmission_neither_rereads_nor_redispatches(db_session, klikego, disp
 def test_the_batch_itself_is_never_limited(db_session, klikego, dispatched):
     klikego[0].update({"marathon": 4})
 
-    assert _stream(db_session, defer_large=False, force=True)["imported"] == 4
+    assert _stream(db_session, caller=None, force=True)["imported"] == 4
     assert dispatched == []
 
 
@@ -159,7 +161,9 @@ def test_failed_dispatch_imports_nothing_and_allows_a_retry(
 
 def test_an_address_holding_a_second_line_is_never_sent(db_session, klikego, dispatched):
     with pytest.raises(DeferralFailedError):
-        large_import.defer(db_session, f"{EVENT}?a=1\nhttps://evil.test", get_settings(), single_heat=False)
+        large_import.defer(
+            db_session, f"{EVENT}?a=1\nhttps://evil.test", get_settings(), single_heat=False, caller=VISITOR,
+        )
     assert dispatched == []
 
 
@@ -178,7 +182,7 @@ SECOND_EVENT = "https://www.klikego.com/resultats/autre-test/456"
 
 def _run_batch(db, call):
     """What the workflow does with a dispatch: the CLI import, never limited."""
-    return _stream(db, call["urls"][0], defer_large=False, force=True, single_heat=call["single_heat"])
+    return _stream(db, call["urls"][0], caller=None, force=True, single_heat=call["single_heat"])
 
 
 def test_nothing_of_the_submitted_query_reaches_the_workflow(db_session, klikego, dispatched):
@@ -225,28 +229,85 @@ def test_another_event_waits_a_minute_after_a_launch(db_session, klikego, dispat
 
     assert refused["error_kind"] == "deferral_failed"
     assert "autre traitement" in refused["message"]
-    large_import._launches[:] = [t - 61 for t in large_import._launches]
+    _age_launches(61)
     assert _stream(db_session, SECOND_EVENT)["error_kind"] == "deferred"
     assert len(dispatched) == 2
 
 
-def test_launches_are_capped_per_day(db_session, klikego, dispatched):
+def _age_launches(seconds):
+    large_import._launches[:] = [(at - seconds, key) for at, key in large_import._launches]
+
+
+def _spent(count, caller_key="ip:198.51.100.9", hours_ago=1):
+    """`count` lancements déjà comptés à ce demandeur."""
+    large_import._launches += [(time.monotonic() - hours_ago * 3600, caller_key)] * count
+
+
+def _refusal(db, caller, url=EVENT):
+    event = _stream(db, url, caller=caller)
+    assert event["error_kind"] == "deferral_failed"
+    return event["message"]
+
+
+@pytest.mark.parametrize(("caller", "own"), [(VISITOR, 2), (MEMBER, 5)])
+def test_a_caller_has_a_daily_quota(db_session, klikego, dispatched, caller, own):
     klikego[0].update({"marathon": 4})
-    now = time.monotonic()
-    large_import._launches[:] = [now - 3600] * large_import.MAX_DAILY_DISPATCHES
+    _spent(own - 1, caller.key)
+    assert _stream(db_session, caller=caller)["error_kind"] == "deferred"
+    _age_launches(61)
 
-    refused = _stream(db_session)
+    message = _refusal(db_session, caller, SECOND_EVENT)
 
-    assert refused["error_kind"] == "deferral_failed"
-    assert "limite" in refused["message"]
+    assert f"limite de {own}" in message
+    assert ("Connectez-vous" in message) is (not caller.signed_in)
+    assert len(dispatched) == 1
+    _age_launches(24 * 3600)
+    assert _stream(db_session, SECOND_EVENT, caller=caller)["error_kind"] == "deferred"
+
+
+def test_another_address_has_its_own_quota(db_session, klikego, dispatched):
+    klikego[0].update({"marathon": 4})
+    _spent(2, VISITOR.key)
+
+    assert _stream(db_session, caller=large_import.Caller("ip:192.0.2.2"))["error_kind"] == "deferred"
+
+
+def test_the_site_total_stops_visitors_at_10_and_members_at_25(db_session, klikego, dispatched):
+    klikego[0].update({"marathon": 4})
+    _spent(5, "user:2")
+    _spent(5, "ip:198.51.100.9")
+
+    message = _refusal(db_session, VISITOR)
+    assert "site" in message and "10" in message
+    assert "Connectez-vous" in message
+    signed_in = large_import.Caller(VISITOR.key, signed_in=True)
+    assert "Connectez-vous" not in _refusal(db_session, signed_in)
     assert dispatched == []
-    large_import._launches[:] = [now - 25 * 3600] * large_import.MAX_DAILY_DISPATCHES
-    assert _stream(db_session)["error_kind"] == "deferred"
+
+    _spent(14, "user:3")
+    assert _stream(db_session, caller=MEMBER)["error_kind"] == "deferred"
+    _age_launches(61)
+    for caller in (large_import.Caller("user:4", member=True, signed_in=True), VISITOR):
+        message = _refusal(db_session, caller, SECOND_EVENT)
+        assert "site" in message and "Connectez-vous" not in message
+    assert len(dispatched) == 1
+
+
+def test_a_failed_launch_consumes_no_quota(db_session, klikego, dispatched, monkeypatch):
+    klikego[0].update({"marathon": 4})
+
+    def fail(*args, **kwargs):
+        raise batch_runs.BatchPlatformError()
+
+    monkeypatch.setattr(batch_runs, "dispatch_batch", fail)
+    _refusal(db_session, VISITOR)
+
+    assert large_import._launches == []
 
 
 def _age(seconds):
     """Comme si le dernier lancement datait de `seconds`."""
-    large_import._launches[:] = [launched - seconds for launched in large_import._launches]
+    _age_launches(seconds)
     for key, launched in list(large_import._dispatched.items()):
         large_import._dispatched[key] = launched - seconds
 

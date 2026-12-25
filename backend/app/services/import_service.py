@@ -34,7 +34,7 @@ logger = logging.getLogger(__name__)
 
 def import_event(
     db: Session, url: str, settings: Settings, force: bool = False, persist: bool = True,
-    *, single_heat: bool = False, defer_large: bool = False,
+    *, single_heat: bool = False, caller: large_import.Caller | None = None,
 ) -> dict:
     """Import complet (bloquant). Renvoie {imported, updated, skipped, reconciled, [cached]}.
 
@@ -51,7 +51,7 @@ def import_event(
     puis annule la transaction (dry-run) : rien n'est écrit.
     """
     url = import_dispatch.validate_url(url)
-    if defer_large:
+    if caller:
         url, single_heat = large_import.web_target(url, single_heat=single_heat)
 
     if not force:
@@ -61,16 +61,16 @@ def import_event(
         # Relâche la lecture du cache : le scrape peut durer des minutes (#1015).
         db.rollback()
 
-    if defer_large and (stored := large_import.ensure_not_pending(db, url, single_heat=single_heat)):
+    if caller and (stored := large_import.ensure_not_pending(db, url, single_heat=single_heat)):
         return {**import_dispatch.stored_result(db, stored), **import_dispatch.fanout_counters(None)}
     with scraping(url, single_heat=single_heat):
         try:
             return _scrape_and_persist(
                 db, url, settings, force=force, persist=persist, single_heat=single_heat,
-                max_participants=large_import.MAX_WEB_PARTICIPANTS if defer_large else None,
+                max_participants=large_import.MAX_WEB_PARTICIPANTS if caller else None,
             )
         except ImportTooLargeError:
-            large_import.defer(db, url, settings, single_heat=single_heat)
+            large_import.defer(db, url, settings, single_heat=single_heat, caller=caller)
 
 
 def _scrape_and_persist(
@@ -163,7 +163,7 @@ def _done_without_scrape(result: dict) -> dict:
 
 def iter_import_event(
     db: Session, url: str, settings: Settings, force: bool = False, persist: bool = True,
-    *, single_heat: bool = False, defer_large: bool = False,
+    *, single_heat: bool = False, caller: large_import.Caller | None = None,
 ) -> Iterator[dict]:
     """
     Générateur de progression pour le SSE. Émet des dicts de phase :
@@ -175,7 +175,7 @@ def iter_import_event(
     `unsupported_provider`, `unsupported_url`, `results_unavailable`, `scraper`,
     `persistence`, `already_running` (#2000), `deferred` ou `deferral_failed` (#2001).
 
-    `defer_large=True` (les routes d'import, jamais la CLI) confie au batch une
+    `caller` (posé par les routes d'import, jamais par la CLI) confie au batch une
     épreuve trop grande pour le process web (`large_import`).
 
     La phase `done` porte un contrat stable — `imported`, `updated`, `skipped`,
@@ -197,7 +197,7 @@ def iter_import_event(
     except InvalidUrlError as exc:
         yield {"phase": "error", "message": exc.message, "error_kind": exc.error_kind}
         return
-    if defer_large:
+    if caller:
         url, single_heat = large_import.web_target(url, single_heat=single_heat)
 
     if not force:
@@ -209,17 +209,17 @@ def iter_import_event(
         db.rollback()
 
     try:
-        if defer_large and (stored := large_import.ensure_not_pending(db, url, single_heat=single_heat)):
+        if caller and (stored := large_import.ensure_not_pending(db, url, single_heat=single_heat)):
             yield _done_without_scrape(import_dispatch.stored_result(db, stored))
             return
         with scraping(url, single_heat=single_heat):
             try:
                 yield from _iter_scrape_and_persist(
                     db, url, settings, force=force, persist=persist, single_heat=single_heat,
-                    max_participants=large_import.MAX_WEB_PARTICIPANTS if defer_large else None,
+                    max_participants=large_import.MAX_WEB_PARTICIPANTS if caller else None,
                 )
             except ImportTooLargeError:
-                large_import.defer(db, url, settings, single_heat=single_heat)
+                large_import.defer(db, url, settings, single_heat=single_heat, caller=caller)
     except (ImportAlreadyRunningError, ImportDeferredError, DeferralFailedError) as exc:
         yield {"phase": "error", "message": exc.message, "error_kind": exc.error_kind}
 

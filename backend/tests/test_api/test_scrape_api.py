@@ -2,9 +2,15 @@ import json
 from datetime import date
 
 import pytest
+from starlette.requests import Request
 
+from app.api import deps
+from app.core.season import season_of
+from app.core.time import utcnow
+from app.models.member_email import SOURCE_MANUAL, MemberEmail
+from app.repositories import user_repository
 from app.scrapers.base import FanoutTrace, ScrapedResult
-from app.services import import_service
+from app.services import import_service, large_import
 
 
 def _result(bib, nom):
@@ -600,7 +606,7 @@ def test_import_routes_defer_large_events(client, monkeypatch, route):
     seen = []
 
     def fake_import(db, url, settings, **kwargs):
-        seen.append(kwargs["defer_large"])
+        seen.append(kwargs["caller"])
         return {"imported": 0, "updated": 0, "skipped": 0, "courses": []}
 
     monkeypatch.setattr(import_service, "import_event", fake_import)
@@ -608,7 +614,7 @@ def test_import_routes_defer_large_events(client, monkeypatch, route):
 
     client.post(route, json={"url": "https://www.klikego.com/resultats/x/1"})
 
-    assert seen == [True]
+    assert [(caller.key, caller.member) for caller in seen] == [("ip:testclient", False)]
 
 
 def test_the_published_schema_documents_the_deferred_statuses(client):
@@ -616,3 +622,23 @@ def test_the_published_schema_documents_the_deferred_statuses(client):
     responses = client.app.openapi()["paths"]["/api/v1/scrape/event"]["post"]["responses"]
 
     assert {"409", "503"} <= responses.keys()
+
+
+@pytest.mark.parametrize("member", [False, True])
+def test_the_large_import_quota_is_per_member_account_or_per_ip(db_session, member):
+    """#2001 : un adhérent est compté sur son compte, les autres sur leur adresse."""
+    user = user_repository.create(db_session, email="adherent@exemple.fr", display_name="")
+    if member:
+        db_session.add(MemberEmail(email=user.email, season=season_of(utcnow().date()), source=SOURCE_MANUAL))
+    db_session.flush()
+    request = Request({"type": "http", "client": ("2001:db8:1:2::42", 0), "headers": []})
+
+    anonymous = deps.import_caller(request, db_session, None)
+    signed_in = deps.import_caller(request, db_session, user)
+
+    assert anonymous == large_import.Caller("ip:2001:db8:1:2::/64")
+    assert signed_in == (
+        large_import.Caller(f"user:{user.id}", member=True, signed_in=True) if member
+        else large_import.Caller(anonymous.key, signed_in=True)
+    )
+

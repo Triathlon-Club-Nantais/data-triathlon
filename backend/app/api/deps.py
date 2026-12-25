@@ -15,7 +15,13 @@ from app.core.permissions import P, Permission
 from app.core.time import utcnow
 from app.models.user import User
 from app.repositories import site_access_config_repository, volunteer_config_repository
-from app.services import membership, shared_password, site_access, volunteer_access
+from app.services import (
+    large_import,
+    membership,
+    shared_password,
+    site_access,
+    volunteer_access,
+)
 from app.services.auth import authorization
 from app.services.auth import session as session_service
 
@@ -199,6 +205,16 @@ def require_member(user: User = Depends(current_user), db: Session = Depends(get
     if not membership.is_member(db, user, utcnow().date()):
         raise NotMemberError()
     return user
+
+
+def import_caller(
+    request: Request, db: Session = Depends(get_db), user: User | None = Depends(optional_user),
+) -> large_import.Caller:
+    """À qui compter un gros import (#2001) : le compte d'un adhérent, sinon l'adresse IP."""
+    if membership.is_member(db, user, utcnow().date()):
+        return large_import.Caller(f"user:{user.id}", member=True, signed_in=True)
+    host = request.client.host if request.client else "unknown"
+    return large_import.Caller(f"ip:{rate_limit_key(host)}", signed_in=user is not None)
 
 
 # ── Plafond de débit par IP (#395, constats A04-2 et A07-1 de l'audit OWASP) ──

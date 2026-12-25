@@ -6,14 +6,14 @@ from pydantic import HttpUrl
 from sqlalchemy.orm import Session
 
 from app.api import sse
-from app.api.deps import optional_user, scrape_rate_limit
+from app.api.deps import import_caller, optional_user, scrape_rate_limit
 from app.core.analytics import ANONYMOUS_DISTINCT_ID, capture_event, has_consent
 from app.core.config import Settings, get_settings
 from app.core.database import SessionLocal, get_db
 from app.models.user import User
 from app.schemas.scrape import ImportResult, ProviderDetection, ProviderList, ScrapeRequest
 from app.scrapers import detect_provider, provider_names, registry
-from app.services import import_service, sse_relay
+from app.services import import_service, large_import, sse_relay
 
 logger = logging.getLogger(__name__)
 
@@ -35,12 +35,13 @@ def scrape_event(
     db: Session = Depends(get_db),
     settings: Settings = Depends(get_settings),
     user: User | None = Depends(optional_user),
+    caller: large_import.Caller = Depends(import_caller),
 ):
     """Importe tous les participants d'une épreuve (bloquant)."""
     distinct_id = str(user.id) if user else ANONYMOUS_DISTINCT_ID
     try:
         result = import_service.import_event(
-            db, str(body.url), settings, single_heat=body.single_heat, defer_large=True,
+            db, str(body.url), settings, single_heat=body.single_heat, caller=caller,
         )
     except Exception as exc:
         _capture_outcome(str(body.url), {
@@ -57,6 +58,7 @@ def scrape_event_stream(
     request: Request,
     settings: Settings = Depends(get_settings),
     user: User | None = Depends(optional_user),
+    caller: large_import.Caller = Depends(import_caller),
 ):
     """Import épreuve avec progression temps réel (SSE)."""
     # `optional_user` n'est pas décoratif : cette route ne le prenait pas, et un
@@ -88,7 +90,7 @@ def scrape_event_stream(
         outcome = None
         try:
             for event in import_service.iter_import_event(
-                db, str(body.url), settings, single_heat=body.single_heat, defer_large=True,
+                db, str(body.url), settings, single_heat=body.single_heat, caller=caller,
             ):
                 emit(event)
                 if event.get("phase") in ("done", "error"):
