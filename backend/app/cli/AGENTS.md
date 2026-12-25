@@ -168,11 +168,12 @@ Sans statut publié, le statut est déduit du temps conservé (finisher ou DNF).
   même personne (même dossard, ou sans dossard d'un côté) ; une autre personne
   sous son dossard ne l'écrit pas.
 - une ligne jeune déjà enregistrée **sans dossard** est anonymisée quand la source
-  active publie cette personne sous un autre club, ou sans club, avec ou sans
-  dossard (#2142). Restent nommés : un rattachement admin, une saisie du club, un
-  nom gardé par une autre ligne de la même lecture, un licencié publié sans club.
-  Une ville à la place du club, ou une lecture sans aucun club sur l'épreuve
-  (colonne perdue par la source), ne disent rien.
+  active publie cette personne sous un autre club, ou sans club (« Non licencié »
+  compris), avec ou sans dossard (#2142). Restent nommés : un rattachement admin,
+  une saisie du club, un licencié publié sans club, et tout nom qu'une autre ligne
+  de la même lecture garde ou laisse indécis (saisie, ligne adulte, ville, sigle
+  « TCN »). Une ville à la place du club, ou une lecture qui ne publie aucun vrai
+  club sur l'épreuve (colonne perdue par la source), ne disent rien.
 
 La **bascule de source** garde les saisies manuelles, en attente ou validées :
 les règles ci-dessus s'appliquent aux résultats de la nouvelle source. Elle est

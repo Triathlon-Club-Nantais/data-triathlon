@@ -1306,3 +1306,58 @@ def test_a_passive_source_without_the_club_anonymises_no_one(db_session):
              _row("", "Temoin", "Ana", source_url=other), url=other)
 
     assert "PARTI|Lou" in _names(db_session)
+
+
+@pytest.mark.parametrize("new_bib", ["", "5"], ids=["bibless", "bib-added"])
+def test_a_licensee_published_as_unlicensed_stays_named(db_session, new_bib):
+    _licensee(db_session, "Licencie", "Sam")
+    _persist(db_session, _row("", "LICENCIE", "Sam", club=TCN))
+
+    _persist(db_session, _row(new_bib, "LICENCIE", "Sam", club="Non licencié"), _bystander())
+
+    assert "LICENCIE|Sam" in _names(db_session)
+
+
+@pytest.mark.parametrize("only_other", ["nantes (44100)", "Non licencié"])
+def test_a_city_or_an_unlicensed_label_alone_does_not_prove_the_club_column(db_session, only_other):
+    _persist(db_session, _row("", "PARTI", "Lou", club=TCN))
+
+    _persist(db_session, _row("5", "PARTI", "Lou", club=""), _row("", "Temoin", "Ana", club=only_other))
+
+    assert "PARTI|Lou" in _names(db_session)
+
+
+@pytest.mark.parametrize("own_line", [
+    {"club": "nantes (44100)"}, {"club": TCN, "category": "SEM"}, {"club": "TCN"},
+], ids=["city", "adult-category", "ambiguous"])
+def test_a_name_another_line_leaves_undecided_is_not_taken_by_a_namesake(db_session, own_line):
+    _persist(db_session, _row("", "PARTI", "Lou", club=TCN))
+
+    _persist(db_session, _row("4", "PARTI", "Lou", **own_line), _row("5", "PARTI", "Lou", club="BLAIN TRI"))
+
+    assert db_session.query(Participation).filter(Participation.bib_number.is_(None)).one().athlete.nom == "PARTI"
+
+
+def test_a_line_taken_by_a_validated_entry_still_names_its_youth(db_session):
+    _persist(db_session, _row("", "SAISIE", "Sam", club=TCN))
+    scraped = db_session.query(Participation).one()
+    participation_repository.create(
+        db_session, athlete_id=scraped.athlete_id, course_id=scraped.course_id, club="TCN", category="PO",
+        total_time="00:19:00", is_pending_validation=False, validated_at=utcnow(),
+    )
+
+    _persist(db_session, _row("", "SAISIE", "Sam", club=TCN), _row("5", "SAISIE", "Sam", club="BLAIN TRI"))
+
+    assert scraped.athlete.nom == "SAISIE"
+
+
+@pytest.mark.parametrize("club", ["BLAIN TRI", ""])
+def test_a_record_an_admin_holds_on_another_row_keeps_its_bibless_name(db_session, club):
+    _persist(db_session, _row("", "PARTI", "Lou", club=TCN), _row("5", "PARTI", "Lou", club=TCN))
+    bibless, bibbed = sorted(db_session.query(Participation), key=lambda p: p.bib_number or "")
+    bibbed.athlete, bibbed.athlete_locked = bibless.athlete, True
+    db_session.flush()
+
+    _persist(db_session, _row("5", "PARTI", "Lou", club=club), _bystander())
+
+    assert bibless.athlete.nom == "PARTI"

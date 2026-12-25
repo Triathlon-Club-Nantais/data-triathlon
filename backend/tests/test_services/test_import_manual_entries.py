@@ -455,7 +455,7 @@ def test_a_club_line_published_in_the_swapped_name_order_is_not_added_again(db_s
     assert len(set(counts)) == 1
 
 
-def _clubbed(db, row_or_none=None):
+def _clubbed(db):
     return sorted((p.club or "", p.total_time, p.is_pending_validation) for p in db.query(Participation))
 
 
@@ -544,3 +544,16 @@ def test_an_unlicensed_line_and_another_club_beside_a_waiting_entry_are_stable(d
     counts = _three_reads(db_session, lines[::order])
 
     assert len(set(counts)) == 1
+
+
+@pytest.mark.parametrize("club", ["Non licencié", ""])
+@pytest.mark.parametrize("order", [1, -1])
+def test_a_clubless_line_published_after_a_namesake_still_takes_the_pending_entry(db_session, club, order):
+    row = _entry(db_session, bib=None, state="pending")
+    namesake = _line(None, club="BLAIN TRI", total_time="01:05:00")
+    _persist(db_session, namesake)
+
+    counts = _three_reads(db_session, [namesake, _line(None, club=club, total_time="01:07:00")][::order])
+
+    assert (row.total_time, row.is_pending_validation) == ("01:07:00", False)
+    assert counts == [2, 2, 2]

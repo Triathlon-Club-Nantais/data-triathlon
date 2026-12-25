@@ -20,7 +20,14 @@ from datetime import date
 from sqlalchemy.orm import Session
 
 from app.core.athlete_identity import athlete_identity_keys
-from app.core.club import ClubLabels, canonical_club_key, is_significant_club, normalize_club
+from app.core.club import (
+    ClubLabels,
+    canonical_club_key,
+    is_significant_club,
+    is_tcn,
+    is_unlicensed,
+    normalize_club,
+)
 from app.core.identity import identity_hashes
 from app.core.season import season_of
 from app.core.text import deaccent
@@ -110,22 +117,28 @@ class ClubYouth:
         self._seasons: dict[int | None, tuple[set[str], set[int]]] = {}
         self._club_aliases = club_alias_repository.canonical_map(db)
         self._names: dict[int, list[str]] = {}
-        # Who the scrape's youth lines name, per race: kept, now under another club, or with no club.
+        # Who the scrape's lines name, per race: kept or left undecided, under another club, without one.
         self._named: defaultdict[int, set[str]] = defaultdict(set)
         self._named_records: defaultdict[int, set[int]] = defaultdict(set)
         self._moved: defaultdict[int, set[str]] = defaultdict(set)
         self._unclubbed: defaultdict[int, set[str]] = defaultdict(set)
-        # Races where the scrape publishes a club at all.
+        # Races where the scrape publishes an actual club.
         self._clubbed: set[int] = set()
 
     def moved(self, course_id: int) -> tuple[set[str], set[int], set[str]]:
         """Fingerprints of the youth a line puts under another club and no line of the scrape
-        keeps (no bib points to their bibless stored line, which is not rewritten), the records the
-        kept lines reach under whatever name, and the fingerprints of those a line publishes with no
-        club. A race published with no club at all says nothing: the source lost the column."""
+        keeps or leaves undecided (no bib points to their bibless stored line, which is not
+        rewritten), the records kept under whatever name, and the fingerprints of those published
+        with no club or unlicensed. A race publishing no actual club says nothing: the source lost
+        the column."""
         unclubbed = self._unclubbed[course_id] if course_id in self._clubbed else set()
         named = self._named[course_id]
         return self._moved[course_id] - named, self._named_records[course_id], unclubbed - named
+
+    def keep(self, course_id: int, scraped: ScrapedResult) -> None:
+        """A line that says nothing against its names protects them."""
+        for pair in scraped_pairs(scraped):
+            self._named[course_id] |= identity_hashes(*pair)
 
     def race_names(self, course: Course) -> list[str]:
         """The stored name, and those the sources publish for a race an admin renamed."""
@@ -226,14 +239,20 @@ class ClubYouth:
         written from this published line. Race date is the stored one.
         """
         athletes = _persons(existing) if existing else []
-        if any((club or "").strip() for club in (scraped.club, *(scraped.teammate_clubs or ()))):
+        if any(
+            is_tcn(club) or (is_significant_club(club) and not is_unlicensed(club))
+            for club in (scraped.club, *(scraped.teammate_clubs or ()))
+        ):
             self._clubbed.add(course.id)
         # An anonymised row stays judged even once the source stops saying it is youth.
         anonymised = any(map(_anonymous, athletes)) and not (
             existing.category or existing.raw_data
             or (existing.club and not self.labels.counts_by_label(existing.club))
         )
+        if existing and self._protected(existing):
+            self._named_records[course.id] |= {a.id for a in athletes}
         if not anonymised and not self.is_youth_row(course, scraped.category, [scraped.event_name]):
+            self.keep(course.id, scraped)
             return Decision(scraped)
         pairs = scraped_pairs(scraped)
         per_member = scraped.teammate_clubs if scraped.teammates else None
@@ -246,10 +265,13 @@ class ClubYouth:
             if keep:
                 self._named[course.id] |= identity_hashes(*pair)
                 self._named_records[course.id] |= ids
+            elif is_unlicensed(club):
+                self._unclubbed[course.id] |= identity_hashes(*pair)
             elif is_significant_club(club):
                 self._moved[course.id] |= identity_hashes(*pair)
-            elif not (club or "").strip():
-                self._unclubbed[course.id] |= identity_hashes(*pair)
+            else:
+                # A city, or an ambiguous TCN label, says nothing.
+                self._named[course.id] |= identity_hashes(*pair)
         kept_ids: frozenset[int] = frozenset()
         if existing and self.club_entry(existing):
             clear = all(map(self.labels.counts_by_label, clubs))

@@ -450,7 +450,8 @@ class _Persister:
             or not import_fields.is_other_club(row.club, scraped.club, self._club_aliases, youth=youth)
         ]
         alike = [row for row in mine if is_unlicensed(row.club) == is_unlicensed(scraped.club)]
-        return sorted(alike or mine, key=lambda row: row.id not in entries)
+        # Failing a row of its own kind, the line is the entry's rather than a counted namesake.
+        return sorted(alike or [row for row in mine if row.id in entries], key=lambda row: row.id not in entries)
 
     def _count_without_bib(self, course_id: int, scraped: ScrapedResult) -> bool:
         """Namesakes without a bib are only counted: a line uses up one stored row, if any is left."""
@@ -576,6 +577,7 @@ class _Persister:
         self._index_course(course.id)
         bib = scraped.bib_number or None
         if self._held[course.id] and self._held_by_entry(course.id, bib, scraped):
+            self._youth.keep(course.id, scraped)
             if scraped.rank_overall:
                 self._excluded_ranks[course.id].add(scraped.rank_overall)
             self.skipped += 1
