@@ -95,7 +95,7 @@ def approve(db: Session, claim_id: int, *, seen_at: datetime, actor_id: int) -> 
     if claim.created_at != seen_at:
         raise ClaimChangedError()
     user, athlete_id = claim.user, claim.athlete_id
-    if athlete_repository.stands_for_no_person(db, athlete_id):  # anonymisée depuis la demande
+    if athlete_repository.stands_for_no_person(db, athlete_id):  # demande antérieure à la règle, fiche renommée ou fusionnée depuis
         raise NoPersonError()
     user_repository.set_athlete(db, user, athlete_id)
     result_claim_repository.delete_for_user(db, user.id)
