@@ -176,6 +176,7 @@ export function RaceCalendar({ races }: { races: Race[] }) {
   const [unfolded, setUnfolded] = useState(false);
   const panelId = useId();
 
+  // Sans tableau de dépendances : le lien « Calendrier » de la navigation vide l'adresse, pas les filtres.
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
     const write = (name: string, value: string) => (value ? params.set(name, value) : params.delete(name));
@@ -187,7 +188,7 @@ export function RaceCalendar({ races }: { races: Race[] }) {
     if (search !== window.location.search) {
       window.history.replaceState(window.history.state, "", `${window.location.pathname}${search}`);
     }
-  }, [filters, view]);
+  });
 
   const attached = Boolean(useHydratedSession().data?.athlete);
   const targets = new Set(attached ? goalCandidates(races, "", new Date()).map((r) => r.id) : []);

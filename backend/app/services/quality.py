@@ -9,8 +9,10 @@ listées ci-dessous. Le rapport est stocké sur `Course` (`is_reliable` +
 *pourquoi* une course est suspecte, et pas seulement *qu'elle* l'est.
 
 Une course est fiable si, et seulement si, aucune anomalie n'est relevée : c'est
-un signal de revue humaine, pas une note. Tout seuil de tolérance serait arbitraire.
+un signal de revue humaine, pas une note. Seul `ranks_against_times` tolère un écart,
+mesuré sur la base de production (#2163).
 """
+from bisect import bisect_right
 from collections.abc import Iterable, Set
 from dataclasses import dataclass
 
@@ -43,6 +45,14 @@ ANOMALY_NO_FINISHER = "no_finisher"
 ANOMALY_INVALID_FINISHER_TIME = "invalid_finisher_time"
 # DNF, DNS ou DSQ qui porte un rang ou un temps total non nul (#909).
 ANOMALY_NON_FINISHER_WITH_RESULT = "non_finisher_with_result"
+# Rangs qui ne suivent pas l'ordre des temps affichés (#2163).
+ANOMALY_RANKS_AGAINST_TIMES = "ranks_against_times"
+
+# Mesuré le 2026-12-25 sur les 714 épreuves classées au temps : quatre épreuves
+# dépassent 9 % de rangs déplacés de plus d'une minute, toutes les autres restent
+# sous 1,3 %. Sous la minute, l'ordre d'un sprint ou un départ décalé suffit.
+MISPLACED_SECONDS = 60
+MISPLACED_SHARE = 0.05
 
 KNOWN_STATUSES = frozenset(
     s.lower() for s in (STATUS_FINISHER, STATUS_DNF, STATUS_DNS, STATUS_DSQ)
@@ -109,6 +119,51 @@ def _rank_anomalies(finishers: list, excluded_ranks: Set[int]) -> dict[str, int]
     return anomalies
 
 
+def _misplaced_ranks(times: list[int]) -> int:
+    """Rangs à déplacer de plus de `MISPLACED_SECONDS` pour que les temps, donnés
+    dans l'ordre des rangs, ne décroissent plus.
+
+    La plus longue suite croissante sert de référence : un seul temps faux en tête
+    compte pour un rang, pas pour tous ceux qui le suivent.
+    """
+    tails: list[int] = []  # index du dernier temps de la meilleure suite de chaque longueur
+    previous: list[int | None] = []
+    for index, seconds in enumerate(times):
+        length = bisect_right(tails, seconds, key=times.__getitem__)
+        previous.append(tails[length - 1] if length else None)
+        tails[length:length + 1] = [index]
+    in_order: list[int] = []
+    index = tails[-1] if tails else None
+    while index is not None:
+        in_order.append(index)
+        index = previous[index]
+    in_order.reverse()
+
+    misplaced = 0
+    for index, seconds in enumerate(times):
+        following = bisect_right(in_order, index)
+        too_fast = following and times[in_order[following - 1]] - seconds > MISPLACED_SECONDS
+        too_slow = following < len(in_order) and seconds - times[in_order[following]] > MISPLACED_SECONDS
+        misplaced += bool(too_fast or too_slow)
+    return misplaced
+
+
+def _ranks_against_times(finishers: list) -> int:
+    """Rangs déplacés des classements, solos et relais à part, où leur part est notable."""
+    total = 0
+    for is_relay in (False, True):
+        ranked = sorted(
+            (p.rank_overall, seconds)
+            for p in finishers
+            if bool(p.is_relay) is is_relay and p.rank_overall
+            and (seconds := parse_duration(normalize_time(p.total_time)))
+        )
+        misplaced = _misplaced_ranks([seconds for _, seconds in ranked])
+        if misplaced > MISPLACED_SHARE * len(ranked):
+            total += misplaced
+    return total
+
+
 def has_complete_ranking(quality_issues: dict[str, int] | None) -> bool:
     """Classement évalué sans trou : l'épreuve porte tous ses finishers, pas le club seul."""
     return quality_issues is not None and ANOMALY_RANK_GAP not in quality_issues
@@ -116,14 +171,14 @@ def has_complete_ranking(quality_issues: dict[str, int] | None) -> bool:
 
 def analyze(
     participations: Iterable, *, duplicate_bibs: int = 0, held_bibs: int = 0,
-    excluded_ranks: Set[int] = frozenset(),
+    excluded_ranks: Set[int] = frozenset(), ranked_by_laps: bool = False,
 ) -> QualityReport:
     """Rapport de fiabilité d'une course.
 
     `participations` = celles réellement persistées ; `duplicate_bibs` = les lignes
     scrapées jetées faute de dossard unique, et `excluded_ranks` les rangs des
     lignes jeunes écartées, `held_bibs` les lignes cédées à une saisie manuelle,
-    tous connus du seul import.
+    tous connus du seul import. `ranked_by_laps` : le temps n'y fait pas le rang (#993).
     """
     participations = list(participations)
     anomalies: dict[str, int] = {}
@@ -160,5 +215,7 @@ def analyze(
         anomalies[ANOMALY_NON_FINISHER_WITH_RESULT] = with_result
 
     anomalies.update(_rank_anomalies(finishers, excluded_ranks))
+    if not ranked_by_laps and (misplaced := _ranks_against_times(finishers)):
+        anomalies[ANOMALY_RANKS_AGAINST_TIMES] = misplaced
 
     return QualityReport(is_reliable=not anomalies, anomalies=anomalies)

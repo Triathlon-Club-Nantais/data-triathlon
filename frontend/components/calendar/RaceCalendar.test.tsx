@@ -149,6 +149,23 @@ describe("RaceCalendar address (#2179)", () => {
     expect(window.location.search).toBe("?autre=1&vue=carte");
   });
 
+  it("puts the filters back when the navigation link clears the address", () => {
+    window.history.replaceState(null, "", "/calendrier?q=pornic");
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const page = () => (
+      <QueryClientProvider client={client}>
+        <RaceCalendar races={races} />
+      </QueryClientProvider>
+    );
+    const { rerender } = renderBare(page());
+
+    window.history.replaceState(null, "", "/calendrier");
+    rerender(page());
+
+    expect(screen.getByRole("searchbox")).toHaveValue("pornic");
+    expect(window.location.search).toBe("?q=pornic");
+  });
+
   it("opens a shared link on the same view", async () => {
     window.history.replaceState(null, "", "/calendrier?q=pornic&departement=44&discipline=Triathlon&vue=carte");
     render(<RaceCalendar races={races} />);

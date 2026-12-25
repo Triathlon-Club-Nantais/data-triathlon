@@ -36,6 +36,8 @@ function describeIssue(code: string, count: number): string {
       return `${count} arrivant${plural(count, "", "s")} au temps illisible ou négatif`;
     case "non_finisher_with_result":
       return `${count} non-arrivant${plural(count, "", "s")} classé${plural(count, "", "s")} ou chronométré${plural(count, "", "s")}`;
+    case "ranks_against_times":
+      return `${count} ${plural(count, "rang")} qui ne ${plural(count, "suit", "suivent")} pas l'ordre des temps`;
     default:
       return `${code}: ${count}`;
   }
@@ -60,4 +62,5 @@ export const QUALITY_ISSUE_LABELS: Record<string, string> = {
   no_finisher: "Épreuve sans arrivant",
   invalid_finisher_time: "Temps d'arrivée illisibles ou négatifs",
   non_finisher_with_result: "Non-arrivants classés ou chronométrés",
+  ranks_against_times: "Rangs contraires aux temps",
 };
