@@ -369,6 +369,8 @@ export interface ClubBestTime {
   event_date: string | null;
   gender: string;
   total_time: string;
+  /** Temps du segment demandé (`?segment=`), absent sur le classement au total. */
+  segment_time?: string | null;
 }
 
 /** Épreuve à venir et adhérents qui acceptent de dire au club qu'ils la préparent (#1955). */

@@ -1,7 +1,7 @@
 """Schémas Pydantic pour la synthèse club (#581)."""
 from datetime import date
 
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from app.schemas.athlete import AthleteName
 
@@ -159,6 +159,7 @@ class ClubBestTime(BaseModel):
     event_date: str | None = None
     gender: str
     total_time: str
+    segment_time: str | None = Field(None, description="Temps du segment demandé, absent sans `segment`.")
 
 
 class ClubSplitMedians(BaseModel):

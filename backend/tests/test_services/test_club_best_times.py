@@ -4,7 +4,12 @@ from itertools import count
 
 from sqlalchemy import event
 
-from app.repositories import athlete_repository, course_repository, participation_repository
+from app.repositories import (
+    athlete_repository,
+    course_repository,
+    course_source_repository,
+    participation_repository,
+)
 from app.services import club_service
 
 _bibs = count(1)
@@ -144,3 +149,86 @@ def test_query_count_does_not_grow_with_results(db_session):
     _result(db_session, "03:00:00", event_type="triathlon-l", gender="M")
 
     assert one == queries() == 1
+
+
+# --- #1960: best time per segment ---
+
+
+def _split_result(db, swim="00:25:00", bike="01:05:00", run="00:40:00", *, total="02:12:00", **kwargs):
+    """A triathlon M whose segments add up to the total, on a provider with reliable splits."""
+    result = _result(
+        db, total, splits={"swim": swim, "t1": "00:01:00", "bike": bike, "t2": "00:01:00", "run": run}, **kwargs
+    )
+    if not result.course.sources:
+        course_source_repository.attach(
+            db, course=result.course, provider="klikego", url=f"https://k.test/{result.course_id}"
+        )
+        db.refresh(result.course)
+    return result
+
+
+def _segment(db, segment, **filters):
+    return [
+        (line.participation_id, line.segment_time)
+        for line in club_service.get_club_best_times(db, segment=segment, **filters)
+    ]
+
+
+def test_each_segment_has_its_own_best_time(db_session):
+    swimmer = _split_result(db_session, swim="00:22:00", total="02:09:00")
+    runner = _split_result(db_session, run="00:36:00", total="02:08:00")
+
+    assert _segment(db_session, "swim") == [(swimmer.id, "00:22:00")]
+    assert _segment(db_session, "run") == [(runner.id, "00:36:00")]
+
+
+def test_a_segment_best_time_follows_the_season_filter(db_session):
+    _split_result(db_session, swim="00:22:00", total="02:09:00", day=date(2024, 5, 16))
+    this_season = _split_result(db_session)
+
+    assert _segment(db_session, "swim", season=2025) == [(this_season.id, "00:25:00")]
+
+
+def test_segments_that_do_not_add_up_to_the_total_are_left_out(db_session):
+    kept = _split_result(db_session)
+    _split_result(db_session, swim="00:20:00", total="02:30:00")
+    _result(db_session, "02:00:00", splits={"swim": "00:20:00"})
+    _result(db_session, "02:00:00")
+
+    assert _segment(db_session, "swim") == [(kept.id, "00:25:00")]
+
+
+def test_an_impossible_segment_is_left_out_alone(db_session):
+    """Ten kilometres in 19:46, among finishers with possible times: one wrong line, not a short race."""
+    field = [_split_result(db_session, course_name="Carnac", club="Autre club") for _ in range(30)]
+    _split_result(db_session, run="00:19:46", total="01:51:46", course_name="Carnac")
+    kept = _split_result(db_session, run="00:39:00", total="02:11:00", course_name="Carnac")
+
+    assert kept.course_id == field[0].course_id
+    assert _segment(db_session, "run") == [(kept.id, "00:39:00")]
+
+
+def test_a_shortened_race_is_left_out_on_its_three_segments(db_session):
+    """Its swim is too short for a tenth of the field: a possible time there proves nothing."""
+    for swim in ["00:15:00", *["00:20:00"] * 9]:
+        _split_result(
+            db_session, swim=swim, total="02:02:00" if swim == "00:15:00" else "02:07:00",
+            course_name="Short", club="Autre club",
+        )
+    _split_result(
+        db_session, swim="00:18:00", bike="01:00:00", run="00:35:00", total="01:55:00", course_name="Short",
+    )
+    kept = _split_result(db_session)
+
+    assert _segment(db_session, "swim") == [(kept.id, "00:25:00")]
+    assert _segment(db_session, "bike") == [(kept.id, "01:05:00")]
+    assert _segment(db_session, "run") == [(kept.id, "00:40:00")]
+
+
+def test_races_without_reliable_splits_and_other_sports_have_no_segment(db_session):
+    partial = _split_result(db_session)
+    partial.course.sources[0].provider = "breizhchrono"
+    _split_result(db_session, event_type="aquathlon-m")
+    db_session.flush()
+
+    assert _segment(db_session, "swim") == []

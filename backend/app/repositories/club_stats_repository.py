@@ -359,13 +359,18 @@ SIZES = ("xs", "s", "m", "l", "xl")
 SIZED_EVENT_TYPES = sorted(t for t in CANONICAL_TYPES if t.rsplit("-", 1)[-1] in SIZES)
 
 
-def club_best_time_rows(db: Session, *, season: int | None = None, federal_only: bool = False):
+def club_best_time_rows(
+    db: Session, *, season: int | None = None, federal_only: bool = False, with_splits: bool = False
+):
     """Candidats au meilleur temps du club (#1588), colonnes seules.
 
     Mêmes exclusions que `performanceExclusion` (front, #1361) : en attente,
     relais, épreuve non fiable (inconnue compte), non classé ; et, comme
     `bestTimes`, épreuve classée au nombre de tours. Le choix du plus rapide se
     fait côté service : `total_time` est une chaîne.
+
+    `with_splits` ajoute la colonne `splits` et ne garde que les triathlons qui en
+    portent : le seul sport dont chaque taille fixe ses trois distances (#1960).
     """
     q = (
         db.query(
@@ -399,6 +404,10 @@ def club_best_time_rows(db: Session, *, season: int | None = None, federal_only:
         q = q.filter(Course.event_date.between(*season_bounds(season)))
     if federal_only:
         q = q.filter(federal_clause(Course.event_type))
+    if with_splits:
+        q = q.add_columns(Participation.splits).filter(
+            Participation.splits.isnot(None), Course.event_type.in_([f"triathlon-{size}" for size in SIZES])
+        )
     return q.all()
 
 
@@ -455,6 +464,11 @@ def teammate_rows(db: Session, *, athlete_id: int, federal_only: bool = False, s
     if seasons:
         q = q.filter(season_clause(seasons))
     return q.group_by(Athlete.id, Athlete.prenom, Athlete.nom).all()
+
+
+def courses_with_sources(db: Session, course_ids: list[int]) -> list[Course]:
+    """Épreuves et leurs sources, pour juger de la fiabilité du fournisseur."""
+    return db.query(Course).options(selectinload(Course.sources)).filter(Course.id.in_(course_ids)).all()
 
 
 def course_split_gap_rows(db: Session, course_ids: list[int]):
