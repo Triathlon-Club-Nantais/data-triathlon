@@ -604,7 +604,9 @@ describe("SeasonGoals, épreuve du calendrier (#2036)", () => {
       await userEvent.type(screen.getByLabelText("Rechercher une épreuve"), "Nantes");
       await userEvent.click(await screen.findByRole("button", { name: /importée/ }));
     } else {
+      expect(screen.getByLabelText("Discipline")).toHaveValue("");
       await userEvent.click(screen.getByRole("button", { name: "Saisir l'épreuve à la main" }));
+      await userEvent.selectOptions(screen.getByLabelText("Discipline"), "triathlon-m");
     }
     await enregistrer();
 
@@ -663,7 +665,7 @@ describe("SeasonGoals, épreuve du calendrier (#2036)", () => {
 
     await chercher("Triathlon");
 
-    expect(await screen.findByText("Précisez le nom pour voir les autres.")).toBeInTheDocument();
+    expect(await screen.findByText("8 épreuves trouvées. Précisez le nom pour voir les autres.")).toHaveAttribute("aria-live", "polite");
     expect(screen.getAllByRole("button", { name: /à venir/ })).toHaveLength(8);
   });
 

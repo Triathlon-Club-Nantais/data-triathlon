@@ -256,6 +256,22 @@ def test_dnf_or_pending_does_not_close(db_session, lea, monkeypatch):
     assert (progress.reached, progress.outcome) == (False, "awaiting_results")
 
 
+@pytest.mark.parametrize(("goal_type", "result_type", "outcome"), [
+    ("aquathlon-s", "aquathlon", "reached"),  # the import never sizes an aquathlon
+    ("triathlon-m", "triathlon", "reached"),
+    ("triathlon-m", "triathlon-s", "awaiting_results"),
+    ("triathlon", "triathlon-s", "awaiting_results"),
+    ("course-a-pied-10k", "course-a-pied", "awaiting_results"),
+])
+def test_race_goal_accepts_a_result_imported_without_its_size(
+    db_session, lea, monkeypatch, goal_type, result_type, outcome
+):
+    _result(db_session, db_session.get(Athlete, lea.athlete_id), day=RACE_DAY, event_type=result_type)
+    _race_goal(db_session, lea, event_type=goal_type)
+    monkeypatch.setattr(season, "utcnow", lambda: datetime(2026, 6, 8, 12, 0, 0))
+    assert _progress_of(db_session, lea).outcome == outcome
+
+
 def test_result_without_time_with_target_is_awaiting(db_session, lea):
     _result(db_session, db_session.get(Athlete, lea.athlete_id), day=RACE_DAY, time=None)
     _race_goal(db_session, lea, event_type="triathlon-m", target=9000)

@@ -266,7 +266,10 @@ function GoalForm({ goal, onCancel, onSaved }: { goal: SeasonGoal | null; onCanc
             setConnue({ source: "calendar", id: race.id, name: race.name, date: race.date });
             setEventType(raceEventType(race) ?? "");
           }}
-          onChanger={() => setConnue(null)}
+          onChanger={() => {
+            setConnue(null);
+            setEventType("");
+          }}
           libre={libre}
           onLibre={setLibre}
           nom={nom}
@@ -352,8 +355,11 @@ function ChoixEpreuve(props: {
   function annonce(): string {
     if (!recherche) return "";
     if (resultats.isFetching) return "Recherche en cours…";
-    if (total > 0) return `${total} ${total > 1 ? "épreuves trouvées" : "épreuve trouvée"}`;
-    // « Aucune » is only true once both sources have answered.
+    if (total > 0) {
+      const trouvees = `${total} ${total > 1 ? "épreuves trouvées" : "épreuve trouvée"}`;
+      return candidates.length > aVenir.length ? `${trouvees}. Précisez le nom pour voir les autres.` : trouvees;
+    }
+    // « Aucune » is only true once the calendar has answered or failed.
     if (calendrier.isPending) return calendrier.isFetching ? "Recherche en cours…" : "";
     return resultats.data ? "Aucune épreuve de la saison ne correspond." : "";
   }
@@ -412,9 +418,6 @@ function ChoixEpreuve(props: {
           </li>
         ))}
       </ul>
-      {candidates.length > aVenir.length && (
-        <p style={{ margin: 0, fontSize: 13, color: "var(--tcn-text-muted)" }}>Précisez le nom pour voir les autres.</p>
-      )}
       <Button type="button" variant="secondary" size="sm" style={WRAP} onClick={() => { setFocuser(true); props.onLibre(true); }}>
         Saisir l&apos;épreuve à la main
       </Button>
