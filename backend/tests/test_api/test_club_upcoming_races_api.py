@@ -8,6 +8,7 @@ from app.models.athlete import Athlete
 from app.models.athlete_alias import AthleteAlias
 from app.models.course import Course
 from app.models.course_published_identity import CoursePublishedIdentity
+from app.models.member_email import SOURCE_MANUAL, MemberEmail
 from app.models.member_request import MemberRequest
 from app.models.organisation import Organisation
 from app.models.participation import Participation, ParticipationTeammate
@@ -31,7 +32,7 @@ def prepares(db_session):
     """A member, their claimed record and their race goal."""
 
     def _create(nom, *, race_name="Tri de Nantes", race_date=RACE_DAY, birth_date=date(1990, 1, 1), accounts=1,
-                **goal):
+                member_season=2026, **goal):
         athlete = Athlete(nom=nom, prenom="Alex", birth_date=birth_date)
         db_session.add(athlete)
         db_session.flush()
@@ -40,6 +41,9 @@ def prepares(db_session):
             for i in range(accounts)
         ]
         db_session.add_all(users)
+        db_session.add_all([
+            MemberEmail(email=user.email, season=member_season, source=SOURCE_MANUAL) for user in users
+        ])
         db_session.flush()
         db_session.add(SeasonGoal(**{
             "user_id": users[0].id, "season": 2026, "kind": "race", "race_name": race_name,
@@ -93,6 +97,13 @@ def test_no_consent_a_past_race_or_a_shared_record_is_not_shown(client, prepares
     prepares("Hidden", **goal)
 
     assert client.get(URL).json() == []
+
+
+def test_a_former_member_is_not_shown(client, prepares):
+    prepares("Former", member_season=2024)
+    prepares("Current")
+
+    assert _shown(client) == {"Current"}
 
 
 def test_a_race_is_still_shown_on_its_day(client, prepares):
