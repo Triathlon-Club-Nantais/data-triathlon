@@ -92,7 +92,7 @@ describe("/club/bilan", () => {
   ])("écrit le périmètre réglé en admin %j", async (excluded_disciplines, sentence) => {
     getClubSeasonReport.mockResolvedValue({ current: figures, previous: figures, podiums: [], excluded_disciplines });
     await renderPage({ season: "2024" });
-    expect(screen.getByText(new RegExp(sentence.replace(/[().]/g, "\\$&")))).toBeInTheDocument();
+    expect(screen.getByText(sentence, { exact: false })).toBeInTheDocument();
   });
 
   it("dit que tout est compté quand les autres disciplines sont incluses", async () => {
