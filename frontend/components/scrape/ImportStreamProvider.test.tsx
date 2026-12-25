@@ -341,6 +341,21 @@ describe("ImportStreamProvider — télémétrie d'échec", () => {
     expect(echecs()[0][1]).toEqual({ reason });
   });
 
+  it.each([
+    ["deferred", "results_import_deferred"],
+    ["deferral_failed", "results_import_failed"],
+  ])("épreuve trop grande, %s : compté une fois, sous %s", async (errorKind, evenement) => {
+    const pilote = fluxPilote();
+    importEventStream.mockReturnValue(pilote.flux());
+    monter();
+    await lancer();
+
+    await act(async () => pilote.terminer({ phase: "error", message: "x", error_kind: errorKind } as ImportProgressEvent));
+
+    await waitFor(() => expect(captureEvent.mock.calls.filter(([nom]) => nom === evenement)).toHaveLength(1));
+    expect(echecs()).toHaveLength(evenement === "results_import_failed" ? 1 : 0);
+  });
+
   it("écran quitté puis rouvert : un seul results_import_failed", async () => {
     const pilote = await lancerPuisQuitter();
     await act(async () => pilote.echouer(new TypeError("Failed to fetch")));

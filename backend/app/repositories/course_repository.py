@@ -281,6 +281,15 @@ def get_latest_by_source_url(db: Session, source_url: str) -> Course | None:
     return _by_active_source(db, CourseSource.url == source_url).first()
 
 
+def has_scrape_since(db: Session, source_url: str, since: datetime) -> bool:
+    """Une course de cette URL, ou d'un heat d'un événement, a-t-elle été scrapée depuis `since` ?"""
+    clause = or_(
+        CourseSource.url == source_url,
+        CourseSource.url.startswith(f"{source_url}?heat=", autoescape=True),
+    )
+    return _by_active_source(db, clause).filter(Course.scraped_at >= since).first() is not None
+
+
 def list_by_source_url(db: Session, source_url: str) -> list[Course]:
     """Toutes les `Course` publiées sous cette URL d'import — les heats.
 

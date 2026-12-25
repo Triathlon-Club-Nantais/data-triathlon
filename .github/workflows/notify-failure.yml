@@ -40,7 +40,7 @@ jobs:
         run: |
           set -euo pipefail
           titre="Scheduled workflow failing: $WORKFLOW"
-          corps="Échec de l'exécution planifiée : $RUN_URL"
+          corps="Échec d'une exécution non surveillée : $RUN_URL"
           issue=$(gh issue list --state open --label ops --search "\"$titre\" in:title" \
             --json number,title,updatedAt \
             --jq "[.[] | select(.title == \"$titre\")][0] // empty")
@@ -58,7 +58,7 @@ jobs:
           # Slack suit la même cadence que l'issue : au plus un message par 12 h.
           # Un webhook absent ou en panne ne fait pas échouer l'alerte GitHub.
           if [ -n "$SLACK_OPS_WEBHOOK_URL" ]; then
-            jq -n --arg t ":rotating_light: *$WORKFLOW* a échoué en exécution planifiée. Run : $RUN_URL · Suivi : $lien" \
+            jq -n --arg t ":rotating_light: *$WORKFLOW* a échoué en exécution non surveillée. Run : $RUN_URL · Suivi : $lien" \
               '{text: $t}' \
               | curl -sS --fail-with-body --max-time 20 -H "Content-Type: application/json" \
                   --data @- "$SLACK_OPS_WEBHOOK_URL" \

@@ -22,7 +22,7 @@ _guard = threading.Lock()
 _KLIKEGO_FORM = {"city", "category", "sexe"}
 
 
-def event_key(url: str, single_heat: bool) -> tuple[str, str | None]:
+def _event_key(url: str, single_heat: bool) -> tuple[str, str | None]:
     """Ni le fragment ni la recherche ne changent l'épreuve scrapée. Chez Klikego,
     `heat=` non plus, sauf import d'un seul heat (#156)."""
     parts = urlsplit(normalize_url(url))
@@ -41,7 +41,7 @@ def scraping(url: str, *, single_heat: bool = False) -> Iterator[None]:
 
     Deux heats seuls d'un même événement passent ensemble ; l'événement entier
     les contient tous."""
-    event, heat = key = event_key(url, single_heat)
+    event, heat = key = _event_key(url, single_heat)
     with _guard:
         if any(e == event and (h is None or heat is None or h == heat) for e, h in _running):
             raise ImportAlreadyRunningError()

@@ -1701,7 +1701,7 @@ export interface BatchRun {
   outcome: "success" | "failure" | "cancelled" | null;
   started_at: string;
   duration_s: number | null;
-  triggered_by: "ui" | "schedule" | "manual";
+  triggered_by: "ui" | "visitor" | "schedule" | "manual";
   report_available: boolean;
   external_url: string;
 }

@@ -126,6 +126,9 @@ avec son message propre, jamais un refus générique.
 ]
 ```
 
+`triggered_by` vaut `ui`, `visitor` (gros import parti du formulaire public, #2001),
+`schedule` ou `manual`.
+
 **Dégradation assumée** : si la plateforme est injoignable, la route rend `503`
 avec un message qui le dit — jamais un tableau vide, qui se lirait « aucun
 lancement » alors que l'information est simplement indisponible.

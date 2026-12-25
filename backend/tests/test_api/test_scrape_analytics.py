@@ -151,3 +151,14 @@ def test_blocking_route_emits_event_scrape_failed(client, monkeypatch, posthog, 
             "provider": "klikego", "error_kind": error_kind, "$process_person_profile": False,
         },
     }]
+
+
+def test_a_deferred_import_is_not_counted_as_a_failure(client, monkeypatch, posthog):
+    """#2001 : l'épreuve est partie sur le batch."""
+    _stream(client, monkeypatch, {"phase": "error", "message": "x", "error_kind": "deferred"})
+
+    assert _captures(posthog) == [{
+        "distinct_id": ANONYMOUS_DISTINCT_ID,
+        "event": "event_scrape_deferred",
+        "properties": {"provider": "klikego", "$process_person_profile": False},
+    }]

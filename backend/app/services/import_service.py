@@ -51,6 +51,8 @@ def import_event(
     puis annule la transaction (dry-run) : rien n'est écrit.
     """
     url = import_dispatch.validate_url(url)
+    if defer_large:
+        url = large_import.web_url(url, single_heat=single_heat)
 
     if not force:
         cached = import_dispatch.cached_result(db, url, settings)
@@ -60,7 +62,7 @@ def import_event(
         db.rollback()
 
     if defer_large:
-        large_import.ensure_not_pending(url, single_heat=single_heat)
+        large_import.ensure_not_pending(db, url, single_heat=single_heat)
     with scraping(url, single_heat=single_heat):
         try:
             return _scrape_and_persist(
@@ -188,6 +190,8 @@ def iter_import_event(
     except InvalidUrlError as exc:
         yield {"phase": "error", "message": exc.message, "error_kind": exc.error_kind}
         return
+    if defer_large:
+        url = large_import.web_url(url, single_heat=single_heat)
 
     if not force:
         cached = import_dispatch.cached_result(db, url, settings)
@@ -202,7 +206,7 @@ def iter_import_event(
 
     try:
         if defer_large:
-            large_import.ensure_not_pending(url, single_heat=single_heat)
+            large_import.ensure_not_pending(db, url, single_heat=single_heat)
         with scraping(url, single_heat=single_heat):
             try:
                 yield from _iter_scrape_and_persist(

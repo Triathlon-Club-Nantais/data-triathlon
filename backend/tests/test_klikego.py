@@ -2325,14 +2325,14 @@ def test_scrape_event_fanout_heat_failure_isolated(monkeypatch, caplog):
     _make_fanout_fake_client(monkeypatch, html)
 
     from app.scrapers import klikego as kli_mod
-    original = kli_mod._scrape_single_heat
+    original = kli_mod._list_heat
 
     def flaky(event_id, heat, heat_label, event_name, slug, event_date, client, **kwargs):
         if heat == "triathlon-xs-relais":
             raise RuntimeError("boom on xs-relais")
         return original(event_id, heat, heat_label, event_name, slug, event_date, client, **kwargs)
 
-    monkeypatch.setattr(kli_mod, "_scrape_single_heat", flaky)
+    monkeypatch.setattr(kli_mod, "_list_heat", flaky)
 
     import logging as _log
     with caplog.at_level(_log.WARNING, logger="app.scrapers.klikego"):
@@ -2377,7 +2377,7 @@ def _fanout_dates(monkeypatch, live_index: str | None):
 
     monkeypatch.setattr(klikego.httpx, "Client", FakeClient)
     monkeypatch.setattr(klikego, "_parse_event_date", lambda *a, **k: _date(2026, 6, 13))
-    monkeypatch.setattr(klikego, "_scrape_single_heat", fake_heat)
+    monkeypatch.setattr(klikego, "_list_heat", fake_heat)
     klikego.scrape_event_fanout(
         "1677015306084-12", "Mesquer", "triathlon-et-swimrun-mesquer-quimiac-2026",
     )
@@ -2595,7 +2595,7 @@ def test_scrape_event_fanout_flags_only_heats_dated_by_the_live_index(monkeypatc
 
     monkeypatch.setattr(klikego.httpx, "Client", FakeClient)
     monkeypatch.setattr(klikego, "_parse_event_date", lambda *a, **k: _date(2026, 6, 13))
-    monkeypatch.setattr(klikego, "_scrape_single_heat", fake_heat)
+    monkeypatch.setattr(klikego, "_list_heat", fake_heat)
     results, _trace = klikego.scrape_event_fanout(
         "1677015306084-12", "Mesquer", "triathlon-et-swimrun-mesquer-quimiac-2026",
     )
@@ -2632,7 +2632,7 @@ def test_scrape_event_fanout_loads_the_event_page_once(monkeypatch):
         return []
 
     monkeypatch.setattr(klikego.httpx, "Client", FakeClient)
-    monkeypatch.setattr(klikego, "_scrape_single_heat", fake_heat)
+    monkeypatch.setattr(klikego, "_list_heat", fake_heat)
     slug = "triathlon-et-swimrun-mesquer-quimiac-2026"
     klikego.scrape_event_fanout("1677015306084-12", "Mesquer", slug)
 

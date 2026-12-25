@@ -258,6 +258,12 @@ class KlikegoProvider(FanoutProvider):
         event_name = slug.replace("-", " ").title() if slug else ""
         return event_id, heat, slug, event_name
 
+    def canonical_url(self, url: str, *, single_heat: bool) -> str:
+        """L'URL du heat demandé, sinon celle de l'événement, sans rien de la query saisie."""
+        event_id, heat, slug, _name = self._parse_url(url)
+        heat_url = klikego._heat_source_url(event_id, slug, heat)
+        return heat_url if single_heat and heat else heat_url.partition("?")[0]
+
     def targets_single_heat(self, url: str) -> bool:
         """Vrai si l'URL porte déjà un `?heat=` non vide (#698)."""
         _, heat_query, _, _ = self._parse_url(url)
