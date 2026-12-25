@@ -23,6 +23,7 @@ from app.repositories import (
     training_session_repository,
     user_role_repository,
 )
+from app.services.auth import authorization
 from app.services.fftri_category import fftri_category
 
 logger = logging.getLogger(__name__)
@@ -75,15 +76,8 @@ def _coaches_or_422(db: Session, coach_ids: list[int], *, current: list[User]) -
     return [allowed[coach_id] for coach_id in set(coach_ids)]
 
 
-def training_session_view(
-    training_session: TrainingSession, participant_count: int, eligible_ids: set[int]
-) -> dict:
-    """La forme rendue par la liste, `contracts/api.md`.
-
-    Une séance passée garde ses encadrants ; à venir, un compte qui n'a plus
-    `jeunes:write` n'y compte plus (#1957).
-    """
-    upcoming = training_session.date >= date_.today()
+def training_session_view(training_session: TrainingSession, participant_count: int) -> dict:
+    """La forme rendue par la liste, `contracts/api.md`."""
     return {
         "id": training_session.id,
         "date": training_session.date,
@@ -95,11 +89,7 @@ def training_session_view(
         "group_ids": [group.id for group in training_session.groups],
         "recurrence_id": training_session.recurrence_id,
         "detached": training_session.detached,
-        "coaches": [
-            _coach_view(user)
-            for user in training_session.coaches
-            if not upcoming or user.id in eligible_ids
-        ],
+        "coaches": [_coach_view(user) for user in training_session.coaches],
     }
 
 
@@ -112,8 +102,7 @@ def training_session_detail_view(
     demande de l'appelant, qui s'est assuré du pouvoir `jeunes:read` ; sinon `None`.
     """
     participants = training_session_repository.list_participants(db, training_session.id)
-    eligible_ids = {user.id for user in _eligible_coaches(db)}
-    return training_session_view(training_session, len(participants), eligible_ids) | {
+    return training_session_view(training_session, len(participants)) | {
         "participants": [
             {
                 "profile_id": participant.profile_id,
@@ -131,15 +120,15 @@ def training_session_detail_view(
 def list_training_session_views(
     db: Session, *, profile_id: int | None = None, on: date_ | None = None
 ) -> list[dict]:
-    """Toute la liste du calendrier en trois requêtes, quel que soit le nombre
-    de séances : les séances et leurs groupes, puis leurs comptes d'inscrits agrégés."""
+    """Toute la liste du calendrier en quatre requêtes, quel que soit le nombre
+    de séances : les séances, leurs groupes, leurs encadrants, puis leurs comptes
+    d'inscrits agrégés."""
     training_sessions = training_session_repository.list_all(db, profile_id=profile_id, on=on)
     counts = training_session_repository.count_participants_by_training_session(
         db, [training_session.id for training_session in training_sessions]
     )
-    eligible_ids = {user.id for user in _eligible_coaches(db)}
     return [
-        training_session_view(training_session, counts.get(training_session.id, 0), eligible_ids)
+        training_session_view(training_session, counts.get(training_session.id, 0))
         for training_session in training_sessions
     ]
 
@@ -283,6 +272,9 @@ def update_training_session(
     )
     if groups_changed or date_changed:
         sync_group_enrolment(db, training_session)
+    if date_changed:
+        # Une séance passée ramenée à venir ne doit pas rapporter un encadrant sans le pouvoir.
+        authorization.drop_ineligible_coaches(db)
     logger.info("Training session updated: actor=%s training_session=%s", actor.id, training_session.id)
     return training_session
 

@@ -8,12 +8,18 @@ from app.core.config import get_settings
 from app.models.organisation import Organisation
 from app.models.role_permission import RolePermission
 from app.models.user import SYSTEM_USER_EMAIL
-from app.repositories import role_repository, user_repository, user_role_repository
+from app.repositories import (
+    allowed_email_repository,
+    role_repository,
+    user_repository,
+    user_role_repository,
+)
 from app.services.auth import accounts
 from app.services.auth import session as session_service
 
 BASE = "/api/v1/admin/training-sessions"
 COACHES = "/api/v1/admin/training-coaches"
+TODAY = date.today().isoformat()
 TOMORROW = (date.today() + timedelta(days=1)).isoformat()
 YESTERDAY = (date.today() - timedelta(days=1)).isoformat()
 
@@ -75,17 +81,58 @@ def test_an_account_without_jeunes_write_cannot_coach(client, db_session):
     assert client.get(BASE).json() == []
 
 
-def test_losing_jeunes_write_leaves_past_sessions_and_uncovers_upcoming_ones(client, db_session, coach):
-    past = client.post(BASE, json={"date": YESTERDAY, "coach_ids": [coach.id]}).json()
-    upcoming = client.post(BASE, json={"date": TOMORROW, "coach_ids": [coach.id]}).json()
-    coach.is_active = False
+def _revoke_role(client, db_session, user):
+    role = role_repository.find_in_scope(db_session, slug="role-camille", organisation_id=None)
+    client.delete(f"/api/v1/admin/users/{user.id}/roles/{role.id}").raise_for_status()
+
+
+def _strip_role_permission(client, db_session, user):
+    role = role_repository.find_in_scope(db_session, slug="role-camille", organisation_id=None)
+    client.patch(f"/api/v1/admin/roles/{role.id}", json={"permissions": ["jeunes:read"]}).raise_for_status()
+
+
+def _remove_allowed_email(client, db_session, user):
+    entry, _ = allowed_email_repository.add(db_session, email=user.email, created_by_user_id=None)
     db_session.commit()
+    client.delete(f"/api/v1/admin/allowed-emails/{entry.id}").raise_for_status()
+
+
+@pytest.mark.parametrize("lose_power", [_revoke_role, _strip_role_permission, _remove_allowed_email])
+def test_losing_jeunes_write_uncovers_today_and_upcoming_sessions_only(client, db_session, coach, lose_power):
+    past, today, upcoming = [
+        client.post(BASE, json={"date": day, "coach_ids": [coach.id]}).json()
+        for day in (YESTERDAY, TODAY, TOMORROW)
+    ]
+
+    lose_power(client, db_session, coach)
 
     assert _names(client.get(f"{BASE}/{past['id']}").json()) == ["Camille"]
+    assert _names(client.get(f"{BASE}/{today['id']}").json()) == []
     assert _names(client.get(f"{BASE}/{upcoming['id']}").json()) == []
     # An already recorded coach can be saved again with the past session.
-    resaved = client.patch(f"{BASE}/{past['id']}", json={"coach_ids": [coach.id]})
-    assert resaved.status_code == 200
+    assert client.patch(f"{BASE}/{past['id']}", json={"coach_ids": [coach.id]}).status_code == 200
+    # Once over, the uncovered session does not get its former coach back.
+    over = client.patch(f"{BASE}/{upcoming['id']}", json={"date": YESTERDAY}).json()
+    assert over["coaches"] == []
+
+
+def test_a_past_session_moved_ahead_drops_a_coach_who_lost_the_power(client, db_session, coach):
+    past = client.post(BASE, json={"date": YESTERDAY, "coach_ids": [coach.id]}).json()
+    _revoke_role(client, db_session, coach)
+
+    moved = client.patch(f"{BASE}/{past['id']}", json={"date": TOMORROW}).json()
+
+    assert moved["coaches"] == []
+
+
+def test_a_coach_without_a_name_is_never_shown_as_an_email(client, db_session, coach):
+    coach.display_name = ""
+    db_session.commit()
+
+    created = client.post(BASE, json={"date": TOMORROW, "coach_ids": [coach.id]}).json()
+
+    assert _names(created) == [f"Compte n° {coach.id}"]
+    assert coach.email not in client.get(COACHES).text
 
 
 def test_deleting_a_coach_account_removes_it_from_the_sessions(client, db_session, coach):

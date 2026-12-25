@@ -254,11 +254,12 @@ describe("CalendrierEntrainements", () => {
     });
   });
 
-  it("nomme les encadrants et signale la séance qui n'en a pas (#1957)", async () => {
+  it("nomme les encadrants et signale la seule séance à venir qui n'en a pas (#1957)", async () => {
     getSession.mockResolvedValue(LECTURE_SEULE);
     listTrainingSessions.mockResolvedValue([
       { ...SEANCE, coaches: [{ id: 7, name: "Camille" }, { id: 8, name: "Sam" }] },
-      SEANCE_SANS_CHAMPS,
+      { ...SEANCE_SANS_CHAMPS, date: "2099-01-01" },
+      { ...SEANCE_SANS_CHAMPS, id: 99, date: "2020-01-01" },
     ]);
 
     afficher();

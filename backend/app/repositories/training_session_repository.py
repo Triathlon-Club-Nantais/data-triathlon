@@ -16,7 +16,7 @@ from app.models.profile_measurement import ProfileMeasurement
 from app.models.training_group import TrainingGroup, TrainingGroupMember
 from app.models.training_participant import TrainingParticipant
 from app.models.training_recurrence import training_session_groups
-from app.models.training_session import TrainingSession
+from app.models.training_session import TrainingSession, training_session_coaches
 from app.models.user import User
 
 
@@ -330,6 +330,19 @@ def make_group_enrolments_manual(db: Session, training_group_id: int) -> None:
 def set_coaches(db: Session, training_session: TrainingSession, coaches: list[User]) -> None:
     training_session.coaches = coaches
     db.flush()
+
+
+def remove_coaches_except(db: Session, user_ids: list[int], *, since: date_) -> None:
+    """Sur les séances à partir de `since`, ne garde que les encadrants de `user_ids`."""
+    db.execute(
+        delete(training_session_coaches).where(
+            training_session_coaches.c.user_id.not_in(user_ids),
+            training_session_coaches.c.training_session_id.in_(
+                select(TrainingSession.id).where(TrainingSession.date >= since)
+            ),
+        )
+    )
+    db.expire_all()
 
 
 def mark_detached(db: Session, training_session: TrainingSession) -> None:

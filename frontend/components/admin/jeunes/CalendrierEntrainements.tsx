@@ -100,7 +100,7 @@ export function CalendrierEntrainements() {
         {entrainement.coaches.length > 0 ? (
           <div className="text-sm">Encadrement : {entrainement.coaches.map((c) => c.name).join(", ")}</div>
         ) : (
-          <Badge variant="destructive">Sans encadrant</Badge>
+          entrainement.date >= aujourdhui && <Badge variant="destructive">Sans encadrant</Badge>
         )}
         <div className="flex items-center justify-between gap-2">
           {entrainement.session_type ? (
