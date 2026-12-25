@@ -81,7 +81,7 @@ export const GUIDE_ADMIN: GuideSection[] = [
       "Relancer la récupération des épreuves déjà enregistrées, importer une liste d'épreuves depuis un fichier, et relire le bilan des lancements précédents.",
     etapes: [
       "Ouvrir « Batches » depuis la navigation admin.",
-      "Lancer un rescrape ou un import de liste, puis suivre sa progression.",
+      "Cliquer sur « Lancer la reprise » ou importer une liste, puis suivre la progression.",
       "Consulter le bilan des lancements précédents en bas de l'écran.",
     ],
     captures: [{ src: "/guide/admin/batches.jpg", alt: "Écran de lancement des batches" }],

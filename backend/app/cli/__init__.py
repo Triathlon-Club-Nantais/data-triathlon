@@ -43,7 +43,7 @@ from app.core.logging import setup_logging
 
 logger = logging.getLogger(__name__)
 
-app = typer.Typer(help="Outillage d'import de masse et de rescrape.")
+app = typer.Typer(help="Outillage d'import de masse et de relecture des sources.")
 app.command("allow-email")(allow_email)
 app.command("anonymize-youth")(anonymize_youth)
 app.command("backfill-genders")(backfill_genders)
