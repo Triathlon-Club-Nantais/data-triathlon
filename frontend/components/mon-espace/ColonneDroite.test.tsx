@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { render, screen } from "@testing-library/react";
+import { render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { Participation, SessionUser } from "@/lib/types";
 
@@ -75,8 +75,8 @@ describe("ColonneDroite season card", () => {
   });
 });
 
-describe("ColonneDroite team result card (#1773)", () => {
-  it("offers the missing team result card without repeating the major goal", async () => {
+describe("ColonneDroite without the cards moved elsewhere (#2177)", () => {
+  it("leaves out the team result search, the public page settings and the major goal", async () => {
     getAthlete.mockResolvedValue({ athlete: LEA, participations: [], challenges: [] });
     getClubRosterRank.mockResolvedValue(null);
     getSeasonGoals.mockResolvedValue([
@@ -85,8 +85,8 @@ describe("ColonneDroite team result card (#1773)", () => {
     ]);
     afficher(<ColonneDroite athleteId={42} carriere={[]} selection={[]} seasons={[currentSeason()]} federalOnly />);
 
-    expect(await screen.findByText("Un résultat d'équipe manque ?")).toBeInTheDocument();
     await new Promise((r) => setTimeout(r, 0));
+    expect(screen.queryByText(/Un résultat d'équipe manque|Ma fiche publique/)).toBeNull();
     expect(screen.queryByText(/Objectif majeur|Triathlon de Nantes/)).toBeNull();
   });
 });
@@ -123,7 +123,7 @@ describe("ColonneDroite empty selection (#2180)", () => {
     getClubRosterRank.mockResolvedValue(null);
     afficher(<ColonneDroite athleteId={42} carriere={[resultat()]} selection={[]} seasons={[currentSeason()]} federalOnly />);
 
-    expect(await screen.findByText("Ma fiche publique")).toBeInTheDocument();
+    await waitFor(() => expect(getClubRosterRank).toHaveBeenCalled());
     expect(screen.queryByText("Mon dernier résultat")).toBeNull();
     expect(getMyTeammates).not.toHaveBeenCalled();
   });

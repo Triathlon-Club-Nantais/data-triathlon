@@ -18,6 +18,7 @@ import { currentSeason } from "@/lib/utils/season";
 import { OngletDisciplines } from "./OngletDisciplines";
 import { OngletProgression } from "./OngletProgression";
 import { OngletRecords } from "./OngletRecords";
+import { ResultatEquipeManquant } from "./ResultatEquipeManquant";
 
 const ONGLET_PARAM = "onglet";
 
@@ -125,6 +126,7 @@ export function OngletsMonEspace({
         ) : (
           <EventsTable participations={participations} athleteId={athleteId} athleteName={athleteName} />
         )}
+        <ResultatEquipeManquant />
         <AthleteChallenges challenges={challenges} />
       </TabsContent>
       <TabsContent value="benevolat">
