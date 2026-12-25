@@ -580,3 +580,22 @@ def test_a_clubless_abandon_does_not_overwrite_the_official_line_beside_a_pendin
     _three_reads(db_session, lines[::order])
 
     assert (row.total_time, row.status) == ("01:00:00", "finisher")
+
+
+@pytest.mark.parametrize("line_club", ["TRIATHLON CLUB NANTAIS", "TCN"], ids=["clear", "ambiguous"])
+@pytest.mark.parametrize("entry_category", [None, "MIM"], ids=["no-category", "youth-category"])
+@pytest.mark.parametrize("entry_club", [None, "Non licencié", "BLAIN TRI"], ids=["clubless", "unlicensed", "other"])
+@pytest.mark.parametrize("bib", [None, "5"], ids=["bibless", "bib"])
+def test_a_youth_club_line_leaves_the_time_and_proof_of_a_validated_entry(
+    db_session, bib, entry_club, entry_category, line_club
+):
+    row = _entry(db_session, bib=bib)
+    row.club, row.category, row.rank_overall = entry_club, entry_category, 3
+    db_session.flush()
+    line = _line(bib, category="MIM", club=line_club, total_time="01:05:00", rank_overall=9)
+
+    counts = _three_reads(db_session, [line])
+
+    assert (row.total_time, row.rank_overall, row.status) == ("00:59:00", 3, "finisher")
+    assert row.evidence_url and row.validated_at and not row.is_pending_validation
+    assert row.athlete.nom == "SAISIE" and counts == [1, 1, 1]

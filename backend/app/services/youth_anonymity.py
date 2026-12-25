@@ -178,6 +178,10 @@ class ClubYouth:
         """Typed by hand under a TCN label, and not rejected."""
         return self._tcn_label(row.club) and participation_repository.is_manual_entry(self.db, row.id)
 
+    def under_tcn_label(self, scraped: ScrapedResult) -> bool:
+        """Every person of the published line is under a TCN label, clear or ambiguous."""
+        return all(map(self._tcn_label, scraped.teammate_clubs or (scraped.club,)))
+
     def held_rows(self, course_id: int) -> list[Participation]:
         """The rows of a race `_protected` answers for, read at once."""
         work = participation_repository.list_manual_work(self.db, course_id)

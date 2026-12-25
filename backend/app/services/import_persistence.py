@@ -319,10 +319,7 @@ class _Persister:
             row.teammate_links and row.is_pending_validation and not row.is_rejected
             and participation_repository.is_human_attributed(self.db, row.id)
         )
-        if not (composed or import_fields.is_validated_entry(row)):
-            return False
-        # Sur une manche jeunes, l'anonymat (#1906) passe avant une saisie d'un autre club.
-        return not self._youth.is_youth_row(course, row.category) or self._youth.club_entry(row)
+        return bool(composed or import_fields.is_validated_entry(row))
 
     def _held_by_entry(self, course_id: int, bib: str | None, scraped: ScrapedResult) -> bool:
         """Vrai si la ligne publiée est celle d'une saisie protégée : même dossard,
@@ -335,10 +332,12 @@ class _Persister:
             # Youth anonymity (#1906) comes before another club's entry of the same person.
             for row in [r for r in entries if not self._youth.club_entry(r)]:
                 same_bib = bib and row.bib_number == bib
+                names = (same_bib or not (bib and row.bib_number)) and import_fields.names_entry(row, scraped)
+                if names and self._youth.under_tcn_label(scraped):
+                    # The source puts this youth in the club: the entry takes that label, nothing else.
+                    row.club = scraped.club
                 # An anonymised row names nobody any more: its bib is all that designates it.
-                if same_bib and youth_anonymity.is_anonymised(row) or (
-                    (same_bib or not (bib and row.bib_number)) and import_fields.names_entry(row, scraped)
-                ):
+                elif names or same_bib and youth_anonymity.is_anonymised(row):
                     self._release(course_id, row)
         at_bib = next((row for row in entries if bib and row.bib_number == bib), None)
         if at_bib is not None:

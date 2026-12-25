@@ -166,7 +166,9 @@ Sans statut publié, le statut est déduit du temps conservé (finisher ou DNF).
   club (libellés sans ambiguïté) la remplace, sauf fiche réattribuée. La saisie
   validée d'un autre club suit l'anonymat quand la ligne jeune publiée nomme la
   même personne (même dossard, ou sans dossard d'un côté) ; une autre personne
-  sous son dossard ne l'écrit pas.
+  sous son dossard ne l'écrit pas. Si cette ligne est sous un libellé TCN (ou
+  ambigu), la saisie validée d'un autre club, sans club ou « Non licencié » prend
+  ce libellé et rien d'autre : temps, rangs, statut et preuve restent (#2181).
 - une ligne jeune déjà enregistrée **sans dossard** est anonymisée quand la source
   active publie cette personne sous un autre club, ou sans club (« Non licencié »
   compris), avec ou sans dossard (#2142). Un **licencié** de la liste (nom, ou
