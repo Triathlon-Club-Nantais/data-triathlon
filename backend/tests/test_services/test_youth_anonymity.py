@@ -1217,3 +1217,21 @@ def test_a_bibless_relay_whose_teammates_all_left_counts_for_no_club(db_session)
 
     old = db_session.query(Participation).order_by(Participation.id).first()
     assert not old.club and not old.counts_for_tcn
+
+
+def test_a_bibless_relay_teammate_published_under_a_variant_spelling_is_not_taken_for_a_namesake(db_session):
+    athlete = athlete_repository.get_or_create(db_session, nom="DUPONT", prenom="Jean", gender="")
+    _linked(db_session, athlete)
+    last_name_key, first_name_key = athlete_identity_keys("DUPONT", "Jean-Marie")
+    db_session.add(AthleteAlias(last_name_key=last_name_key, first_name_key=first_name_key, athlete_id=athlete.id))
+    _licensee(db_session, "Second", "Zoe")
+    rows = [
+        _row("", "DUPONT Jean-Marie / SECOND Zoe", "", club=TCN, is_relay=True),
+        _row("", "DUPONT Jean / AUTRE Max", "", club="BLAIN TRI", is_relay=True),
+    ]
+
+    for _ in range(3):
+        _persist(db_session, *rows)
+
+    row = db_session.query(Participation).one()
+    assert athlete.id in {link.athlete_id for link in row.teammate_links}
