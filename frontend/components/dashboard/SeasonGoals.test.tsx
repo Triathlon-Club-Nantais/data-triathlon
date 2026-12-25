@@ -1,7 +1,7 @@
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { onlineManager, QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import type { Race } from "@/lib/calendar/races";
 import type { SeasonGoal, SessionUser } from "@/lib/types";
 
@@ -112,6 +112,31 @@ describe("SeasonGoals (#1373)", () => {
 
     expect(await screen.findByText("6 épreuves")).toBeInTheDocument();
     expect(screen.queryByRole("alert")).toBeNull();
+    expect(screen.getByRole("heading", { name: /^Objectifs/ })).toHaveFocus();
+  });
+
+  it("shows a retry made offline as in progress", async () => {
+    getSeasonGoals.mockRejectedValueOnce(new Error("Erreur réseau"));
+    afficher();
+
+    const retry = await screen.findByRole("button", { name: "Réessayer" });
+    onTestFinished(() => onlineManager.setOnline(true));
+    onlineManager.setOnline(false);
+    await userEvent.click(retry);
+    await waitFor(() => expect(retry).toHaveTextContent("Nouvelle tentative…"));
+
+    onlineManager.setOnline(true);
+    expect(await screen.findByText("6 épreuves")).toBeInTheDocument();
+  });
+
+  it("leaves the focus to the form a calendar race opens after a retry", async () => {
+    searchParams = new URLSearchParams("onglet=objectifs&epreuve=inconnue");
+    getSeasonGoals.mockRejectedValueOnce(new Error("Erreur réseau"));
+    afficher();
+
+    await userEvent.click(await screen.findByRole("button", { name: "Réessayer" }));
+
+    await waitFor(() => expect(screen.getByRole("radio", { name: "Une épreuve cible" })).toHaveFocus());
   });
 
   it("adds a time goal from the form", async () => {

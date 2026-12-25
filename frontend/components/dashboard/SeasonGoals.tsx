@@ -137,7 +137,7 @@ function CarteObjectifs({ saison, plusieurs }: { saison: number; plusieurs: bool
       )}
       {goals.error || readFailed(goals) ? (
         <div className="mt-3">
-          <ReadFailure query={goals} message={(error) => error.message} />
+          <ReadFailure query={goals} message={(error) => error.message} onRecovered={() => titre.current?.focus()} />
         </div>
       ) : goals.isPending ? null : (
         <>
