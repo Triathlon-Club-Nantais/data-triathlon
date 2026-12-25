@@ -15,6 +15,7 @@ import { EntrainementForm } from "@/components/admin/jeunes/EntrainementForm";
 import { ParticipantsList } from "@/components/admin/jeunes/ParticipantsList";
 import {
   useDeleteTrainingSession,
+  useTrainingCoaches,
   useTrainingGroups,
   useUpdateTrainingSession,
 } from "@/lib/queries/admin/youth";
@@ -42,6 +43,7 @@ export function EntrainementDetailDialog({
   const supprimer = useDeleteTrainingSession();
   const confirmer = useDangerConfirm();
   const groupes = useTrainingGroups();
+  const encadrants = useTrainingCoaches(peutEcrire);
   const [modifiee, setModifiee] = useState(false);
   const lienAppel = `/encadrement/jeunes/appel/${entrainement.id}`;
 
@@ -55,6 +57,7 @@ export function EntrainementDetailDialog({
     location: string | null;
     session_type: string | null;
     group_ids?: number[];
+    coach_ids?: number[];
   }) {
     // Avant l'appel : une frappe pendant l'enregistrement redevient une modification.
     setModifiee(false);
@@ -115,6 +118,7 @@ export function EntrainementDetailDialog({
               enCours={modifier.isPending}
               libelleSoumission="Enregistrer"
               groupes={groupes.data}
+              encadrants={encadrants.data}
             />
           </div>
         )}

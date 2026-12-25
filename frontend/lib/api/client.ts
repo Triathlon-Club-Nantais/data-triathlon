@@ -72,6 +72,7 @@ import type {
   CoursesWipeResult,
   DuplicateCandidateList,
   DuplicateIgnoreResult,
+  Coach,
   TrainingSession,
   TrainingSessionDetail,
   EventPage,
@@ -113,6 +114,7 @@ import type {
   SiteAccessGenerated,
   SeasonQuota,
   SeasonValidation,
+  PublishedMatch,
   ValidationQueueHistory,
   MyVolunteerActionOut,
   MyVolunteerDeclarationOut,
@@ -694,6 +696,7 @@ export const apiClient = {
     request<TrainingSession[]>(
       `/admin/training-sessions${toQuery(filtre ? { profile_id: filtre.profileId, date: filtre.date } : {})}`,
     ),
+  listTrainingCoaches: () => request<Coach[]>("/admin/training-coaches"),
   getTrainingSession: (id: number) =>
     request<TrainingSessionDetail>(`/admin/training-sessions/${id}`),
   createTrainingSession: (body: {
@@ -702,6 +705,7 @@ export const apiClient = {
     location?: string | null;
     session_type?: string | null;
     group_ids?: number[];
+    coach_ids?: number[];
   }) =>
     request<TrainingSessionDetail>("/admin/training-sessions", {
       method: "POST",
@@ -716,6 +720,7 @@ export const apiClient = {
       session_type?: string | null;
       note?: string;
       group_ids?: number[];
+      coach_ids?: number[];
     }
   ) =>
     request<TrainingSessionDetail>(`/admin/training-sessions/${id}`, {
@@ -1089,6 +1094,7 @@ export const apiClient = {
     request<null>("/benevoles/session", { method: "POST", body: JSON.stringify({ password }) }),
   benevoleLogout: () => request<null>("/benevoles/session", { method: "DELETE" }),
   getBenevoleQueue: () => request<Participation[]>("/benevoles/queue"),
+  getPublishedMatches: () => request<PublishedMatch[]>("/benevoles/queue/published"),
   getValidationQueueHistory: () => request<ValidationQueueHistory>("/benevoles/queue/history"),
   validateParticipationBenevole: (participationId: number) =>
     request<Participation>(`/benevoles/participations/${participationId}/validate`, {

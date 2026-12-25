@@ -4,7 +4,7 @@ import { useState } from "react";
 import { Card, SegmentedControl } from "@/components/tcn";
 import { EmptyState } from "@/components/ui/empty-state";
 import { eventTypeLabel } from "@/lib/constants";
-import type { Participation } from "@/lib/types";
+import type { Participation, PublishedMatch } from "@/lib/types";
 import { formatDate } from "@/lib/utils/date";
 import { formatEventName } from "@/lib/utils/event";
 import { motCompte } from "@/lib/utils/format";
@@ -15,12 +15,14 @@ import { motCompte } from "@/lib/utils/format";
 export function ValidationQueue({
   participations,
   rejected = [],
+  publishedMatches = [],
   selectedId,
   onSelect,
   traitees = 0,
 }: {
   participations: Participation[];
   rejected?: Participation[];
+  publishedMatches?: PublishedMatch[];
   selectedId: number | null;
   onSelect: (id: number) => void;
   /** Entrées traitées depuis l'ouverture de l'écran (#490, PROF-9). Non
@@ -111,6 +113,11 @@ export function ValidationQueue({
                 {participation.team_name && (
                   <span style={{ fontSize: 12, color: "var(--tcn-text-body)" }}>
                     Équipe : <strong>{participation.team_name}</strong>
+                  </span>
+                )}
+                {publishedMatches.some((match) => match.participation_id === participation.id) && (
+                  <span style={{ fontSize: 13, fontWeight: 700, color: "var(--tcn-warning-text)" }}>
+                    Résultat peut-être déjà publié
                   </span>
                 )}
               </button>

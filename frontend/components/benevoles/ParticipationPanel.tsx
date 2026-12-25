@@ -1,10 +1,11 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
-import { Button, Card } from "@/components/tcn";
+import { Alert, Button, Card } from "@/components/tcn";
 import { apiClient, ApiError } from "@/lib/api/client";
 import { eventTypeLabel } from "@/lib/constants";
-import type { Participation } from "@/lib/types";
+import type { Participation, PublishedMatch } from "@/lib/types";
 import { formatDate } from "@/lib/utils/date";
 import { formatEventName } from "@/lib/utils/event";
 import { splitSegments } from "@/lib/utils/splits";
@@ -22,11 +23,14 @@ import { useBrouillon } from "./useBrouillon";
  */
 export function ParticipationPanel({
   participation,
+  publishedMatch,
   onChanged,
   onSessionExpired,
   onBrouillonSale,
 }: {
   participation: Participation;
+  /** Résultat publié de même rang et de même temps, s'il existe (#2153). */
+  publishedMatch?: PublishedMatch;
   onChanged: (updated: Participation) => void;
   /** Le cookie a expiré ou le mot de passe a changé pendant que l'écran était ouvert. */
   onSessionExpired?: () => void;
@@ -143,6 +147,20 @@ export function ParticipationPanel({
               .join(" · ")}
           </div>
         </div>
+
+        {publishedMatch && (
+          <Alert status="warning" title="Résultat peut-être déjà publié">
+            Même place et même temps sur{" "}
+            <Link href={`/courses/${publishedMatch.course_id}`} target="_blank" className="underline underline-offset-2">
+              {formatEventName(publishedMatch.event_name, publishedMatch.is_relay)}{" "}
+              <span className="sr-only">(nouvel onglet)</span>
+            </Link>{" "}
+            ({formatDate(publishedMatch.event_date) || "date inconnue"}).{" "}
+            {publishedMatch.includes_athlete
+              ? "La personne y figure déjà : valider cette saisie compterait le résultat deux fois."
+              : "Le résultat publié est au nom d'une autre fiche : vérifiez s'il s'agit de la même personne ou du même relais avant de valider."}
+          </Alert>
+        )}
 
         <div style={{ display: "flex", flexWrap: "wrap", gap: "8px 24px", fontSize: 14 }}>
           <div>

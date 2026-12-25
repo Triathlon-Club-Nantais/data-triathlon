@@ -58,6 +58,7 @@ const SESSION: TrainingSessionDetail = {
   group_ids: [],
   recurrence_id: null,
   detached: false,
+  coaches: [],
   participants: [participant(1), participant(2), participant(3, false)],
 };
 

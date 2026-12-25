@@ -101,3 +101,7 @@ class User(Base):
     public_page_settings: Mapped["PublicPageSettings | None"] = relationship(  # noqa: F821
         cascade="all, delete-orphan", uselist=False
     )
+    # Ses encadrements de séance (#1957) partent avec lui, jamais les séances.
+    coached_sessions: Mapped[list["TrainingSession"]] = relationship(  # noqa: F821
+        secondary="training_session_coaches", back_populates="coaches"
+    )

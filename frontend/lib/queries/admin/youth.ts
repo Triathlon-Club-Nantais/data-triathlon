@@ -14,6 +14,15 @@ export function useTrainingSessions() {
   });
 }
 
+/** Les comptes qu'on peut noter comme encadrants (#1957), réservés à `jeunes:write`. */
+export function useTrainingCoaches(enabled: boolean) {
+  return useQuery({
+    queryKey: queryKeys.trainingCoaches(),
+    queryFn: () => apiClient.listTrainingCoaches(),
+    enabled,
+  });
+}
+
 /**
  * Le détail d'un entraînement, chargé **à l'ouverture** de sa fiche.
  *
@@ -38,6 +47,7 @@ export function useCreateTrainingSession() {
       location?: string | null;
       session_type?: string | null;
       group_ids?: number[];
+      coach_ids?: number[];
     }) => apiClient.createTrainingSession(entrainement),
     onSuccess: () => qc.invalidateQueries({ queryKey: queryKeys.trainingSessions() }),
   });
@@ -58,6 +68,7 @@ export function useUpdateTrainingSession() {
         session_type?: string | null;
         note?: string;
         group_ids?: number[];
+        coach_ids?: number[];
       };
     }) => apiClient.updateTrainingSession(id, champs),
     onSuccess: (_donnees, { id, champs }) => {

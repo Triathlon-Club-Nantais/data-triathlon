@@ -1,7 +1,7 @@
 """Router du calendrier des entraînements jeunes (#868, epic #863) et de
 l'appel de présence (#869).
 
-Sept ressources, deux pouvoirs : `jeunes:read` pour les deux lectures,
+Deux pouvoirs : `jeunes:read` pour les deux lectures de séances,
 `jeunes:write` pour le cycle de vie d'un entraînement, sa liste de
 participants et leur statut de présence — même patron que `admin_groups.py`.
 Aucune route n'est protégée par son préfixe : chaque route porte sa garde
@@ -19,6 +19,7 @@ from app.models.training_session import TrainingSession
 from app.models.user import User
 from app.schemas.ids import DbId
 from app.schemas.training_session import (
+    CoachRead,
     ParticipantAdd,
     PresenceUpdate,
     TrainingSessionCreate,
@@ -40,6 +41,14 @@ def _detail_for(db: Session, actor: User, training_session: TrainingSession) -> 
         training_session,
         with_emergency_contact=authorization.has_permission(db, actor, P.YOUTH_READ),
     )
+
+
+@router.get("/admin/training-coaches", response_model=list[CoachRead])
+def list_training_coaches(
+    db: Session = Depends(get_db), _: User = Depends(require_permission(P.YOUTH_WRITE))
+):
+    """Les comptes qu'on peut choisir comme encadrants (#1957)."""
+    return training_session_service.list_eligible_coaches(db)
 
 
 @router.get("/admin/training-sessions", response_model=list[TrainingSessionRead])
@@ -85,6 +94,7 @@ def create_training_session(
         location=body.location,
         session_type=body.session_type,
         group_ids=body.group_ids,
+        coach_ids=body.coach_ids,
     )
     view = _detail_for(db, actor, training_session)
     db.commit()
@@ -120,6 +130,7 @@ def update_training_session(
         session_type=provided_fields.get("session_type", ...),
         note=provided_note,
         group_ids=provided_fields.get("group_ids"),
+        coach_ids=provided_fields.get("coach_ids"),
     )
     view = _detail_for(db, actor, training_session)
     db.commit()
