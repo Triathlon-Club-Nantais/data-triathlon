@@ -65,6 +65,8 @@ class CourseBrief(BaseModel):
     quality_issues: dict[str, int] | None = None
     #: Additif (#1699) : fournisseur aux splits complets et épreuve non classée aux tours.
     has_reliable_splits: bool = False
+    #: Additif (#993) : classée au nombre de tours, le temps n'y départage personne.
+    ranked_by_laps: bool = False
     #: Météo du jour (#1370), Open-Meteo, écrite hors ligne par
     #: `weather-courses`. `None` = pas encore servie.
     weather_temperature_c: float | None = None

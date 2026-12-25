@@ -134,8 +134,8 @@ export function AthleteComparisonResult({
           )}
           {excluded > 0 && (
             <p style={{ marginTop: 2, fontSize: 12, color: "var(--tcn-text-faint)" }}>
-              {motCompte(excluded, "épreuve")} hors bilan : relais, saisie en attente, épreuve douteuse ou
-              non classé.
+              {motCompte(excluded, "épreuve")} hors bilan : relais, saisie en attente, épreuve douteuse,
+              classée au nombre de tours ou non classé.
             </p>
           )}
         </div>
@@ -157,7 +157,10 @@ export function AthleteComparisonResult({
         // Le résultat du coéquipier seul écarté est nommé, sinon la raison se lit comme la vôtre.
         const mineExclusion = performanceExclusion(r.mine);
         const theirsExclusion = performanceExclusion(r.theirs);
-        const exclusion = mineExclusion ?? (theirsExclusion && `${theirsExclusion} (${theirsName})`);
+        const byLaps = r.mine.course.ranked_by_laps;
+        const exclusion = byLaps
+          ? "classée au nombre de tours"
+          : (mineExclusion ?? (theirsExclusion && `${theirsExclusion} (${theirsName})`));
         return (
           // `role="group"` + `aria-label` restitue le regroupement que portait
           // implicitement le `<li>` de la liste `sr-only` retirée avec le SVG :
@@ -185,12 +188,14 @@ export function AthleteComparisonResult({
                 gauche vide) plutôt qu'un `marginLeft: LABEL_COL` : ce dernier
                 ignorait le `gap` de la grille et désalignait l'écart de 8px par
                 rapport aux barres (revue de #689). */}
-            <div style={{ display: "grid", gridTemplateColumns: GRID_COLS, gap: 8, marginTop: 4 }}>
-              <span />
-              <p style={{ fontSize: 12, fontWeight: 600, color: "var(--tcn-text-muted)" }}>
-                Écart : {formatDelta(mineSeconds, theirsSeconds)}
-              </p>
-            </div>
+            {!byLaps && (
+              <div style={{ display: "grid", gridTemplateColumns: GRID_COLS, gap: 8, marginTop: 4 }}>
+                <span />
+                <p style={{ fontSize: 12, fontWeight: 600, color: "var(--tcn-text-muted)" }}>
+                  Écart : {formatDelta(mineSeconds, theirsSeconds)}
+                </p>
+              </div>
+            )}
           </div>
         );
       })}

@@ -441,3 +441,13 @@ def test_course_brief_exposes_whether_splits_are_reliable(db_session):
 
     assert CourseBrief.model_validate(good).has_reliable_splits is True
     assert CourseBrief.model_validate(unreliable).has_reliable_splits is False
+
+
+def test_course_brief_exposes_whether_the_race_is_ranked_by_laps(db_session):
+    from app.schemas.course import CourseBrief
+
+    course = _split_course(db_session)
+    assert CourseBrief.model_validate(course).ranked_by_laps is False
+
+    course.ranked_by_laps = True
+    assert CourseBrief.model_validate(course).ranked_by_laps is True

@@ -3263,6 +3263,11 @@
             ],
             "title": "Quality Issues"
           },
+          "ranked_by_laps": {
+            "default": false,
+            "title": "Ranked By Laps",
+            "type": "boolean"
+          },
           "source_url": {
             "default": "",
             "title": "Source Url",

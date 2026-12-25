@@ -52,13 +52,14 @@ export interface HeadToHead {
 /**
  * Bilan des duels (#1543) sur les paires à deux temps exploitables, avec les
  * exclusions des meilleurs temps (#1430) : un relais, une saisie en attente ou
- * une épreuve douteuse ne départagent personne.
+ * une épreuve douteuse ne départagent personne, pas plus qu'une épreuve classée aux tours.
  */
 export function headToHead(common: CommonParticipation[]): HeadToHead {
   const tally: HeadToHead = { wins: 0, losses: 0, ties: 0 };
   for (const pair of common) {
     if (pair.mineSeconds == null || pair.theirsSeconds == null) continue;
     if (!countsAsPerformance(pair.mine) || !countsAsPerformance(pair.theirs)) continue;
+    if (pair.mine.course.ranked_by_laps) continue;
     if (pair.mineSeconds < pair.theirsSeconds) tally.wins += 1;
     else if (pair.mineSeconds > pair.theirsSeconds) tally.losses += 1;
     else tally.ties += 1;

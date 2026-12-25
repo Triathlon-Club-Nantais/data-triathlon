@@ -71,6 +71,19 @@ describe("AthleteComparisonResult", () => {
 });
 
 describe("AthleteComparisonResult head-to-head line (#1543)", () => {
+  it("states no gap and no winner on a race ranked by laps", () => {
+    const laps = (p: Participation) => ({ ...p, course: { ...p.course, ranked_by_laps: true } });
+    const mine = [laps(participation(1, 10, "2026-03-01", "06:00:00"))];
+    const theirs = [laps(participation(11, 10, "2026-03-01", "05:50:00"))];
+
+    render(<AthleteComparisonResult mine={mine} theirs={theirs} theirsName="Camarade" />);
+
+    expect(screen.getByText("05:50:00")).toBeInTheDocument();
+    expect(screen.queryByText(/de retard|d'avance|Écart/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/derrière|devant/)).not.toBeInTheDocument();
+    expect(screen.getByText("Hors bilan : classée au nombre de tours")).toBeInTheDocument();
+  });
+
   it("sums up wins and losses above the races, without ties when there are none", () => {
     const mine = [
       participation(1, 10, "2026-03-01", "01:00:00"),
