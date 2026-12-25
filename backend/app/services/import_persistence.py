@@ -328,6 +328,15 @@ class _Persister:
         entries = self._held[course_id]
         course = self._courses[course_id]
         youth = self._youth.is_youth_row(course, scraped.category, [scraped.event_name])
+        if not youth and self._youth.is_youth_row(course, None):
+            # The line is skipped, but its adult category must reach an entry typed without one, or
+            # the race name alone makes it a youth and anonymises it. A typed category stays.
+            for row in entries:
+                if (
+                    not row.category and import_fields.names_entry(row, scraped)
+                    and (bib and row.bib_number == bib or self._namesakes[import_fields.namesake_key(scraped)] == 1)
+                ):
+                    row.category = scraped.category
         if youth:
             # Youth anonymity (#1906) comes before another club's entry of the same person.
             for row in [r for r in entries if not self._youth.club_entry(r)]:
@@ -342,7 +351,12 @@ class _Persister:
                         club != scraped.club and not self._youth.labels.counts_by_label(club)
                         and not import_fields.is_other_club(row.club, club, self._club_aliases, youth=youth)
                         for club in self._namesake_clubs.get(key, ())
-                    ) or bool(bib and not row.bib_number and bib in self._by_bib[course_id]))
+                    ) or bool(bib and not row.bib_number and bib in self._by_bib[course_id])
+                        # The line already has its row or its own entry, or the entry's name order is published apart.
+                        or bool(bib is None and self._without_bib[course_id].get(key[-1]))
+                        or any(other is not row and bib and other.bib_number == bib for other in entries)
+                        or (import_fields.stored_source_key(row) != key[-1]
+                            and self._namesakes[(*key[:-1], import_fields.stored_source_key(row))] > 0))
                     if not somebody_else:
                         row.club = label
                 # An anonymised row names nobody any more: its bib is all that designates it.
@@ -367,7 +381,10 @@ class _Persister:
             if row.teammate_links and self._pending_entry_awaits(course_id, import_fields.source_key(scraped)):
                 continue
             if youth and not self._youth.club_entry(row):
-                row.club = self._youth.tcn_label_of(scraped) or row.club
+                label = self._youth.tcn_label_of(scraped)
+                if not label:
+                    continue  # both stay anonymous, each on its own row, from the first reading
+                row.club = label
             self._served_entries.add(row.id)
             if bib and row.bib_number:
                 # Deux dossards pour un nom : la saisie s'est trompée, ou ce sont deux personnes.

@@ -178,8 +178,11 @@ Sans statut publié, le statut est déduit du temps conservé (finisher ou DNF).
   sous son dossard ne l'écrit pas. Si cette ligne est sous un libellé TCN (ou
   ambigu), la saisie validée d'un autre club, sans club ou « Non licencié » prend
   ce libellé et rien d'autre : temps, rangs, statut et preuve restent (#2181). Un
-  nom publié sous plusieurs dossards ou clubs (hors ligne au dossard de la saisie), ou une ligne à dossard déjà comptée
-  à côté d'une saisie sans dossard, ne donne pas ce libellé. Limite : deux lignes
+  nom publié sous plusieurs dossards ou clubs (hors ligne au dossard de la saisie), une ligne à dossard déjà comptée
+  à côté d'une saisie sans dossard, une ligne qui a déjà son résultat ou la saisie de son dossard, ou un
+  ordre du nom publié à part ne donnent pas ce libellé. Sans libellé TCN, la ligne sous un autre
+  dossard reste une ligne distincte. Une ligne **adulte** de même nom écrit sa catégorie sur la saisie
+  qui n'en a pas (rien d'autre), qui reste ainsi nommée ; une catégorie saisie n'est jamais remplacée. Limite : deux lignes
   homonymes sans dossard n'en font qu'une, qui reprend la saisie comme avant.
 - une ligne jeune déjà enregistrée **sans dossard** est anonymisée quand la source
   active publie cette personne sous un autre club, ou sans club (« Non licencié »
