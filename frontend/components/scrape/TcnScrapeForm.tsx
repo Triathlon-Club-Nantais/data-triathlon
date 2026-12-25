@@ -533,7 +533,13 @@ export function TcnScrapeForm() {
         )}
         {motifEchec === "differe" && (
           <div style={{ marginTop: 14 }}>
-            <Alert status="success" title={titreDiffere(importStream.state.errorKind)}>
+            <Alert
+              status="success"
+              title={titreDiffere(importStream.state.errorKind)}
+              action={importStream.state.errorKind === "updating" && (
+                <Link href="/resultats" className="tcn-btn tcn-btn--sm tcn-btn--secondary">Voir les résultats</Link>
+              )}
+            >
               {error}
             </Alert>
           </div>

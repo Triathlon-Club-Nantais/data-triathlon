@@ -87,7 +87,7 @@ def test_above_threshold_the_batch_imports(db_session, klikego, dispatched):
     event = _stream(db_session)
 
     assert (event["phase"], event["error_kind"]) == ("error", "deferred")
-    assert "disponible plus tard" in event["message"]
+    assert "page Résultats" in event["message"]
     assert dispatched == [
         {"mode": "urls", "urls": [EVENT], "single_heat": False, "correlation_prefix": "web-"},
     ]
@@ -344,7 +344,7 @@ def test_an_online_event_is_served_then_updated_at_most_hourly(
     _age(60 * 60)
     updating = _stream(db_session, url, single_heat=True)
     assert (updating["error_kind"], len(dispatched)) == ("updating", 2)
-    assert "déjà en ligne" in updating["message"]
+    assert "restent consultables" in updating["message"]
     assert _stream(db_session, url, single_heat=True)["phase"] == "done"
     assert len(dispatched) == 2
 
