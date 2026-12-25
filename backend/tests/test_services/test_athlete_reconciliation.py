@@ -447,7 +447,7 @@ def test_a_database_error_is_reported_without_the_row(db_session, admin, monkeyp
 
 def test_a_pair_refused_for_naming_no_one_stays_in_review(db_session, admin):
     """#2151: the plan announces no merge the act would refuse, and the pair reaches the screen."""
-    person = _athlete(db_session, "ANONYME", "Coureur", gender="M")
+    person = _athlete(db_session, "ANONYME", "Coureur", gender="M", club="Triathlon Club Nantais")
     nobody = _athlete(db_session, "Anonyme Coureur", "", gender="M")
     volunteer_action_repository.create_pending(
         db_session, athlete_id=person.id, season=2026, declared_by_user_id=None, title="Ravito", description=""
