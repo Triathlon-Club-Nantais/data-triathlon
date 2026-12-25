@@ -106,11 +106,14 @@ function init(posthog: PostHog): void {
 // posthog-js pèse ~100 Ko gzip : chargé à part, jamais dans le JS initial des pages (#1394).
 let instance: PostHog | null = null;
 let loading: Promise<PostHog> | null = null;
+let markLoaded: (posthog: PostHog) => void;
+const loaded = new Promise<PostHog>((resolve) => (markLoaded = resolve));
 
 function load(): Promise<PostHog> {
   loading ??= import("posthog-js").then(({ default: posthog }) => {
     init(posthog);
     instance = posthog;
+    markLoaded(posthog);
     return posthog;
   });
   return loading;
@@ -126,6 +129,16 @@ export function withPostHog(call: (posthog: PostHog) => void): void {
   if (instance) call(instance);
   // Un échec de chargement (réseau, bloqueur) coupe la mesure, jamais la page.
   else load().then(call, () => {});
+}
+
+/**
+ * Comme `withPostHog`, sans déclencher le chargement : pour un geste qui concerne aussi les visiteurs
+ * anonymes et peut attendre le repos du navigateur (#1394).
+ */
+export function whenPostHogLoaded(call: (posthog: PostHog) => void): void {
+  if (instance) call(instance);
+  // `loading` d'abord : un chargement en cours servirait sinon cet appel avant ceux de `withPostHog`.
+  else void (loading ?? loaded).then(call, () => {});
 }
 
 /**

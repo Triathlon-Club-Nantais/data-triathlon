@@ -84,10 +84,14 @@ qu'il compte une seule fois et hors de portée des bloqueurs (#1033).
   (`disable_session_recording`), rien à y filtrer.
 - **Identité de session** : `frontend/app/providers.tsx` (`PostHogSessionSync`).
   Un seul effet observe `useSession()` : `posthog.identify()` dès qu'une
-  session existe **et que la mesure détaillée est acceptée**, `posthog.reset()` dès qu'elle repasse à `null` — quelle
-  qu'en soit la cause (déconnexion explicite, 401, expiration, révocation
-  admin). Centraliser ici plutôt que dans le bouton « Se déconnecter » est ce
-  qui couvre les sorties de session qui ne passent pas par ce bouton.
+  session existe **et que la mesure détaillée est acceptée**, `posthog.reset()` dès qu'elle vaut `null` et que PostHog
+  tient encore le navigateur pour identifié (`$user_state`, persisté), quelle
+  qu'en soit la cause (déconnexion, 401, expiration, révocation, compte supprimé).
+  Un autre appareil oublie donc un compte supprimé à sa visite suivante (#2027) ;
+  une panne de `/auth/me` ne remet rien à zéro, et un visiteur anonyme non plus.
+  Centraliser ici plutôt que dans le bouton « Se déconnecter » est ce qui couvre
+  les sorties de session qui ne passent pas par ce bouton. `reset()` efface aussi
+  l'accord ou le refus côté PostHog : le choix du site est reposé aussitôt.
   Propriétés de personne posées par cet `identify` : `email`, `name`, `roles`,
   et depuis #1374 deux booléens, `is_member` (statut adhérent dérivé, #1322) et
   `has_claimed_athlete` (fiche rattachée, #1325). Rejouées à chaque changement
