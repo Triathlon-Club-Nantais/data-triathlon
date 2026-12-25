@@ -578,6 +578,33 @@ def test_a_namesake_of_a_linked_licensee_stays_anonymous_at_every_pass(db_sessio
     assert _by_bib(db_session, "2").athlete_id != record.id
 
 
+def test_a_label_naming_no_club_never_becomes_a_known_club_of_a_licensee(db_session):
+    record = _licensee_record(db_session)
+    adult = _row("5", "HOMONYME", "Alix", club="Fém", event_name="Tri B", category="SE", source_url=URL + "b")
+    _persist(db_session, adult, url=URL + "b")
+    assert _by_bib(db_session, "5").athlete_id == record.id
+    rows = [_row("1", "NANTAIS", "Noa", club=TCN), _row("2", "HOMONYME", "Alix", club="Fém")]
+
+    for _ in range(2):
+        _persist(db_session, *rows)
+        youth_anonymity.anonymise_stored(db_session)
+
+    _assert_anonymous(db_session, _by_bib(db_session, "2"))
+
+
+def test_a_label_naming_no_club_confirmed_by_an_admin_keeps_a_licensee_named(db_session):
+    record = _licensee_record(db_session)
+    db_session.add(AthleteKnownClub(athlete_id=record.id, club_key=canonical_club_key("Fém", {})))
+    db_session.flush()
+    rows = [_row("1", "NANTAIS", "Noa", club=TCN), _row("2", "HOMONYME", "Alix", club="Fém")]
+
+    for _ in range(2):
+        _persist(db_session, *rows)
+        youth_anonymity.anonymise_stored(db_session)
+
+    assert _by_bib(db_session, "2").athlete.nom == "HOMONYME"
+
+
 def test_the_sweep_judges_a_linked_licensee_on_their_other_clubs_only(db_session, monkeypatch):
     with _as_before(monkeypatch):
         _persist(db_session, _row("1", "NANTAIS", "Noa", club=TCN), _row("2", "DUPONT", "Jean"))
@@ -1527,3 +1554,44 @@ def test_a_relay_left_whole_needs_every_teammate_listed_to_keep_its_name(db_sess
         _persist(db_session, stays, _row("", name, "", club="BLAIN TRI", is_relay=True))
 
     assert "etranger" not in _stored_text(db_session)
+
+
+@pytest.mark.parametrize("label", ["Fém", "Homme"])
+@pytest.mark.parametrize("bib", ["", "5"], ids=["bibless", "bib"])
+def test_a_label_naming_no_club_never_anonymises_a_youth_already_recognised(db_session, bib, label):
+    _persist(db_session, _row(bib, "PARTI", "Lou", club=TCN))
+
+    for _ in range(3):
+        # One line with an actual club, so the race has not merely lost the column.
+        _persist(
+            db_session, _row(bib, "PARTI", "Lou", club=label), _row("9", "TEMOIN", "Ana", club=label),
+            _row("8", "AUTRE", "Max", club="BLAIN TRI"),
+        )
+
+    assert "parti" in _stored_text(db_session)
+    assert "temoin" not in _stored_text(db_session)
+
+
+@pytest.mark.parametrize("label", ["Fém", "Homme"])
+def test_a_label_naming_no_club_proves_no_new_youth(db_session, label):
+    for _ in range(2):
+        _persist(db_session, _row("9", "TEMOIN", "Ana", club=label))
+
+    assert "temoin" not in _stored_text(db_session)
+
+
+def test_a_relay_left_whole_counts_a_teammate_listed_by_their_linked_record(db_session):
+    _licensee(db_session, "Licencie", "Sam")
+    name = "LICENCIE Sam / DEUX Zoe"
+    stays = _row("2", "LICENCIE Sam / TROIS Al", "", club="TCN", is_relay=True)
+    _persist(db_session, stays, _row("", name, "", club=TCN, is_relay=True))
+    zoe = athlete_repository.get_or_create(db_session, nom="DEUX", prenom="Zoe", gender="")
+    db_session.add(ClubMember(
+        season=2025, nom="Autrenom", prenom="Zoe", link_status=LINK_MANUAL, source="file", athlete_id=zoe.id,
+    ))
+    db_session.flush()
+
+    for _ in range(2):
+        _persist(db_session, stays, _row("", name, "", club="BLAIN TRI", is_relay=True))
+
+    assert "anonyme 1-p2" not in _stored_text(db_session)

@@ -18,6 +18,7 @@ from app.models.admin_action_log import AdminActionLog
 from app.models.organisation import Organisation
 from app.models.role_permission import RolePermission
 from app.repositories import (
+    athlete_claim_repository,
     athlete_repository,
     course_repository,
     participation_repository,
@@ -25,6 +26,7 @@ from app.repositories import (
     season_validation_repository,
     user_repository,
     user_role_repository,
+    volunteer_action_repository,
 )
 from app.services.auth import session as session_service
 
@@ -1251,3 +1253,63 @@ def test_unvalidating_an_absurd_season_is_refused(client, db_session, coureur):
 )
 def test_public_pagination_rejects_an_overflowing_page(client, chemin):
     assert client.get(chemin, params={"page": 10**20}).status_code == 422
+
+
+# --- Renommage vers un nom qui ne désigne personne (#2170) -------------------
+
+
+def _linked(db_session, athlete, link):
+    user = user_repository.create(db_session, email=f"{link}@exemple.fr")
+    db_session.flush()
+    if link == "account":
+        user_repository.set_athlete(db_session, user, athlete.id)
+    elif link == "claim":
+        athlete_claim_repository.replace_pending(db_session, user_id=user.id, athlete_id=athlete.id)
+    else:
+        volunteer_action_repository.create_pending(
+            db_session, athlete_id=athlete.id, season=2026, declared_by_user_id=user.id,
+            title="Ravitaillement", description="Arrivée",
+        )
+    db_session.commit()
+
+
+@pytest.mark.parametrize("link", ["account", "claim", "volunteer"])
+@pytest.mark.parametrize("body", [
+    {"nom": "?", "prenom": "?"},
+    {"nom": "-", "prenom": "..."},
+    {"prenom": "?DOSSARD 7"},
+])
+def test_a_linked_record_cannot_be_renamed_to_no_person(client, db_session, epreuve, link, body):
+    athlete = athlete_repository.get_or_create(db_session, nom="RELIE", prenom="Rita")
+    db_session.flush()
+    _linked(db_session, athlete, link)
+    athlete_id = athlete.id
+
+    response = client.patch(f"/api/v1/admin/athletes/{athlete_id}", json=body)
+
+    assert response.status_code == 409, response.text
+    assert "ne désigne personne" in response.json()["detail"]
+    db_session.rollback()
+    athlete = athlete_repository.get(db_session, athlete_id)
+    assert (athlete.nom, athlete.prenom) == ("RELIE", "Rita")
+
+
+def test_an_unlinked_record_can_be_renamed_to_no_person(client, db_session, epreuve):
+    athlete = athlete_repository.get_or_create(db_session, nom="LIBRE", prenom="Lina")
+    db_session.commit()
+
+    response = client.patch(f"/api/v1/admin/athletes/{athlete.id}", json={"nom": "?", "prenom": "?"})
+
+    assert response.status_code == 200, response.text
+
+
+def test_a_linked_nameless_record_keeps_other_corrections(client, db_session, epreuve):
+    athlete = athlete_repository.get_or_create(db_session, nom="?", prenom="?")
+    db_session.flush()
+    _linked(db_session, athlete, "account")
+
+    response = client.patch(
+        f"/api/v1/admin/athletes/{athlete.id}", json={"nom": "?", "prenom": "?", "club": "ASPTT NANTES"}
+    )
+
+    assert response.status_code == 200, response.text
