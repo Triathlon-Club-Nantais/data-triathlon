@@ -1,7 +1,7 @@
 """training session coaches
 
 Revision ID: 1f8c49946a4f
-Revises: c2115a7e9d04
+Revises: 7cbce16ff77c
 Create Date: 2026-12-25 18:01:40.228271
 """
 from typing import Sequence, Union
@@ -11,7 +11,7 @@ import sqlalchemy as sa
 
 
 revision: str = '1f8c49946a4f'
-down_revision: Union[str, None] = 'c2115a7e9d04'
+down_revision: Union[str, None] = '7cbce16ff77c'
 branch_labels: Union[str, Sequence[str], None] = None
 depends_on: Union[str, Sequence[str], None] = None
 
