@@ -35,11 +35,13 @@ export function countsAsPerformance(participation: Participation): boolean {
  * la clé, `formatToken` rendant « M » pour un triathlon comme pour un duathlon.
  * Mêmes exclusions que les tuiles (#438, #894, #115). Un meilleur temps sur M,
  * jamais un record : deux M n'ont pas forcément le même parcours (#1361).
+ * Une épreuve classée au nombre de tours sort ici et non de `performanceExclusion` :
+ * « Édition précédente » et la comparaison l'affichent toujours, sans écart.
  */
 export function bestTimes(participations: Participation[]): BestTime[] {
   const best = new Map<string, BestTime>();
   for (const participation of participations) {
-    if (!countsAsPerformance(participation)) continue;
+    if (!countsAsPerformance(participation) || participation.course.ranked_by_laps) continue;
     const seconds = comparableSeconds(participation.total_time);
     const format = formatToken(participation.course.event_type, participation.course.distance_km);
     const discipline = disciplineOf(participation.course.event_type);

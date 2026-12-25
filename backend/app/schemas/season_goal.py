@@ -37,7 +37,7 @@ class SeasonGoalRead(BaseModel):
     major: bool
     public: bool
     outcome: Literal["upcoming", "awaiting_results", "reached", "missed"]
-    not_judged: Literal["relay", "unreliable"] | None = None
+    not_judged: Literal["relay", "unreliable", "laps"] | None = None
 
     @classmethod
     def of(cls, progress: "GoalProgress") -> "SeasonGoalRead":

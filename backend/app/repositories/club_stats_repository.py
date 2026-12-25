@@ -351,8 +351,9 @@ def club_best_time_rows(db: Session, *, season: int | None = None, federal_only:
     """Candidats au meilleur temps du club (#1588), colonnes seules.
 
     Mêmes exclusions que `performanceExclusion` (front, #1361) : en attente,
-    relais, épreuve non fiable (inconnue compte), non classé. Le choix du plus
-    rapide se fait côté service : `total_time` est une chaîne.
+    relais, épreuve non fiable (inconnue compte), non classé ; et, comme
+    `bestTimes`, épreuve classée au nombre de tours. Le choix du plus rapide se
+    fait côté service : `total_time` est une chaîne.
     """
     q = (
         db.query(
@@ -373,6 +374,7 @@ def club_best_time_rows(db: Session, *, season: int | None = None, federal_only:
         .filter(Participation.counts_for_tcn.is_(True))
         .filter(Participation.is_relay.is_(False), func.coalesce(Course.is_relay, False).is_(False))
         .filter(func.coalesce(Course.is_reliable, True).is_(True))
+        .filter(Course.ranked_by_laps.is_(False))
         .filter(
             func.upper(func.coalesce(Participation.status, "")).notin_(
                 (STATUS_DNF, STATUS_DNS, STATUS_DSQ)

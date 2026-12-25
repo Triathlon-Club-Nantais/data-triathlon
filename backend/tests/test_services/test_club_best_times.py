@@ -65,6 +65,7 @@ def test_excludes_what_is_not_a_performance(db_session):
     _result(db_session, "01:00:00", gender="")
     unreliable = _result(db_session, "01:00:00")
     unreliable.course.reliability_override = False
+    _result(db_session, "01:00:00").course.ranked_by_laps = True
     db_session.flush()
 
     assert _ids(club_service.get_club_best_times(db_session)) == [kept.id]

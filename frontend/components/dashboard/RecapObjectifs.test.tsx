@@ -74,6 +74,7 @@ describe("RecapObjectifs (#1669)", () => {
   it.each([
     ["relay", "Temps non comparé : épreuve courue en relais"],
     ["unreliable", "Temps non comparé : résultats de l'épreuve jugés non fiables"],
+    ["laps", "Temps non comparé : épreuve classée au nombre de tours"],
   ] as const)("says why a target time is not judged (%s)", async (not_judged, raison) => {
     getSeasonGoals.mockResolvedValue([{
       ...TEMPS, id: 5, kind: "race", best_time: null, not_judged,

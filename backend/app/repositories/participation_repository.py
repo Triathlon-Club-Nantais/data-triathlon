@@ -1443,7 +1443,8 @@ def replace_teammate(db: Session, *, participation_id: int, old_athlete_id: int,
 def athlete_season_times(db: Session, athlete_id: int, season: int, event_type: str) -> list[str]:
     """Temps totaux candidats au meilleur temps d'une fiche, une saison et un
     format (#1373). Mêmes exclusions que `club_best_time_rows` : en attente,
-    relais, épreuve non fiable, non classé. Le plus rapide se choisit côté service."""
+    relais, épreuve non fiable, non classé, classée au nombre de tours. Le plus
+    rapide se choisit côté service."""
     return list(db.scalars(
         select(Participation.total_time)
         .join(Course, Participation.course_id == Course.id)
@@ -1453,6 +1454,7 @@ def athlete_season_times(db: Session, athlete_id: int, season: int, event_type: 
             Participation.is_relay.is_(False),
             func.coalesce(Course.is_relay, False).is_(False),
             func.coalesce(Course.is_reliable, True).is_(True),
+            Course.ranked_by_laps.is_(False),
             func.upper(func.coalesce(Participation.status, "")).notin_((STATUS_DNF, STATUS_DNS, STATUS_DSQ)),
             Course.event_type == event_type,
             Course.event_date.between(*season_bounds(season)),
@@ -1465,8 +1467,8 @@ def athlete_race_results(
     db: Session, athlete_id: int, *, course_id: int | None, event_date: date | None, event_type: str | None
 ) -> list:
     """Arrivées validées d'une fiche sur une épreuve cible (#1694), portées ou en
-    équipier (#1893) : `total_time` (parfois vide), `is_relay` et `is_reliable`, qui
-    disent si le temps se compare. L'épreuve se désigne par `course_id`, sinon par sa
+    équipier (#1893) : `total_time` (parfois vide), `is_relay`, `is_reliable` et
+    `ranked_by_laps`, qui disent si le temps se compare. L'épreuve se désigne par `course_id`, sinon par sa
     date (et son format s'il est fixé)."""
     query = (
         select(
@@ -1477,6 +1479,7 @@ def athlete_race_results(
                 Participation.athlete_id != athlete_id,
             ).label("is_relay"),
             func.coalesce(Course.is_reliable, True).label("is_reliable"),
+            Course.ranked_by_laps,
         )
         .join(Course, Participation.course_id == Course.id)
         .where(

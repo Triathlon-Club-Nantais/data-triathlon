@@ -9503,7 +9503,8 @@
               {
                 "enum": [
                   "relay",
-                  "unreliable"
+                  "unreliable",
+                  "laps"
                 ],
                 "type": "string"
               },
