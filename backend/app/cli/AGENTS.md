@@ -168,7 +168,8 @@ Sans statut publié, le statut est déduit du temps conservé (finisher ou DNF).
   est écartée comme pour une saisie validée (autre club, ou ligne sans club face
   à une ligne sous le club de la saisie) et a son propre résultat. Une ligne qui a
   perdu son club (vide, « Non licencié ») reste celle du résultat officiel
-  enregistré dont aucune ligne ne publie plus le club ;
+  enregistré dont aucune ligne ne publie plus le club ; à l'inverse, une ligne
+  sous un club ne prend pas un résultat sans club qu'une autre ligne publie encore ;
 - dans une **manche jeunes** (#1906), seules les saisies sous un libellé TCN (ou
   ambigu) sont concernées. En attente, seul un résultat officiel de membres du
   club (libellés sans ambiguïté) la remplace, sauf fiche réattribuée. La saisie
@@ -176,7 +177,10 @@ Sans statut publié, le statut est déduit du temps conservé (finisher ou DNF).
   même personne (même dossard, ou sans dossard d'un côté) ; une autre personne
   sous son dossard ne l'écrit pas. Si cette ligne est sous un libellé TCN (ou
   ambigu), la saisie validée d'un autre club, sans club ou « Non licencié » prend
-  ce libellé et rien d'autre : temps, rangs, statut et preuve restent (#2181).
+  ce libellé et rien d'autre : temps, rangs, statut et preuve restent (#2181). Un
+  nom publié sous plusieurs dossards ou clubs, ou une ligne à dossard déjà comptée
+  à côté d'une saisie sans dossard, ne donne pas ce libellé. Limite : deux lignes
+  homonymes sans dossard n'en font qu'une, qui reprend la saisie comme avant.
 - une ligne jeune déjà enregistrée **sans dossard** est anonymisée quand la source
   active publie cette personne sous un autre club, ou sans club (« Non licencié »
   compris), avec ou sans dossard (#2142). Un **licencié** de la liste (nom, ou

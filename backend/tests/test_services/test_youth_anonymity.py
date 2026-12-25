@@ -1556,8 +1556,11 @@ def test_a_relay_left_whole_needs_every_teammate_listed_to_keep_its_name(db_sess
     assert "etranger" not in _stored_text(db_session)
 
 
-@pytest.mark.parametrize("label", ["Fém", "Homme"])
-@pytest.mark.parametrize("bib", ["", "5"], ids=["bibless", "bib"])
+@pytest.mark.parametrize("bib, label", [
+    ("", "Fém"), ("", "Homme"), ("5", "Fém"), ("5", "Homme"),
+    # Without a bib « - » stays an empty club column, hence a departure (#2142).
+    ("5", "-"),
+])
 def test_a_label_naming_no_club_never_anonymises_a_youth_already_recognised(db_session, bib, label):
     _persist(db_session, _row(bib, "PARTI", "Lou", club=TCN))
 
@@ -1595,3 +1598,13 @@ def test_a_relay_left_whole_counts_a_teammate_listed_by_their_linked_record(db_s
         _persist(db_session, stays, _row("", name, "", club="BLAIN TRI", is_relay=True))
 
     assert "anonyme 1-p2" not in _stored_text(db_session)
+
+
+def test_a_youth_namesake_under_tcn_stays_anonymous_at_a_reread(db_session):
+    lines = [_row("5", "PARTI", "Lou", club=TCN), _row("6", "PARTI", "Lou", club="TCN")]
+
+    for _ in range(3):
+        _persist(db_session, *lines)
+
+        rows = db_session.query(Participation).order_by(Participation.bib_number).all()
+        assert rows[1].athlete.nom.startswith("Anonyme ")

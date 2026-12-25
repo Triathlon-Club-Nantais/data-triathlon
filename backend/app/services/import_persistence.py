@@ -333,9 +333,18 @@ class _Persister:
             for row in [r for r in entries if not self._youth.club_entry(r)]:
                 same_bib = bib and row.bib_number == bib
                 names = (same_bib or not (bib and row.bib_number)) and import_fields.names_entry(row, scraped)
-                if names and self._youth.under_tcn_label(scraped):
+                label = names and self._youth.tcn_label_of(scraped)
+                if label:
                     # The source puts this youth in the club: the entry takes that label, nothing else.
-                    row.club = scraped.club
+                    # A name published twice, or a bib line already counted, may be somebody else.
+                    key = import_fields.namesake_key(scraped)
+                    somebody_else = self._namesakes[key] > 1 or any(
+                        club != scraped.club and not self._youth.labels.counts_by_label(club)
+                        and not import_fields.is_other_club(row.club, club, self._club_aliases, youth=youth)
+                        for club in self._namesake_clubs.get(key, ())
+                    ) or bool(bib and not row.bib_number and bib in self._by_bib[course_id])
+                    if not somebody_else:
+                        row.club = label
                 # An anonymised row names nobody any more: its bib is all that designates it.
                 elif names or same_bib and youth_anonymity.is_anonymised(row):
                     self._release(course_id, row)
@@ -440,22 +449,24 @@ class _Persister:
         youth = self._youth.is_youth_row(self._courses[course_id], scraped.category, [scraped.event_name])
         mine = [row for row in rows if not self._another_persons_line(row, scraped, youth=youth)]
         alike = [row for row in mine if import_fields.is_clubless(row.club) == import_fields.is_clubless(scraped.club)]
+        published = self._namesake_clubs.get(import_fields.namesake_key(scraped), ())
         if not any(row.id in entries for row in mine):
-            return alike or mine
-        if not alike and import_fields.is_clubless(scraped.club):
+            # A row naming no club is left to the line that still publishes none.
+            if import_fields.is_clubless(scraped.club) or not any(map(import_fields.is_clubless, published)):
+                return sorted(mine, key=lambda row: row not in alike)
+            return alike
+        lost = []
+        if import_fields.is_clubless(scraped.club):
             # A row whose club no line publishes any more may be this one, its club lost by the source.
-            published = self._namesake_clubs.get(import_fields.namesake_key(scraped), ())
-            if any(
-                row.id not in entries and not any(
+            lost = [
+                row for row in mine if row.id not in entries and row not in alike and not any(
                     not import_fields.is_clubless(club)
                     and not import_fields.is_other_club(row.club, club, self._club_aliases, youth=youth)
                     for club in published
                 )
-                for row in mine
-            ):
-                return mine
+            ]
         # Failing a row of its own kind, the line is the entry's rather than a counted namesake.
-        return sorted(alike or [row for row in mine if row.id in entries], key=lambda row: row.id not in entries)
+        return sorted(alike + lost or [row for row in mine if row.id in entries], key=lambda row: row.id not in entries)
 
     def _count_without_bib(self, course_id: int, scraped: ScrapedResult) -> bool:
         """Namesakes without a bib are only counted: a line uses up one stored row, if any is left."""
@@ -947,7 +958,7 @@ class _Persister:
             club = None if is_placeholder_club(item.scraped.club) else item.scraped.club
             if (
                 club and self._club_of(athlete) != club and not athlete.club_locked
-                and not self._rereads_namesakes_clubs(course_id, item)
+                and (is_tcn(club) or not self._rereads_namesakes_clubs(course_id, item))
                 and athlete_repository.club_is_current(course_date, latest_clubs.get(athlete.id))
             ):
                 # Même règle que la branche « existant » de

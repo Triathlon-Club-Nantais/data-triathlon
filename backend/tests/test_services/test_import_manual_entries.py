@@ -696,3 +696,119 @@ def test_only_a_label_naming_a_club_replaces_a_stored_club_at_a_reread(db_sessio
     _three_reads(db_session, [_line("7", club=label)])
 
     assert db_session.query(Participation).one().club == (label if replaces else club)
+
+
+def _times_beside_the_entry(db, stored, reread):
+    """Times of the official rows after three readings, the pending entry left as typed."""
+    _persist(db, *[_line(None, club=club, total_time=time) for club, time in stored])
+    row = _entry(db, bib=None, state="pending")
+
+    _three_reads(db, [_line(None, club=club, total_time=time) for club, time in reread])
+
+    assert (row.total_time, row.is_pending_validation, bool(row.evidence_url)) == ("00:59:00", True, True)
+    return sorted(p.total_time for p in db.query(Participation).filter(Participation.id != row.id))
+
+
+@pytest.mark.parametrize("clubless", ["", "Fém", "Non licencié"])
+@pytest.mark.parametrize("order", [1, -1])
+def test_a_club_line_never_takes_the_row_a_line_naming_no_club_claims(db_session, order, clubless):
+    reread = [("BLAIN TRI", "01:00:00"), (clubless, "01:01:00")][::order]
+
+    times = _times_beside_the_entry(db_session, [(clubless, "01:01:00")], reread)
+
+    assert times == ["01:00:00", "01:01:00"]
+
+
+def test_an_official_result_still_published_is_not_overwritten_beside_a_pending_entry(db_session):
+    stored = [("TCN", "01:00:00"), ("Non licencié", "01:01:00")]
+
+    times = _times_beside_the_entry(db_session, stored, [("BLAIN TRI", "01:00:00"), stored[1]])
+
+    assert "01:01:00" in times
+
+
+@pytest.mark.parametrize("club", ["BLAIN TRI", ""], ids=["club-given", "club-lost"])
+def test_a_club_given_or_lost_by_the_source_adds_no_row_beside_a_pending_entry(db_session, club):
+    stored = [("BLAIN TRI", "01:00:00"), ("", "01:01:00")]
+
+    times = _times_beside_the_entry(db_session, stored, [(club, "01:00:00"), (club, "01:01:00")])
+
+    assert times == ["01:00:00", "01:01:00"]
+
+
+def _youth_line(bib, club, **fields):
+    return _line(bib, category="MIM", club=club, **fields)
+
+
+def _validated(db, bib, club):
+    row = _entry(db, bib=bib)
+    row.club, row.category = club, "MIM"
+    db.flush()
+    return row
+
+
+@pytest.mark.parametrize("team_club", ["", "LES REQUINS"])
+def test_a_relay_of_club_youths_relabels_a_validated_entry_with_their_own_label(db_session, team_club):
+    name = "UNE Sam / DEUX Zoe"
+    row = _entry(db_session, bib="5", nom=name, prenom="")
+    row.club, row.category, row.course.is_relay = "BLAIN TRI", "MIM", True
+    db_session.flush()
+    line = _youth_line(
+        "5", team_club, nom=name, prenom="", total_time="01:05:00", is_relay=True,
+        teammates=(("UNE", "Sam"), ("DEUX", "Zoe")), teammate_clubs=("TCN", "TRIATHLON CLUB NANTAIS"),
+    )
+
+    _three_reads(db_session, [line])
+
+    assert (row.total_time, row.club, bool(row.evidence_url)) == ("00:59:00", "TCN", True)
+    assert row.athlete.nom == name and db_session.query(Participation).count() == 1
+
+
+@pytest.mark.parametrize("entry_bib, line_bibs", [
+    (None, ("5", "6")), ("5", (None, "5")),
+])
+def test_a_validated_entry_of_another_club_does_not_take_a_namesakes_label(db_session, entry_bib, line_bibs):
+    row = _validated(db_session, entry_bib, "BLAIN TRI")
+    lines = [
+        _youth_line(line_bibs[0], "TRIATHLON CLUB NANTAIS", total_time="01:01:00"),
+        _youth_line(line_bibs[1], "BLAIN TRI"),
+    ]
+
+    _three_reads(db_session, lines)
+
+    assert row.club != "TRIATHLON CLUB NANTAIS"
+    members = [p for p in db_session.query(Participation) if p.club == "TRIATHLON CLUB NANTAIS"]
+    assert [p.total_time for p in members] == ["01:01:00"]
+
+
+def test_a_bibless_entry_takes_no_label_from_a_line_already_counted(db_session):
+    _persist(db_session, _youth_line("5", "TRIATHLON CLUB NANTAIS"))
+    _validated(db_session, None, "BLAIN TRI")
+
+    _three_reads(db_session, [_youth_line("5", "TRIATHLON CLUB NANTAIS")])
+
+    assert [p.club for p in db_session.query(Participation)].count("TRIATHLON CLUB NANTAIS") == 1
+
+
+@pytest.mark.parametrize("state", ["finisher", "pending"])
+def test_a_bib_passed_to_someone_else_under_a_clubless_label_takes_no_club(db_session, state):
+    if state == "pending":
+        _entry(db_session, bib="5", state="pending")
+    else:
+        _persist(db_session, _line("5", club="TRIATHLON CLUB NANTAIS"))
+
+    _three_reads(db_session, [_line("5", nom="AUTRE", prenom="Bo", club="Fém")])
+
+    assert db_session.query(Participation).one().club == "Fém"
+
+
+@pytest.mark.parametrize("order", [1, -1])
+def test_a_namesakes_bib_line_leaves_the_member_their_club(db_session, order):
+    club = "TRIATHLON CLUB NANTAIS"
+    _persist(db_session, *[_line("6", club=club), _line(None, club=club)][::order])
+
+    _three_reads(db_session, [_line("6", club="BLAIN TRI"), _line(None, club=club)][::order])
+
+    assert {p.athlete.club for p in db_session.query(Participation)} == (
+        {club} if order == 1 else {"BLAIN TRI"}
+    )

@@ -185,9 +185,12 @@ class ClubYouth:
         """Typed by hand under a TCN label, and not rejected."""
         return self._tcn_label(row.club) and participation_repository.is_manual_entry(self.db, row.id)
 
-    def under_tcn_label(self, scraped: ScrapedResult) -> bool:
-        """Every person of the published line is under a TCN label, clear or ambiguous."""
-        return all(map(self._tcn_label, scraped.teammate_clubs or (scraped.club,)))
+    def tcn_label_of(self, scraped: ScrapedResult) -> str | None:
+        """The label a line puts all its people under, a clear one first; None unless all are TCN."""
+        clubs = scraped.teammate_clubs or (scraped.club,)
+        if not all(map(self._tcn_label, clubs)):
+            return None
+        return next((club for club in clubs if self.labels.counts_by_label(club)), clubs[0])
 
     def held_rows(self, course_id: int) -> list[Participation]:
         """The rows of a race `_protected` answers for, read at once."""
@@ -248,7 +251,7 @@ class ClubYouth:
         if normalize_club(club) in self.labels.ambiguous:
             # As for the published line, or a name published the other way round is anonymised
             # once stored, then added again at every reread.
-            records = [own | found for own, found in zip(records, self._records(pairs), strict=True)]
+            records = [found if own <= found else own for own, found in zip(records, self._records(pairs), strict=True)]
         verdicts = self._verdicts(course.event_date, pairs, records, [club] * len(athletes), row.id)
         return dict(zip((a.id for a in athletes), verdicts, strict=True))
 
@@ -459,7 +462,7 @@ def _listed(
 
 
 def _written(club: str) -> str:
-    return "" if is_placeholder_club(club) and not is_unlicensed(club) else club
+    return "" if is_placeholder_club(club) else club
 
 
 def anonymise_course(
