@@ -1108,7 +1108,7 @@ describe("AppNav — barre basse mobile (#482, NAV-4, #1012)", () => {
   ] as const)("profil %s : les mêmes quatre destinations, puis « Plus »", async (_profil, session) => {
     afficher(session);
     await waitFor(() => expect(getSession).toHaveBeenCalled());
-    await waitFor(() => expect(liens()).toEqual(["/", "/resultats", "/club", "/benevoles"]));
+    await waitFor(() => expect(liens()).toEqual(["/", "/mon-espace", "/resultats", "/club"]));
     expect(within(barre()).getByRole("button", { name: "Plus" })).toBeInTheDocument();
   });
 
@@ -1143,16 +1143,31 @@ describe("AppNav — barre basse mobile (#482, NAV-4, #1012)", () => {
   it("the public bar is unchanged outside the private spaces", async () => {
     chemin.courant = "/club";
     afficher(habilite("courses:write", "jeunes:read"));
-    await waitFor(() => expect(liens()).toEqual(["/", "/resultats", "/club", "/benevoles"]));
+    await waitFor(() => expect(liens()).toEqual(["/", "/mon-espace", "/resultats", "/club"]));
   });
 
   it("a short-labelled tab keeps its count in its accessible name, announced once", async () => {
+    chemin.courant = "/admin";
+    getAdminBadgeCounts.mockResolvedValue({ identities: 2 });
+    afficher(admin("athletes:write"));
+    const lien = await waitFor(() => within(barre()).getByRole("link", { name: /Identités.*2 cas d'identité à trancher/ }));
+    expect(lien).toHaveAttribute("aria-label", expect.stringContaining("2 cas d'identité à trancher"));
+    expect(lien.querySelector(".sr-only")).toBeNull();
+  });
+
+  it("« Plus » carries the validation count, which lives in the drawer (#2175)", async () => {
     chemin.courant = "/";
     getAdminBadgeCounts.mockResolvedValue({ validation: 2 });
     afficher(admin("feedback:read"));
-    const lien = await waitFor(() => within(barre()).getByRole("link", { name: /Validation.*2 résultats à valider/ }));
-    expect(lien).toHaveAttribute("aria-label", expect.stringContaining("2 résultats à valider"));
-    expect(lien.querySelector(".sr-only")).toBeNull();
+    expect(await within(barre()).findByRole("button", { name: "Plus, 2 résultats à valider" })).toBeInTheDocument();
+  });
+
+  it("« Plus » carries no count in the back-office, where Sommaire has the total", async () => {
+    chemin.courant = "/admin";
+    getAdminBadgeCounts.mockResolvedValue({ quality: 3 });
+    afficher(admin("quality:override"));
+    await waitFor(() => expect(within(barre()).getByRole("link", { name: /Sommaire.*3 éléments/ })).toBeInTheDocument());
+    expect(within(barre()).getByRole("button", { name: "Plus" })).toBeInTheDocument();
   });
 
   it("in the supervision space, « Plus » falls back to the space entries when the bar carries them all (#621)", async () => {
@@ -1182,7 +1197,7 @@ describe("AppNav — barre basse mobile (#482, NAV-4, #1012)", () => {
     chemin.courant = "/encadrement/jeunes";
     getSession.mockRejectedValue(new ApiError(503, "Service indisponible"));
     renderNav();
-    await waitFor(() => expect(liens()).toEqual(["/", "/resultats", "/club", "/benevoles"]));
+    await waitFor(() => expect(liens()).toEqual(["/", "/mon-espace", "/resultats", "/club"]));
   });
 
   it("garde les mêmes onglets avant et après la lecture de la session", async () => {
@@ -1227,15 +1242,16 @@ describe("AppNav — barre basse mobile (#482, NAV-4, #1012)", () => {
   // Le libellé **visible** raccourcit ; le nom accessible reste entier. WCAG
   // 2.5.3 : le nom accessible commence par le texte visible, sans quoi la
   // commande vocale ne trouve rien.
-  it("raccourcit « Validation des épreuves », qui tenait sur trois lignes à 375 px (#890), et nomme l'onglet par son texte visible suivi du libellé complet (#1012)", () => {
-    afficher(null);
+  it("raccourcit « Identités des athlètes » et nomme l'onglet par son texte visible suivi du libellé complet (#1012)", async () => {
+    chemin.courant = "/admin";
+    afficher(admin("athletes:write"));
 
     // Un libellé court contenu dans le long garde le long, qui commence par lui.
-    const lien = within(barre()).getByRole("link", { name: "Validation des épreuves" });
-    expect(lien).toHaveTextContent("Validation");
-    expect(lien).not.toHaveTextContent("des épreuves");
+    const lien = await waitFor(() => within(barre()).getByRole("link", { name: "Identités des athlètes" }));
+    expect(lien).toHaveTextContent("Identités");
+    expect(lien).not.toHaveTextContent("des athlètes");
     // Un libellé déjà court n'est pas dupliqué en configuration.
-    expect(within(barre()).getByRole("link", { name: "Résultats" })).toHaveTextContent("Résultats");
+    expect(within(barre()).getByRole("link", { name: /^Sommaire/ })).toHaveTextContent("Sommaire");
   });
 
   it("marque la destination courante avec aria-current=\"page\" et le trait du rail (WCAG 1.4.1)", () => {

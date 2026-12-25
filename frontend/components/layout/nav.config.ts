@@ -179,7 +179,7 @@ export const NAV: NavSection[] = [
     root: true,
     items: [
       { id: "accueil", label: "Accueil", href: "/", icon: LayoutGrid, bottomBar: true },
-      { id: "monespace", label: "Mon espace", href: "/mon-espace", icon: UserRound },
+      { id: "monespace", label: "Mon espace", href: "/mon-espace", icon: UserRound, bottomBar: true },
       { id: "resultats", label: "Résultats", href: "/resultats", icon: List, bottomBar: true },
       // Sans `bottomBar` : la barre publique est pleine (`BOTTOM_BAR_MAX`), il vit sous « Plus ».
       { id: "calendrier", label: "Calendrier", href: "/calendrier", icon: CalendarClock },
@@ -228,11 +228,10 @@ export const NAV: NavSection[] = [
       {
         id: "benevoles",
         label: "Validation des épreuves",
-        labelCourt: "Validation",
         href: "/benevoles",
         icon: UserCheck,
+        // Sans `bottomBar` (#2175) : « Plus » porte son compteur.
         badge: "validation",
-        bottomBar: true,
       },
     ],
   },
