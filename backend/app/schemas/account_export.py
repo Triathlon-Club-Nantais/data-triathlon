@@ -40,6 +40,7 @@ class ExportedSeasonGoal(BaseModel):
     kind: str
     event_type: str | None
     target: int | None
+    calendar_race_id: str | None
     public: bool
     created_at: UtcDatetime
 

@@ -18,6 +18,7 @@ class SeasonGoalWrite(BaseModel):
     course_id: DbId | None = None
     race_name: str | None = Field(None, max_length=200)
     race_date: date | None = None
+    calendar_race_id: str | None = Field(None, min_length=1, max_length=200)
     major: bool = False
     public: bool = False
 
@@ -49,3 +50,13 @@ class SeasonGoalRead(BaseModel):
             race_date=goal.race_date.isoformat() if goal.race_date else None, major=goal.major,
             public=goal.public, outcome=progress.outcome, not_judged=progress.not_judged,
         )
+
+
+class MySeasonGoalRead(SeasonGoalRead):
+    """L'objectif vu par son compte ; la fiche publique s'en tient à `SeasonGoalRead`."""
+
+    calendar_race_id: str | None
+
+    @classmethod
+    def of(cls, progress: "GoalProgress") -> "MySeasonGoalRead":
+        return cls(**SeasonGoalRead.of(progress).model_dump(), calendar_race_id=progress.goal.calendar_race_id)
