@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { render as renderRTL, screen } from "@testing-library/react";
+import { render as renderRTL, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { ReactElement } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -134,12 +134,28 @@ describe("ClubBestTimesCard", () => {
     expect(screen.getByRole("link", { name: /meilleur temps sur M/ })).toHaveTextContent("02:05:30");
   });
 
-  it("says when a segment cannot be loaded", async () => {
+  it("announces a segment to screen readers, and nothing before a choice", async () => {
+    getClubBestTimes.mockResolvedValue([line(3, { segment_time: "00:22:21" })]);
+    render(<ClubBestTimesCard seasonLines={[line(1)]} allLines={[line(1)]} season={2026} />);
+    expect(screen.getByRole("status")).toBeEmptyDOMElement();
+
+    await userEvent.click(screen.getByRole("button", { name: "Natation" }));
+
+    await waitFor(() => expect(screen.getByRole("status")).toHaveTextContent("Natation : meilleurs temps affichés"));
+  });
+
+  it("says when a segment cannot be loaded, and tries again on demand", async () => {
     getClubBestTimes.mockRejectedValue(new Error("down"));
     render(<ClubBestTimesCard seasonLines={[line(1)]} allLines={[line(1)]} season={2026} />);
 
     await userEvent.click(screen.getByRole("button", { name: "Course à pied" }));
 
     expect(await screen.findByRole("alert")).toHaveTextContent(/pas pu être chargés/);
+
+    getClubBestTimes.mockResolvedValue([line(3, { segment_time: "00:40:42" })]);
+    await userEvent.click(screen.getByRole("button", { name: "Réessayer" }));
+
+    expect(await screen.findByRole("link", { name: /meilleur temps sur M/ })).toHaveTextContent("00:40:42");
+    expect(screen.getByRole("heading", { name: "Meilleurs temps du club" })).toHaveFocus();
   });
 });

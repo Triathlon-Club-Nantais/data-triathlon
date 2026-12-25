@@ -228,7 +228,22 @@ def test_a_shortened_race_is_left_out_on_its_three_segments(db_session):
 def test_races_without_reliable_splits_and_other_sports_have_no_segment(db_session):
     partial = _split_result(db_session)
     partial.course.sources[0].provider = "breizhchrono"
-    _split_result(db_session, event_type="aquathlon-m")
+    aquathlon = _split_result(db_session, event_type="aquathlon-m", total="01:06:00")
+    aquathlon.splits = {"swim": "00:25:00", "t1": "00:01:00", "run": "00:40:00"}
     db_session.flush()
 
     assert _segment(db_session, "swim") == []
+
+
+def test_every_replacement_is_judged_in_turn(db_session):
+    """Two short races in a row on one format, while another format is settled at once."""
+    _split_result(
+        db_session, swim="00:12:00", bike="00:33:00", run="00:20:00", total="01:07:00", event_type="triathlon-s"
+    )
+    for name, run, total in (("Short A", "00:35:00", "01:57:00"), ("Short B", "00:36:00", "01:58:00")):
+        for _ in range(9):
+            _split_result(db_session, swim="00:15:00", total="02:02:00", course_name=name, club="Autre club")
+        _split_result(db_session, swim="00:20:00", bike="01:00:00", run=run, total=total, course_name=name)
+    kept = _split_result(db_session)
+
+    assert (kept.id, "00:40:00") in _segment(db_session, "run")
