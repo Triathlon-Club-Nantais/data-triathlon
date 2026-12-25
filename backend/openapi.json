@@ -9083,6 +9083,11 @@
             "title": "Includes Athlete",
             "type": "boolean"
           },
+          "is_relay": {
+            "default": false,
+            "title": "Is Relay",
+            "type": "boolean"
+          },
           "participation_id": {
             "title": "Participation Id",
             "type": "integer"

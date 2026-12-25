@@ -202,7 +202,7 @@ it("marks only the entries whose result is already published (#2153)", () => {
     <ValidationQueue
       participations={[p({ id: 1 }), p({ id: 2 })]}
       publishedMatches={[
-        { participation_id: 2, course_id: 7, event_name: "Tri officiel", event_date: null, includes_athlete: true },
+        { participation_id: 2, course_id: 7, event_name: "Tri officiel", event_date: null, is_relay: false, includes_athlete: true },
       ]}
       selectedId={null}
       onSelect={vi.fn()}

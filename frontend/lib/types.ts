@@ -240,6 +240,7 @@ export interface PublishedMatch {
   course_id: number;
   event_name: string;
   event_date: string | null;
+  is_relay: boolean;
   includes_athlete: boolean;
 }
 

@@ -543,13 +543,14 @@ describe("ParticipationPanel, already published result (#2153)", () => {
     course_id: 7,
     event_name: "Triathlon officiel",
     event_date: "2026-07-11",
+    is_relay: true,
     includes_athlete: true,
   };
 
   it("links to the published event and warns about counting the result twice", () => {
     render(<ParticipationPanel participation={participation()} publishedMatch={match} onChanged={vi.fn()} />);
 
-    expect(screen.getByRole("link", { name: "Triathlon officiel" })).toHaveAttribute("href", "/courses/7");
+    expect(screen.getByRole("link", { name: "Triathlon officiel (Relais) (nouvel onglet)" })).toHaveAttribute("href", "/courses/7");
     expect(screen.getByText(/compterait le résultat deux fois/)).toBeInTheDocument();
   });
 
