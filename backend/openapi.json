@@ -16669,6 +16669,47 @@
         ]
       }
     },
+    "/api/v1/admin/season-validations.csv": {
+      "get": {
+        "description": "Les saisons validées en CSV pour le bureau (#1953).",
+        "operationId": "export_season_validations_api_v1_admin_season_validations_csv_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "season",
+            "required": true,
+            "schema": {
+              "maximum": 2100,
+              "minimum": 2000,
+              "title": "Season",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "text/csv": {}
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Export Season Validations",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
     "/api/v1/admin/sessions/revoke": {
       "post": {
         "description": "Ferme des sessions. Corps absent → **toutes** ; une adresse → ses comptes.\n\n**Une adresse ferme tous les comptes qui la portent.** `users.email` n'est\npas unique (FR-003), et l'écran qui appelle cette route liste des *adresses*,\npas des comptes : en épargner un sous incident serait l'erreur coûteuse.\nMême cible que la CLI, à l'inverse de `grant-role` qui refuse de trancher.\n\nSans corps, elle ferme **la session de l'appelant** avec les autres. Ce n'est\npas un effet de bord à corriger : sous fuite, le jeton de celui qui clique est\nsuspect comme les autres. L'écran l'annonce avant le geste, et la requête\nsuivante rendra 401.\n\nIdempotente, et un « 0 session fermée » est un succès : révoquer deux fois de\nsuite n'est pas une erreur, et distinguer les deux appartient au compte rendu,\npas au code de statut. Une adresse inconnue en est un aussi — l'écran ne\npropose que des adresses de sa propre liste, il n'y a pas de faute de frappe\npossible, là où la CLI la refuse. **Aucun compte n'est désactivé** : on coupe\ndes jetons, on ne met personne dehors.",

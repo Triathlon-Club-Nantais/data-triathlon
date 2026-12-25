@@ -1,9 +1,12 @@
 "use client";
 import { useState } from "react";
 import Link from "next/link";
-import { useSearchParams } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
+import { toast } from "sonner";
 import type { AthleteSeasonActivity } from "@/lib/types";
 import { Button, Card, Input, VousChip } from "@/components/tcn";
+import { useValidateSeason } from "@/lib/queries/admin/data";
+import { ApiError } from "@/lib/api/client";
 import { useSelectedAthlete } from "@/components/layout/AthletePicker";
 import { trouverRang } from "@/lib/utils/rang";
 import { foldAccents } from "@/lib/utils/text";
@@ -73,7 +76,17 @@ function sortAthletes(
  * recherche (#382), eux, sont purement client — la liste est déjà entièrement
  * chargée (cf. `sortAthletes`/`filterAthletes`, mêmes limites que `research.md`).
  */
-export function AthleteSeasonList({ athletes }: { athletes: AthleteSeasonActivity[] }) {
+export function AthleteSeasonList({
+  athletes,
+  season = null,
+  canValidate = false,
+}: {
+  athletes: AthleteSeasonActivity[];
+  /** Saison affichée quand elle est unique : la validation et l'export en dépendent. */
+  season?: number | null;
+  /** Pouvoir `athletes:season_validate` (#1953). Confort d'écran, l'API reste juge. */
+  canValidate?: boolean;
+}) {
   const sp = useSearchParams();
   const sort = sortTypeFromParam(sp.get(SORT_PARAM) ?? undefined);
   const gender = genderFromSexeParam(sp.get(SEXE_PARAM));
@@ -86,6 +99,15 @@ export function AthleteSeasonList({ athletes }: { athletes: AthleteSeasonActivit
   // Athlète retenu (#504) : lu inconditionnellement — un hook ne se cale pas
   // derrière le retour anticipé de la liste vide.
   const athleteRetenu = useSelectedAthlete();
+  const router = useRouter();
+  const validate = useValidateSeason();
+  const [selected, setSelected] = useState<ReadonlySet<number>>(new Set());
+  const [validating, setValidating] = useState(false);
+  const [selectionSeason, setSelectionSeason] = useState(season);
+  if (season !== selectionSeason) {
+    setSelectionSeason(season);
+    setSelected(new Set());
+  }
 
   if (athletes.length === 0) {
     return (
@@ -116,6 +138,54 @@ export function AthleteSeasonList({ athletes }: { athletes: AthleteSeasonActivit
     ? trouverRang(athleteRetenu.id, rangComplet.map((a) => a.id))
     : null;
   const rappelVisible = rang !== null && rang > SEUIL_RAPPEL_POSITION;
+
+  const selectable = canValidate && season !== null && filtreValidation === "quota_met_unvalidated";
+  // Seules les lignes affichées partent : une case masquée par la recherche ne valide rien.
+  const selection = selectable ? sorted.filter((a) => selected.has(a.id)) : [];
+
+  function toggle(id: number) {
+    const next = new Set(selected);
+    if (!next.delete(id)) next.add(id);
+    setSelected(next);
+  }
+
+  async function validateSelection() {
+    setValidating(true);
+    const handled = new Set<number>();
+    const already: string[] = [];
+    const failed: string[] = [];
+    let forbidden = false;
+    // Une requête par athlète : chaque validation a sa ligne au journal.
+    for (const a of selection) {
+      const name = `${a.prenom} ${a.nom}`;
+      try {
+        await validate.mutateAsync({ athleteId: a.id, season: season! });
+        handled.add(a.id);
+      } catch (error) {
+        const status = error instanceof ApiError ? error.status : null;
+        if (status === 409) {
+          already.push(name);
+          handled.add(a.id);
+        } else {
+          failed.push(name);
+          forbidden ||= status === 403;
+        }
+      }
+    }
+    const done = handled.size - already.length;
+    if (done > 0) toast.success(`${motCompte(done, "saison")} ${plural(done, "validée")}.`);
+    if (already.length > 0) toast.info(`Saison déjà validée pour ${already.join(", ")}.`);
+    if (failed.length > 0) {
+      toast.error(
+        forbidden
+          ? `Vous n'avez pas le droit de valider les saisons. Non validé : ${failed.join(", ")}.`
+          : `Validation non enregistrée pour ${failed.join(", ")}. Réessayez dans un instant.`,
+      );
+    }
+    setSelected((current) => new Set([...current].filter((id) => !handled.has(id))));
+    setValidating(false);
+    router.refresh();
+  }
 
   return (
     <div className="space-y-3">
@@ -162,6 +232,27 @@ export function AthleteSeasonList({ athletes }: { athletes: AthleteSeasonActivit
           </div>
         )}
       </div>
+      {canValidate && season !== null && (
+        <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", justifyContent: "flex-end", gap: 12 }}>
+          {selectable && (
+            <Button
+              size="sm"
+              onClick={validateSelection}
+              disabled={selection.length === 0 || validating}
+              aria-busy={validating}
+            >
+              Valider la sélection ({selection.length})
+            </Button>
+          )}
+          <a
+            href={`/api/v1/admin/season-validations.csv?season=${season}`}
+            download
+            className="tcn-cible-tactile inline-flex items-center text-sm font-semibold text-accent-ink underline underline-offset-2"
+          >
+            Exporter les saisons validées (CSV)
+          </a>
+        </div>
+      )}
       <RappelPosition
         visible={rappelVisible}
         epreuves={rang ? rangComplet[rang - 1].total_count : 0}
@@ -208,7 +299,7 @@ export function AthleteSeasonList({ athletes }: { athletes: AthleteSeasonActivit
         <Card padding={0} style={{ overflow: "hidden" }}>
           {sorted.map((a) => {
             const moi = athleteRetenu?.id === a.id;
-            return (
+            const row = (
               <Link
                 key={a.id}
                 id={`athlete-${a.id}`}
@@ -216,6 +307,7 @@ export function AthleteSeasonList({ athletes }: { athletes: AthleteSeasonActivit
                 className={moi ? "tcn-rowlink tcn-rowlink--moi" : "tcn-rowlink"}
                 style={{
                   display: "flex",
+                  flex: 1,
                   alignItems: "center",
                   justifyContent: "space-between",
                   padding: "14px 26px",
@@ -282,6 +374,29 @@ export function AthleteSeasonList({ athletes }: { athletes: AthleteSeasonActivit
                   )}
                 </div>
               </Link>
+            );
+            if (!selectable) return row;
+            return (
+              <div key={a.id} style={{ display: "flex", alignItems: "stretch" }}>
+                <label
+                  className="tcn-cible-tactile"
+                  style={{
+                    display: "flex",
+                    alignItems: "center",
+                    paddingLeft: 16,
+                    borderBottom: "1px solid var(--tcn-border-faint)",
+                  }}
+                >
+                  <input
+                    type="checkbox"
+                    checked={selected.has(a.id)}
+                    onChange={() => toggle(a.id)}
+                    disabled={validating}
+                    aria-label={`Sélectionner ${a.prenom} ${a.nom}`}
+                  />
+                </label>
+                {row}
+              </div>
             );
           })}
         </Card>

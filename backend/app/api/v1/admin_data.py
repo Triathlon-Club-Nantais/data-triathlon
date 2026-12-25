@@ -14,7 +14,7 @@ le commit, et rien n'est écrit, ni la donnée ni le journal.
 """
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, Path, Query
+from fastapi import APIRouter, Depends, Path, Query, Response
 from sqlalchemy.orm import Session
 
 from app.api.deps import MAX_PAGE, require_permission
@@ -46,7 +46,7 @@ from app.schemas.admin import (
 from app.schemas.course import CourseBrief
 from app.schemas.ids import DbId
 from app.schemas.participation import ParticipationOut
-from app.services import admin_actions, athlete_detach, athlete_merge
+from app.services import admin_actions, athlete_csv, athlete_detach, athlete_merge
 from app.services.auth import authorization
 
 router = APIRouter(tags=["admin"])
@@ -399,6 +399,25 @@ def validate_season(
     )
     db.commit()
     return validation
+
+
+@router.get(
+    "/admin/season-validations.csv",
+    response_class=Response,
+    responses={200: {"content": {"text/csv": {}}}},
+)
+def export_season_validations(
+    season: int = Query(..., ge=SEASON_MIN, le=SEASON_MAX),
+    db: Session = Depends(get_db),
+    _: User = Depends(require_permission(P.ATHLETES_SEASON_VALIDATE)),
+):
+    """Les saisons validées en CSV pour le bureau (#1953)."""
+    rows = admin_actions.season_validations_export(db, season=season)
+    return Response(
+        athlete_csv.render_season_validations(rows),
+        media_type="text/csv; charset=utf-8",
+        headers={"Content-Disposition": f'attachment; filename="validations-{season}-{season + 1}.csv"'},
+    )
 
 
 @router.delete(

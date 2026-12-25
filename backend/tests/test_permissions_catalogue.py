@@ -69,13 +69,13 @@ def _codes_cites(arbre: ast.AST) -> set[str]:
         nom = cible.attr if isinstance(cible, ast.Attribute) else getattr(cible, "id", None)
         if nom != "require_permission" or not noeud.args:
             continue
-        argument = noeud.args[0]
-        if isinstance(argument, ast.Constant) and isinstance(argument.value, str):
-            cites.add(argument.value)
-        elif isinstance(argument, ast.Attribute):
-            # `P.QUALITY_OVERRIDE` → son code, résolu depuis le catalogue réel.
-            pouvoir = getattr(P, argument.attr, None)
-            cites.add(pouvoir.code if pouvoir is not None else f"<{argument.attr}>")
+        for argument in noeud.args:
+            if isinstance(argument, ast.Constant) and isinstance(argument.value, str):
+                cites.add(argument.value)
+            elif isinstance(argument, ast.Attribute):
+                # `P.QUALITY_OVERRIDE` → son code, résolu depuis le catalogue réel.
+                pouvoir = getattr(P, argument.attr, None)
+                cites.add(pouvoir.code if pouvoir is not None else f"<{argument.attr}>")
     return cites
 
 
