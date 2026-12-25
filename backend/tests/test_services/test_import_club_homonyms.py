@@ -1,6 +1,8 @@
 """A result under another club than a member record's goes to a homonym (#1209)."""
 from datetime import date
 
+import pytest
+
 from app.core.club import canonical_club_key
 from app.models.athlete import Athlete
 from app.models.participation import Participation
@@ -93,6 +95,17 @@ def test_no_club_a_city_or_a_confirmed_club_stays_on_the_member(db_session, patc
     assert {p.athlete_id for p in db_session.query(Participation)} == {member.id}
     _import(db_session, patch_scraper, [_elsewhere(BLOIS_URL, "nantes (44100)")], url=BLOIS_URL)
     assert _carrier(db_session, "Triathlon de Blois").id == member.id
+
+
+@pytest.mark.parametrize("label", ["Fém", ".", "Homme"])
+def test_a_label_naming_no_club_stays_on_the_member(db_session, patch_scraper, label):
+    member = _member(db_session, patch_scraper)
+
+    out = _import(db_session, patch_scraper, [_elsewhere(VENDOME_URL, label)], url=VENDOME_URL)
+
+    assert _carrier(db_session, "Triathlon de Vendôme").id == member.id
+    assert out["homonyms_created"] == []
+    assert member.club == TCN
 
 
 def test_a_record_outside_the_club_keeps_every_club(db_session, patch_scraper):
