@@ -8,6 +8,7 @@ from app.core.club import (
     canonical_club_key,
     counts_by_label,
     is_club_scope,
+    is_placeholder_club,
     is_significant_club,
     is_tcn,
     normalize_club,
@@ -81,6 +82,11 @@ def test_a_significant_club_is_a_real_club_outside_the_tcn_scope():
     assert not is_significant_club("SAINT HERBLAIN (44800)")
     assert not is_significant_club("Triathlon Club Nantais")
     assert not is_significant_club("tcn")
+
+
+def test_a_gender_mention_is_a_placeholder_only_as_the_whole_label():
+    assert all(map(is_placeholder_club, ["F", "M", "H", "Femmes", "Homme"]))
+    assert not any(map(is_placeholder_club, ["FM Triathlon", "Les Hommes de Fer", "HBC"]))
 
 
 def test_the_canonical_key_folds_aliases_case_and_accents():
