@@ -12,6 +12,7 @@ from app.models.participation import Participation, ParticipationTeammate
 from app.models.public_page_settings import PublicPageSettings
 from app.models.result_claim import ResultClaim
 from app.models.season_goal import SeasonGoal
+from app.models.training_session import TrainingSession
 from app.models.user import User
 from app.models.user_feedback import UserFeedback
 from app.models.volunteer_action import VolunteerAction
@@ -149,6 +150,7 @@ EXCLUDED_OWNED_TABLES = {"user_sessions", "user_roles", "user_groups"}
 EXPORTED_OWNED_TABLES = {
     "identities": "identities", "athlete_claims": "athlete_claim", "member_requests": "member_request",
     "season_goals": "season_goals", "result_claims": "result_claims", "public_page_settings": "public_page",
+    "training_session_coaches": "coached_sessions",
 }
 
 
@@ -159,6 +161,16 @@ def test_every_owned_table_is_exported_or_explicitly_excluded(client, db_session
 
     assert user_repository._OWNED_TABLES == EXCLUDED_OWNED_TABLES | EXPORTED_OWNED_TABLES.keys()
     assert set(EXPORTED_OWNED_TABLES.values()) <= body.keys()
+
+
+def test_export_holds_the_sessions_the_account_coached(client, db_session):
+    me = _session_etroite(client, db_session, email="moi@exemple.fr", slug="moi")
+    db_session.add(TrainingSession(date=date(2026, 9, 20), location="Piscine", note="Rapport", coaches=[me]))
+    db_session.commit()
+
+    assert client.get(URL).json()["coached_sessions"] == [
+        {"date": "2026-09-20", "start_time": None, "location": "Piscine", "session_type": None}
+    ]
 
 
 def test_export_holds_the_public_page_settings(client, db_session):

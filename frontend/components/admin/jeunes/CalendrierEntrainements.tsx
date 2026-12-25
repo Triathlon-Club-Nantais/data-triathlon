@@ -10,6 +10,7 @@ import { EntrainementForm } from "@/components/admin/jeunes/EntrainementForm";
 import { RecurrencesSection } from "@/components/admin/jeunes/RecurrenceForm";
 import {
   useCreateTrainingSession,
+  useTrainingCoaches,
   useTrainingGroups,
   useTrainingSessions,
 } from "@/lib/queries/admin/youth";
@@ -37,12 +38,15 @@ export function CalendrierEntrainements() {
   // Confort d'affichage seul : chaque ressource porte sa garde côté API.
   const peutEcrire = session.data?.permissions.includes("jeunes:write") ?? false;
 
+  const encadrants = useTrainingCoaches(peutEcrire);
+
   async function creerEntrainement(champs: {
     date: string;
     start_time: string | null;
     location: string | null;
     session_type: string | null;
     group_ids?: number[];
+    coach_ids?: number[];
   }) {
     try {
       await creer.mutateAsync(champs);
@@ -93,6 +97,11 @@ export function CalendrierEntrainements() {
         <div className="text-[var(--tcn-text-faint)] text-sm">
           {entrainement.location || "Lieu non renseigné"}
         </div>
+        {entrainement.coaches.length > 0 ? (
+          <div className="text-sm">Encadrement : {entrainement.coaches.map((c) => c.name).join(", ")}</div>
+        ) : (
+          <Badge variant="destructive">Sans encadrant</Badge>
+        )}
         <div className="flex items-center justify-between gap-2">
           {entrainement.session_type ? (
             <Badge variant="secondary">{entrainement.session_type}</Badge>
@@ -115,6 +124,7 @@ export function CalendrierEntrainements() {
           enCours={creer.isPending}
           libelleSoumission="Créer la séance"
           groupes={groupes.data}
+          encadrants={encadrants.data}
         />
       )}
 

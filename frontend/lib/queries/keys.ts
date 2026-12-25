@@ -75,6 +75,7 @@ export const queryKeys = {
   appelLocal: (...parts: (string | number)[]) => ["appel-local", ...parts] as const,
   trainingSession: (id?: number) =>
     id === undefined ? (["admin-training-session"] as const) : (["admin-training-session", id] as const),
+  trainingCoaches: () => ["admin-training-coaches"] as const,
   trainingGroups: () => ["admin-training-groups"] as const,
   trainingGroup: (id: number) => ["admin-training-group", id] as const,
   trainingRecurrences: () => ["admin-training-recurrences"] as const,
