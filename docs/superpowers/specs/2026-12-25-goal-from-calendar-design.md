@@ -38,3 +38,7 @@ partie de `formats` (séparée par des virgules) porte une seule et même taille
 pour cette discipline. « XS Open, Jeunes 1 et 2 » laisse donc le choix à
 l'adhérent. « Bike & Run » n'a pas de taille côté site : toujours prérempli.
 Sinon la discipline est vidée, pour ne pas garder celle d'une épreuve précédente.
+
+L'import ne lit pas toujours la taille (jamais pour un aquathlon) : un objectif
+« Aquathlon S » accepte donc aussi, à la date de l'épreuve, un résultat importé
+sous « Aquathlon ».
