@@ -373,3 +373,66 @@ def test_another_persons_abandon_under_the_bib_of_a_pending_time_is_reported(db_
 
     assert _rows(db_session) == [("7", "SAISIE", "00:59:00")]
     assert _held(db_session) == 1
+
+
+@pytest.mark.parametrize("order", [1, -1])
+def test_namesakes_beside_an_entry_of_another_club_are_not_added_again(db_session, order):
+    row = _entry(db_session, bib=None)
+    row.club = "ASPTT Nantes"
+    db_session.flush()
+    lines = [
+        _line(None, club="Non licencié", total_time="01:05:00"),
+        _line(None, club="Non licencié", total_time="01:07:00"),
+        _line(None, club="BLAIN TRI", total_time="01:10:00"),
+    ]
+    counts = []
+
+    for _ in range(3):
+        _persist(db_session, *lines[::order])
+        counts.append(db_session.query(Participation).count())
+
+    assert len(set(counts)) == 1
+
+
+@pytest.mark.parametrize("order", [1, -1])
+def test_a_reassigned_result_is_not_added_again_beside_a_validated_entry(db_session, order):
+    _persist(db_session, _line(None, club="TCN"))
+    scraped = db_session.query(Participation).one()
+    scraped.athlete = athlete_repository.get_or_create(db_session, nom="CHOISI", prenom="Cam", gender="")
+    scraped.athlete_locked = True
+    db_session.flush()
+    _entry(db_session, bib=None, nom="CHOISI", prenom="Cam")
+    lines = [_line(None, club="Non licencié", total_time="01:05:00"), _line(None, club="TCN")]
+    counts = []
+
+    for _ in range(3):
+        _persist(db_session, *lines[::order])
+        counts.append(db_session.query(Participation).count())
+
+    assert len(set(counts)) == 1
+
+
+def test_a_waiting_relay_entry_creates_no_teammate_record(db_session):
+    _entry(db_session, bib=None, state="pending", nom="LES BLEUS", prenom="")
+    db_session.query(Course).one().is_relay = True
+
+    _persist(db_session, _line(
+        None, "LES BLEUS", "", is_relay=True, teammates=(("UN", "Al"), ("DEUX", "Bo")),
+        total_time="", rank_overall=None, status="DNF",
+    ))
+
+    assert [a.nom for a in db_session.query(Athlete)] == ["LES BLEUS"]
+
+
+@pytest.mark.parametrize("category", ["SEM", "MIM"])
+def test_a_timed_namesake_of_another_club_does_not_unsettle_a_waiting_entry(db_session, category):
+    row = _entry(db_session, bib=None, state="pending")
+
+    _persist(
+        db_session,
+        _line(None, club="TCN", category=category, total_time="", rank_overall=None, status="DNF"),
+        _line(None, club="BLAIN TRI", category=category, total_time="01:05:00"),
+    )
+
+    assert (row.total_time, row.is_pending_validation) == ("00:59:00", True)
+    assert "DNF" not in [p.status for p in db_session.query(Participation) if p is not row]
