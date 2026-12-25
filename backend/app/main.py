@@ -7,7 +7,7 @@ import logging
 from contextlib import asynccontextmanager
 
 import anyio.to_thread
-from fastapi import FastAPI
+from fastapi import Depends, FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from app.core import database
@@ -199,9 +199,10 @@ def create_app() -> FastAPI:
     app.add_middleware(ErrorTrackingMiddleware)
 
     # API versionnée : tous les endpoints v1 sont montés sous /api/v1.
+    from app.api.text_guard import reject_invalid_text
     from app.api.v1.router import api_router as v1_router
 
-    app.include_router(v1_router, prefix="/api/v1")
+    app.include_router(v1_router, prefix="/api/v1", dependencies=[Depends(reject_invalid_text)])
 
     logger.info("Application initialisée (CORS: %s)", settings.cors_origins)
 
