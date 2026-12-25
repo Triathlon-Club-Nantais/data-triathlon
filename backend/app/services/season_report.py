@@ -8,6 +8,7 @@ from datetime import date
 
 from sqlalchemy.orm import Session
 
+from app.core import counter_scope
 from app.core.youth import is_family_duo
 from app.repositories import (
     athlete_repository,
@@ -96,4 +97,5 @@ def get_season_report(db: Session, *, season: int, federal_only: bool = False) -
         current=_figures(db, season, federal_only, len(current)),
         previous=_figures(db, season - 1, federal_only, len(previous)),
         podiums=sorted(named, key=lambda podium: (podium.event_date, podium.event_name, podium.rank)),
+        excluded_disciplines=sorted(counter_scope.non_federal_disciplines()),
     )

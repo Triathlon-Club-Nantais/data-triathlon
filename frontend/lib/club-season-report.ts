@@ -20,4 +20,6 @@ export interface ClubSeasonReport {
     scope: "overall" | "category" | "gender";
     names: string[];
   }[];
+  /** Slugs hors compteurs, tels que réglés en admin. */
+  excluded_disciplines: string[];
 }

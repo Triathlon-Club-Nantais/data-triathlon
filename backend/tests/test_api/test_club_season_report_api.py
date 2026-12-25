@@ -3,6 +3,7 @@ from datetime import date
 
 import pytest
 
+from app.core import counter_scope
 from app.models.club_member import LINK_AUTO, SOURCE_FFTRI, ClubMember
 from app.repositories import athlete_repository, course_repository, participation_repository
 
@@ -149,3 +150,9 @@ def test_report_counts_licensees_within_the_asked_disciplines(client, db_session
     }
 
     assert raced == {True: 0, False: 1}
+
+
+def test_report_lists_the_disciplines_left_out_as_set_in_admin(client, db_session, monkeypatch):
+    monkeypatch.setattr(counter_scope, "non_federal_disciplines", lambda: frozenset({"trail", "natation"}))
+
+    assert _report(client)["excluded_disciplines"] == ["natation", "trail"]

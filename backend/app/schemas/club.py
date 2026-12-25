@@ -117,6 +117,8 @@ class ClubSeasonReport(BaseModel):
     previous: ClubSeasonFigures
     # Saison demandée seule ; les podiums sans personne à nommer ne sont que comptés.
     podiums: list[ClubSeasonPodium]
+    # Disciplines hors compteurs, telles que réglées en admin.
+    excluded_disciplines: list[str]
 
 
 class ClubOutingCourse(BaseModel):

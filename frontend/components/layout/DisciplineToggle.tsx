@@ -9,9 +9,9 @@ import { RANK_PARAM } from "@/lib/rank";
 /**
  * Ouvre les compteurs aux disciplines hors fédération triathlon.
  *
- * Par défaut, trail, course à pied et cyclisme sont exclus des compteurs du
- * club : ils restent consultables ailleurs, mais ne se lisent pas comme des
- * résultats de triathlon (issue #76).
+ * Par défaut, les disciplines hors fédération (liste réglée en admin) sont
+ * exclues des compteurs du club : elles restent consultables ailleurs, mais ne
+ * se lisent pas comme des résultats de triathlon (issue #76).
  */
 export function DisciplineToggle() {
   const router = useRouter();

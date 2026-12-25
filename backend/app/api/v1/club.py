@@ -28,7 +28,7 @@ router = APIRouter(tags=["club"])
 def get_club_summary(
     federal_only: bool = Query(
         False,
-        description="Exclut les disciplines hors fédération triathlon (trail, course à pied, cyclisme).",
+        description="Exclut les disciplines hors fédération triathlon (liste réglée en admin).",
     ),
     podiums: Literal["preview"] | None = Query(
         None,
@@ -52,7 +52,7 @@ def get_club_summary(
 def get_club_podiums(
     federal_only: bool = Query(
         False,
-        description="Exclut les disciplines hors fédération triathlon (trail, course à pied, cyclisme).",
+        description="Exclut les disciplines hors fédération triathlon (liste réglée en admin).",
     ),
     seasons: str | None = Query(None, description="Saisons (années de début, CSV) ; absentes, toutes saisons."),
     gender: Literal["M", "F"] | None = Query(
@@ -76,7 +76,7 @@ def get_club_best_times(
     ),
     federal_only: bool = Query(
         False,
-        description="Exclut les disciplines hors fédération triathlon (trail, course à pied, cyclisme).",
+        description="Exclut les disciplines hors fédération triathlon (liste réglée en admin).",
     ),
     db: Session = Depends(get_db),
 ):
@@ -91,7 +91,7 @@ def get_club_season_report(
     ),
     federal_only: bool = Query(
         False,
-        description="Exclut les disciplines hors fédération triathlon (trail, course à pied, cyclisme).",
+        description="Exclut les disciplines hors fédération triathlon (liste réglée en admin).",
     ),
     db: Session = Depends(get_db),
 ):
@@ -109,7 +109,7 @@ def get_club_upcoming_races(db: Session = Depends(get_db)):
 def get_club_last_outing(
     federal_only: bool = Query(
         False,
-        description="Exclut les disciplines hors fédération triathlon (trail, course à pied, cyclisme).",
+        description="Exclut les disciplines hors fédération triathlon (liste réglée en admin).",
     ),
     seasons: str | None = Query(None, description="Saisons (années de début, CSV) ; absentes, la saison en cours."),
     db: Session = Depends(get_db),
@@ -123,7 +123,7 @@ def get_club_roster_rank(
     athlete_id: DbId,
     federal_only: bool = Query(
         False,
-        description="Exclut les disciplines hors fédération triathlon (trail, course à pied, cyclisme).",
+        description="Exclut les disciplines hors fédération triathlon (liste réglée en admin).",
     ),
     seasons: str | None = Query(None, description="Saisons (années de début, CSV) ; absentes, toutes saisons."),
     gender: Literal["M", "F"] | None = Query(
@@ -146,7 +146,7 @@ def get_club_split_medians(
     event_type: str = Query(..., description="Format (`triathlon-m`, `duathlon-s`…) dont on veut la médiane des splits."),
     federal_only: bool = Query(
         False,
-        description="Exclut les disciplines hors fédération triathlon (trail, course à pied, cyclisme).",
+        description="Exclut les disciplines hors fédération triathlon (liste réglée en admin).",
     ),
     seasons: str | None = Query(None, description="Saisons (années de début, CSV) ; absentes, toutes saisons."),
     db: Session = Depends(get_db),

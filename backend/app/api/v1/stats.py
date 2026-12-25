@@ -21,7 +21,7 @@ def get_stats(
     seasons: str | None = Query(None),
     federal_only: bool = Query(
         False,
-        description="Exclut les disciplines hors fédération triathlon (trail, course à pied, cyclisme).",
+        description="Exclut les disciplines hors fédération triathlon (liste réglée en admin).",
     ),
     gender: Literal["M", "F"] | None = Query(
         None, description="Sexe de l'athlète ; absent, les deux sexes (et les athlètes sans sexe connu)."
@@ -43,7 +43,7 @@ def list_seasons(
     scope: str | None = Query(None, description="« club » restreint aux membres du TCN."),
     federal_only: bool = Query(
         False,
-        description="Exclut les disciplines hors fédération triathlon (trail, course à pied, cyclisme).",
+        description="Exclut les disciplines hors fédération triathlon (liste réglée en admin).",
     ),
     db: Session = Depends(get_db),
 ):
@@ -57,7 +57,7 @@ def get_events_geo(
     seasons: str | None = Query(None, description="Années de début de saison (CSV) ; absent, toutes."),
     federal_only: bool = Query(
         False,
-        description="Exclut les disciplines hors fédération triathlon (trail, course à pied, cyclisme).",
+        description="Exclut les disciplines hors fédération triathlon (liste réglée en admin).",
     ),
     db: Session = Depends(get_db),
 ):

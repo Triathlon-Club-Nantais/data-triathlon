@@ -36,6 +36,7 @@ beforeEach(() => {
   getClubSeasonReport.mockReset().mockResolvedValue({
     current: figures,
     previous: { ...figures, season: 2024, participations: 100, licensees_raced: null, by_type: { "triathlon-m": 100 } },
+    excluded_disciplines: ["trail"],
     podiums: [
       { event_name: "Triathlon de Nantes", event_date: "2025-10-04", rank: 2, scope: "category", names: ["Alex DUPONT"] },
     ],
@@ -81,12 +82,22 @@ describe("/club/bilan", () => {
     expect(print).toHaveBeenCalled();
   });
 
-  it("écrit sur le document le périmètre des disciplines", async () => {
+  it.each([
+    [
+      ["course-a-pied", "course-a-pied-10k", "cyclisme", "cyclisme-clm", "natation", "trail"],
+      "Disciplines exclues : Course à pied, Cyclisme, Natation et Trail.",
+    ],
+    [["cyclisme-clm"], "Discipline exclue : Cyclisme (CLM)."],
+    [[], "Toutes les disciplines sont comptées."],
+  ])("écrit le périmètre réglé en admin %j", async (excluded_disciplines, sentence) => {
+    getClubSeasonReport.mockResolvedValue({ current: figures, previous: figures, podiums: [], excluded_disciplines });
     await renderPage({ season: "2024" });
-    expect(screen.getByText(/trail, course à pied et cyclisme sont exclus/)).toBeInTheDocument();
+    expect(screen.getByText(new RegExp(sentence.replace(/[().]/g, "\\$&")))).toBeInTheDocument();
+  });
 
+  it("dit que tout est compté quand les autres disciplines sont incluses", async () => {
     await renderPage({ season: "2024", sports: "all" });
-    expect(screen.getByText(/trail, course à pied et cyclisme compris/)).toBeInTheDocument();
+    expect(screen.getByText(/Toutes les disciplines sont comptées\./)).toBeInTheDocument();
   });
 
   it("date les chiffres de la saison en cours, pas d'une saison close", async () => {
@@ -102,5 +113,20 @@ describe("/club/bilan", () => {
   it.each(["1500", "2101"])("revient à la saison en cours pour ?season=%s", async (season) => {
     await renderPage({ season });
     expect(getClubSeasonReport).toHaveBeenLastCalledWith({ season: currentSeason(), federal_only: true });
+  });
+
+  it("remplace le tableau des disciplines par une phrase quand rien n'a été couru", async () => {
+    const empty = { ...figures, participations: 0, by_type: {} };
+    getClubSeasonReport.mockResolvedValue({ current: empty, previous: empty, podiums: [], excluded_disciplines: [] });
+    await renderPage({ season: "2025" });
+
+    expect(screen.getByText("Aucune participation sur ces deux saisons.")).toBeInTheDocument();
+    expect(screen.queryByRole("table", { name: "Participations par discipline" })).not.toBeInTheDocument();
+  });
+
+  it("explique le tiret des licenciés par l'absence de liste", async () => {
+    await renderPage({ season: "2025" });
+
+    expect(screen.getByText(/Aucune liste de licenciés pour la saison 2024 — 2025\./)).toBeInTheDocument();
   });
 });

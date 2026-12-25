@@ -100,7 +100,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
                 `VersionFooter` vit sous le **contenu**, pas sous le rail. */}
             <div className="flex min-h-screen flex-col md:flex-row">
               <AppNav initialExpanded={initialExpanded} />
-              <div className="flex min-w-0 flex-1 flex-col pb-[calc(var(--tcn-nav-bottom)+var(--tcn-consent-height,0px))] md:pb-[var(--tcn-consent-height,0px)]">
+              <div className="flex min-w-0 flex-1 flex-col pb-[calc(var(--tcn-nav-bottom)+var(--tcn-consent-height,0px))] md:pb-[var(--tcn-consent-height,0px)] print:pb-0">
                 <div className="print:hidden">
                   <AnalyticsConsentBanner />
                 </div>

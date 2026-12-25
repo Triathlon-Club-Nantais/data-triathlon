@@ -41,7 +41,7 @@ def list_events(
     seasons: str | None = Query(None),
     federal_only: bool = Query(
         False,
-        description="Exclut les disciplines hors fédération triathlon (trail, course à pied, cyclisme).",
+        description="Exclut les disciplines hors fédération triathlon (liste réglée en admin).",
     ),
     sort: Literal["date_desc", "date_asc", "name", "imported_desc", "tcn_desc"] = Query("date_desc"),
     page: int = Query(1, ge=1, le=MAX_PAGE),
