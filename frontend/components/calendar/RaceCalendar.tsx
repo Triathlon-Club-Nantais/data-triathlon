@@ -136,6 +136,7 @@ function RaceCard({ race, canTarget }: { race: Race; canTarget: boolean }) {
           </a>
           {canTarget && (
             <Link
+              prefetch={false}
               href={`/mon-espace?onglet=objectifs&epreuve=${encodeURIComponent(race.id)}`}
               aria-label={`En faire mon objectif : ${race.name}`}
               className="tcn-lien-action tcn-lien-action--tactile"

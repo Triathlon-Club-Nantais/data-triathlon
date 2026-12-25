@@ -88,7 +88,8 @@ function CarteObjectifs({ saison, plusieurs }: { saison: number; plusieurs: bool
   const [arrivee, setArrivee] = useState<{ race: Race | null } | { goalId: number } | null>(null);
   const calendrier = useCalendarRaces(rattache && attendue !== null);
   // Réglé pendant le rendu, une seule fois : le formulaire naît prérempli, sans passer par un formulaire vide.
-  if (attendue !== null && goals.data && !calendrier.isPending) {
+  // Pas sur des objectifs en cours de relecture : l'épreuve y manquerait peut-être, et serait visée deux fois.
+  if (rattache && attendue !== null && goals.isSuccess && !goals.isFetching && !calendrier.isPending) {
     setAttendue(null);
     // Un formulaire ouvert pendant la lecture du calendrier est celui que l'adhérent remplit.
     if (edition === null) {
