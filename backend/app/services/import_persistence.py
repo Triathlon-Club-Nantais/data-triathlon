@@ -441,6 +441,18 @@ class _Persister:
         alike = [row for row in mine if is_unlicensed(row.club) == is_unlicensed(scraped.club)]
         if not any(row.id in entries for row in mine):
             return sorted(mine, key=lambda row: row not in alike)
+        if not alike and is_unlicensed(scraped.club):
+            # A row whose club no line publishes any more may be this one, its club lost by the source.
+            published = self._namesake_clubs.get(import_fields.namesake_key(scraped), ())
+            if any(
+                row.id not in entries and not any(
+                    not is_unlicensed(club)
+                    and not import_fields.is_other_club(row.club, club, self._club_aliases, youth=youth)
+                    for club in published
+                )
+                for row in mine
+            ):
+                return mine
         # Failing a row of its own kind, the line is the entry's rather than a counted namesake.
         return sorted(alike or [row for row in mine if row.id in entries], key=lambda row: row.id not in entries)
 

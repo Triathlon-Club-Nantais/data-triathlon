@@ -1511,4 +1511,19 @@ def test_a_name_published_the_other_way_round_under_tcn_is_not_added_at_every_re
         _persist(db_session, *rows)
         counts.append(db_session.query(Participation).count())
 
-    assert counts == [2, 2, 2]
+    # The first read knows no record yet and stores one row: what matters is that it then stops.
+    assert counts == [1, 2, 2]
+    assert "anonyme" not in _stored_text(db_session)
+
+
+def test_a_relay_left_whole_needs_every_teammate_listed_to_keep_its_name(db_session):
+    _licensee(db_session, "Licencie", "Sam")
+    stays = _row("2", "LICENCIE Sam / TROIS Al", "", club="TCN", is_relay=True)
+    name = "LICENCIE Sam / ETRANGER Zoe"
+    _persist(db_session, stays, _row("", name, "", club=TCN, is_relay=True))
+    assert "etranger" in _stored_text(db_session)
+
+    for _ in range(2):
+        _persist(db_session, stays, _row("", name, "", club="BLAIN TRI", is_relay=True))
+
+    assert "etranger" not in _stored_text(db_session)

@@ -599,3 +599,15 @@ def test_a_youth_club_line_leaves_the_time_and_proof_of_a_validated_entry(
     assert (row.total_time, row.rank_overall, row.status) == ("00:59:00", 3, "finisher")
     assert row.evidence_url and row.validated_at and not row.is_pending_validation
     assert row.athlete.nom == "SAISIE" and counts == [1, 1, 1]
+
+
+@pytest.mark.parametrize("lost", ["", "Non licencié"])
+@pytest.mark.parametrize("official", ["BLAIN TRI", "TCN"])
+def test_a_line_that_lost_its_club_stays_the_official_rows_beside_a_pending_entry(db_session, official, lost):
+    _persist(db_session, _line(None, club=official))
+    row = _entry(db_session, bib=None, state="pending")
+
+    counts = _three_reads(db_session, [_line(None, club=lost)])
+
+    assert (row.total_time, row.is_pending_validation, bool(row.evidence_url)) == ("00:59:00", True, True)
+    assert counts == [2, 2, 2]
