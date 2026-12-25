@@ -35,6 +35,7 @@ export const queryKeys = {
   myVolunteerDeclarations: () => ["my-volunteer-declarations"] as const,
   // Sans saison : préfixe commun, utilisé pour invalider toutes les saisons.
   seasonGoals: (season?: number) => (season === undefined ? ["season-goals"] : ["season-goals", season]) as readonly unknown[],
+  calendarRaces: () => ["calendar-races"] as const,
   athleteLinks: () => ["athlete-links"] as const,
   resultClaims: () => ["result-claims"] as const,
   mySeasonQuota: () => ["my-season-quota"] as const,

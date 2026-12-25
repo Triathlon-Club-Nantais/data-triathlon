@@ -1,5 +1,16 @@
 import { describe, expect, it } from "vitest";
-import { buildIcs, filterRaces, foldLine, NO_FILTERS, parisDay, parseFeed, statusLabel, upcomingRaces } from "./races";
+import {
+  buildIcs,
+  filterRaces,
+  foldLine,
+  goalCandidates,
+  NO_FILTERS,
+  parisDay,
+  parseFeed,
+  raceEventType,
+  statusLabel,
+  upcomingRaces,
+} from "./races";
 
 const entry = (over: Record<string, unknown> = {}) => ({
   id: "r1",
@@ -138,5 +149,42 @@ describe("ics", () => {
     const folded = foldLine(`SUMMARY:${"é".repeat(100)}`);
     for (const line of folded.split("\r\n")) expect(new TextEncoder().encode(line).length).toBeLessThanOrEqual(75);
     expect(folded.replace(/\r\n /g, "")).toBe(`SUMMARY:${"é".repeat(100)}`);
+  });
+});
+
+describe("raceEventType", () => {
+  it.each([
+    ["Triathlon", "XS Light Open et relais", "triathlon-xs"],
+    ["Triathlon", "S support D3, S Open · ½ finale France D3", "triathlon-s"],
+    ["Aquathlon", "S Open", "aquathlon-s"],
+    ["Bike & Run", "S Open", "bike-run"],
+    ["Triathlon", "S, M", null],
+    ["Triathlon", "XS Open, Jeunes 1 et 2", null],
+    ["Triathlon", "XXL", null],
+    ["Triathlon", "", null],
+    ["Endurathlon", "Enduro L", null],
+    ["Swimrun", "XS", null],
+  ])("reads %s « %s » as %s", (kind, formats, expected) => {
+    expect(raceEventType({ kind, formats })).toBe(expected);
+  });
+});
+
+describe("goalCandidates", () => {
+  const now = new Date("2026-12-25T12:00:00Z");
+  const found = (races: ReturnType<typeof parse>, query = "") => goalCandidates(races, query, now).map((r) => r.id);
+
+  it("keeps the upcoming races of the current season that are not cancelled", () => {
+    const races = parse(
+      entry({ id: "last-day", date: "2027-08-31" }),
+      entry({ id: "next-season", date: "2027-09-01" }),
+      entry({ id: "past", date: "2026-12-24" }),
+      entry({ id: "cancelled", registrationStatus: "annule" }),
+    );
+    expect(found(races)).toEqual(["last-day"]);
+  });
+
+  it("filters by name, accents aside", () => {
+    const races = parse(entry({ id: "s", name: "Triathlon de Sablé" }), entry({ id: "a" }));
+    expect(found(races, "sable")).toEqual(["s"]);
   });
 });

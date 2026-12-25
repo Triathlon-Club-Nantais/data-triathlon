@@ -2,6 +2,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import type { Race } from "@/lib/calendar/races";
 import type { SeasonGoal, SessionUser } from "@/lib/types";
 
 const { getSession, getSeasonGoals, createSeasonGoal, updateSeasonGoal, deleteSeasonGoal, listCourses } = vi.hoisted(() => ({
@@ -20,7 +21,9 @@ vi.mock("@/lib/api/client", async (importOriginal) => {
   };
 });
 
+import { parisDay } from "@/lib/calendar/races";
 import { eventTypeLabel } from "@/lib/constants";
+import { formatDate } from "@/lib/utils/date";
 import { currentSeason, seasonLabel } from "@/lib/utils/season";
 import { SeasonGoals } from "./SeasonGoals";
 import { libelle, progression } from "@/lib/utils/season-goal";
@@ -40,6 +43,24 @@ function session(athlete: SessionUser["athlete"]): SessionUser {
   return { id: 1, email: "lea@exemple.fr", permissions: [], roles: [], groups: [], athlete, athlete_claim: null } as unknown as SessionUser;
 }
 
+const fetchCalendrier = vi.fn();
+
+// Today: upcoming and in the current season whenever the suite runs.
+const AUJOURDHUI = parisDay(new Date());
+
+function race(over: Partial<Race> = {}): Race {
+  return {
+    id: "tri/nantes#s", date: AUJOURDHUI, name: "Triathlon de l’Erdre", department: "44", kind: "Triathlon",
+    formats: "S Open", town: "Nantes", access: "", journey: "", lastMile: "", status: "non_verifie", openAt: null,
+    openWindow: null, fullFormats: [], lastCheckedAt: null, registrationUrl: null, pageUrl: "https://example.org", coords: null,
+    ...over,
+  };
+}
+
+function calendrier(...races: Race[]) {
+  fetchCalendrier.mockImplementation(async () => Response.json(races));
+}
+
 function afficher(seasons: number[] = [currentSeason()]) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
@@ -54,6 +75,8 @@ beforeEach(() => {
   document.cookie = "tcn_logged_in=1; path=/";
   getSession.mockResolvedValue(session(LEA));
   getSeasonGoals.mockResolvedValue([TEMPS, NOMBRE]);
+  calendrier();
+  vi.stubGlobal("fetch", fetchCalendrier);
 });
 
 describe("SeasonGoals (#1373)", () => {
@@ -468,5 +491,190 @@ describe("SeasonGoals, épreuve cible (#1694)", () => {
     await userEvent.type(screen.getByLabelText("Rechercher une épreuve"), "Nantes");
     await userEvent.click(await screen.findByRole("button", { name: /Triathlon de Nantes/ }));
     expect(screen.getByLabelText("Discipline")).toBeDisabled();
+  });
+});
+
+async function chercher(saisie: string) {
+  await userEvent.click(await screen.findByRole("button", { name: "Ajouter un objectif" }));
+  await userEvent.click(screen.getByRole("radio", { name: "Une épreuve cible" }));
+  if (saisie) await userEvent.type(screen.getByLabelText("Rechercher une épreuve"), saisie);
+}
+
+const enregistrer = () => userEvent.click(screen.getByRole("button", { name: "Enregistrer" }));
+const PANNE = "Le calendrier est indisponible : seules les épreuves importées sont proposées.";
+
+describe("SeasonGoals, épreuve du calendrier (#2036)", () => {
+  const OBJECTIF: SeasonGoal = {
+    ...TEMPS, season: currentSeason(), kind: "race", event_type: "triathlon-s", target: 4500, outcome: "upcoming",
+    calendar_race_id: "tri/nantes#s", race_name: "Triathlon de l’Erdre", race_date: AUJOURDHUI,
+  };
+
+  beforeEach(() => {
+    listCourses.mockResolvedValue([]);
+    createSeasonGoal.mockResolvedValue(TEMPS);
+    updateSeasonGoal.mockResolvedValue(TEMPS);
+  });
+
+  it("loads the calendar only once a target race is being picked", async () => {
+    afficher();
+
+    await userEvent.click(await screen.findByRole("button", { name: "Ajouter un objectif" }));
+    expect(screen.getByRole("radio", { name: "Un temps à battre" })).toBeChecked();
+    expect(fetchCalendrier).not.toHaveBeenCalled();
+
+    await userEvent.click(screen.getByRole("radio", { name: "Une épreuve cible" }));
+    await waitFor(() => expect(fetchCalendrier).toHaveBeenCalledWith("/calendar/races"));
+  });
+
+  it("creates a goal on a calendar race, id untouched", async () => {
+    calendrier(race());
+    afficher();
+
+    await chercher("erdre");
+    await userEvent.click(await screen.findByRole("button", { name: /Erdre/ }));
+    expect(screen.getByText(`Triathlon de l’Erdre, ${formatDate(AUJOURDHUI)}`)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Changer d'épreuve" })).toHaveFocus();
+    await enregistrer();
+
+    await waitFor(() =>
+      expect(createSeasonGoal).toHaveBeenCalledWith({
+        kind: "race", event_type: "triathlon-s", target: null, major: false, public: false,
+        race_name: "Triathlon de l’Erdre", race_date: AUJOURDHUI, calendar_race_id: "tri/nantes#s",
+      }),
+    );
+  });
+
+  it("lists upcoming and imported races together, each with its date", async () => {
+    calendrier(race({ name: "Triathlon de Nantes Erdre" }));
+    listCourses.mockResolvedValue([COURSE]);
+    afficher();
+
+    await chercher("Nantes");
+
+    expect(await screen.findByRole("button", { name: `Triathlon de Nantes Erdre, ${formatDate(AUJOURDHUI)} (à venir, S Open)` })).toBeInTheDocument();
+    expect(await screen.findByRole("button", { name: `Triathlon de Nantes, ${formatDate(COURSE.event_date)} (importée, Triathlon M)` })).toBeInTheDocument();
+    expect(screen.getByText("2 épreuves trouvées")).toBeInTheDocument();
+  });
+
+  it("prefills the discipline only when the race names one, and leaves it editable", async () => {
+    calendrier(race(), race({ id: "b", name: "Triathlon de la Loire", formats: "S, M" }));
+    afficher();
+
+    await chercher("erdre");
+    await userEvent.click(await screen.findByRole("button", { name: /Erdre/ }));
+    expect(screen.getByLabelText("Discipline")).toHaveValue("triathlon-s");
+    expect(screen.getByLabelText("Discipline")).toBeEnabled();
+
+    await userEvent.click(screen.getByRole("button", { name: "Changer d'épreuve" }));
+    await userEvent.clear(screen.getByLabelText("Rechercher une épreuve"));
+    await userEvent.type(screen.getByLabelText("Rechercher une épreuve"), "loire");
+    await userEvent.click(await screen.findByRole("button", { name: /Loire/ }));
+    expect(screen.getByLabelText("Discipline")).toHaveValue("");
+    expect(screen.getByLabelText("Discipline")).toBeEnabled();
+  });
+
+  it("keeps the calendar race when only the target time is edited", async () => {
+    getSeasonGoals.mockResolvedValue([OBJECTIF]);
+    afficher();
+
+    await userEvent.click(await screen.findByRole("button", { name: /Modifier/ }));
+    expect(screen.queryByLabelText("Nom de l'épreuve")).toBeNull();
+    const cible = screen.getByLabelText("Temps visé (facultatif)");
+    expect(cible).toHaveValue("1:15:00");
+    await userEvent.clear(cible);
+    await userEvent.type(cible, "1:10:00");
+    await enregistrer();
+
+    await waitFor(() =>
+      expect(updateSeasonGoal).toHaveBeenCalledWith(1, {
+        kind: "race", event_type: "triathlon-s", target: 4200, major: false, public: false,
+        race_name: "Triathlon de l’Erdre", race_date: AUJOURDHUI, calendar_race_id: "tri/nantes#s",
+      }),
+    );
+  });
+
+  it.each(["importée", "libre"])("drops the calendar id once the race becomes %s", async (mode) => {
+    getSeasonGoals.mockResolvedValue([OBJECTIF]);
+    listCourses.mockResolvedValue([COURSE]);
+    afficher();
+
+    await userEvent.click(await screen.findByRole("button", { name: /Modifier/ }));
+    await userEvent.click(screen.getByRole("button", { name: "Changer d'épreuve" }));
+    if (mode === "importée") {
+      await userEvent.type(screen.getByLabelText("Rechercher une épreuve"), "Nantes");
+      await userEvent.click(await screen.findByRole("button", { name: /importée/ }));
+    } else {
+      await userEvent.click(screen.getByRole("button", { name: "Saisir l'épreuve à la main" }));
+    }
+    await enregistrer();
+
+    await waitFor(() => expect(updateSeasonGoal).toHaveBeenCalled());
+    expect(updateSeasonGoal.mock.calls[0][1]).not.toHaveProperty("calendar_race_id");
+  });
+
+  it("says the calendar is down and keeps imported search and free entry", async () => {
+    fetchCalendrier.mockResolvedValue(new Response(null, { status: 503 }));
+    listCourses.mockResolvedValue([COURSE]);
+    afficher();
+
+    await chercher("Nantes");
+
+    expect(await screen.findByText(PANNE)).toBeInTheDocument();
+    expect(await screen.findByRole("button", { name: /Triathlon de Nantes/ })).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Saisir l'épreuve à la main" }));
+    expect(screen.getByLabelText("Nom de l'épreuve")).toBeInTheDocument();
+  });
+
+  it("does not hold the imported results back while the calendar loads", async () => {
+    fetchCalendrier.mockReturnValue(new Promise(() => {}));
+    listCourses.mockResolvedValue([COURSE]);
+    afficher();
+
+    await chercher("Nantes");
+
+    expect(await screen.findByRole("button", { name: /Triathlon de Nantes/ })).toBeInTheDocument();
+    expect(screen.getByText("1 épreuve trouvée")).toBeInTheDocument();
+  });
+
+  it("keeps the calendar race offered when the imported search fails", async () => {
+    calendrier(race());
+    listCourses.mockRejectedValue(new Error("Recherche indisponible"));
+    afficher();
+
+    await chercher("erdre");
+
+    expect(await screen.findByRole("button", { name: /Erdre/ })).toBeInTheDocument();
+    expect(await screen.findByRole("alert")).toHaveTextContent("Recherche indisponible");
+    expect(screen.queryByText("Aucune épreuve de la saison ne correspond.")).toBeNull();
+  });
+
+  it("says when neither source matches", async () => {
+    calendrier(race());
+    afficher();
+
+    await chercher("zzz");
+
+    expect(await screen.findByText("Aucune épreuve de la saison ne correspond.")).toBeInTheDocument();
+  });
+
+  it("shows eight calendar races and asks for a narrower name", async () => {
+    calendrier(...Array.from({ length: 9 }, (_, i) => race({ id: `r${i}`, name: `Triathlon ${i}` })));
+    afficher();
+
+    await chercher("Triathlon");
+
+    expect(await screen.findByText("Précisez le nom pour voir les autres.")).toBeInTheDocument();
+    expect(screen.getAllByRole("button", { name: /à venir/ })).toHaveLength(8);
+  });
+
+  it("links an empty current season to the calendar, not a past one", async () => {
+    getSeasonGoals.mockResolvedValue([]);
+    const { unmount } = afficher();
+    expect(await screen.findByRole("link", { name: "Voir les épreuves à venir" })).toHaveAttribute("href", "/calendrier");
+    unmount();
+
+    afficher([currentSeason() - 1]);
+    await screen.findByText(/Aucun objectif sur cette saison/);
+    expect(screen.queryByRole("link", { name: "Voir les épreuves à venir" })).toBeNull();
   });
 });
