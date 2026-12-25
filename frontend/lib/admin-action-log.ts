@@ -14,7 +14,7 @@ const ACTION_LABELS: Record<string, string> = {
   "course.update": "Correction d'une épreuve",
   "course.merge": "Fusion de deux épreuves",
   "course.source.switch": "Bascule de la source active",
-  "course.rescrape": "Re-scrape d'une épreuve",
+  "course.rescrape": "Relecture d'une source",
   "course.reliability": "Fiabilité tranchée manuellement",
   "courses.wipe_all": "Purge totale des épreuves",
   "participations.wipe_all": "Purge totale des résultats",

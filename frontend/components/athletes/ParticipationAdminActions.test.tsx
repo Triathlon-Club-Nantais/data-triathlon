@@ -192,7 +192,7 @@ describe("ParticipationAdminActions — supprimer un résultat (US2)", () => {
     afficher({ ...RESULTAT, hasSource });
     await demanderLaSuppression();
 
-    const avertissement = screen.queryByText(/reviendra au prochain re-scrape/i);
+    const avertissement = screen.queryByText(/reviendra à la prochaine relecture/i);
     if (hasSource) expect(avertissement).toBeInTheDocument();
     else expect(avertissement).not.toBeInTheDocument();
   });

@@ -274,8 +274,8 @@ export function ParticipationAdminActions({
           </p>
           {resultat.hasSource && (
             <p style={{ fontSize: 15, lineHeight: 1.6, color: "var(--tcn-text-body)", margin: "10px 0 0" }}>
-              Si le chronométreur publie encore ce résultat, il reviendra au prochain re-scrape de
-              l&apos;épreuve.
+              Si le chronométreur publie encore ce résultat, il reviendra à la prochaine relecture
+              de la source.
             </p>
           )}
         </Modal>
