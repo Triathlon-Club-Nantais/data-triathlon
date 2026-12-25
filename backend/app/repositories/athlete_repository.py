@@ -966,6 +966,21 @@ def _relevance_rank(term: str):
     return case((prefix, 0), (word_start, 1), else_=2)
 
 
+def _no_person_clause() -> ColumnElement[bool]:
+    return or_(
+        and_(Athlete.prenom == "", Athlete.nom.startswith(ANONYMOUS_PREFIX, autoescape=True)),
+        *(
+            func.upper(name).startswith(UNMATCHED_PREFIX, autoescape=True)
+            for name in (Athlete.nom, Athlete.prenom)
+        ),
+    )
+
+
+def stands_for_no_person(db: Session, athlete_id: int) -> bool:
+    """Résultat masqué ou dossard que la source n'a rattaché à personne (#2092)."""
+    return db.scalar(select(Athlete.id).where(Athlete.id == athlete_id, _no_person_clause())) is not None
+
+
 def search_by_relevance(
     db: Session, *, term: str, hide_pending_only: bool, club_only: bool = False, limit: int = 12
 ) -> list[tuple[Athlete, int]]:
@@ -1010,14 +1025,7 @@ def search_by_relevance(
         .scalar_subquery()
     )
     relevance = _relevance_rank(term)
-    no_person = or_(
-        and_(Athlete.prenom == "", Athlete.nom.startswith(ANONYMOUS_PREFIX, autoescape=True)),
-        *(
-            func.upper(name).startswith(UNMATCHED_PREFIX, autoescape=True)
-            for name in (Athlete.nom, Athlete.prenom)
-        ),
-    )
-    query = db.query(Athlete, result_count).filter(name_filter(term), ~no_person)
+    query = db.query(Athlete, result_count).filter(name_filter(term), ~_no_person_clause())
     if club_only:
         query = query.filter(_club_record())
     if hide_pending_only:

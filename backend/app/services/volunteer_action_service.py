@@ -7,6 +7,7 @@ from app.core.exceptions import NotFoundError
 from app.models.volunteer_action import VolunteerAction
 from app.repositories import (
     admin_action_log_repository,
+    athlete_repository,
     volunteer_action_repository,
 )
 from app.services.not_found import athlete_or_404
@@ -19,6 +20,8 @@ def create_pending(
     cours, toujours à l'état « en attente » (FR-001 à FR-004, FR-009)."""
     # Route publique : une fiche masquée répond comme une absente (#1615).
     athlete_or_404(db, athlete_id, hide_pending_only=True)
+    if athlete_repository.stands_for_no_person(db, athlete_id):
+        raise NotFoundError("Athlète introuvable.")
 
     return volunteer_action_repository.create_pending(
         db,
