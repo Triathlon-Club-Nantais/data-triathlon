@@ -180,6 +180,22 @@ describe("SeasonGoals (#1373)", () => {
     expect(titre).toHaveFocus();
   });
 
+  it.each([
+    ["closes the form of the goal it deletes", NOMBRE, false],
+    ["leaves another goal's form open", TEMPS, true],
+  ])("%s", async (_case, edited, stays) => {
+    deleteSeasonGoal.mockResolvedValue(null);
+    getSeasonGoals.mockResolvedValueOnce([TEMPS, NOMBRE]).mockResolvedValue([TEMPS]);
+    afficher();
+
+    await userEvent.click(await screen.findByRole("button", { name: `Modifier l'objectif « ${libelle(edited)} »` }));
+    await userEvent.click(screen.getByRole("button", { name: "Supprimer l'objectif « 6 épreuves »" }));
+    await userEvent.click(await screen.findByRole("button", { name: "Supprimer l'objectif" }));
+
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(screen.queryAllByRole("button", { name: "Enregistrer" })).toHaveLength(stays ? 1 : 0);
+  });
+
   it("gives the focus back to the trigger when a deletion is abandoned", async () => {
     afficher();
 
