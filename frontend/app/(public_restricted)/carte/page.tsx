@@ -2,12 +2,14 @@
 import dynamic from "next/dynamic";
 import { Suspense } from "react";
 import { useSearchParams } from "next/navigation";
-import { useQuery } from "@tanstack/react-query";
+import { skipToken, useQuery } from "@tanstack/react-query";
 import { SeasonSelector, SeasonTags } from "@/components/dashboard/SeasonSelector";
 import { PageHeader } from "@/components/layout/PageHeader";
 import { PageShell } from "@/components/layout/PageShell";
 import { ScopeToggle } from "@/components/layout/ScopeToggle";
 import { Skeleton } from "@/components/ui/skeleton";
+import { Alert, Button } from "@/components/tcn";
+import { messageDeRefus } from "@/lib/api/refus";
 import { apiClient } from "@/lib/api/client";
 import { queryKeys } from "@/lib/queries/keys";
 import { scopeFromParam } from "@/lib/scope";
@@ -62,13 +64,44 @@ function CarteMap() {
 
 /** La liste des saisons suit la portée, comme sur les autres écrans publics. */
 function Saisons({ etiquettes = false }: { etiquettes?: boolean }) {
-  const scope = scopeFromParam(useSearchParams().get("scope"));
-  const { data, isPending } = useQuery({
+  const sp = useSearchParams();
+  const scope = scopeFromParam(sp.get("scope"));
+  // Lecture seule de la requête de la carte : en panne, elle porte déjà le message et relance les deux.
+  const { isError: mapFailed } = useQuery({
+    queryKey: queryKeys.eventsGeo(scope, selectedSeasonsOrCurrent(sp.get("seasons"))),
+    queryFn: skipToken,
+  });
+  const { data, error, isPending, refetch } = useQuery({
     queryKey: queryKeys.seasons(scope),
     queryFn: () => apiClient.listSeasons({ scope }),
   });
-  if (etiquettes) return <SeasonTags seasons={data ?? []} className="justify-start sm:justify-end" />;
+  if (etiquettes) {
+    // Sous l'en-tête et non dans sa barre d'outils, trop étroite pour le message.
+    if (error && !data && !mapFailed) {
+      const { title, description, action } = messageDeRefus(error, {
+        sujet: "filtres de saison",
+        action: "consulter la carte",
+      });
+      return (
+        <Alert
+          status="error"
+          title={title}
+          action={
+            action ?? (
+              <Button variant="secondary" size="sm" onClick={() => void refetch()}>
+                Réessayer
+              </Button>
+            )
+          }
+        >
+          {description}
+        </Alert>
+      );
+    }
+    return <SeasonTags seasons={data ?? []} className="justify-start sm:justify-end" />;
+  }
   if (isPending) return <Skeleton className="h-9 w-40 rounded-lg" />;
+  if (error && !data) return null;
   return <SeasonSelector seasons={data ?? []} />;
 }
 

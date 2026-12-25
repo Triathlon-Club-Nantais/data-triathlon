@@ -1,7 +1,10 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { render, screen } from "@testing-library/react";
+import { render, screen, waitFor } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, it, expect, vi } from "vitest";
 import { currentSeason, seasonLabel } from "@/lib/utils/season";
+import { queryKeys } from "@/lib/queries/keys";
+import { scopeFromParam } from "@/lib/scope";
 
 // `MapView` est un composant client lourd (Leaflet, fetch) sans rapport avec
 // ce qui est testé ici — la scission de la frontière `Suspense`, pas le rendu
@@ -17,7 +20,10 @@ const { search, listSeasons } = vi.hoisted(() => ({
   search: { value: "" },
   listSeasons: vi.fn(),
 }));
-vi.mock("@/lib/api/client", () => ({ apiClient: { listSeasons } }));
+vi.mock("@/lib/api/client", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/api/client")>()),
+  apiClient: { listSeasons },
+}));
 
 vi.mock("next/navigation", () => ({
   useSearchParams: () => new URLSearchParams(search.value),
@@ -27,9 +33,9 @@ vi.mock("next/navigation", () => ({
 
 import CartePage from "./page";
 
-function afficher() {
+function afficher(client = new QueryClient({ defaultOptions: { queries: { retry: false } } })) {
   render(
-    <QueryClientProvider client={new QueryClient()}>
+    <QueryClientProvider client={client}>
       <CartePage />
     </QueryClientProvider>,
   );
@@ -64,6 +70,30 @@ describe("CartePage", () => {
     expect(
       await screen.findByRole("button", { name: `${seasonLabel(currentSeason())} : choisir les saisons` }),
     ).toBeInTheDocument();
+  });
+
+  it("says so and offers a retry when the season list alone fails", async () => {
+    listSeasons.mockRejectedValueOnce(new Error("down"));
+    afficher();
+
+    expect(await screen.findByText(/Les filtres de saison n'ont pas pu être chargés/)).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Réessayer" }));
+    expect(await screen.findByRole("button", { name: /choisir les saisons/ })).toBeInTheDocument();
+    expect(screen.queryByText(/n'ont pas pu être chargés/)).not.toBeInTheDocument();
+  });
+
+  it("leaves the message to the map when it failed too", async () => {
+    listSeasons.mockRejectedValue(new Error("down"));
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    await client.prefetchQuery({
+      queryKey: queryKeys.eventsGeo(scopeFromParam(null), [currentSeason()]),
+      queryFn: () => Promise.reject(new Error("down")),
+    });
+    afficher(client);
+
+    await screen.findByTestId("map-view");
+    await waitFor(() => expect(client.getQueryState(queryKeys.seasons(scopeFromParam(null)))?.status).toBe("error"));
+    expect(screen.queryByText(/n'ont pas pu être chargés/)).not.toBeInTheDocument();
   });
 
   it("reads ?seasons= from the address", async () => {
