@@ -310,7 +310,8 @@ def _published_people(row: Participation, results: list) -> set[str]:
     """Who the line that rewrote this result names, teammates included."""
     people = import_fields.published_persons(row.source_identity_key)
     for scraped in results:
-        if import_fields.source_key(scraped) == row.source_identity_key:
+        same_bib = not row.bib_number or scraped.bib_number == row.bib_number
+        if same_bib and import_fields.source_key(scraped) == row.source_identity_key:
             for pair in import_fields.proposed_teammates(scraped) or ():
                 people |= import_fields.published_persons("|".join(map(str, athlete_identity_keys(*pair))))
     return people

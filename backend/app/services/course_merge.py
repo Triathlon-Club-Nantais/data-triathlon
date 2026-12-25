@@ -138,6 +138,13 @@ def _plan_entries(db: Session, *, target: Course, absorbed: Course) -> _Carry:
             reason = "l'anonymat d'une manche jeunes empêche de les rapprocher"
         elif participation_repository.is_human_attributed(db, twin.id):
             reason = "le résultat en face a été rattaché ou composé à la main"
+        elif held and twin.teammate_links and _athlete_ids([twin]) - {entry.athlete_id} - _athlete_ids([entry]):
+            reason = "le résultat en face nomme des coéquipiers que la saisie ne porte pas"
+        elif (
+            entry.bib_number and twin.bib_number and not same_bib and twin.athlete_id != entry.athlete_id
+            and not {k for k in who & import_fields.persons(twin) if not k.startswith("team:")}
+        ):
+            reason = "seul le nom d'équipe les rapproche, sous deux dossards différents"
         elif not same and not same_bib:
             reason = "un résultat de l'épreuve conservée ne nomme qu'en partie les mêmes personnes"
         elif not same and (not held or entry.teammate_links or twin.teammate_links):

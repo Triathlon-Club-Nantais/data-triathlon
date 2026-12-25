@@ -951,6 +951,24 @@ def test_a_relay_entry_meets_its_own_published_team(client, db_session, pair, va
         participation_repository.replace_teammates(db_session, team, [team.athlete_id, mate.id])
     db_session.commit()
 
+    if composed and validated:
+        # The published teammate would lose their result.
+        assert _fusionne(client, pair).status_code == 400
+        return
     assert _impact(client, pair).json()["blockers"] == []
     assert _fusionne(client, pair).status_code == 200
     assert (entry_id in _rows(db_session, target_id)) is validated
+
+
+@pytest.mark.parametrize("validated", [True, False])
+def test_two_bibs_sharing_only_a_team_name_block_the_merge(client, db_session, pair, validated):
+    pair["target"].is_relay = pair["absorbed"].is_relay = True
+    entry = participation_repository.get(
+        db_session, _entry(db_session, pair["absorbed"], nom="DECLARANT", bib="71", validated=validated)
+    )
+    entry.team_name, entry.is_relay = "Les Bleus", True
+    team = _result(db_session, pair["target"], nom="LES BLEUS", bib="12")
+    team.is_relay, team.athlete.prenom = True, ""
+    db_session.commit()
+
+    assert _fusionne(client, pair).status_code == 400
