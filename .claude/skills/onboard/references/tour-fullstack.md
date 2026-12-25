@@ -57,7 +57,7 @@ Un service orchestre la logique métier, ne construit **pas** de requête SQL et
 
 Ouvre `backend/app/repositories/course_repository.py`. **Seule couche autorisée à toucher `Session`** — cf. principe II. Un repository lit et écrit, il ne connaît ni HTTP ni règle métier au-delà des filtres qu'on lui passe.
 
-Regarde aussi `athlete_repository.delete_orphans()` — voir §Rescrape-db dans AGENTS.md pour comprendre à quoi il sert.
+Regarde aussi `athlete_repository.delete_orphans()` — voir `backend/app/cli/AGENTS.md` pour comprendre à quoi il sert.
 
 ### 4.5 Les modèles
 
@@ -68,7 +68,7 @@ Ouvre `backend/app/models/`. Quatre modèles centraux :
 - `Participation` — unique par `(course_id, bib_number)`. C'est cette contrainte qui a fait disparaître les doublons d'import.
 - `PendingProvider` — file d'attente des URL soumises pour un provider pas encore supporté.
 
-Détails et rationale dans `AGENTS.md` §Modèle normalisé (dont le déplafonnement des segments RaceResult et ses limites mesurées).
+Détails et rationale dans `backend/app/models/AGENTS.md` et `docs/models/courses-et-participations.md` (dont le déplafonnement des segments RaceResult et ses limites mesurées).
 
 ## 5. Le modèle de données visuel
 
@@ -82,7 +82,7 @@ Ouvre `backend/app/scrapers/klikego.py`. Note trois choses :
 
 - La fonction publique unique : `scrape_event_all()`. C'est la **seule voie d'import** depuis la suppression du scraping athlète-unique.
 - Les temps restent des strings (`"01:23:45"`), normalisées via `backend/app/scrapers/utils.py`.
-- Breizh Chrono réutilise `_parse_detail` et `_detect_event_type` d'ici — cf. `AGENTS.md` §Conventions scrapers.
+- Breizh Chrono réutilise `_parse_detail` et `_detect_event_type` d'ici — cf. `backend/app/scrapers/AGENTS.md` §Conventions.
 
 Puis ouvre `backend/app/scrapers/registry.py` — registre `Protocol`, fin des `if-else`. Provider inconnu → aucun provider ne matche, et `scrape_event_all` lève : pas de fallback.
 
@@ -104,7 +104,7 @@ Ouvre `backend/app/cli/`. Structure Typer, couche mince : `commands/` (un fichie
 Ouvre `backend/app/cli/commands/rescrape_db.py`. Note :
 
 - **stdout parsable** — la progression sort sur **stderr**, avec `--json` seule la ligne JSON tombe sur stdout.
-- **Codes de sortie normés** — `0` succès (même partiel), `1` échec total, `2` erreur d'usage, `130` Ctrl-C. Tout est dans `AGENTS.md` §Sorties de la CLI.
+- **Codes de sortie normés** — `0` succès (même partiel), `1` échec total, `2` erreur d'usage, `130` Ctrl-C. Tout est dans `backend/app/cli/AGENTS.md`.
 - **Deux modes exclusifs** : filtre base (`--provider`, `--older-than`) ou URL explicite (`--url`, `--urls-from`). Les combiner est une erreur d'usage.
 
 Le rejeu d'échecs sans fichier intermédiaire est le cas d'usage à comprendre : `… import-sheet --json | jq -r '.failures[].url' | … rescrape-db --urls-from -`.
@@ -115,7 +115,7 @@ Ouvre `frontend/app/`. Une route = un dossier. Les pages de résultats vivent
 sous le groupe `app/(public_restricted)/`, invisible dans l'URL et gardé par le
 code d'accès du site (#509) :
 
-- `(public_restricted)/page.tsx` — l'accueil carrefour ; `(public_restricted)/mon-espace/` — la page personnelle, `StatCardsRank` + `RecentCourses`.
+- `(public_restricted)/(accueil)/page.tsx` — l'accueil carrefour, avec `RecentCourses` ; `(public_restricted)/mon-espace/` — la page personnelle, avec `MesChiffres`.
 - `(public_restricted)/resultats/` — liste filtrable.
 - `(public_restricted)/athletes/[id]/` — fiche athlète.
 - `(public_restricted)/courses/[id]/` — fiche épreuve.
