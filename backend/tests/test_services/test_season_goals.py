@@ -40,7 +40,8 @@ _NUMBER = iter(range(1, 10_000))
 
 def _result(db, athlete, *, day=date(2026, 6, 7), event_type="triathlon-m", time="2:35:10", **extra):
     course = Course(name=f"Épreuve {next(_NUMBER)}", event_date=day, event_type=event_type,
-                    is_relay=extra.pop("course_relay", False), reliability_override=extra.pop("reliable", None))
+                    is_relay=extra.pop("course_relay", False), reliability_override=extra.pop("reliable", None),
+                    ranked_by_laps=extra.pop("laps", False))
     db.add(course)
     db.flush()
     row = Participation(course_id=course.id, athlete_id=athlete.id, bib_number=str(course.id), total_time=time,
@@ -67,6 +68,7 @@ def test_best_time_ignores_relays_unreliable_unclassified_pending_and_other_seas
     _result(db_session, athlete, time="2:23:00", is_pending_validation=True)
     _result(db_session, athlete, time="2:24:00", day=date(2025, 6, 1))
     _result(db_session, athlete, time="1:10:00", event_type="triathlon-s")
+    _result(db_session, athlete, time="2:00:20", laps=True)
 
     times = participation_repository.athlete_season_times(db_session, athlete.id, SEASON, "triathlon-m")
 
@@ -304,7 +306,8 @@ def test_race_goal_stays_open_on_an_unfinished_or_pending_relay(db_session, lea,
 
 @pytest.mark.parametrize(
     ("extra", "reason"),
-    [({"is_relay": True}, "relay"), ({"course_relay": True}, "relay"), ({"reliable": False}, "unreliable")],
+    [({"is_relay": True}, "relay"), ({"course_relay": True}, "relay"), ({"reliable": False}, "unreliable"),
+     ({"laps": True}, "laps")],
 )
 def test_race_goal_with_target_says_why_it_is_not_judged(db_session, lea, extra, reason):
     _result(db_session, db_session.get(Athlete, lea.athlete_id), day=RACE_DAY, time="2:00:00", **extra)

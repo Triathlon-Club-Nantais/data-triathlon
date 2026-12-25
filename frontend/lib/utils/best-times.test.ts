@@ -41,6 +41,11 @@ describe("bestTimes", () => {
     expect(bestTimes([])).toEqual([]);
   });
 
+  it("ignores a lap-ranked event, whose time measures nothing", () => {
+    const laps = part({ id: 1, total_time: "02:00:20", course: { ranked_by_laps: true } });
+    expect(ids([laps, part({ id: 2, total_time: "02:12:03" })])).toEqual([2]);
+  });
+
   it("keeps the fastest time per discipline and format", () => {
     const lines = bestTimes([
       part({ id: 1, total_time: "02:20:00" }),

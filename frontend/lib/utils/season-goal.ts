@@ -26,6 +26,7 @@ function progressionEpreuve(goal: SeasonGoal): string {
     case "awaiting_results":
       if (goal.not_judged === "relay") return "Temps non comparé : épreuve courue en relais";
       if (goal.not_judged === "unreliable") return "Temps non comparé : résultats de l'épreuve jugés non fiables";
+      if (goal.not_judged === "laps") return "Temps non comparé : épreuve classée au nombre de tours";
       return "En attente des résultats";
     case "reached": return goal.best_time ? `Temps : ${goal.best_time}` : "Résultat validé";
     case "missed": return goal.best_time ? `Temps : ${goal.best_time}` : "Aucun résultat validé";
