@@ -97,7 +97,7 @@ def is_significant_club(label: str | None) -> bool:
 
 
 #: Une mention de sexe ou de licence individuelle de ligue publiée en colonne club.
-_NO_CLUB_MENTION = re.compile(r"fem|mas|feminin|masculin|indiv[a-z]*ligue[a-z]*|liguepaysde(la)?loire")
+_NO_CLUB_MENTION = re.compile(r"fem|mas|feminin|masculin|femmes?|hommes?|[fmh]|indiv[a-z]*ligue[a-z]*|liguepaysde(la)?loire")
 
 
 def is_placeholder_club(label: str | None) -> bool:

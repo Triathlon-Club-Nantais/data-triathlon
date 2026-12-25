@@ -348,7 +348,7 @@ def test_a_pair_outside_the_club_is_not_listed(db_session, nom, prenom):
 
 
 def test_a_pair_is_listed_when_only_a_counted_result_ties_it_to_the_club(db_session):
-    split = _athlete(db_session, "DUPONT", "Jean", club=TCN)
+    split = _athlete(db_session, "DUPONT", "Jean", club="A")
     whole = _athlete(db_session, "DUPONT JEAN", "", club="B")
     _result(db_session, whole, _course(db_session), "1", club=TCN)
 
@@ -357,7 +357,7 @@ def test_a_pair_is_listed_when_only_a_counted_result_ties_it_to_the_club(db_sess
 
 @pytest.mark.parametrize(
     "label",
-    [".", "-", "Fém", "Mas", "INDIV LIGUE PAYS DE LA LOIRE", "LIGUE PAYS DE LOIRE"],
+    [".", "-", "Fém", "Mas", "Femme", "Femmes", "Homme", "Hommes", "F", "M", "H", "INDIV LIGUE PAYS DE LA LOIRE", "LIGUE PAYS DE LOIRE"],
 )
 def test_a_label_that_is_no_club_opens_no_multi_club_case(db_session, label):
     _member_with_clubs(db_session, TCN, label)
