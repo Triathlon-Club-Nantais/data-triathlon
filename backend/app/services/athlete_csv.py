@@ -60,11 +60,14 @@ def _cell(value) -> str:
 
 
 def render_season_validations(rows: list[tuple]) -> str:
-    """Export des saisons validées (#1953), même format et même garde anti-formules."""
+    """Export de la liste des athlètes par saison (#1953), même format et même garde anti-formules."""
     out = io.StringIO()
     out.write("\ufeff")
     writer = csv.writer(out, delimiter=";", lineterminator="\r\n")
-    writer.writerow(["Nom", "Prénom", "Épreuves comptées pour le quota", "Bénévolat", "Validé par", "Date"])
+    writer.writerow([
+        "Nom", "Prénom", "Épreuves", "Épreuves comptées pour le quota",
+        "Bénévolat", "Saison validée", "Validé par", "Date",
+    ])
     writer.writerows([_cell(v) for v in row] for row in rows)
     return out.getvalue()
 

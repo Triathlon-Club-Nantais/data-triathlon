@@ -670,14 +670,37 @@ describe("validation en masse et export (#1953)", () => {
     expect(refresh).toHaveBeenCalled();
   });
 
-  it("propose l'export de la saison au seul détenteur du pouvoir", () => {
+  const exportLink = () => screen.getByRole("link", { name: /CSV/ });
+  const exportQuery = () => new URL(exportLink().getAttribute("href")!, "http://x").search;
+
+  it("propose l'export au seul détenteur du pouvoir", () => {
     const { rerender } = render(<AthleteSeasonList athletes={athletes} season={2025} canValidate />);
-    expect(screen.getByRole("link", { name: /CSV/ })).toHaveAttribute(
-      "href",
-      "/api/v1/admin/season-validations.csv?season=2025",
+    expect(exportLink().getAttribute("href")).toBe(
+      "/api/v1/admin/season-validations.csv?seasons=2025&federal_only=true",
     );
 
     rerender(<AthleteSeasonList athletes={athletes} season={2025} />);
     expect(screen.queryByRole("link", { name: /CSV/ })).not.toBeInTheDocument();
+  });
+
+  it("exporte avec les filtres affichés et dit ce que contient le fichier", async () => {
+    searchParams = new URLSearchParams("sexe=F&sports=all");
+    const women = athletes.map((a) => ({ ...a, gender: "F" as const }));
+    render(<AthleteSeasonList athletes={women} season={2025} canValidate />);
+    await userEvent.click(screen.getByRole("radio", { name: "Quota atteint, à valider" }));
+    await userEvent.type(screen.getByRole("searchbox"), " DUPONT ");
+
+    expect(exportQuery()).toBe(
+      "?seasons=2025&federal_only=false&gender=F&q=DUPONT&status=quota_met_unvalidated",
+    );
+    expect(screen.getByText("Le fichier reprend la liste affichée et ses filtres : 1 athlète.")).toBeInTheDocument();
+  });
+
+  it("exporte plusieurs saisons telles que l'URL les désigne", () => {
+    searchParams = new URLSearchParams("seasons=2025,2024");
+    const several = athletes.map((a) => ({ ...a, season_validated: null, quota_met: null }));
+    render(<AthleteSeasonList athletes={several} canValidate />);
+
+    expect(exportQuery()).toBe("?seasons=2025%2C2024&federal_only=true");
   });
 });

@@ -14,6 +14,7 @@ import pytest
 from app.api.v1.auth import session_cookie_name
 from app.core.config import get_settings
 from app.core.permissions import P
+from app.core.season import SEASON_QUOTA_EVENTS
 from app.models.admin_action_log import AdminActionLog
 from app.models.organisation import Organisation
 from app.models.role_permission import RolePermission
@@ -1258,57 +1259,106 @@ def test_public_pagination_rejects_an_overflowing_page(client, chemin):
 # --- GET /admin/season-validations.csv (#1953) ------------------------------
 
 
-def test_season_validations_export_lists_the_validated_athletes_and_neutralizes_formulas(
-    client, db_session, epreuve
-):
-    athlete = athlete_repository.get_or_create(db_session, nom="=HOSTILE", prenom="Eva")
-    participation_repository.create(db_session, athlete_id=athlete.id, course_id=epreuve.id, bib_number="9")
-    athlete_repository.get_or_create(db_session, nom="NONVALIDE", prenom="Noé")
+HEADER = "Nom;Prénom;Épreuves;Épreuves comptées pour le quota;Bénévolat;Saison validée;Validé par;Date"
+
+
+def _listed(db_session, course, nom, prenom="Eva", *, gender=None, bib=None, **fields):
+    athlete = athlete_repository.get_or_create(db_session, nom=nom, prenom=prenom, club="TCN")
+    if gender:
+        athlete.gender = gender
+    participation_repository.create(
+        db_session, athlete_id=athlete.id, course_id=course.id, bib_number=bib or nom, **fields
+    )
+    return athlete
+
+
+def _export(client, **params):
+    response = client.get("/api/v1/admin/season-validations.csv", params={"seasons": "2025"} | params)
+    assert response.status_code == 200
+    header, *lines = response.text.lstrip("\ufeff").splitlines()
+    assert header == HEADER
+    return lines
+
+
+def _names(lines):
+    return [line.split(";")[0] for line in lines]
+
+
+def test_season_export_holds_the_listed_athletes_and_neutralizes_formulas(client, db_session, epreuve):
+    validated = _listed(db_session, epreuve, "=HOSTILE")
+    _listed(db_session, epreuve, "NONVALIDE", "Noé")
     user = _session_etroite(client, db_session, P.ATHLETES_SEASON_VALIDATE)
     user.display_name = "+Bureau"
     validation = season_validation_repository.create(
-        db_session, athlete_id=athlete.id, season=2025, validated_by_user_id=user.id
+        db_session, athlete_id=validated.id, season=2025, validated_by_user_id=user.id
     )
     # 23 h 30 UTC le 31 décembre : déjà le 1er janvier à Paris.
     validation.validated_at = datetime(2025, 12, 31, 23, 30)
     db_session.commit()
 
-    reponse = client.get("/api/v1/admin/season-validations.csv", params={"season": 2025})
+    response = client.get("/api/v1/admin/season-validations.csv", params={"seasons": "2025"})
 
-    assert reponse.status_code == 200
-    assert reponse.headers["content-disposition"] == 'attachment; filename="validations-2025-2026.csv"'
-    assert reponse.text.lstrip("\ufeff").splitlines() == [
-        "Nom;Prénom;Épreuves comptées pour le quota;Bénévolat;Validé par;Date",
-        "'=HOSTILE;Eva;1;Non;'+Bureau;2026-01-01",
+    assert response.headers["content-disposition"] == 'attachment; filename="athletes-2025-2026.csv"'
+    assert _export(client) == [
+        "'=HOSTILE;Eva;1;1;Non;Oui;'+Bureau;2026-01-01",
+        "NONVALIDE;Noé;1;1;Non;Non;;",
     ]
 
 
-def test_season_validations_export_counts_the_validated_athletes_only(client, db_session, epreuve, monkeypatch):
+def test_season_export_applies_the_search_the_gender_and_the_status(client, db_session, epreuve):
+    lemee = _listed(db_session, epreuve, "LEMÉE", "Jean", gender="M")
+    _listed(db_session, epreuve, "LEMOINE", "Jeanne", gender="F")
+    _listed(db_session, epreuve, "DURAND", "Paul", gender="M")
     user = _session_etroite(client, db_session, P.ATHLETES_SEASON_VALIDATE)
-    athlete = athlete_repository.get_or_create(db_session, nom="EXCLUSIF", prenom="Eva")
-    season_validation_repository.create(db_session, athlete_id=athlete.id, season=2025, validated_by_user_id=user.id)
+    season_validation_repository.create(db_session, athlete_id=lemee.id, season=2025, validated_by_user_id=user.id)
     db_session.commit()
-    aggregate = athlete_repository.list_with_season_participation_count
-    loaded = []
 
-    def spy(*args, **kwargs):
-        rows = aggregate(*args, **kwargs)
-        loaded.extend(row[0].id for row in rows)
-        return rows
-
-    monkeypatch.setattr(athlete_repository, "list_with_season_participation_count", spy)
-
-    client.get("/api/v1/admin/season-validations.csv", params={"season": 2025})
-
-    assert loaded == [athlete.id]
+    assert _names(_export(client, q="jean lemee")) == ["LEMÉE"]
+    assert _names(_export(client, gender="M")) == ["DURAND", "LEMÉE"]
+    assert _names(_export(client, status="validated")) == ["LEMÉE"]
+    assert _names(_export(client, status="not_validated")) == ["DURAND", "LEMOINE"]
 
 
-def test_season_validations_export_without_the_permission_returns_403(client, db_session):
+def test_season_export_keeps_the_quota_reached_and_not_yet_validated(client, db_session):
+    courses = [
+        course_repository.get_or_create(db_session, name=f"T{i}", event_date=date(2025, 10, i + 1), event_type="triathlon-m")
+        for i in range(SEASON_QUOTA_EVENTS)
+    ]
+    for course in courses:
+        _listed(db_session, course, "ASSIDU", status="finisher")
+    _listed(db_session, courses[0], "DEBUTANT", status="finisher")
+    volunteer = athlete_repository.get_or_create(db_session, nom="ASSIDU", prenom="Eva")
+    user = _session_etroite(client, db_session, P.ATHLETES_SEASON_VALIDATE)
+    volunteer_action_repository.create_pending(
+        db_session, athlete_id=volunteer.id, season=2025, declared_by_user_id=user.id,
+        title="Ravitaillement", description="Arrivée",
+    ).status = "validee"
+    db_session.commit()
+
+    assert _names(_export(client, status="quota_met_unvalidated")) == ["ASSIDU"]
+
+
+def test_season_export_follows_the_disciplines_and_several_seasons(client, db_session, epreuve):
+    _listed(db_session, epreuve, "ROUTE")
+    trail = course_repository.get_or_create(db_session, name="Trail", event_date=date(2024, 10, 5), event_type="trail")
+    _listed(db_session, trail, "SENTIER")
+    _session_etroite(client, db_session, P.ATHLETES_SEASON_VALIDATE)
+    db_session.commit()
+
+    response = client.get("/api/v1/admin/season-validations.csv", params={"seasons": "2025,2024"})
+
+    assert response.headers["content-disposition"] == 'attachment; filename="athletes-2024_2025.csv"'
+    # Sur plusieurs saisons, l'écran n'affiche ni quota ni validation.
+    assert _export(client, seasons="2025,2024") == ["ROUTE;Eva;1;;;;;", "SENTIER;Eva;1;;;;;"]
+    assert _names(_export(client, seasons="2025,2024", federal_only=True)) == ["ROUTE"]
+
+
+def test_season_export_without_the_permission_returns_403(client, db_session):
     _session_etroite(client, db_session, P.PAGES_PREVIEW)
 
-    reponse = client.get("/api/v1/admin/season-validations.csv", params={"season": 2025})
+    response = client.get("/api/v1/admin/season-validations.csv", params={"seasons": "2025"})
 
-    assert reponse.status_code == 403
+    assert response.status_code == 403
 
 
 # --- Renommage vers un nom qui ne désigne personne (#2170) -------------------
