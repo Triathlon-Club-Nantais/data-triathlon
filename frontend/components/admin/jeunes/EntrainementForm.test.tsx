@@ -112,4 +112,24 @@ describe("EntrainementForm", () => {
 
     expect(soumettre).toHaveBeenCalledWith(expect.objectContaining({ coach_ids: [7, 9] }));
   });
+
+  it.each([
+    ["en chargement", false, "Chargement…"],
+    ["en erreur", true, "La liste des encadrants n'a pas pu être chargée. Rechargez la page."],
+  ])("dit que la liste des encadrants est %s et ne les soumet pas (#1957)", async (_etat, enErreur, message) => {
+    const soumettre = vi.fn();
+    render(
+      <EntrainementForm
+        entrainement={SEANCE}
+        soumettre={soumettre}
+        enCours={false}
+        libelleSoumission="Enregistrer"
+        encadrantsEnErreur={enErreur}
+      />,
+    );
+
+    expect(screen.getByRole("group", { name: "Encadrants" })).toHaveTextContent(message);
+    await userEvent.click(screen.getByRole("button", { name: "Enregistrer" }));
+    expect(soumettre).toHaveBeenCalledWith(expect.not.objectContaining({ coach_ids: expect.anything() }));
+  });
 });

@@ -119,6 +119,7 @@ export function EntrainementDetailDialog({
               libelleSoumission="Enregistrer"
               groupes={groupes.data}
               encadrants={encadrants.data}
+              encadrantsEnErreur={encadrants.isError}
             />
           </div>
         )}

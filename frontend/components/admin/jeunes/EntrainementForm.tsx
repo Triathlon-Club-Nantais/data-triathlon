@@ -17,7 +17,8 @@ import type { Coach, TrainingGroup, TrainingSession } from "@/lib/types";
  * `group_ids` ; absent (liste non chargée), il ne les soumet pas, pour qu'une
  * correction n'efface jamais des groupes qu'elle n'a pas pu montrer.
  *
- * `encadrants` (#1957) suit la même règle pour `coach_ids`.
+ * `encadrants` (#1957) suit la même règle pour `coach_ids` ; son absence se dit
+ * à la place des cases, en chargement ou en erreur.
  *
  * `soumettre` rend `true` pour vider la date, donc désactiver le bouton : après
  * une création, un second appui créait un doublon. Le reste sert à la suivante.
@@ -29,6 +30,7 @@ export function EntrainementForm({
   libelleSoumission,
   groupes,
   encadrants,
+  encadrantsEnErreur = false,
 }: {
   entrainement?: TrainingSession;
   soumettre: (champs: {
@@ -43,6 +45,7 @@ export function EntrainementForm({
   libelleSoumission: string;
   groupes?: TrainingGroup[];
   encadrants?: Coach[];
+  encadrantsEnErreur?: boolean;
 }) {
   // Le formulaire de correction s'ouvre par dessus celui de création : des `id`
   // fixes rattacheraient ses libellés aux champs de la page (#876).
@@ -124,11 +127,20 @@ export function EntrainementForm({
             <GroupesPicker groupes={groupes} value={groupIds} onChange={setGroupIds} />
           </div>
         )}
-        {choixEncadrants && (
-          <div className="col-span-2 @2xl:col-span-5">
+        <div className="col-span-2 @2xl:col-span-5">
+          {choixEncadrants ? (
             <GroupesPicker legende="Encadrants" groupes={choixEncadrants} value={coachIds} onChange={setCoachIds} />
-          </div>
-        )}
+          ) : (
+            <fieldset className="space-y-1.5">
+              <legend className="text-sm font-medium">Encadrants</legend>
+              <p role="status" className="text-[var(--tcn-text-faint)] text-sm">
+                {encadrantsEnErreur
+                  ? "La liste des encadrants n'a pas pu être chargée. Rechargez la page."
+                  : "Chargement…"}
+              </p>
+            </fieldset>
+          )}
+        </div>
         <Button
           type="submit"
           className="col-span-2 w-fit @2xl:col-span-1"
