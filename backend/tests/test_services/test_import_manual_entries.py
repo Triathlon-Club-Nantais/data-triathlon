@@ -978,3 +978,34 @@ def test_an_adult_line_under_another_bib_keeps_the_entry_that_takes_it_named(db_
     counts = _three_reads(db_session, [_poussins_line("1", line_club, category="S1")])
 
     assert (row.athlete.nom, row.category, counts) == ("SAISIE", "S1", [1, 1, 1])
+
+
+def _read_once(db, lines):
+    import_persistence.persist_results(db, URL, [replace(line) for line in lines])
+    db.flush()
+
+
+@pytest.mark.parametrize("second", ["TCN", "TRIATHLON CLUB NANTAIS"])
+def test_two_adult_lines_keep_an_entry_typed_without_category_named(db_session, second):
+    row = _youth_race_entry(db_session, None, None)
+    lines = [
+        _poussins_line("1", "TRIATHLON CLUB NANTAIS", category="S3"), _poussins_line(None, second, category="S3"),
+    ]
+    counts = []
+
+    for _ in range(3):
+        _read_once(db_session, lines)
+        counts.append(db_session.query(Participation).count())
+
+    assert (row.athlete.nom, bool(row.evidence_url)) == ("SAISIE", True)
+    assert len(set(counts)) == 1, counts
+
+
+def test_an_anonymised_entry_gives_its_bib_back_to_the_published_line(db_session):
+    _youth_race_entry(db_session, "1", None)
+    lines = [_poussins_line("1", "TRIATHLON CLUB NANTAIS", nom="GARNIER", prenom="Zoe", category="S3")]
+
+    for _ in range(2):
+        _read_once(db_session, lines)
+
+    assert "GARNIER" in [p.athlete.nom for p in db_session.query(Participation)]

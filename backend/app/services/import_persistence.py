@@ -362,6 +362,10 @@ class _Persister:
                 # An anonymised row names nobody any more: its bib is all that designates it.
                 elif names or same_bib and youth_anonymity.is_anonymised(row):
                     self._release(course_id, row)
+        else:
+            # An anonymised entry protects nobody: its bib goes back to the published line.
+            for row in [r for r in entries if bib and r.bib_number == bib and youth_anonymity.is_anonymised(r)]:
+                self._release(course_id, row)
         at_bib = next((row for row in entries if bib and row.bib_number == bib), None)
         if at_bib is not None:
             if import_fields.names_entry(at_bib, scraped):
@@ -385,6 +389,8 @@ class _Persister:
                 if not label:
                     continue  # both stay anonymous, each on its own row, from the first reading
                 row.club = label
+            elif not youth and not row.category and self._youth.is_youth_row(course, None):
+                row.category = scraped.category
             self._served_entries.add(row.id)
             if bib and row.bib_number:
                 # Deux dossards pour un nom : la saisie s'est trompée, ou ce sont deux personnes.
