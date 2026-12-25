@@ -536,6 +536,17 @@ def test_a_passive_source_leaves_the_lap_count_mark_alone(db_session, patch_scra
     assert course.ranked_by_laps is False
 
 
+@pytest.mark.parametrize(("ranked_by_laps", "issues"), [(False, {"ranks_against_times": 1}), (True, {})])
+def test_import_compares_ranks_with_times_unless_laps_make_the_rank(db_session, patch_scraper, ranked_by_laps, issues):
+    """#2163: the second is an hour faster than the first."""
+    patch_scraper([
+        _result("1", "UN", rank_overall=1, total_time="03:00:00", ranked_by_laps=ranked_by_laps),
+        _result("2", "DEUX", rank_overall=2, total_time="02:00:00", ranked_by_laps=ranked_by_laps),
+    ])
+    import_service.import_event(db_session, URL, _settings())
+    assert course_repository.get_latest_by_source_url(db_session, URL).quality_issues == issues
+
+
 def test_import_calcule_l_indice_de_fiabilite(db_session, patch_scraper):
     patch_scraper([_result("1", "DUPONT", rank_overall=1), _result("2", "MARTIN", rank_overall=2)])
     import_service.import_event(db_session, URL, _settings())
