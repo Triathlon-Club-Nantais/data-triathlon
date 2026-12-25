@@ -13,7 +13,7 @@ from dataclasses import dataclass, replace
 from sqlalchemy.orm import Session
 
 from app.core.athlete_identity import athlete_identity_keys
-from app.core.club import canonical_club_key, is_significant_club
+from app.core.club import canonical_club_key, is_significant_club, is_unlicensed
 from app.core.gender import normalize_gender
 from app.core.identity import identity_hashes
 from app.models.athlete import Athlete
@@ -128,9 +128,13 @@ class _Persister:
     résultat verrouillé par un admin (`athlete_locked`).
     """
 
-    def __init__(self, db: Session, event_url: str, published: set, namesakes: Counter | None = None):
+    def __init__(
+        self, db: Session, event_url: str, published: set, namesakes: Counter | None = None,
+        namesake_clubs: dict[tuple, set[str]] | None = None,
+    ):
         self.db = db
         self._namesakes = namesakes or Counter()
+        self._namesake_clubs = namesake_clubs or {}
         # Hand-typed results no line writes on (#2112), left out of every matching index.
         self._held: dict[int, list[Participation]] = {}
         # Bibs whose published line is not stored because such a result takes its place.
@@ -356,11 +360,19 @@ class _Persister:
         return False
 
     def _another_persons_line(self, row: Participation, scraped: ScrapedResult, *, youth: bool) -> bool:
-        """A name match gives way to another club, or to a line published in the stored name order."""
+        """A name match gives way to another club, or to a line published in the stored name order.
+        Outside youth races, a line without a club also gives way to one of the same name
+        published under the entry's club, whichever the source publishes first."""
         if import_fields.is_other_club(row.club, scraped.club, self._club_aliases, youth=youth):
             return True
         stored = import_fields.stored_source_key(row)
         key = import_fields.namesake_key(scraped)
+        if not youth and is_unlicensed(scraped.club) and any(
+            not is_unlicensed(club) and not is_unlicensed(row.club)
+            and not import_fields.is_other_club(row.club, club, self._club_aliases, youth=False)
+            for club in self._namesake_clubs.get(key, ())
+        ):
+            return True
         return stored != key[-1] and self._namesakes[(*key[:-1], stored)] > 0
 
     def _release(self, course_id: int, row: Participation) -> None:
@@ -388,7 +400,7 @@ class _Persister:
     def _upsert(self, existing: Participation, scraped: ScrapedResult) -> None:
         """Fusionne prudemment une ligne appariée. Compte `updated` ou `skipped`."""
         if existing.is_pending_validation and not existing.is_rejected:
-            if not (scraped.total_time or scraped.status or scraped.rank_overall):
+            if import_fields.awaits_result(existing, scraped):
                 self.skipped += 1
                 return
             # Une saisie en attente est remplacée : rien de tapé à la main ne survit.
@@ -578,10 +590,8 @@ class _Persister:
             existing = self._by_bib[course.id].get(bib)
             if existing is not None:
                 added.add(bib)
-                pending = existing.is_pending_validation and not existing.is_rejected
                 # Before any reconciliation or split: a line with no result must not change who the entry names.
-                unfinished = not (scraped.total_time or scraped.status or scraped.rank_overall)
-                if pending and unfinished and not scraped.youth_masked:
+                if import_fields.awaits_result(existing, scraped) and not scraped.youth_masked:
                     self.skipped += 1
                     return
                 if decision.untouched:
@@ -1406,9 +1416,12 @@ def persist_steps(
     held = [r for r in results if heat_is_challenge(r.event_name)]
     results = [r for r in results if not heat_is_challenge(r.event_name)]
     import_passes.prepare_batch(db, url, results)
+    namesake_clubs = defaultdict(set)
+    for scraped in scraped_all:
+        namesake_clubs[import_fields.namesake_key(scraped)].add(scraped.club)
     persisted = _Persister(db, url, published, Counter(
         key for key, _ in {(import_fields.namesake_key(r), r.bib_number) for r in scraped_all}
-    ))
+    ), namesake_clubs)
     yield 0, persisted
     for done, scraped in enumerate(results, start=1):
         persisted.add(scraped)

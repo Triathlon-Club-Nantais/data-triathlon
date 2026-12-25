@@ -285,3 +285,40 @@ def test_an_unlicensed_youth_line_is_still_judged_as_another_club(db_session):
     _persist(db_session, _line("7", category="MIM", club="Non licencié"))
 
     assert len(_rows(db_session)) == 2
+
+
+@pytest.mark.parametrize("status", ["DNF", "DNS", "DSQ"])
+@pytest.mark.parametrize("bib", ["7", None])
+def test_a_pending_time_waits_for_a_line_with_a_time_or_a_rank(db_session, bib, status):
+    row = _entry(db_session, bib=bib, state="pending")
+
+    _persist(db_session, _line(bib, total_time="", rank_overall=None, status=status))
+
+    assert (row.total_time, row.is_pending_validation, bool(row.evidence_url)) == ("00:59:00", True, True)
+    assert db_session.query(Participation).count() == 1
+
+
+def test_a_pending_entry_without_a_time_still_takes_a_published_abandon(db_session):
+    row = _entry(db_session, state="pending")
+    participation_repository.update(db_session, row, total_time=None)
+
+    _persist(db_session, _line("7", total_time="", rank_overall=None, status="DNF"))
+
+    assert (row.status, row.is_pending_validation) == ("DNF", False)
+
+
+@pytest.mark.parametrize("no_club", ["Non licencié", ""])
+@pytest.mark.parametrize("order", [1, -1], ids=["unlicensed-first", "club-first"])
+def test_the_club_line_is_the_members_whatever_the_publication_order(db_session, order, no_club):
+    row = _entry(db_session, bib=None)
+    lines = [
+        _line(None, club=no_club, total_time="01:05:00", rank_overall=5),
+        _line(None, club="TCN"),
+    ]
+
+    _persist(db_session, *lines[::order])
+
+    others = db_session.query(Participation).filter(Participation.id != row.id).all()
+    assert [p.total_time for p in others] == ["01:05:00"]
+    if no_club:
+        assert others[0].athlete_id != row.athlete_id
