@@ -162,6 +162,7 @@ function CarteObjectifs({ saison, plusieurs }: { saison: number; plusieurs: bool
                 </div>
                 {goal.major && <MetaPill accent>Majeur</MetaPill>}
                 {goal.public && <MetaPill>Public</MetaPill>}
+                {goal.shared_with_club && <MetaPill>Montré au club</MetaPill>}
                 {goal.reached && <MetaPill accent dot>Atteint</MetaPill>}
                 {goal.outcome === "missed" && <MetaPill>Non atteint</MetaPill>}
                 {modifiable && (
@@ -243,6 +244,7 @@ function GoalForm({ goal, arrivee, onCancel, onSaved }: {
   const [cible, setCible] = useState(goal?.target ? (goal.kind === "count" ? String(goal.target) : hms(goal.target)) : "");
   const [major, setMajor] = useState(goal?.major ?? false);
   const [publique, setPublique] = useState(goal?.public ?? false);
+  const [sharedWithClub, setSharedWithClub] = useState(goal?.shared_with_club ?? false);
   const [connue, setConnue] = useState(() => (reprise ? depuisCalendrier(reprise) : epreuveDe(goal)));
   const [libre, setLibre] = useState(goal?.kind === "race" && !goal.course_id && !goal.calendar_race_id);
   const [nom, setNom] = useState(goal?.race_name ?? "");
@@ -270,6 +272,7 @@ function GoalForm({ goal, arrivee, onCancel, onSaved }: {
     }
     const body: SeasonGoalWrite = { kind, event_type: eventType || null, target, major, public: publique };
     if (kind === "race") {
+      body.shared_with_club = sharedWithClub;
       if (libre) {
         if (!nom.trim()) return echec("Indiquez le nom de l'épreuve.", "nom");
         if (!date) return echec("Indiquez la date de l'épreuve.", "date");
@@ -360,6 +363,23 @@ function GoalForm({ goal, arrivee, onCancel, onSaved }: {
         <input type="checkbox" checked={publique} onChange={(e) => setPublique(e.target.checked)} />
         Afficher sur ma fiche publique
       </label>
+      {kind === "race" && (
+        <div>
+          <label {...CIBLE}>
+            <input
+              type="checkbox"
+              checked={sharedWithClub}
+              aria-describedby={`${ids}-club-aide`}
+              onChange={(e) => setSharedWithClub(e.target.checked)}
+            />
+            Montrer au club que je prépare cette épreuve
+          </label>
+          <p id={`${ids}-club-aide`} style={{ margin: 0, fontSize: 13, color: "var(--tcn-text-muted)" }}>
+            Votre nom et l&apos;épreuve s&apos;affichent sur la page Club jusqu&apos;au jour de la course. Réservé aux
+            majeurs : sans date de naissance ni résultat en catégorie adulte sur votre fiche, rien ne s&apos;affiche.
+          </p>
+        </div>
+      )}
       {message && <p id={idErreur} role="alert" style={{ margin: 0, color: "var(--tcn-danger)", fontSize: 13 }}>{message}</p>}
       <div style={{ display: "flex", gap: 10 }}>
         <Button type="submit" aria-disabled={enregistrer.isPending || undefined}>Enregistrer</Button>

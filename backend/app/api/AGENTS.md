@@ -15,7 +15,7 @@ page de la ligne concernée **avant** de toucher à ce qu'elle nomme.
 | Le schéma d'entrée de `POST /participations`, un identifiant (`DbId`) | `docs/api/saisies-et-identifiants.md` |
 | `/auth/me*`, `can_administer`/`can_supervise`, `/admin/groups` | `docs/api/compte-connecte.md` |
 | `volunteers.py`, `site_access.py`, leurs mots de passe | `docs/api/benevoles-et-acces-site.md` |
-| `public_page` de `GET /athletes/{id}` | `docs/api/fiche-publique.md` |
+| `public_page` de `GET /athletes/{id}`, `GET /club/upcoming-races` | `docs/api/fiche-publique.md` |
 | Révocation, `admin_data.py`, doublons, journal, qualité | `docs/api/admin-donnees.md` |
 | Retours utilisateurs, statistiques d'une participation | `docs/api/feedback-stats.md` |
 

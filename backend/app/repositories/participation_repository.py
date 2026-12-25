@@ -773,6 +773,21 @@ def list_pending(db: Session) -> list[Participation]:
     )
 
 
+def solo_categories(db: Session, athlete_ids: set[int]) -> dict[int, set[str]]:
+    """Catégories des résultats validés de chaque fiche, hors relais (celle d'une équipe)."""
+    categories: dict[int, set[str]] = {}
+    for athlete_id, category in db.execute(
+        select(Participation.athlete_id, Participation.category).distinct().where(
+            Participation.athlete_id.in_(athlete_ids),
+            Participation.category.is_not(None),
+            Participation.is_relay.is_(False),
+            validated_clause(Participation.is_pending_validation),
+        )
+    ):
+        categories.setdefault(athlete_id, set()).add(category)
+    return categories
+
+
 def count_pending(db: Session) -> int:
     """La taille de `list_pending`, pour la pastille de la nav (#1232)."""
     return (
