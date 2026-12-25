@@ -17,6 +17,7 @@ import { currentSeason, seasonLabel } from "@/lib/utils/season";
 import { formatDate } from "@/lib/utils/date";
 import { hms, libelle, progression } from "@/lib/utils/season-goal";
 import { secondsFromHms } from "@/lib/utils/time";
+import { ReadFailure, readFailed } from "./ReadFailure";
 
 const WRAP = { whiteSpace: "normal", textAlign: "left", height: "auto" } as const;
 const CIBLE = { className: "tcn-cible-tactile", style: { display: "flex", alignItems: "center", gap: 8 } } as const;
@@ -134,9 +135,11 @@ function CarteObjectifs({ saison, plusieurs }: { saison: number; plusieurs: bool
           Plusieurs saisons sont sélectionnées : les objectifs affichés sont ceux de la saison en cours.
         </p>
       )}
-      {goals.isPending ? null : goals.error ? (
-        <p role="alert" style={{ marginTop: 12 }}>{goals.error.message}</p>
-      ) : (
+      {goals.error || readFailed(goals) ? (
+        <div className="mt-3">
+          <ReadFailure query={goals} message={(error) => error.message} />
+        </div>
+      ) : goals.isPending ? null : (
         <>
           {goals.data.length === 0 && edition === null && (
             <p style={{ marginTop: 12, color: "var(--tcn-text-muted)" }}>
