@@ -66,6 +66,12 @@ déjà. Elle rend `AthleteBrief`, donc sans `birth_date`.
 de l'arriéré de la file par jour et du délai moyen de résolution, pour le
 graphique de la page bénévoles. Même garde, aucune écriture.
 
+**La onzième est `GET /benevoles/queue/published`** (#2153) : pour chaque saisie
+en attente, le résultat publié de même rang général et de même temps total, à
+trois jours près, ou sans limite de date si la même personne y figure (porteuse
+ou équipière). Le nom de l'épreuve ne compte pas. Une indication, aucune
+décision.
+
 La pastille « Validation des épreuves » du rail ne passe plus par ce routeur :
 `GET /admin/badge-counts` (#1385) lit le même cookie par
 `deps.has_volunteer_cookie`, sans 401.

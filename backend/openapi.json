@@ -9056,6 +9056,47 @@
         "title": "PublicPageSettingsWrite",
         "type": "object"
       },
+      "PublishedMatch": {
+        "description": "Résultat publié de même rang et de même temps qu'une saisie en attente (#2153).",
+        "properties": {
+          "course_id": {
+            "title": "Course Id",
+            "type": "integer"
+          },
+          "event_date": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Event Date"
+          },
+          "event_name": {
+            "title": "Event Name",
+            "type": "string"
+          },
+          "includes_athlete": {
+            "title": "Includes Athlete",
+            "type": "boolean"
+          },
+          "participation_id": {
+            "title": "Participation Id",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "participation_id",
+          "course_id",
+          "event_name",
+          "includes_athlete"
+        ],
+        "title": "PublishedMatch",
+        "type": "object"
+      },
       "RankBucket": {
         "properties": {
           "podiums": {
@@ -19551,6 +19592,32 @@
           }
         },
         "summary": "Queue History",
+        "tags": [
+          "benevoles"
+        ]
+      }
+    },
+    "/api/v1/benevoles/queue/published": {
+      "get": {
+        "description": "Saisies en attente dont le résultat est déjà publié (#2153). Une indication : rien n'est tranché.",
+        "operationId": "queue_published_matches_api_v1_benevoles_queue_published_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/PublishedMatch"
+                  },
+                  "title": "Response Queue Published Matches Api V1 Benevoles Queue Published Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Queue Published Matches",
         "tags": [
           "benevoles"
         ]

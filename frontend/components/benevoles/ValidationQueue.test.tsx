@@ -196,3 +196,17 @@ describe("ValidationQueue — progression (#490, PROF-9)", () => {
     expect(screen.queryByText("File vide, merci !")).not.toBeInTheDocument();
   });
 });
+
+it("marks only the entries whose result is already published (#2153)", () => {
+  render(
+    <ValidationQueue
+      participations={[p({ id: 1 }), p({ id: 2 })]}
+      publishedMatches={[
+        { participation_id: 2, course_id: 7, event_name: "Tri officiel", event_date: null, includes_athlete: true },
+      ]}
+      selectedId={null}
+      onSelect={vi.fn()}
+    />,
+  );
+  expect(screen.getAllByText("Résultat peut-être déjà publié")).toHaveLength(1);
+});
