@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { apiServer, SHORT_REVALIDATE_SECONDS } from "@/lib/api/server";
 import { PageHeader } from "@/components/layout/PageHeader";
 import { FieldLabel } from "@/components/layout/FieldLabel";
@@ -8,7 +9,7 @@ import { RankTypeToggle } from "@/components/layout/RankTypeToggle";
 import { ClubBestTimesCard } from "@/components/club/ClubBestTimesCard";
 import { ClubDashboard } from "@/components/club/ClubDashboard";
 import { SexeToggle } from "@/components/layout/SexeToggle";
-import { SCOPE_CLUB, SEXE_PARAM, federalOnlyFromParam, genderFromSexeParam } from "@/lib/scope";
+import { SCOPE_CLUB, SEXE_PARAM, SPORTS_ALL, SPORTS_PARAM, federalOnlyFromParam, genderFromSexeParam } from "@/lib/scope";
 import { CLUB_NAME } from "@/lib/club";
 import { SeasonSelector, SeasonTags } from "@/components/dashboard/SeasonSelector";
 import { currentSeason, parseSeasonsParam, seasonLabel } from "@/lib/utils/season";
@@ -69,6 +70,12 @@ export default async function ClubPage({
         />
         {/* Sous l'en-tête, jamais dans le slot d'actions (#445). */}
         <SeasonTags seasons={seasonList} className="justify-start sm:justify-end" />
+        <Link
+          href={`/club/bilan?season=${Math.max(...selected)}${federal_only ? "" : `&${SPORTS_PARAM}=${SPORTS_ALL}`}`}
+          className="tcn-cible-tactile inline-flex items-center text-sm font-semibold text-accent-ink hover:underline"
+        >
+          Bilan de saison imprimable →
+        </Link>
         <ClubDashboard
           stats={stats}
           summary={summary}

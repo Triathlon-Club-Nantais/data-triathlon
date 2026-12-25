@@ -413,7 +413,7 @@ export function AppNav({ initialExpanded = false }: { initialExpanded?: boolean 
 
       {/* ── Barre mobile — sous md, pas de rail ── */}
       <header
-        className="sticky top-0 z-30 flex items-center gap-2 md:hidden"
+        className="sticky top-0 z-30 flex items-center gap-2 md:hidden print:hidden"
         style={{
           padding: "8px 12px",
           background: "var(--tcn-surface)",
