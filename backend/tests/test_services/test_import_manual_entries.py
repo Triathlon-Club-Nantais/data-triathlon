@@ -287,15 +287,18 @@ def test_an_unlicensed_youth_line_is_still_judged_as_another_club(db_session):
     assert len(_rows(db_session)) == 2
 
 
-@pytest.mark.parametrize("bib", ["7", None])
-def test_a_youth_line_under_no_club_is_the_entrys_and_names_nobody_else(db_session, bib):
-    _entry(db_session, bib=bib)
+@pytest.mark.parametrize("label", ["Fém", ""])
+@pytest.mark.parametrize("order", [1, -1])
+def test_a_youth_line_under_no_club_gives_way_to_the_entrys_club_line(db_session, label, order):
+    _entry(db_session, bib=None)
+    lines = [
+        _line(None, club=label, category="MIM", total_time="01:01:00", rank_overall=2),
+        _line(None, club="TCN", category="MIM"),
+    ]
 
-    _persist(db_session, _line(bib, category="MIM", club="Fém"),
-             _line("9", "ENFANT", "Leo", category="MIM", club="Fém"))
+    _persist(db_session, *lines[::order])
 
-    assert [nom for _, nom, _ in _rows(db_session) if nom in ("SAISIE", "ENFANT")] == ["SAISIE"]
-    assert len(_rows(db_session)) == 2
+    assert _rows(db_session) == [("", "SAISIE", "00:59:00")]
 
 
 @pytest.mark.parametrize("order", [1, -1])
@@ -344,21 +347,23 @@ def test_the_club_line_is_the_members_whatever_the_publication_order(db_session,
         assert others[0].athlete_id != row.athlete_id
 
 
+@pytest.mark.parametrize("label", ["Non licencié", "Fém"])
 @pytest.mark.parametrize("order", [1, -1], ids=["unlicensed-first", "club-first"])
-def test_an_unlicensed_line_leaves_an_earlier_duplicate_of_the_member_alone(db_session, order):
+def test_an_unlicensed_line_leaves_an_earlier_duplicate_of_the_member_alone(db_session, order, label):
     """A base that already holds the duplicate: the entry, and the club line stored beside it."""
     row = _entry(db_session, bib=None)
     participation_repository.create(
         db_session, athlete_id=row.athlete_id, course_id=row.course_id, club="TCN", total_time="01:00:00",
         source_identity_key="saisie|sam",
     )
-    lines = [_line(None, club="Non licencié", total_time="01:05:00", rank_overall=5), _line(None, club="TCN")]
+    lines = [_line(None, club=label, total_time="01:05:00", rank_overall=5), _line(None, club="TCN")]
 
     _persist(db_session, *lines[::order])
 
-    mine = db_session.query(Participation).filter_by(athlete_id=row.athlete_id)
-    assert sorted((p.total_time, p.club) for p in mine) == [("00:59:00", "TCN"), ("01:00:00", "TCN")]
-    assert [p.total_time for p in db_session.query(Participation) if p.athlete_id != row.athlete_id] == ["01:05:00"]
+    rows = db_session.query(Participation).all()
+    assert sorted((p.total_time, p.club) for p in rows) == [
+        ("00:59:00", "TCN"), ("01:00:00", "TCN"), ("01:05:00", label),
+    ]
 
 
 @pytest.mark.parametrize("order", [1, -1], ids=["abandon-first", "finisher-first"])

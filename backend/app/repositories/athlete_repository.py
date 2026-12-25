@@ -32,7 +32,7 @@ from app.core.athlete_identity import (
     athlete_identity_keys,
     is_team_label,
 )
-from app.core.club import _normalize_sql, tcn_clause
+from app.core.club import _normalize_sql, is_placeholder_club, tcn_clause
 from app.core.discipline import federal_clause
 from app.core.gender import gender_podium_clause
 from app.core.text import deaccent
@@ -431,6 +431,8 @@ def apply_updates(db: Session, updates: Sequence[tuple[Athlete, dict[str, str]]]
 def latest_club_dates(db: Session, athlete_ids: Sequence[int]) -> dict[int, date]:
     """Date de la plus récente épreuve datée courue sous un club, par athlète (#965).
 
+    Un libellé qui ne nomme aucun club (`is_placeholder_club`) vaut un club vide.
+
     Les résultats en attente de validation n'y comptent pas : une déclaration
     en quarantaine ne réécrit pas le club (#915), elle ne le fige pas non plus.
     Un relais composé non plus : sa ligne porte le club de l'équipe, rattachée
@@ -439,19 +441,22 @@ def latest_club_dates(db: Session, athlete_ids: Sequence[int]) -> dict[int, date
     if not athlete_ids:
         return {}
     rows = db.execute(
-        select(Participation.athlete_id, func.max(Course.event_date))
+        select(Participation.athlete_id, Participation.club, func.max(Course.event_date))
         .join(Course, Course.id == Participation.course_id)
         .where(
             Participation.athlete_id.in_(set(athlete_ids)),
-            Participation.club.is_not(None),
-            func.trim(Participation.club) != "",
             Course.event_date.is_not(None),
             validated_clause(Participation.is_pending_validation),
             ~exists().where(ParticipationTeammate.participation_id == Participation.id),
         )
-        .group_by(Participation.athlete_id)
+        .group_by(Participation.athlete_id, Participation.club)
     )
-    return {athlete_id: latest for athlete_id, latest in rows}
+    latest: dict[int, date] = {}
+    for athlete_id, club, event_date in rows:
+        # Filtered here, SQL cannot tell a label that names no club (#2164).
+        if not is_placeholder_club(club):
+            latest[athlete_id] = max(event_date, latest.get(athlete_id, event_date))
+    return latest
 
 
 def club_is_current(event_date: date | None, latest_club_date: date | None) -> bool:
