@@ -1041,7 +1041,7 @@ def test_outside_a_youth_heat_a_composed_relay_waits_like_in_one(db_session):
     db_session.query(Course).one().name = "Tri A"
     again = _namesake_entry(db_session, composed, category="S1")
 
-    _persist(db_session, _row("", "SAISIE", "Sam", club="BLAIN TRI", category="S1", event_name="Tri A", is_relay=True))
+    _persist(db_session, _row("", "SAISIE", "Sam", club=TCN, category="S1", event_name="Tri A", is_relay=True))
 
     assert (composed.total_time, again.total_time, again.is_pending_validation) == ("00:19:00", "00:20:00", False)
 
@@ -1235,3 +1235,74 @@ def test_a_bibless_relay_teammate_published_under_a_variant_spelling_is_not_take
 
     row = db_session.query(Participation).one()
     assert athlete.id in {link.athlete_id for link in row.teammate_links}
+
+
+def _bystander():
+    return _row("", "Temoin", "Ana", club="BLAIN TRI")
+
+
+@pytest.mark.parametrize("new_club", ["BLAIN TRI", "", "Non licencié"], ids=["moved", "emptied", "unlicensed"])
+@pytest.mark.parametrize("new_bib", ["", "5"], ids=["bibless", "bib-added"])
+def test_a_bibless_youth_who_leaves_the_club_loses_their_name(db_session, new_bib, new_club):
+    _persist(db_session, _row("", "PARTI", "Lou", club=TCN))
+
+    for _ in range(3):
+        _persist(db_session, _row(new_bib, "PARTI", "Lou", club=new_club), _bystander())
+
+    assert "parti" not in _stored_text(db_session)
+
+
+@pytest.mark.parametrize("new_bib", ["", "5"], ids=["bibless", "bib-added"])
+def test_a_licensee_whose_club_disappears_stays_named(db_session, new_bib):
+    _licensee(db_session, "Licencie", "Sam")
+    _persist(db_session, _row("", "LICENCIE", "Sam", club=TCN))
+
+    _persist(db_session, _row(new_bib, "LICENCIE", "Sam", club=""), _bystander())
+
+    assert "LICENCIE|Sam" in _names(db_session)
+
+
+def test_a_reading_without_any_club_anonymises_no_one(db_session):
+    """The whole column is missing: a hole of the source, not a departure."""
+    _persist(db_session, _row("", "PARTI", "Lou", club=TCN))
+
+    _persist(db_session, _row("", "PARTI", "Lou", club=""), _row("", "Temoin", "Ana", club=""))
+
+    assert "PARTI|Lou" in _names(db_session)
+
+
+def test_a_city_published_instead_of_the_club_anonymises_no_one(db_session):
+    _persist(db_session, _row("", "PARTI", "Lou", club=TCN))
+
+    _persist(db_session, _row("", "PARTI", "Lou", club="nantes (44100)"), _bystander())
+
+    assert "PARTI|Lou" in _names(db_session)
+
+
+def test_a_bibless_club_entry_survives_a_line_with_a_bib_and_no_club(db_session):
+    row = _manual_entry(db_session, "validated", bib=None)
+
+    _persist(db_session, _row("5", "SAISIE", "Sam", club=""), _bystander())
+
+    assert row.athlete.nom == "SAISIE" and row.club == "TCN"
+
+
+def test_a_bibless_youth_named_by_another_line_keeps_the_name_when_the_club_disappears(db_session):
+    _persist(db_session, _row("", "PARTI", "Lou", club=TCN))
+
+    _persist(db_session, _row("", "PARTI", "Lou", club=""), _row("", "PARTI", "Lou", club=TCN), _bystander())
+
+    assert "PARTI|Lou" in _names(db_session)
+
+
+def test_a_passive_source_without_the_club_anonymises_no_one(db_session):
+    other = "https://exemple.fr/autre-chrono"
+    _persist(db_session, _row("", "PARTI", "Lou", club=TCN))
+    course_source_repository.add(
+        db_session, course=db_session.query(Course).one(), url=other, provider="timepulse", is_active=False,
+    )
+
+    _persist(db_session, _row("5", "PARTI", "Lou", club="", source_url=other),
+             _row("", "Temoin", "Ana", source_url=other), url=other)
+
+    assert "PARTI|Lou" in _names(db_session)
