@@ -73,10 +73,14 @@ def test_birth_years_are_read_against_the_race_year():
     "Duo parents — enfants",
     "Duo parents\u2011enfants",
     "Courir pour les enfants - 10 km (16 à 19 ans)",
+    "Duo parents-enfants 2025-2026",
+    "Courir pour les enfants - Saison 2025/2026",
+    "Courir pour les enfants (nés entre 1960 et 2007)",
+    "Course née de la solidarité pour les enfants",
     "Foulées pour l'enfance",
 ])
 def test_family_and_charity_wordings_do_not_make_a_youth_heat(event_name):
-    assert is_youth(event_name, "") is False
+    assert is_youth(event_name, "", event_year=2026) is False
 
 
 @pytest.mark.parametrize(("event_name", "category"), [
@@ -95,6 +99,12 @@ def test_family_and_charity_wordings_do_not_make_a_youth_heat(event_name):
     ("Course pour les enfants nés de 2014 à 2017", ""),
     ("Course pour les enfants (2016-2018)", ""),
     ("Duo parents-enfants 6 à 9 ans", ""),
+    ("Course pour les enfants 6–9 ans", ""),
+    ("Course pour les enfants (2016–2018)", ""),
+    ("Course pour les enfants 6 ans à 9 ans", ""),
+    ("Course pour les enfants jusqu'à 12 ans", ""),
+    ("Course pour les enfants né(e)s en 2016", ""),
+    ("Course pour les enfants U12", ""),
 ])
 def test_other_youth_signals_still_count_beside_those_wordings(event_name, category):
     assert is_youth(event_name, category, event_year=2026) is True
