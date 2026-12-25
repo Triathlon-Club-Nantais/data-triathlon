@@ -447,7 +447,7 @@ describe("ParticipationDetailPage — comparaison à un arrivant (#1959)", () =>
     const duel = within(screen.getByTestId("duel"));
     for (const [letter, name] of [["A", "Jean DUPONT"], ["B", "Camille Durand"]]) {
       expect(duel.getByRole("listitem", { name: `${letter} : ${name}` })).toBeInTheDocument();
-      const header = duel.getByRole("columnheader", { name });
+      const header = duel.getByRole("columnheader", { name: `${letter} : ${name}` });
       expect(header.querySelector("[aria-hidden]")).toHaveTextContent(letter);
     }
   });
