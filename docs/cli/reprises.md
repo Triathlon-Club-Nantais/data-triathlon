@@ -88,7 +88,9 @@ rapport signale (`ALERTE`, `short_lists` en JSON) les saisons lues dont la liste
 des licenciés compte moins de 50 noms : la compléter avant, un jeune du club
 sans libellé clair et absent de la liste est anonymisé. Une saison sans aucune
 liste, ou une épreuve sans date, est jugée sur toutes les saisons. Une saisie
-manuelle « TCN » en attente ou validée n'est pas touchée. Logique : `services/youth_anonymity.py`.
+manuelle « TCN » en attente ou validée n'est pas touchée. Un nom d'épreuve
+« parents-enfants » ou « pour les enfants » ne suffit pas à la dire jeune (#2168,
+`core/youth.py`). Logique : `services/youth_anonymity.py`.
 
 Avant une exécution en production, dans cet ordre :
 

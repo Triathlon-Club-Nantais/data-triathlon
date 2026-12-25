@@ -57,3 +57,34 @@ def test_birth_years_are_read_against_the_race_year():
     """Revue #1255 : nés 2008-2009 étaient minimes en 2022, plus en 2026."""
     assert is_youth("Course (nés 2008-2009)", "", event_year=2022) is True
     assert is_youth("Course (nés 2008-2009)", "", event_year=2026) is False
+
+
+@pytest.mark.parametrize("event_name", [
+    "Duo parents-enfants",
+    "Duo Parent-Enfant",
+    "Relais parents / enfants",
+    "Course parent/enfant",
+    "Duathlon Parents Enfants",
+    "Parents et enfants",
+    "Parent et enfant - 1,5 km",
+    "Duo parents – enfants",
+    "10 km Courir pour les enfants",
+    "Course POUR LES ENFANTS",
+    "Foulées pour l'enfance",
+])
+def test_family_and_charity_wordings_do_not_make_a_youth_heat(event_name):
+    assert is_youth(event_name, "") is False
+
+
+@pytest.mark.parametrize(("event_name", "category"), [
+    ("Duo parents-enfants minimes", ""),
+    ("Duo parents-enfants 6-9 ans", ""),
+    ("Course parent/enfant (nés 2018)", ""),
+    ("Courir pour les enfants - course des enfants", ""),
+    ("Duo parents-enfants", "PO"),
+    ("10 km Courir pour les enfants", "Enfants"),
+    ("Triathlon S", "Enfants"),
+    ("Enfants 6-9 ans", ""),
+])
+def test_other_youth_signals_still_count_beside_those_wordings(event_name, category):
+    assert is_youth(event_name, category, event_year=2026) is True

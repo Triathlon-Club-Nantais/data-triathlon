@@ -8,7 +8,10 @@ Mini-poussin, Poussin, Pupille, Benjamin, Minime, ou un heat « jeunes » ou
 
 Deux signaux, un seul suffit : le nom du heat (mot jeune, tranche d'âge ou
 année de naissance, #1255), qui qualifie toutes ses lignes,
-et la catégorie de la ligne, pour un heat mixte ou muet.
+et la catégorie de la ligne, pour un heat mixte ou muet. Dans un nom d'épreuve,
+« parents-enfants » (et ses variantes) et « pour les enfants » ne comptent pas :
+duos familiaux et courses caritatives classent des adultes (#2168). Les autres
+signaux du même nom, et la catégorie, comptent toujours.
 """
 import re
 from datetime import date
@@ -26,6 +29,11 @@ _YOUTH_MAX_AGE = 15
 # « nés 2014-2017 », « nées en 2016 » : la première année de naissance suffit.
 _BIRTH_YEAR_RE = re.compile(r"\bnee?s?\s+(?:en\s+)?(\d{4})\b")
 _WORD_SPLIT_RE = re.compile(r"[^a-z0-9]+")
+# Un duo familial ou une course caritative compte des adultes, et l'anonymisation est
+# irréversible : ces tournures du nom d'épreuve ne le rendent pas jeune à elles seules.
+_NOT_YOUTH_WORDING_RE = re.compile(
+    r"\bparents?(?:\s*[-–/]\s*|\s+(?:et\s+)?)enfants?\b|\bpour\s+les\s+enfants\b"
+)
 # Codes FFTri/FFA : BB, EA, MP (ou MPO, Klikego, #1255), PO, PU, BE, MI, suivis ou non du sexe.
 # `M1F` (master) ne s'y confond pas.
 _YOUTH_CATEGORY_RE = re.compile(r"(?:BB|EA|MPO?|PO|PU|BE|MI)[HFMX]?")
@@ -57,4 +65,5 @@ def is_youth(event_name: str | None, category: str | None, *, event_year: int | 
     code = "".join((category or "").split()).upper()
     if _YOUTH_CATEGORY_RE.fullmatch(code):
         return True
-    return _has_youth_word(event_name or "", event_year) or _has_youth_word(category or "", event_year)
+    name = _NOT_YOUTH_WORDING_RE.sub(" ", (deaccent(event_name) or "").lower())
+    return _has_youth_word(name, event_year) or _has_youth_word(category or "", event_year)
