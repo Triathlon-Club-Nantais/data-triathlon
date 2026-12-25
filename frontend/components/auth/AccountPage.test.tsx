@@ -14,10 +14,14 @@ const {
   cancelAthleteClaim,
   previewMyOpposition,
   applyMyOpposition,
+  getPublicPageSettings,
+  getAthlete,
 } = vi.hoisted(() => ({
   push: vi.fn(),
   previewMyOpposition: vi.fn(),
   applyMyOpposition: vi.fn(),
+  getPublicPageSettings: vi.fn(),
+  getAthlete: vi.fn(),
   getSession: vi.fn(),
   getMyIdentities: vi.fn(),
   deleteAccount: vi.fn(),
@@ -42,6 +46,8 @@ vi.mock("@/lib/api/client", async (importOriginal) => {
       cancelAthleteClaim,
       previewMyOpposition,
       applyMyOpposition,
+      getPublicPageSettings,
+      getAthlete,
     },
   };
 });
@@ -90,6 +96,27 @@ beforeEach(() => {
   cancelAthleteClaim.mockResolvedValue(null);
   previewMyOpposition.mockResolvedValue({ athletes: 1, results: 3, already_opposed: false });
   applyMyOpposition.mockResolvedValue(null);
+  getPublicPageSettings.mockResolvedValue({
+    hide_best_times: false, hide_progression: false, hide_comparison: false, links: [], pinned_participation_id: null, shared: false,
+  });
+  getAthlete.mockResolvedValue({ athlete: JEAN, participations: [], challenges: [] });
+});
+
+describe("AccountPage: public page settings (#2177)", () => {
+  it("offers them to an account linked to its athlete", async () => {
+    afficher({ ...SESSION, athlete: JEAN });
+
+    expect(await screen.findByRole("heading", { name: "Ma fiche publique" })).toBeInTheDocument();
+    expect(await screen.findByLabelText("Masquer mes records")).toBeInTheDocument();
+  });
+
+  it("neither shows nor reads them without a linked athlete", async () => {
+    afficher(SESSION);
+
+    expect(await screen.findByRole("heading", { name: "Fiche athlète" })).toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: "Ma fiche publique" })).toBeNull();
+    expect(getPublicPageSettings).not.toHaveBeenCalled();
+  });
 });
 
 describe("AccountPage: account section", () => {
@@ -332,7 +359,7 @@ describe("AccountPage: anonymise my results (#1673)", () => {
 
     await userEvent.click(confirmerDans(dialog));
 
-    await waitFor(() => expect(screen.getByRole("status")).toHaveTextContent(/^Vos résultats sont anonymisés\.$/));
+    await waitFor(() => expect(screen.getByText(/^Vos résultats sont anonymisés\.$/)).toHaveAttribute("role", "status"));
   });
 
   it.each([

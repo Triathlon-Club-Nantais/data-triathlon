@@ -156,7 +156,7 @@ export const GUIDE_MEMBRE: GuideSection[] = [
       "Cliquer sur « Ce résultat est à moi » en haut de la page.",
       "Attendre le club : « Réclamation en attente » s'affiche, il vérifie qu'il s'agit bien de vous puis déplace le résultat sur votre fiche. Vous pouvez la retirer avec « Annuler la réclamation ».",
       "Sur un relais, le bouton se lit « Je faisais partie de cette équipe » : le club ajoute alors votre fiche à l'équipe.",
-      "Un relais, un swimrun ou un raid publié sous le seul nom d'équipe : dans « Mon espace », carte « Un résultat d'équipe manque ? », chercher le nom de l'équipe puis cliquer sur « C'était mon équipe », qui envoie la même demande au club.",
+      "Un relais, un swimrun ou un raid publié sous le seul nom d'équipe : dans « Mon espace », onglet « Épreuves », carte « Un résultat d'équipe manque ? », chercher le nom de l'équipe puis cliquer sur « C'était mon équipe », qui envoie la même demande au club.",
       "En cas de refus, un message le rappelle sur ce résultat. Le bouton n'apparaît pas sur un résultat encore en attente de validation, ni sur un résultat déjà rangé sur votre fiche.",
     ],
     captures: [],
@@ -166,7 +166,7 @@ export const GUIDE_MEMBRE: GuideSection[] = [
     titre: "Ma fiche publique",
     casUsage: "Choisir ce que votre fiche athlète montre aux autres visiteurs.",
     etapes: [
-      "Ouvrir « Mon espace » (compte rattaché à votre fiche), puis la carte « Ma fiche publique ».",
+      "Ouvrir le menu de votre compte, puis « Mon compte » : la carte « Ma fiche publique » apparaît si votre compte est rattaché à votre fiche.",
       "Cocher « Masquer mes records », « Masquer ma progression » ou « Masquer la comparaison ». Masquer un bloc n'efface rien : vos résultats restent publics.",
       "Ajouter jusqu'à trois liens vers vos profils Strava, Garmin Connect, Polar Flow ou Suunto, et choisir un « Résultat épinglé ».",
       "Cliquer sur « Enregistrer », puis vérifier avec « Voir ma fiche ». Si plusieurs comptes sont rattachés à la même fiche, les liens, l'objectif et le résultat épinglé n'y sont pas affichés.",
