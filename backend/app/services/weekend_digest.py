@@ -8,7 +8,7 @@ from sqlalchemy.orm import Session
 
 from app.core import http
 from app.core.gender import is_gender_podium
-from app.core.youth import is_youth, is_youth_birth_year
+from app.core.youth import is_family_duo, is_youth, is_youth_birth_year
 from app.repositories import (
     athlete_repository,
     club_stats_repository,
@@ -108,13 +108,15 @@ def collect(db: Session, start: date, end: date) -> list[DigestCourse]:
                 if not is_anonymous(None, name := f"{first_name} {last_name}".strip())
                 and not (born and is_youth_birth_year(born.year, year))
             ]
-            # L'opposition du porteur vide la catégorie (#1172) : sans elle, on ne
-            # peut plus juger si un équipier est un jeune.
+            # « MIX » est une équipe mixte, pas « MI » (minime), et ne dit rien de l'âge (#2133).
+            category = "" if (row.category or "").strip().upper() == "MIX" else row.category
+            if not named or is_youth(course.name, category, event_year=year):
+                continue
+            # L'opposition du porteur vide la catégorie (#1172) : sans elle, on ne peut plus
+            # juger si un équipier est un jeune, donc le podium sort sans aucun nom.
             removed = len(named) < len(team) or is_anonymous(row.prenom, row.nom)
-            if not named or (removed and not row.category):
-                continue
-            if is_youth(course.name, row.category, event_year=year):
-                continue
+            if is_family_duo(course.name) or (removed and not category):
+                named = []
             scope, rank = best
             # Une fiche peut être un libellé d'équipe, même sur une ligne non marquée relais.
             names = [

@@ -118,7 +118,7 @@ export const GUIDE_MEMBRE: GuideSection[] = [
     etapes: [
       "Ouvrir « Mon espace » (compte rattaché à votre fiche), puis l'onglet « Objectifs ».",
       "Cliquer sur « Ajouter un objectif » et choisir « Un temps à battre » (discipline et temps cible au format H:MM:SS), « Nombre d'épreuves » ou « Une épreuve cible ».",
-      "Pour une épreuve cible, la rechercher par son nom parmi les épreuves importées de la saison, ou utiliser « Saisir l'épreuve à la main » (nom et date). Le temps visé est facultatif.",
+      "Pour une épreuve cible, la rechercher par son nom parmi les épreuves à venir du calendrier et les épreuves importées de la saison, ou utiliser « Saisir l'épreuve à la main » (nom et date). Le temps visé est facultatif.",
       "Cocher « Objectif majeur de la saison » pour l'afficher en tête de « Mon espace », avec le nombre de jours restants avant une épreuve cible à venir.",
       "Cliquer sur « Enregistrer » : la progression se calcule sur vos résultats validés de la saison, et « Atteint » s'affiche une fois l'objectif tenu.",
       "Utiliser « Modifier » ou « Supprimer » sur la ligne d'un objectif : « Supprimer » demande d'abord une confirmation (« Supprimer cet objectif ? »). Les objectifs ne se fixent que sur la saison en cours (les saisons passées sont en lecture seule). Un objectif reste privé, sauf si vous cochez « Afficher sur ma fiche publique ».",
@@ -215,6 +215,7 @@ export const GUIDE_MEMBRE: GuideSection[] = [
       "Ouvrir « Calendrier » depuis la navigation (sur mobile, sous « Plus »).",
       "Filtrer par nom ou commune, département, discipline ou état des inscriptions, en « Liste » ou en « Carte ».",
       "Cliquer sur « Exporter (.ics) » pour ajouter la sélection à votre agenda.",
+      "Pour viser une épreuve de la saison en cours, cliquer sur « En faire mon objectif » (compte rattaché à votre fiche) : le formulaire s'ouvre prérempli dans « Mon espace », il reste à l'enregistrer.",
       "Le calendrier est tenu par Clément, et son suivi n'est pas exhaustif : « Fiche et signalement » ouvre la page où signaler un changement.",
     ],
     captures: [],

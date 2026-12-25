@@ -3,13 +3,13 @@
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
 import type { ReactNode } from "react";
-import { AddEventLink } from "@/components/dashboard/SeasonEmptyState";
+import { AddEventLink, LINK_CLASS } from "@/components/dashboard/SeasonEmptyState";
 import { IncludeOtherDisciplinesLink } from "@/components/layout/DisciplineToggle";
 import { messageDeRefus } from "@/lib/api/refus";
 import { chiffresSaison, fenetreSaisonPrecedente, participationsDesSaisons } from "@/lib/mon-espace";
 import { useHydratedSession } from "@/lib/queries/auth";
 import type { Participation } from "@/lib/types";
-import { seasonAbsenceLabel, seasonOf, seasonPeriodLabel } from "@/lib/utils/season";
+import { currentSeason, seasonAbsenceLabel, seasonOf, seasonPeriodLabel } from "@/lib/utils/season";
 import { ColonneDroite } from "./ColonneDroite";
 import { InvitationMonEspace } from "./InvitationMonEspace";
 import { MesChiffres } from "./MesChiffres";
@@ -54,6 +54,13 @@ function SaisonVide({ carriere, seasons, federalOnly }: { carriere: Participatio
       </p>
       <div className="flex flex-wrap items-center gap-x-4">
         {federalOnly && <IncludeOtherDisciplinesLink />}
+        {seasons.length === 1 && seasons[0] === currentSeason() && (
+          <Link href="/calendrier" className={LINK_CLASS}>
+            <span>
+              Voir le calendrier <span aria-hidden="true">→</span>
+            </span>
+          </Link>
+        )}
         <AddEventLink label="Ajouter un résultat" />
       </div>
     </div>

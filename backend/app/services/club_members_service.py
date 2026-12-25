@@ -182,14 +182,21 @@ class MemberCandidate:
 
 
 def candidates_of(db: Session, members: list[ClubMember]) -> dict[int, list[MemberCandidate]]:
-    """Les fiches candidates de chaque licencié à départager, par identifiant de licencié."""
+    """Les fiches possibles de chaque licencié à rattacher, par identifiant de licencié.
+
+    Sans rattachement : les fiches à son nom, inversé compris, le critère de
+    `club_member_repository.count_to_settle` (#2166).
+    """
     ambiguous = [m for m in members if m.link_status == LINK_AMBIGUOUS]
-    keys = [athlete_identity_keys(m.nom, m.prenom) for m in ambiguous]
-    by_key = athlete_repository.get_all_ranks_by_identity_keys(db, keys)
-    by_alias = athlete_alias_repository.get_by_keys_batch(db, keys)
-    ids_by_member = {
-        m.id: sorted(_candidate_ids(by_key, by_alias, key)) for m, key in zip(ambiguous, keys, strict=True)
-    }
+    unlinked = [m for m in members if m.link_status == LINK_UNLINKED]
+    keys = {m.id: athlete_identity_keys(m.nom, m.prenom) for m in [*ambiguous, *unlinked]}
+    swapped = {m.id: keys[m.id][::-1] for m in unlinked}
+    by_key = athlete_repository.get_all_ranks_by_identity_keys(db, [*keys.values(), *swapped.values()])
+    by_alias = athlete_alias_repository.get_by_keys_batch(db, [keys[m.id] for m in ambiguous])
+    ids_by_member = {m.id: sorted(_candidate_ids(by_key, by_alias, keys[m.id])) for m in ambiguous}
+    for m in unlinked:
+        if ids := _candidate_ids(by_key, {}, keys[m.id]) | _candidate_ids(by_key, {}, swapped[m.id]):
+            ids_by_member[m.id] = sorted(ids)
     athletes, results = athlete_repository.review_details(db, [i for ids in ids_by_member.values() for i in ids])
     # Résultats rangés par date : le dernier lu est le plus récent.
     latest = {row.athlete_id: row for row in results}

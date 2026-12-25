@@ -35,6 +35,9 @@ const MOTIF: Record<ClubMember["link_status"], string> = {
   ambiguous: "Plusieurs fiches à ce nom",
 };
 
+/** Un geste est possible : le critère de la pastille (`count_to_settle`, #2166). */
+const canBeSettled = (m: ClubMember) => m.link_status === "ambiguous" || m.candidates.length > 0;
+
 export function ClubMembersPanel({
   season,
   onSeasonChange,
@@ -47,10 +50,10 @@ export function ClubMembersPanel({
   isLoading: boolean;
 }) {
   const relire = useSyncClubMembers();
-  // Les cas à départager d'abord : noyés parmi les sans fiche, on ne les voyait pas.
+  // Les cas à régler d'abord : noyés parmi les sans fiche, on ne les voyait pas.
   const aRattacher = (data?.members ?? [])
     .filter((m) => m.athlete_id === null)
-    .sort((a, b) => Number(b.link_status === "ambiguous") - Number(a.link_status === "ambiguous"));
+    .sort((a, b) => Number(canBeSettled(b)) - Number(canBeSettled(a)));
   const saisons = Array.from(new Set([season, ...(data?.seasons ?? [])])).sort((a, b) => b - a);
 
   return (
@@ -113,7 +116,11 @@ export function ClubMembersPanel({
               <li key={membre.id} className="flex flex-wrap items-center justify-between gap-2 py-2">
                 <span>
                   <span className="font-medium">{`${membre.nom} ${membre.prenom}`}</span>
-                  <span className="ml-2 text-sm text-[var(--tcn-text-faint)]">{MOTIF[membre.link_status]}</span>
+                  <span className="ml-2 text-sm text-[var(--tcn-text-faint)]">
+                    {membre.link_status === "unlinked" && membre.candidates.length > 0
+                      ? "Fiche possible à vérifier"
+                      : MOTIF[membre.link_status]}
+                  </span>
                 </span>
                 <LienFiche membre={membre} />
                 {membre.candidates.length > 0 && <Candidates membre={membre} />}
@@ -173,7 +180,7 @@ function Candidates({ membre }: { membre: ClubMember }) {
             <Link href={`/athletes/${fiche.athlete_id}`} className="tcn-lien-action">
               fiche n° {fiche.athlete_id}
             </Link>
-            {/* Le nom ne départage rien, sauf sur une fiche trouvée par variante d'orthographe. */}
+            {/* Le nom ne départage rien, sauf sur une fiche trouvée par variante d'orthographe ou nom et prénom inversés. */}
             {fiche.nom === membre.nom && fiche.prenom === membre.prenom ? " · " : ` ${fiche.nom} ${fiche.prenom} · `}
             {fiche.course_name ? (
               <>

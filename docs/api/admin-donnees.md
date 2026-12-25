@@ -263,6 +263,10 @@ Sept points à ne pas défaire :
   homonymes de clubs différents restent la même personne. « Sans club » s'écrit
   `null` ; la chaîne vide est refusée (422), sans quoi elle se rangerait comme un
   libellé de club à part entière.
+- **Un renommage vers un nom qui ne désigne personne** (nom masqué `Anonyme …`,
+  `?DOSSARD …`, ou sans lettre ni chiffre) est refusé (409) quand un compte, une
+  demande de rattachement ou une déclaration de bénévolat désigne la fiche
+  (#2170). Seul un changement de nom ou de prénom est jugé.
 - **Le rapport d'import signale les identités ambiguës** (#908) : la clé
   `ambiguous_identities` (`[{course_id, athlete_id, candidate_ids}]`, présente sur
   tous les chemins de `done`, vide par défaut) liste les lignes dont le repli
@@ -448,7 +452,7 @@ Cinq routes sous `/admin/club-members`, toutes gardées par la permission
 
 | Route | Rôle | Réponse |
 | --- | --- | --- |
-| `GET /admin/club-members?season=` | Licenciés d'une saison (début de saison, 2000 à 2100), avec les saisons connues | `ClubMembersSeasonOut` : `season`, `seasons`, compteurs (`total`, `linked`, `unlinked`, `ambiguous`), `members`. Chaque licencié `ambiguous` porte ses fiches candidates dans `candidates` (#1827) : `athlete_id`, `nom`, `prenom`, et son dernier résultat daté (`course_name`, `event_date`, `club` publié dessus, `null` sans résultat) ; liste vide pour les autres |
+| `GET /admin/club-members?season=` | Licenciés d'une saison (début de saison, 2000 à 2100), avec les saisons connues | `ClubMembersSeasonOut` : `season`, `seasons`, compteurs (`total`, `linked`, `unlinked`, `ambiguous`), `members`. Chaque licencié `ambiguous`, ou `unlinked` avec une fiche à ses nom et prénom, même inversés (#2166), porte ses fiches candidates dans `candidates` (#1827) : `athlete_id`, `nom`, `prenom`, et son dernier résultat daté (`course_name`, `event_date`, `club` publié dessus, `null` sans résultat) ; liste vide pour les autres |
 | `POST /admin/club-members/sync` | Relit la liste publiée par la FFTri et remplace la saison qu'elle couvre, en gardant les rattachements manuels | `MembersSyncReportOut` |
 | `POST /admin/club-members/import` | Multipart `season` + `file` (CSV ou XLSX, colonnes « Nom » et « Prénom » requises) : remplace une saison passée | `MembersSyncReportOut` |
 | `POST /admin/club-members/{member_id}/link` | Corps `{"athlete_id": int}` : rattache à la main un licencié à une fiche | `ClubMemberOut` (`link_status: "manual"`, `candidates` toujours vide : seul le `GET` les calcule) |

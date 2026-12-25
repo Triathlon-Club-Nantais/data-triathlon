@@ -101,8 +101,8 @@ Membre : licence rattachée, ou résultat individuel validé compté pour le clu
 sur chaque équipier, ni aucun résultat à équipe composée). Une fiche dont le nom est un
 libellé d'équipe (séparateurs de `opposition_service.TEAMMATE_SEPARATOR`) n'est jamais
 citée, ligne marquée relais ou non. Sans aucun nom à citer, le podium reste affiché,
-sans nom. Un relais dont un nom est retiré et sans catégorie ne
-cite personne, l'âge des autres n'étant plus jugeable. Logique :
+sans nom. Un relais dont un nom est retiré et sans catégorie, ou de catégorie « MIX », ne
+cite personne, l'âge des autres n'étant plus jugeable. Une épreuve « parents-enfants » non plus. Logique :
 `services/weekend_digest.py`.
 
 Sans `SLACK_DIGEST_WEBHOOK_URL` et sans `--dry-run`, un avertissement est journalisé
