@@ -13,7 +13,7 @@ vi.mock("react-leaflet", () => ({
   TileLayer: () => null,
   CircleMarker: () => null,
   Popup: () => null,
-  useMap: () => ({ fitBounds: vi.fn(), dragging: { enable: vi.fn(), disable: vi.fn() } }),
+  useMap: () => ({ fitBounds: vi.fn(), dragging: { enable: vi.fn(), disable: vi.fn() }, getContainer: () => document.createElement("div"), getZoom: () => 7, on: vi.fn(), off: vi.fn() }),
 }));
 vi.mock("next/navigation", () => ({
   useSearchParams: () => new URLSearchParams(),

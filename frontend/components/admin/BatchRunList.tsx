@@ -282,6 +282,7 @@ export function BatchRunList() {
                       <Button
                         variant="ghost"
                         size="sm"
+                        className="max-sm:min-h-11 max-sm:min-w-11"
                         onClick={() =>
                           setOuvert(ouvert === run.id ? null : run.id)
                         }

@@ -99,7 +99,7 @@ export async function* rescrapeEventStream(
     const corps = await res.json().catch(() => null);
     throw new ApiError(
       res.status,
-      messageDErreur(corps?.detail, "Erreur lors du démarrage du re-scrape"),
+      messageDErreur(corps?.detail, "Erreur lors du démarrage de la relecture"),
     );
   }
   yield* readEventStream<RescrapeProgressEvent>(res);

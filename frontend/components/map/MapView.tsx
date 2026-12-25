@@ -17,7 +17,7 @@ import { seasonAbsenceLabel } from "@/lib/utils/season";
 import { queryKeys } from "@/lib/queries/keys";
 import { COULEURS_CARTE } from "./carte";
 import { ListeEpreuves } from "./ListeEpreuves";
-import { FitBounds, pointeurGrossier, TUILES_OSM, VerrouGlisse, VoileVerrou } from "./touch-lock";
+import { FitBounds, pointeurGrossier, RecouvrementTuiles, TUILES_OSM, VerrouGlisse, VoileVerrou } from "./touch-lock";
 
 /**
  * Rayon (px) d'un cercle de la carte, proportionnel au nombre de
@@ -156,6 +156,7 @@ export function MapView({ scope, seasons }: { scope?: string; seasons: number[] 
             );
           })}
           <FitBounds points={points} />
+          <RecouvrementTuiles />
           <VerrouGlisse verrouillee={verrouillee} />
         </MapContainer>
       </div>
