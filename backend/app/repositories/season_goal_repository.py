@@ -61,14 +61,14 @@ def delete(db: Session, goal: SeasonGoal) -> None:
     db.flush()
 
 
-def list_shared_from(db: Session, day: date) -> list[tuple[SeasonGoal, Athlete]]:
-    """Épreuves cibles partagées avec le club à partir de `day` (#1955), avec la fiche du compte.
+def list_shared_from(db: Session, day: date) -> list[tuple[SeasonGoal, User, Athlete]]:
+    """Épreuves cibles partagées avec le club à partir de `day` (#1955), avec le compte et sa fiche.
 
     Une fiche rattachée à plusieurs comptes est écartée, comme sur la fiche publique.
     """
     single_account = select(User.athlete_id).group_by(User.athlete_id).having(func.count(User.id) == 1)
     return list(db.execute(
-        select(SeasonGoal, Athlete)
+        select(SeasonGoal, User, Athlete)
         .join(User, User.id == SeasonGoal.user_id)
         .join(Athlete, Athlete.id == User.athlete_id)
         .where(

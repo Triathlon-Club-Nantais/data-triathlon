@@ -19,7 +19,7 @@ from app.repositories import (
 from app.repositories.participation_repository import AgeEvidence
 from app.schemas.athlete import AthleteName
 from app.schemas.club import ClubUpcomingRace
-from app.services import opposition_service
+from app.services import membership, opposition_service
 from app.services.youth_anonymity import is_adult_category
 
 _ADULT_AGE = 18
@@ -38,7 +38,11 @@ _TEAM_RE = re.compile(r"(?:RE|EQ)[HFMX]|MIX(?:TE)?|(?:RELAIS?|RELAY|EQUIPE|BINOM
 
 def list_upcoming_races(db: Session) -> list[ClubUpcomingRace]:
     today = opposition_service.club_today()
-    shared = season_goal_repository.list_shared_from(db, today)
+    shared = [
+        (goal, athlete) for goal, user, athlete in season_goal_repository.list_shared_from(db, today)
+        # Un ancien adhérent peut avoir perdu l'accès au site, donc à la case qu'il a cochée.
+        if membership.is_member(db, user, today)
+    ]
     if not shared:
         return []
     # Le 29 février n'existe pas dix-huit ans plus tôt une année sur deux : le 28 est plus strict.
