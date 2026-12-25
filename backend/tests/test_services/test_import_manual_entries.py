@@ -322,3 +322,54 @@ def test_the_club_line_is_the_members_whatever_the_publication_order(db_session,
     assert [p.total_time for p in others] == ["01:05:00"]
     if no_club:
         assert others[0].athlete_id != row.athlete_id
+
+
+@pytest.mark.parametrize("order", [1, -1], ids=["unlicensed-first", "club-first"])
+def test_an_unlicensed_line_leaves_an_earlier_duplicate_of_the_member_alone(db_session, order):
+    """A base that already holds the duplicate: the entry, and the club line stored beside it."""
+    row = _entry(db_session, bib=None)
+    participation_repository.create(
+        db_session, athlete_id=row.athlete_id, course_id=row.course_id, club="TCN", total_time="01:00:00",
+        source_identity_key="saisie|sam",
+    )
+    lines = [_line(None, club="Non licencié", total_time="01:05:00", rank_overall=5), _line(None, club="TCN")]
+
+    _persist(db_session, *lines[::order])
+
+    mine = db_session.query(Participation).filter_by(athlete_id=row.athlete_id)
+    assert sorted((p.total_time, p.club) for p in mine) == [("00:59:00", "TCN"), ("01:00:00", "TCN")]
+    assert [p.total_time for p in db_session.query(Participation) if p.athlete_id != row.athlete_id] == ["01:05:00"]
+
+
+@pytest.mark.parametrize("order", [1, -1], ids=["abandon-first", "finisher-first"])
+def test_a_pending_time_takes_the_timed_namesake_whatever_the_publication_order(db_session, order):
+    row = _entry(db_session, bib=None, state="pending")
+    lines = [_line(None, total_time="", rank_overall=None, status="DNF"), _line(None)]
+
+    _persist(db_session, *lines[::order])
+
+    assert (row.total_time, row.is_pending_validation) == ("01:00:00", False)
+    assert sorted(p.status for p in db_session.query(Participation)) == ["DNF", "finisher"]
+
+
+def test_a_waiting_relay_entry_is_not_given_teammates(db_session):
+    row = _entry(db_session, bib=None, state="pending", nom="LES BLEUS", prenom="")
+    db_session.query(Course).one().is_relay = True
+    line = _line(
+        None, "LES BLEUS", "", is_relay=True, teammates=(("UN", "Al"), ("DEUX", "Bo")),
+        total_time="", rank_overall=None, status="DNF",
+    )
+
+    _persist(db_session, line)
+
+    assert (row.athlete.nom, row.total_time, row.is_pending_validation) == ("LES BLEUS", "00:59:00", True)
+    assert not row.teammate_links and db_session.query(Participation).count() == 1
+
+
+def test_another_persons_abandon_under_the_bib_of_a_pending_time_is_reported(db_session):
+    _entry(db_session, state="pending")
+
+    _persist(db_session, _line("7", "AUTRE", "Bo", total_time="", rank_overall=None, status="DNF"))
+
+    assert _rows(db_session) == [("7", "SAISIE", "00:59:00")]
+    assert _held(db_session) == 1
