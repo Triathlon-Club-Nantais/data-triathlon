@@ -11,6 +11,7 @@ from collections.abc import Callable, Iterator
 
 from sqlalchemy.orm import Session
 
+from app.core.athlete_identity import athlete_identity_keys
 from app.core.config import Settings
 from app.core.exceptions import (
     DomainError,
@@ -20,6 +21,7 @@ from app.core.exceptions import (
 )
 from app.core.logging import redact
 from app.models.course import EVENT_TYPE_ORIGIN_MANUAL
+from app.models.participation import Participation
 from app.repositories import (
     admin_action_log_repository,
     athlete_repository,
@@ -32,6 +34,7 @@ from app.schemas.course import CourseSourceOut
 from app.services import (
     admin_actions,
     import_dispatch,
+    import_fields,
     import_persistence,
     manual_work,
     not_found,
@@ -226,13 +229,28 @@ def _stream_switch_course_source(
 
                     previous_athlete_ids = participation_repository.athlete_ids_on_course(db, course_id)
                     lost = manual_work.describe(db, course_id=course_id)
+                    # Hand-typed entries stay: the reread rules apply to them (#1897).
+                    entries = participation_repository.list_manual_entries(db, course_id)
+                    before = {
+                        row.id: (
+                            import_fields.persons(row)
+                            | import_fields.published_aliases(athlete_repository.alias_keys(db, row.athlete_id)),
+                            _typed_values(row),
+                        )
+                        for row in entries
+                    }
+                    typed = manual_work.describe_entries(db, entries)
                     deleted_count = participation_repository.delete_for_course(db, course)
                     course_source_repository.set_active(db, source)
 
                     emit({"phase": "saving", "total": len(results)})
-                    outcome = import_persistence.persist_results(db, source_url, results)
-                    if deleted_count and not participation_repository.count_for_course(db, course_id):
-                        raise DomainError(_nothing_reached(outcome["passive_sources"]))
+                    *_, (_done, persisted) = import_persistence.persist_steps(db, source_url, results)
+                    if deleted_count and not (
+                        persisted.reached(course_id) and participation_repository.count_for_course(db, course_id)
+                    ):
+                        raise DomainError(_nothing_reached(persisted.passive_sources))
+                    ceded = _ceded_entries(db, course_id, before, typed, results)
+                    lost = _without_kept(lost, set(before), ceded)
                     tcn_count_repository.recompute_counts_for_tcn(db, athlete_ids=previous_athlete_ids)
                     purges = athlete_repository.delete_orphans_among(db, candidates)
 
@@ -250,7 +268,7 @@ def _stream_switch_course_source(
                             "previous_url": outgoing_url,
                             "new_url": source_url,
                             "participations_deleted": deleted_count,
-                            "participations_imported": outcome["imported"],
+                            "participations_imported": persisted.imported,
                             "athletes_purged": len(purges),
                             **lost,
                         },
@@ -258,7 +276,7 @@ def _stream_switch_course_source(
                     db.commit()
             final = {"phase": "done",
                 "participations_deleted": deleted_count,
-                "participations_imported": outcome["imported"],
+                "participations_imported": persisted.imported,
                 "athletes_purged": len(purges),
                 "sources": _source_dicts(db, course_id),
                 "failures": [{**f, "reason": redact(f["reason"])} for f in failures],
@@ -269,7 +287,7 @@ def _stream_switch_course_source(
                 course_id,
                 source_url,
                 deleted_count,
-                outcome["imported"],
+                persisted.imported,
             )
         except DomainError as exc:
             db.rollback()
@@ -282,6 +300,55 @@ def _stream_switch_course_source(
         return final
 
     return sse_relay.relay(_unless_already_scraping(db, source_url, worker))
+
+
+def _typed_values(row: Participation) -> tuple:
+    return row.athlete_id, row.total_time, row.evidence_url
+
+
+def _published_people(row: Participation, results: list) -> set[str]:
+    """Who the line that rewrote this result names, teammates included."""
+    people = import_fields.published_persons(row.source_identity_key)
+    for scraped in results:
+        same_bib = not row.bib_number or scraped.bib_number == row.bib_number
+        if same_bib and import_fields.source_key(scraped) == row.source_identity_key:
+            for pair in import_fields.proposed_teammates(scraped) or ():
+                people |= import_fields.published_persons("|".join(map(str, athlete_identity_keys(*pair))))
+    return people
+
+
+def _ceded_entries(db: Session, course_id: int, before: dict, typed: list[dict], results: list) -> list[dict]:
+    """Pending entries the new source's result replaced, as they were typed. Refuses the
+    switch when anything else would rewrite an entry: the declaration would be lost."""
+    still_manual = {row.id for row in participation_repository.list_manual_entries(db, course_id)}
+    ceded = []
+    for line in typed:
+        row = participation_repository.get(db, line["participation_id"])
+        persons, values = before[line["participation_id"]]
+        if row is not None and row.id in still_manual and _typed_values(row) == values:
+            continue
+        official = line["was_pending_validation"] and row is not None and row.id not in still_manual
+        if official and persons & _published_people(row, results):
+            ceded.append(line)
+            continue
+        bib = f", dossard {line['bib_number']}" if line["bib_number"] else ""
+        name = f"{line['prenom']} {line['nom']}".strip()
+        raise DomainError(
+            f"Bascule impossible : la nouvelle source réécrirait la saisie manuelle de {name}{bib} "
+            "(autre personne sous ce dossard, ou anonymat d'une manche jeunes). Validez, refusez "
+            "ou supprimez cette saisie, puis recommencez."
+        )
+    return ceded
+
+
+def _without_kept(lost: dict, kept: set[int], ceded: list[dict]) -> dict:
+    """The log names only what the switch destroyed."""
+    lost = {
+        kind: [line for line in lines if line["participation_id"] not in kept]
+        for kind, lines in lost.items()
+    }
+    lost["manual_entries"] = ceded
+    return {kind: lines for kind, lines in lost.items() if lines}
 
 
 def _unless_already_scraping(

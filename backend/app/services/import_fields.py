@@ -1,5 +1,6 @@
 """Utilitaires de champs d'un import : fusion prudente, statut, clés d'identité et équipiers."""
 from app.core.athlete_identity import athlete_identity_keys
+from app.core.club import canonical_club_key, is_significant_club, is_unlicensed
 from app.core.text import deaccent
 from app.models.athlete import Athlete
 from app.models.participation import Participation
@@ -134,6 +135,68 @@ def is_validated_entry(row: Participation) -> bool:
     if row.is_pending_validation or row.is_rejected:
         return False
     return row.validated_at is not None or bool(row.evidence_url)
+
+
+def is_other_club(stored: str | None, published: str | None, aliases: dict[str, str], *, youth: bool) -> bool:
+    """Whether two clubs set two namesakes apart.
+
+    Outside youth races, « Non licencié » is no club: an unlicensed namesake is the accepted loss."""
+    clubs = (stored, published)
+    compared = all(clubs) if youth else not any(map(is_unlicensed, clubs))
+    return compared and any(map(is_significant_club, clubs)) and (
+        canonical_club_key(stored, aliases) != canonical_club_key(published, aliases)
+    )
+
+
+def _any_order(key: str) -> str:
+    return "|".join(sorted(key.split("|")))
+
+
+def _compact_team(name: str | None) -> str:
+    """Spaces ignored: a source key holds none."""
+    return "".join(team_key(name).split())
+
+
+def _team_of(row: Participation) -> str:
+    """A relay published without teammates bears its team name on its sheet."""
+    if row.team_name or row.teammate_links or not row.is_relay:
+        return _compact_team(row.team_name)
+    return _compact_team(f"{row.athlete.nom} {row.athlete.prenom}")
+
+
+def persons(row: Participation) -> set[str]:
+    """Who a stored result names: identity keys (either name order), published key and team name."""
+    athletes = [link.athlete for link in row.teammate_links] or [row.athlete]
+    keys = {_any_order(f"{a.last_name_key}|{a.first_name_key}") for a in athletes if a.last_name_key is not None}
+    if row.source_identity_key:
+        keys.add(_any_order(row.source_identity_key))
+    if _team_of(row):
+        keys.add(f"team:{_team_of(row)}")
+    return keys
+
+
+def published_persons(source_identity_key: str | None) -> set[str]:
+    """What a published line alone names, comparable to `persons()`."""
+    if not source_identity_key:
+        return set()
+    return {_any_order(source_identity_key), f"team:{_compact_team(source_identity_key.replace('|', ' '))}"}
+
+
+def published_aliases(keys: set[str]) -> set[str]:
+    """Known variants of a sheet, comparable to `persons()`."""
+    return {_any_order(key) for key in keys}
+
+
+def same_result(one: Participation, other: Participation) -> bool:
+    """Same team name or whole composition, or for two solo results the same name."""
+    if _team_of(one) and _team_of(one) == _team_of(other):
+        return True
+    if one.teammate_links or other.teammate_links:
+        teams = [
+            {link.athlete_id for link in row.teammate_links} or {row.athlete_id} for row in (one, other)
+        ]
+        return teams[0] == teams[1]
+    return one.athlete_id == other.athlete_id or bool(persons(one) & persons(other))
 
 
 def names_entry(row: Participation, scraped: ScrapedResult) -> bool:

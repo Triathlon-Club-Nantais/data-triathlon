@@ -76,13 +76,16 @@ La purge des fiches coureur devenues vides relève ses candidats **avant** la
 suppression et ne tranche qu'**après** le réimport — même primitive et même piège
 que `DELETE /admin/courses/{id}`.
 
-**Le travail fait à la main part avec le classement** (#1897) : saisies manuelles,
-résultats rattachés par un admin, relais composés par un admin, réclamations en
-attente. `GET /admin/courses/{id}/sources/switch-impact` (même pouvoir) les compte
-avant la confirmation, et l'entrée `course.source.switch` du journal les décrit
-(résultat, dossard, fiche, nom) pour les refaire. Le compte et la trace lisent les
-mêmes clauses (`participation_repository.manual_work_clauses`), les noms sont dans
-la forme que masque une opposition.
+**Les saisies manuelles restent, le reste du travail fait à la main part avec le
+classement** (#1897) : résultats rattachés par un admin, relais composés par un
+admin, réclamations en attente. Les saisies manuelles, en attente ou validées, ne
+sont pas supprimées : le réimport leur applique les règles d'une relecture
+(`backend/app/cli/AGENTS.md`). Une saisie en attente cède au résultat officiel
+de la même personne ; toute autre réécriture d'une saisie refuse la bascule. `GET
+/admin/courses/{id}/sources/switch-impact` (même pouvoir) compte ce qui partira, et
+l'entrée `course.source.switch` du journal le décrit (résultat, dossard, fiche,
+nom), saisies remplacées comprises. Les noms sont dans la forme que masque une
+opposition.
 
 Le réimport résout les identités comme un import neuf : une ligne non
 verrouillée publiée sous un autre club que ceux d'une fiche de membre TCN part
@@ -222,6 +225,15 @@ source active. Rend les mêmes chiffres que l'aperçu annonçait, plus la liste 
 sources de la cible dans la forme de `GET /courses/{id}/sources` (#284).
 
 Les liens Challenge de l'absorbée passent à la cible, sans doublon (#1979).
+
+**Les saisies manuelles suivent** (en attente ou validées), avec les règles de la
+relecture d'une épreuve (`backend/app/cli/AGENTS.md`), appliquées aux résultats de
+la cible : sans jumeau, la saisie est reportée avec équipiers, preuve et état ; une
+saisie validée remplace le résultat publié de même dossard ou de même personne ; une
+saisie en attente lui cède. Un report ambigu refuse la fusion (400), et l'aperçu le
+dit d'avance dans `blockers`. `manual_entries_carried`, `manual_entries_ceding` et
+`results_replaced` chiffrent le reste. La bascule de source, elle, ne supprime plus
+les saisies manuelles.
 
 Sept choses à ne pas défaire :
 

@@ -103,6 +103,11 @@ def _csv_rows(content: bytes) -> list[list[str]]:
         text = content.decode("utf-8-sig")
     except UnicodeDecodeError:
         text = content.decode("cp1252")
+        # Un export UTF-16 se lirait ici en noms altérés : refusé plutôt qu'importé.
+        if "\x00" in text:
+            raise UnreadableFileError from None
+    # PostgreSQL refuse ce caractère, qui ne porte aucun sens dans un tableur.
+    text = text.replace("\x00", "")
     # Une cellule au-delà de `csv.field_size_limit` (131 072 caractères) n'est
     # pas un lien d'épreuve : refusée comme illisible plutôt qu'en 500 (#1098).
     try:

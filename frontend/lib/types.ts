@@ -1372,6 +1372,14 @@ export interface CourseMergeImpact {
   participations_without_match: number;
   tcn_participations_without_match: number;
   athletes_orphaned: number;
+  /** Saisies manuelles de l'absorbée reportées sur la cible. */
+  manual_entries_carried: number;
+  /** Saisies en attente qui cèdent à un résultat publié de la cible. */
+  manual_entries_ceding: number;
+  /** Résultats publiés de la cible remplacés par une saisie validée. */
+  results_replaced: number;
+  /** Non vide : la fusion est refusée. */
+  blockers: string[];
   same_source_url: boolean;
 }
 

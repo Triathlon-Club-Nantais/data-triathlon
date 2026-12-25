@@ -162,6 +162,8 @@ const PAYLOAD_KEY_LABELS: Record<string, string> = {
   participation_ids: "Résultats déplacés",
   participation_id: "Résultat",
   manual_entries: "Saisies manuelles perdues",
+  manual_entries_carried: "Saisies manuelles reportées",
+  replaced_results: "Résultats publiés remplacés",
   locked_results: "Résultats rattachés à la main perdus",
   composed_relays: "Relais composés à la main perdus",
   pending_claims: "Réclamations perdues",

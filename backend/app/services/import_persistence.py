@@ -320,7 +320,8 @@ class _Persister:
         la personne ; deux homonymes ont chacun leur résultat."""
         entries = self._held[course_id]
         course = self._courses[course_id]
-        if self._youth.is_youth_row(course, scraped.category, [scraped.event_name]):
+        youth = self._youth.is_youth_row(course, scraped.category, [scraped.event_name])
+        if youth:
             # Youth anonymity (#1906) comes before another club's entry of the same person.
             for row in [r for r in entries if not self._youth.club_entry(r)]:
                 same_bib = bib and row.bib_number == bib
@@ -343,7 +344,7 @@ class _Persister:
         for row in entries:
             if row.id in self._served_entries or not import_fields.names_entry(row, scraped):
                 continue
-            if self._another_persons_line(row, scraped):
+            if self._another_persons_line(row, scraped, youth=youth):
                 continue
             if row.teammate_links and self._pending_entry_awaits(course_id, import_fields.source_key(scraped)):
                 continue
@@ -354,12 +355,10 @@ class _Persister:
             return True
         return False
 
-    def _another_persons_line(self, row: Participation, scraped: ScrapedResult) -> bool:
+    def _another_persons_line(self, row: Participation, scraped: ScrapedResult, *, youth: bool) -> bool:
         """A name match gives way to another club, or to a line published in the stored name order."""
-        if row.club and scraped.club and (is_significant_club(row.club) or is_significant_club(scraped.club)):
-            aliases = self._club_aliases
-            if canonical_club_key(row.club, aliases) != canonical_club_key(scraped.club, aliases):
-                return True
+        if import_fields.is_other_club(row.club, scraped.club, self._club_aliases, youth=youth):
+            return True
         stored = import_fields.stored_source_key(row)
         key = import_fields.namesake_key(scraped)
         return stored != key[-1] and self._namesakes[(*key[:-1], stored)] > 0

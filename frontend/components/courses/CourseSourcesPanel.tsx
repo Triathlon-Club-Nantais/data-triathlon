@@ -323,7 +323,8 @@ export function CourseSourcesPanel({
         >
           <p style={{ color: "var(--tcn-text-body)", fontSize: 14, lineHeight: 1.5, margin: 0 }}>
             {providerLabel(cible.provider)} va relancer un scrape complet de cette épreuve et
-            remplacer l&apos;intégralité des résultats actuellement affichés.
+            remplacer les résultats actuellement affichés. Les saisies manuelles sont conservées ; une
+            saisie en attente cède au résultat publié.
           </p>
           <div aria-live="polite" style={{ marginTop: 12 }}>
             {lossCounted ? (
@@ -337,7 +338,12 @@ export function CourseSourcesPanel({
               <p className="text-sm">Recherche des corrections faites à la main…</p>
             )}
           </div>
-          {progressionBascule}
+          {bascule.state.phase === "error" && (
+              <p role="alert" style={{ marginTop: 14, fontSize: 13, color: "var(--destructive)" }}>
+                {bascule.state.error}
+              </p>
+            )}
+            {progressionBascule}
         </Modal>
       )}
 

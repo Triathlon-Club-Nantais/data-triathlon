@@ -29,14 +29,7 @@ _DURATION_PATTERN = r"^(\d{1,3}:[0-5]\d:[0-5]\d)?$"
 Duration = Annotated[str, Field(pattern=_DURATION_PATTERN)]
 
 
-def _check_no_nul(value):
-    """PostgreSQL refuse ce caractère dans un texte : la saisie rendrait un 500."""
-    if isinstance(value, str) and "\x00" in value:
-        raise ValueError("Caractère non autorisé.")
-    return value
-
-
-SegmentLabel = Annotated[str, Field(max_length=100), AfterValidator(_check_no_nul)]
+SegmentLabel = Annotated[str, Field(max_length=100)]
 
 
 def _check_segment_duration(segment: tuple[str, str]) -> tuple[str, str]:
@@ -221,11 +214,6 @@ class ParticipationCreate(BaseModel):
     segments: list[Annotated[tuple[SegmentLabel, str], AfterValidator(_check_segment_duration)]] | None = Field(
         None, max_length=50
     )
-
-    @field_validator("*")
-    @classmethod
-    def _no_nul(cls, value):
-        return _check_no_nul(value)
 
     @field_validator("event_type")
     @classmethod

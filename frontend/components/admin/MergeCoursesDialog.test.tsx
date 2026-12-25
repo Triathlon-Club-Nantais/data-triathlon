@@ -53,6 +53,10 @@ const IMPACT: CourseMergeImpact = {
   participations_without_match: 12,
   tcn_participations_without_match: 1,
   athletes_orphaned: 4,
+  manual_entries_carried: 0,
+  manual_entries_ceding: 0,
+  results_replaced: 0,
+  blockers: [],
   same_source_url: false,
 };
 
@@ -150,6 +154,17 @@ describe("MergeCoursesDialog", () => {
     expect(
       screen.getByText((_, el) => el?.tagName === "LI" && /^4 fiches? athlète/.test(el.textContent ?? "")),
     ).toBeInTheDocument();
+  });
+
+  it("bloque la fusion et dit quelle saisie manuelle serait perdue (#1897)", async () => {
+    getCourseMergeImpact.mockResolvedValue({ ...IMPACT, blockers: ["Saisie manuelle n° 7 : deux résultats."] });
+    const user = userEvent.setup();
+    afficher();
+
+    await user.click(await screen.findByRole("button", { name: /garder.*klikego/i }));
+
+    expect(await screen.findByText("Saisie manuelle n° 7 : deux résultats.")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Fusionner" })).toBeDisabled();
   });
 
   it("accorde le singulier à un seul résultat et une seule fiche orpheline", async () => {

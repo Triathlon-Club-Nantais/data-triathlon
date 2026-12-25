@@ -751,6 +751,32 @@ def release_emptied(db: Session, athlete_ids: list[int]) -> list[int]:
     return emptied
 
 
+def left_without_results(db: Session, athlete_ids: set[int], gone: set[int]) -> tuple[set[int], set[int]]:
+    """Parmi ces fiches, celles qui n'auraient plus ni résultat ni relais une fois les résultats
+    `gone` partis : `(purgées, gardées pour une donnée rattachée, #901, #1970)`."""
+    if not athlete_ids:
+        return set(), set()
+    rows = db.execute(
+        select(Athlete.id, kept_without_results(Athlete.id)).where(
+            Athlete.id.in_(athlete_ids),
+            ~exists().where(Participation.athlete_id == Athlete.id, Participation.id.not_in(gone)),
+            ~exists().where(
+                ParticipationTeammate.athlete_id == Athlete.id,
+                ParticipationTeammate.participation_id.not_in(gone),
+            ),
+        )
+    ).all()
+    return {i for i, kept in rows if not kept}, {i for i, kept in rows if kept}
+
+
+def alias_keys(db: Session, athlete_id: int) -> set[str]:
+    """Variantes connues d'une fiche, en `<nom>|<prénom>`."""
+    rows = db.execute(
+        select(AthleteAlias.last_name_key, AthleteAlias.first_name_key).where(AthleteAlias.athlete_id == athlete_id)
+    )
+    return {f"{last}|{first}" for last, first in rows}
+
+
 def delete_orphans_among(db: Session, athlete_ids: list[int] | None = None) -> list[int]:
     """Supprime les athlètes sans participation, **parmi** `athlete_ids`. Rend les ids supprimés.
 

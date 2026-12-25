@@ -3382,7 +3382,7 @@
         "type": "object"
       },
       "CourseMergeImpact": {
-        "description": "Ce qu'une fusion d'épreuves coûterait, chiffré **avant** le geste (#286).\n\n`participations_without_match` compte les résultats de l'absorbée sans\njumeau de dossard dans la cible : ceux que la fusion perd jusqu'au prochain\nre-scrape. `tcn_participations_without_match` en est le sous-ensemble qui\ndécide en pratique — perdre le résultat d'un membre du club n'a pas le même\npoids que perdre celui d'un inconnu.\n\n`athletes_orphaned` n'est pas le nombre de partants de l'absorbée : ce sont\nles coureurs dont **toutes** les participations y sont, donc les fiches que\nla fusion viderait, comptées par la même fonction que celle qui purge.\n\n`same_source_url` dit que l'URL de l'absorbée est déjà une source de la\ncible : la fusion n'ajoute alors aucune source, elle supprime un doublon.",
+        "description": "Ce qu'une fusion d'épreuves coûterait, chiffré **avant** le geste (#286).\n\n`participations_without_match` compte les résultats de l'absorbée sans\njumeau de dossard dans la cible : ceux que la fusion perd jusqu'au prochain\nre-scrape. `tcn_participations_without_match` en est le sous-ensemble qui\ndécide en pratique — perdre le résultat d'un membre du club n'a pas le même\npoids que perdre celui d'un inconnu.\n\n`athletes_orphaned` n'est pas le nombre de partants de l'absorbée : ce sont\nles coureurs dont **toutes** les participations y sont, donc les fiches que\nla fusion viderait, comptées par la même fonction que celle qui purge.\n\nLes saisies manuelles de l'absorbée sont reportées (`manual_entries_carried`, dont\n`results_replaced` prennent la place d'un résultat publié de la cible) ou cèdent à un\nrésultat publié (`manual_entries_ceding`). `blockers` non vide : la fusion est refusée.\n\n`same_source_url` dit que l'URL de l'absorbée est déjà une source de la\ncible : la fusion n'ajoute alors aucune source, elle supprime un doublon.",
         "properties": {
           "absorbed": {
             "$ref": "#/components/schemas/MergeImpactCourse"
@@ -3391,8 +3391,27 @@
             "title": "Athletes Orphaned",
             "type": "integer"
           },
+          "blockers": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Blockers",
+            "type": "array"
+          },
+          "manual_entries_carried": {
+            "title": "Manual Entries Carried",
+            "type": "integer"
+          },
+          "manual_entries_ceding": {
+            "title": "Manual Entries Ceding",
+            "type": "integer"
+          },
           "participations_without_match": {
             "title": "Participations Without Match",
+            "type": "integer"
+          },
+          "results_replaced": {
+            "title": "Results Replaced",
             "type": "integer"
           },
           "same_source_url": {
@@ -3413,6 +3432,10 @@
           "participations_without_match",
           "tcn_participations_without_match",
           "athletes_orphaned",
+          "manual_entries_carried",
+          "manual_entries_ceding",
+          "results_replaced",
+          "blockers",
           "same_source_url"
         ],
         "title": "CourseMergeImpact",

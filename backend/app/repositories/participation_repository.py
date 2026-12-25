@@ -235,6 +235,10 @@ def manual_work_clauses() -> dict:
     }
 
 
+def _kept_entries_excluded(clause):
+    return and_(clause, ~manual_work_clauses()["manual_entries"])
+
+
 def is_human_attributed(db: Session, participation_id: int) -> bool:
     """Fiche choisie par un admin, ou relais composé par lui (#1906)."""
     clauses = manual_work_clauses()
@@ -255,9 +259,15 @@ def is_manual_entry(db: Session, participation_id: int) -> bool:
     ) is not None
 
 
-def count_manual_work(db: Session, *, course_id: int | None = None) -> dict[str, int]:
-    """Lignes de chaque sorte, d'une épreuve ou de toute la base."""
-    query = select(*(func.count().filter(clause).label(kind) for kind, clause in manual_work_clauses().items()))
+def count_manual_work(
+    db: Session, *, course_id: int | None = None, keeping_entries: bool = False
+) -> dict[str, int]:
+    """Lignes de chaque sorte, d'une épreuve ou de toute la base. `keeping_entries` : sans les
+    saisies manuelles ni ce qu'elles portent, quand le geste les garde."""
+    clauses = manual_work_clauses()
+    if keeping_entries:
+        clauses = {kind: _kept_entries_excluded(clause) for kind, clause in clauses.items()}
+    query = select(*(func.count().filter(clause).label(kind) for kind, clause in clauses.items()))
     query = query.select_from(Participation)
     if course_id is not None:
         query = query.where(Participation.course_id == course_id)
@@ -277,6 +287,16 @@ def list_manual_work(db: Session, course_id: int) -> dict[str, list[Participatio
     }
 
 
+def list_manual_entries(db: Session, course_id: int) -> list[Participation]:
+    """Saisies manuelles d'une épreuve, en attente ou validées."""
+    return list(db.scalars(
+        select(Participation)
+        .options(joinedload(Participation.athlete))
+        .where(Participation.course_id == course_id, manual_work_clauses()["manual_entries"])
+        .order_by(Participation.id)
+    ))
+
+
 def delete(db: Session, participation: Participation) -> None:
     """Supprime **un** résultat, et lui seul (#439).
 
@@ -288,22 +308,15 @@ def delete(db: Session, participation: Participation) -> None:
     db.flush()
 
 
-def delete_teammates(db: Session, *, course_id: int | None = None) -> None:
-    """Efface les compositions de relais (#894), d'une épreuve ou de toute la base.
+def delete_teammates(db: Session) -> None:
+    """Efface toutes les compositions de relais (#894).
 
     À appeler avant tout `DELETE` de masse sur `participations` : le
     `ON DELETE CASCADE` de la liaison est inerte en SQLite (aucun
     `PRAGMA foreign_keys=ON`), et un id de participation réutilisé hériterait
     d'équipiers fantômes.
     """
-    q = db.query(ParticipationTeammate)
-    if course_id is not None:
-        q = q.filter(
-            ParticipationTeammate.participation_id.in_(
-                select(Participation.id).where(Participation.course_id == course_id)
-            )
-        )
-    q.delete(synchronize_session=False)
+    db.query(ParticipationTeammate).delete(synchronize_session=False)
 
 
 def delete_all(db: Session) -> int:
@@ -320,7 +333,8 @@ def delete_all(db: Session) -> int:
 
 
 def delete_for_course(db: Session, course: Course) -> int:
-    """Supprime **toutes** les participations de l'épreuve. Rend le nombre effacé (#285).
+    """Supprime les participations de l'épreuve, **saisies manuelles exceptées**. Rend le
+    nombre effacé (#285).
 
     Un `DELETE` d'ensemble et non une boucle sur la collection : une bascule de
     source réécrit des classements de 1811 lignes, et les hydrater une à une pour
@@ -332,12 +346,11 @@ def delete_for_course(db: Session, course: Course) -> int:
     ré-importe juste derrière, et le persister lit cette collection — il y verrait
     les lignes qu'on vient d'effacer, et les compterait comme déjà en base.
     """
-    delete_teammates(db, course_id=course.id)
-    deleted = (
-        db.query(Participation)
-        .filter(Participation.course_id == course.id)
-        .delete(synchronize_session=False)
-    )
+    doomed = and_(Participation.course_id == course.id, ~manual_work_clauses()["manual_entries"])
+    db.query(ParticipationTeammate).filter(
+        ParticipationTeammate.participation_id.in_(select(Participation.id).where(doomed))
+    ).delete(synchronize_session=False)
+    deleted = db.query(Participation).filter(doomed).delete(synchronize_session=False)
     db.expire(course, ["participations"])
     db.flush()
     return deleted
