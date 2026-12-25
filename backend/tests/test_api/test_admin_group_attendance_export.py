@@ -22,7 +22,7 @@ from app.repositories import (
 from app.services.auth import session as session_service
 
 GROUPS = "/api/v1/admin/training-groups"
-HEADER = ["Nom", "Prénom", "Catégorie", "Membre actuel", "Séances pointées", "Présences", "Taux de présence (%)"]
+HEADER = ["Nom", "Prénom", "Catégorie", "Séances pointées", "Présences", "Taux de présence (%)"]
 
 
 @pytest.fixture
@@ -55,6 +55,16 @@ def _young(db_session, organisation_id, last_name, first_name="Alix", **fields):
     )
 
 
+def _member(db_session, group, organisation_id, last_name, first_name="Alix", **fields):
+    young = _young(db_session, organisation_id, last_name, first_name, **fields)
+    training_group_repository.add_member(db_session, training_group_id=group.id, profile_id=young.id)
+    return young
+
+
+def _season_of(day: date) -> int:
+    return day.year + 1 if day.month >= 11 else day.year
+
+
 def _session(db_session, group, day: date, presences: dict):
     session = training_session_repository.create(db_session, date=day)
     training_session_repository.set_groups(db_session, session, [group] if group else [])
@@ -70,10 +80,9 @@ def _rows(response) -> list[list[str]]:
     return list(csv.reader(io.StringIO(response.content.decode("utf-8-sig")), delimiter=";"))
 
 
-def test_one_row_per_young_over_the_chosen_season(client, db_session, organisation_id, group):
-    martin = _young(db_session, organisation_id, "Martin", birth_date=date(2013, 4, 1))
-    durand = _young(db_session, organisation_id, "Durand")
-    training_group_repository.add_member(db_session, training_group_id=group.id, profile_id=martin.id)
+def test_one_row_per_member_over_the_chosen_season(client, db_session, organisation_id, group):
+    martin = _member(db_session, group, organisation_id, "Martin", birth_date=date(2013, 4, 1))
+    durand = _member(db_session, group, organisation_id, "Durand")
     _session(db_session, group, date(2024, 11, 2), {martin: True, durand: False})
     _session(db_session, group, date(2025, 3, 1), {martin: False, durand: None})
     _session(db_session, group, date(2025, 10, 31), {martin: True})
@@ -88,8 +97,8 @@ def test_one_row_per_young_over_the_chosen_season(client, db_session, organisati
     assert response.headers["content-disposition"] == f'attachment; filename="assiduite-groupe-{group.id}-2024-2025.csv"'
     assert _rows(response) == [
         HEADER,
-        ["Durand", "Alix", "", "non", "1", "0", "0"],  # guest, or gone since
-        ["Martin", "Alix", "Pupille", "oui", "3", "2", "67"],
+        ["Durand", "Alix", "", "1", "0", "0"],
+        ["Martin", "Alix", "Pupille", "3", "2", "67"],
     ]
 
 
@@ -100,27 +109,38 @@ def test_the_current_season_also_lists_members_never_pointed(client, db_session,
     for profile in (member, gone):
         training_group_repository.add_member(db_session, training_group_id=group.id, profile_id=profile.id)
     db_session.commit()
-    today = date.today()
-    season = today.year + 1 if today.month >= 11 else today.year
+    season = _season_of(date.today())
 
     current = client.get(f"{GROUPS}/{group.id}/attendance-export?season={season}")
     past = client.get(f"{GROUPS}/{group.id}/attendance-export?season={season - 1}")
 
-    assert _rows(current) == [HEADER, ["Martin", "Alix", "", "oui", "0", "0", ""]]
+    assert _rows(current) == [HEADER, ["Martin", "Alix", "", "0", "0", ""]]
     assert _rows(past) == [HEADER]
 
 
-def test_a_member_whose_membership_ended_is_not_a_current_one(client, db_session, organisation_id, group):
-    gone = _young(db_session, organisation_id, "Parti")
+def test_guests_and_former_members_are_not_listed(client, db_session, organisation_id, group):
+    guest = _young(db_session, organisation_id, "Invite")
+    gone = _member(db_session, group, organisation_id, "Parti")
     gone.membership_ended_on = date(2025, 6, 1)
-    training_group_repository.add_member(db_session, training_group_id=group.id, profile_id=gone.id)
-    _session(db_session, group, date(2025, 3, 1), {gone: True})
+    _session(db_session, group, date(2025, 3, 1), {guest: True, gone: True})
 
-    assert _rows(client.get(f"{GROUPS}/{group.id}/attendance-export?season=2025"))[1][3] == "non"
+    assert _rows(client.get(f"{GROUPS}/{group.id}/attendance-export?season=2025")) == [HEADER]
+
+
+def test_the_group_offers_the_current_season_and_each_one_with_a_past_session(client, db_session, group):
+    today = date.today()
+    current = _season_of(today)
+    assert client.get(f"{GROUPS}/{group.id}").json()["export_seasons"] == [current]
+
+    for day in (date(2021, 11, 1), date(2022, 10, 31), date(2024, 3, 1), today + timedelta(days=400)):
+        _session(db_session, group, day, {})
+    _session(db_session, None, date(2019, 3, 1), {})  # not this group's
+
+    assert client.get(f"{GROUPS}/{group.id}").json()["export_seasons"] == [current, 2024, 2022]
 
 
 def test_the_rate_rounds_half_up_like_the_screen(client, db_session, organisation_id, group):
-    young = _young(db_session, organisation_id, "Martin")
+    young = _member(db_session, group, organisation_id, "Martin")
     for day in range(1, 9):
         _session(db_session, group, date(2025, 3, day), {young: day == 1})
 
@@ -128,11 +148,11 @@ def test_the_rate_rounds_half_up_like_the_screen(client, db_session, organisatio
 
 
 def test_a_session_after_today_is_not_counted(client, db_session, organisation_id, group):
-    young = _young(db_session, organisation_id, "Martin")
+    young = _member(db_session, group, organisation_id, "Martin")
     today = date.today()
     _session(db_session, group, today, {young: True})
     _session(db_session, group, today + timedelta(days=1), {young: False})
-    season = today.year + 1 if today.month >= 11 else today.year
+    season = _season_of(today)
 
     assert _rows(client.get(f"{GROUPS}/{group.id}/attendance-export?season={season}"))[1][-3:] == ["1", "1", "100"]
 
@@ -149,8 +169,7 @@ def test_the_number_of_queries_does_not_grow_with_the_youths(client, db_session,
         return len(statements)
 
     def enrol(name):
-        young = _young(db_session, organisation_id, name)
-        training_group_repository.add_member(db_session, training_group_id=group.id, profile_id=young.id)
+        young = _member(db_session, group, organisation_id, name)
         _session(db_session, group, date(2025, 3, 1), {young: True})
 
     enrol("Martin")
@@ -162,8 +181,8 @@ def test_the_number_of_queries_does_not_grow_with_the_youths(client, db_session,
 
 
 def test_neither_emergency_contact_nor_notes_and_formulas_are_neutralised(client, db_session, organisation_id, group):
-    young = _young(
-        db_session, organisation_id, "=cmd()", "@Alix", emergency_contact="06 00 00 00 00", notes="Asthme"
+    young = _member(
+        db_session, group, organisation_id, "=cmd()", "@Alix", emergency_contact="06 00 00 00 00", notes="Asthme"
     )
     _session(db_session, group, date(2025, 3, 1), {young: True})
 

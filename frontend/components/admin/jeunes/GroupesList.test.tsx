@@ -67,7 +67,7 @@ function profil(id: number, prenom: string, champs: Partial<Profile> = {}): Prof
 
 const ALIX = profil(1, "Alix");
 const ZOE = profil(2, "Zoé", { membership_ended_on: "2026-01-31" });
-const GROUPE: TrainingGroupDetail = { id: 7, name: "Benjamins mercredi", members: [ALIX, ZOE] };
+const GROUPE: TrainingGroupDetail = { id: 7, name: "Benjamins mercredi", members: [ALIX, ZOE], export_seasons: [2027, 2026, 2022] };
 
 const AVEC_ECRITURE: SessionUser = {
   id: 1,
@@ -149,7 +149,7 @@ describe("GroupesList", () => {
   });
 
   it("crée un groupe", async () => {
-    createTrainingGroup.mockResolvedValue({ id: 8, name: "Minimes", members: [] });
+    createTrainingGroup.mockResolvedValue({ id: 8, name: "Minimes", members: [], export_seasons: [2027] });
     afficher();
 
     await userEvent.type(await screen.findByLabelText("Nom du groupe"), "Minimes");
@@ -222,19 +222,20 @@ describe("GroupesList", () => {
   });
 
   it("exporte l'assiduité d'une saison choisie, lecture seule comprise (#1958)", async () => {
-    vi.useFakeTimers({ toFake: ["Date"] });
-    vi.setSystemTime(new Date("2026-12-25T12:00:00Z"));
     getSession.mockResolvedValue({ ...AVEC_ECRITURE, permissions: ["jeunes:read"] });
     afficher();
     const dialog = await ouvrirLeGroupe();
 
+    const choix = within(dialog).getByLabelText("Saison");
+    expect(within(choix).getAllByRole("option").map((option) => option.textContent)).toEqual([
+      "2026-2027",
+      "2025-2026",
+      "2021-2022",
+    ]);
     const lien = () => within(dialog).getByRole("link", { name: "Exporter l'assiduité (CSV)" });
     expect(lien()).toHaveAttribute("href", "/api/v1/admin/training-groups/7/attendance-export?season=2027");
-    // La saison d'avant est entamée par la purge de rétention : seules deux sont proposées.
-    expect(within(within(dialog).getByLabelText("Saison")).getAllByRole("option")).toHaveLength(2);
-    expect(within(dialog).getByText(/la saison précédente peut être incomplète/i)).toBeInTheDocument();
-    await userEvent.selectOptions(within(dialog).getByLabelText("Saison"), "2025-2026");
-    expect(lien()).toHaveAttribute("href", "/api/v1/admin/training-groups/7/attendance-export?season=2026");
-    vi.useRealTimers();
+    await userEvent.selectOptions(choix, "2021-2022");
+    expect(lien()).toHaveAttribute("href", "/api/v1/admin/training-groups/7/attendance-export?season=2022");
+    expect(within(dialog).getByText(/ne liste que les membres actuels/i)).toBeInTheDocument();
   });
 });

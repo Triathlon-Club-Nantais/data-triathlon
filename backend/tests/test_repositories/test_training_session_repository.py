@@ -332,3 +332,15 @@ def test_group_attendance_by_profile_counts_pointed_sessions_of_the_group(db_ses
     )
 
     assert [(profile.id, attended, pointed) for profile, attended, pointed in rows] == [(1, 1, 2)]
+
+
+def test_list_dates_of_group_are_distinct_and_bounded(db_session):
+    club = db_session.query(Organisation).filter_by(slug="tcn").one()
+    group = training_group_repository.create(db_session, organisation_id=club.id, name="Benjamins")
+    for day in (1, 1, 2, 9):
+        training_session_repository.set_groups(db_session, _create(db_session, date=date(2026, 9, day)), [group])
+    _create(db_session, date=date(2026, 9, 3))  # no group
+
+    days = training_session_repository.list_dates_of_group(db_session, group.id, until=date(2026, 9, 8))
+
+    assert sorted(days) == [date(2026, 9, 1), date(2026, 9, 2)]

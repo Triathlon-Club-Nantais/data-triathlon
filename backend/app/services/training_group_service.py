@@ -71,30 +71,31 @@ def list_group_views(db: Session) -> list[dict]:
 
 
 ATTENDANCE_HEADER = [
-    "Nom", "Prénom", "Catégorie", "Membre actuel", "Séances pointées", "Présences", "Taux de présence (%)",
+    "Nom", "Prénom", "Catégorie", "Séances pointées", "Présences", "Taux de présence (%)",
 ]
 
 
 def export_attendance(db: Session, actor: User, group: TrainingGroup, *, season: int) -> str:
     """CSV de l'assiduité du groupe sur une saison FFTri (`season` : son année de fin), tracé au journal.
 
-    Données de mineurs : ni contact d'urgence, ni note. Les séances comptées sont
-    celles qui visent le groupe, jeunes d'autres groupes compris : « Membre actuel »
-    les distingue. La saison en cours liste aussi les membres jamais pointés ; la
-    composition passée d'un groupe n'est pas conservée.
+    Données de mineurs : ni contact d'urgence, ni note. Seuls les membres actuels y
+    figurent, sur les séances visant le groupe : le taux de la liste des groupes, lui,
+    compte aussi les invités et les anciens. La saison en cours liste aussi les membres
+    jamais pointés ; la composition passée d'un groupe n'est pas conservée.
     """
     date_from, date_to = fftri_season_bounds(date(season, 1, 1))
     today = utcnow().date()
+    members = {
+        profile.id: profile
+        for profile in training_group_repository.list_members(db, group.id)
+        if profile.membership_ended_on is None or profile.membership_ended_on >= today
+    }
     rows = {
         profile.id: (profile, attended, pointed)
         for profile, attended, pointed in training_session_repository.group_attendance_by_profile(
             db, group.id, date_from=date_from, date_to=min(date_to, today)
         )
-    }
-    members = {
-        profile.id: profile
-        for profile in training_group_repository.list_members(db, group.id)
-        if profile.membership_ended_on is None or profile.membership_ended_on >= today
+        if profile.id in members
     }
     if date_from <= today <= date_to:
         for profile_id, profile in members.items():
@@ -111,7 +112,6 @@ def export_attendance(db: Session, actor: User, group: TrainingGroup, *, season:
             athlete_csv.safe_text(profile.last_name),
             athlete_csv.safe_text(profile.first_name),
             fftri_category(profile.birth_date, date_from) or "",
-            "oui" if profile.id in members else "non",
             pointed,
             attended,
             # La demie monte, comme `Math.round` à l'écran ; `round()` arrondit au pair.
@@ -124,8 +124,18 @@ def export_attendance(db: Session, actor: User, group: TrainingGroup, *, season:
     return out.getvalue()
 
 
+def _export_seasons(db: Session, group: TrainingGroup) -> list[int]:
+    """Les saisons FFTri proposées à l'export (année de fin), la plus récente en tête : celle en
+    cours, et celles où le groupe a eu une séance. Aucune purge ne supprime de séance, ni la
+    présence d'un membre actuel."""
+    today = utcnow().date()
+    days = [today, *training_session_repository.list_dates_of_group(db, group.id, until=today)]
+    return sorted({fftri_season_bounds(day)[1].year for day in days}, reverse=True)
+
+
 def group_detail_view(db: Session, group: TrainingGroup) -> dict:
     return {
+        "export_seasons": _export_seasons(db, group),
         "id": group.id,
         "name": group.name,
         "members": [

@@ -17,6 +17,7 @@ class TrainingGroupDetailRead(BaseModel):
     id: int
     name: str
     members: list[ProfileRead]
+    export_seasons: list[int]
 
 
 class TrainingGroupWrite(BaseModel):

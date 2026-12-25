@@ -30,7 +30,10 @@ def test_full_cycle(client, profile_id):
     created = client.post(BASE, json={"name": "Benjamins mercredi"})
     assert created.status_code == 201
     group_id = created.json()["id"]
-    assert created.json() == {"id": group_id, "name": "Benjamins mercredi", "members": []}
+    season = date.today().year + (date.today().month >= 11)
+    assert created.json() == {
+        "id": group_id, "name": "Benjamins mercredi", "members": [], "export_seasons": [season],
+    }
 
     detail = client.post(f"{BASE}/{group_id}/members", json={"profile_id": profile_id}).json()
     again = client.post(f"{BASE}/{group_id}/members", json={"profile_id": profile_id}).json()
