@@ -77,6 +77,9 @@ def test_birth_years_are_read_against_the_race_year():
     "Courir pour les enfants - Saison 2025/2026",
     "Courir pour les enfants (nés entre 1960 et 2007)",
     "Course née de la solidarité pour les enfants",
+    "10 km Courir pour les enfants (16 ans et plus)",
+    "Courir pour les enfants - à partir de 16 ans",
+    "Courir pour les enfants 10 km - 16 ans et +",
     "Foulées pour l'enfance",
 ])
 def test_family_and_charity_wordings_do_not_make_a_youth_heat(event_name):
@@ -105,6 +108,7 @@ def test_family_and_charity_wordings_do_not_make_a_youth_heat(event_name):
     ("Course pour les enfants jusqu'à 12 ans", ""),
     ("Course pour les enfants né(e)s en 2016", ""),
     ("Course pour les enfants U12", ""),
+    ("Course pour les enfants de moins de 16 ans", ""),
 ])
 def test_other_youth_signals_still_count_beside_those_wordings(event_name, category):
     assert is_youth(event_name, category, event_year=2026) is True

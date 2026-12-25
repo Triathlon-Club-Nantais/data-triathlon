@@ -37,7 +37,10 @@ _NOT_YOUTH_WORDING_RE = re.compile(
 )
 # Un âge ou une année de naissance d'enfant, sous n'importe quelle forme : « enfants »
 # peut alors être le seul signal de la course, et la tournure n'est pas écartée.
-_CHILD_AGE_HINT_RE = re.compile(r"\bu(\d{1,2})\b|\b(\d{1,2})\s*ans?\b")
+# 16 seulement sous « U » ou « moins de » : « 16 ans et plus » écarte les Minimes.
+_CHILD_AGE_HINT_RE = re.compile(
+    r"\bu(?:1[0-6]|\d)\b|\bmoins\s+de\s+(?:1[0-6]|\d)\s*ans\b|\b(?:1[0-5]|\d)\s*ans?\b"
+)
 _YEAR_RE = re.compile(r"\b20\d\d\b")
 # Codes FFTri/FFA : BB, EA, MP (ou MPO, Klikego, #1255), PO, PU, BE, MI, suivis ou non du sexe.
 # `M1F` (master) ne s'y confond pas.
@@ -56,8 +59,8 @@ def _has_youth_word(text: str, event_year: int | None = None) -> bool:
 
 
 def _hints_child_age(name: str, event_year: int) -> bool:
-    # 16 pour « moins de 16 ans » ; l'année de l'épreuve et la précédente sont une saison.
-    if any(int(u or age) <= _YOUTH_MAX_AGE + 1 for u, age in _CHILD_AGE_HINT_RE.findall(name)):
+    # L'année de l'épreuve et la précédente sont une saison, pas une naissance d'enfant.
+    if _CHILD_AGE_HINT_RE.search(name):
         return True
     return any(
         is_youth_birth_year(int(year), event_year) and int(year) < event_year - 1
