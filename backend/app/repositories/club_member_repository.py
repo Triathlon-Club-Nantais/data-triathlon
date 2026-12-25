@@ -2,6 +2,7 @@
 from sqlalchemy import and_, case, delete, func, literal, or_, select, union_all, update
 from sqlalchemy.orm import Session, aliased
 
+from app.core.discipline import federal_clause
 from app.core.season import season_bounds
 from app.core.validation import validated_clause
 from app.models.athlete import Athlete
@@ -41,7 +42,9 @@ def count_to_settle(db: Session, season: int) -> int:
     )
 
 
-def licensee_activity(db: Session, season: int, gender: str | None = None) -> tuple[int, int] | None:
+def licensee_activity(
+    db: Session, season: int, gender: str | None = None, *, federal_only: bool = False
+) -> tuple[int, int] | None:
     """`(total, raced)` des licenciés de la saison (#1441), `None` sans licencié.
 
     `raced` : lignes rattachées dont la fiche a, en titulaire ou en équipier de
@@ -67,6 +70,7 @@ def licensee_activity(db: Session, season: int, gender: str | None = None) -> tu
             Participation.counts_for_tcn.is_(True),
             validated_clause(Participation.is_pending_validation),
             Course.event_date.between(date_from, date_to),
+            *([federal_clause(Course.event_type)] if federal_only else []),
         )
         .correlate(ClubMember)
         .exists()

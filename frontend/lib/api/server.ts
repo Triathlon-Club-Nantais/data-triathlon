@@ -1,3 +1,4 @@
+import type { ClubSeasonReport } from "@/lib/club-season-report";
 import type { Gender } from "@/lib/scope";
 import { cookies } from "next/headers";
 import { ApiError } from "@/lib/api/client";
@@ -282,6 +283,9 @@ export const apiServer = {
     opts: { federal_only?: boolean; podiums?: "preview"; seasons?: number[]; gender?: Gender } = {},
     fetchOpts: FetchOpts = {},
   ) => serverFetch<ClubSummary>(`/club/summary${toQuery(opts)}`, fetchOpts),
+  /** Bilan d'une saison et de la précédente (#1954), sans cache : il part en assemblée générale. */
+  getClubSeasonReport: (opts: { season: number; federal_only?: boolean }) =>
+    serverFetch<ClubSeasonReport>(`/club/season-report${toQuery(opts)}`),
   /** Meilleur temps du club par format calibré et genre (#1588) ; sans `season`, toutes saisons. */
   getClubBestTimes: (
     opts: { season?: number; federal_only?: boolean } = {},

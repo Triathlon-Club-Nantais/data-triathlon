@@ -1524,6 +1524,7 @@ class _Persister:
                 duplicate_bibs=self._duplicate_bibs[course_id],
                 held_bibs=len(self._held_bibs[course_id]),
                 excluded_ranks=self._excluded_ranks[course_id],
+                ranked_by_laps=bool(course.ranked_by_laps),
             )
             course_repository.set_quality(
                 self.db,

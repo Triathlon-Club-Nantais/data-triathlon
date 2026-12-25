@@ -290,6 +290,18 @@ def weekend_digest_rows(db: Session, course_ids: list[int]):
     )
 
 
+def age_signals(db: Session, participation_ids: list[int]) -> dict[int, tuple]:
+    """`{id: (catégorie, date de naissance du titulaire)}` de ces résultats (#1954)."""
+    if not participation_ids:
+        return {}
+    rows = (
+        db.query(Participation.id, Participation.category, Athlete.birth_date)
+        .join(Athlete, Participation.athlete_id == Athlete.id)
+        .filter(Participation.id.in_(participation_ids))
+    )
+    return {participation_id: (category, born) for participation_id, category, born in rows}
+
+
 def club_podiums(
     db: Session, *, federal_only: bool = False, seasons: list[int] | None = None, gender: str | None = None
 ):

@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useHydrated } from "@/hooks/useHydrated";
 import { ApiError, apiClient } from "@/lib/api/client";
-import type { AuthMethod, MemberRequestInput, SeasonGoalWrite, SessionUser } from "@/lib/types";
+import type { AuthMethod, MemberRequestInput, SeasonGoal, SeasonGoalWrite, SessionUser } from "@/lib/types";
 import { queryKeys } from "./keys";
 
 /**
@@ -228,6 +228,22 @@ export function useSaveSeasonGoal() {
   return useGoalMutation(({ id, body }: { id: number | null; body: SeasonGoalWrite }) =>
     id === null ? apiClient.createSeasonGoal(body) : apiClient.updateSeasonGoal(id, body),
   );
+}
+
+/**
+ * Reprend la date du calendrier (#2173). L'objectif est relu d'abord : le PUT remplace tout, et un
+ * cache ancien rétablirait un partage retiré sur un autre appareil.
+ */
+export function useUpdateGoalDate() {
+  return useGoalMutation(async ({ goal, date }: { goal: SeasonGoal; date: string }) => {
+    const goals = await apiClient.getSeasonGoals(goal.season);
+    const current = goals.find((g) => g.id === goal.id && g.calendar_race_id === goal.calendar_race_id);
+    if (!current) throw new Error("Cet objectif a changé entre-temps. Rechargez la page.");
+    const { kind, event_type, target, major, public: isPublic, shared_with_club, calendar_race_id, race_name } = current;
+    return apiClient.updateSeasonGoal(goal.id, {
+      kind, event_type, target, major, public: isPublic, shared_with_club, calendar_race_id, race_name, race_date: date,
+    });
+  });
 }
 
 export function useDeleteSeasonGoal() {

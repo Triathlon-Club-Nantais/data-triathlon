@@ -10,6 +10,8 @@ vi.mock("@/lib/api/client", async (importOriginal) => {
   return { ...original, apiClient: { ...original.apiClient, getSession } };
 });
 
+vi.mock("next/navigation", () => ({ useSearchParams: () => new URLSearchParams(window.location.search) }));
+
 import { RaceCalendar } from "./RaceCalendar";
 
 vi.mock("./RaceMap", () => ({ RaceMap: () => <div data-testid="map" /> }));
@@ -46,6 +48,7 @@ function render(ui: React.ReactElement) {
 
 beforeEach(() => {
   document.cookie = "tcn_logged_in=1; path=/";
+  window.history.replaceState(null, "", "/calendrier");
   getSession.mockReset().mockResolvedValue({ athlete: null, permissions: [], roles: [], groups: [] });
 });
 
@@ -121,6 +124,84 @@ describe("RaceCalendar", () => {
     vi.useRealTimers();
     click.mockRestore();
     vi.unstubAllGlobals();
+  });
+});
+
+describe("RaceCalendar address (#2179)", () => {
+  it("writes the search, the filters and the view without a history entry, and takes them back on reset", async () => {
+    const user = userEvent.setup();
+    window.history.replaceState(null, "", "/calendrier?autre=1");
+    const entries = window.history.length;
+    render(<RaceCalendar races={races} />);
+    expect(window.location.search).toBe("?autre=1");
+
+    await user.type(screen.getByRole("searchbox"), "vertou");
+    await user.click(screen.getByRole("combobox", { name: "État des inscriptions" }));
+    await user.click(await screen.findByRole("option", { name: "Inscriptions non vérifiées" }));
+    await user.click(screen.getByRole("button", { name: "Carte" }));
+
+    expect(Object.fromEntries(new URLSearchParams(window.location.search))).toEqual({
+      autre: "1", q: "vertou", inscriptions: "non_verifie", vue: "carte",
+    });
+    expect(window.history.length).toBe(entries);
+
+    await user.click(screen.getByRole("button", { name: "Réinitialiser les filtres" }));
+    expect(window.location.search).toBe("?autre=1&vue=carte");
+  });
+
+  it("puts the filters back when the navigation link clears the address", () => {
+    window.history.replaceState(null, "", "/calendrier?q=pornic");
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const page = () => (
+      <QueryClientProvider client={client}>
+        <RaceCalendar races={races} />
+      </QueryClientProvider>
+    );
+    const { rerender } = renderBare(page());
+
+    window.history.replaceState(null, "", "/calendrier");
+    rerender(page());
+
+    expect(screen.getByRole("searchbox")).toHaveValue("pornic");
+    expect(window.location.search).toBe("?q=pornic");
+  });
+
+  it("opens a shared link on the same view", async () => {
+    window.history.replaceState(null, "", "/calendrier?q=pornic&departement=44&discipline=Triathlon&vue=carte");
+    render(<RaceCalendar races={races} />);
+
+    expect(screen.getByRole("searchbox")).toHaveValue("pornic");
+    expect(screen.getByRole("status")).toHaveTextContent("1 épreuve");
+    expect(screen.getByRole("combobox", { name: "Département" })).toHaveTextContent("Loire-Atlantique (44)");
+    expect(await screen.findByTestId("map")).toBeInTheDocument();
+  });
+
+  it("ignores unknown values", () => {
+    window.history.replaceState(null, "", "/calendrier?departement=99&discipline=xx&inscriptions=zz&vue=yy");
+    render(<RaceCalendar races={races} />);
+
+    expect(screen.getByRole("status")).toHaveTextContent("2 épreuves");
+    expect(screen.getAllByRole("listitem")).toHaveLength(2);
+    expect(screen.getByRole("button", { name: "Filtres" })).toBeInTheDocument();
+  });
+});
+
+describe("RaceCalendar filters on phones (#2179)", () => {
+  it("folds the three lists under a button that says its state and how many are active", async () => {
+    const user = userEvent.setup();
+    window.history.replaceState(null, "", "/calendrier?q=triathlon&departement=44&inscriptions=ouvert");
+    render(<RaceCalendar races={races} />);
+
+    const button = screen.getByRole("button", { name: "Filtres (2 actifs)" });
+    expect(button).toHaveAttribute("aria-expanded", "false");
+    const panel = document.getElementById(button.getAttribute("aria-controls")!)!;
+    expect(panel).toContainElement(screen.getByRole("combobox", { name: "Département" }));
+    expect(panel).not.toContainElement(screen.getByRole("searchbox"));
+    expect(panel).toHaveClass("hidden", "sm:contents");
+
+    await user.click(button);
+    expect(button).toHaveAttribute("aria-expanded", "true");
+    expect(panel).not.toHaveClass("hidden");
   });
 });
 

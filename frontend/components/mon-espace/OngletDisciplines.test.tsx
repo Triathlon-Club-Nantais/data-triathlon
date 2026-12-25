@@ -34,7 +34,9 @@ function afficher(selection: Participation[]) {
   );
 }
 
-beforeEach(() => getClubSplitMedians.mockReset().mockResolvedValue({ event_type: "triathlon-m", sample: 8, swim: "0:12:00", bike: "0:32:00", run: "0:17:00" }));
+beforeEach(() => {
+  getClubSplitMedians.mockReset().mockResolvedValue({ event_type: "triathlon-m", sample: 8, swim: "0:12:00", bike: "0:32:00", run: "0:17:00" });
+});
 
 describe("OngletDisciplines", () => {
   it("splits my races by discipline and format with a text summary, relays excluded", async () => {
@@ -53,6 +55,14 @@ describe("OngletDisciplines", () => {
     expect(screen.getByText(/Vélo, vous 30:00, club 32:00, 2 min plus rapide/)).toBeInTheDocument();
     expect(screen.getByText(/Course à pied, vous 18:00, club 17:00, 1 min plus lente/)).toBeInTheDocument();
     expect(getClubSplitMedians).toHaveBeenCalledWith({ event_type: "triathlon-m", federal_only: true, seasons: [2025] });
+  });
+
+  it("shows my races while the club medians are still loading (#2178)", () => {
+    getClubSplitMedians.mockReturnValue(new Promise(() => {}));
+    afficher([resultat()]);
+
+    expect(screen.getByRole("img", { name: /Triathlon M 1/ })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Mes splits face au club" })).toBeInTheDocument();
   });
 
   it("hides the comparison with a small club sample", async () => {

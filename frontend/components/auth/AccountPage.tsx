@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { DangerConfirm } from "@/components/admin/DangerConfirm";
 import { nomComplet } from "@/components/layout/AthletePicker";
 import { ContactEmail } from "@/components/legal/blocks";
+import { MaFichePublique } from "@/components/auth/MaFichePublique";
 import { MemberRequestCard } from "@/components/auth/MemberRequestCard";
 import { Button, Card } from "@/components/tcn";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -211,6 +212,8 @@ function Compte({
           </p>
         )}
       </Card>
+
+      {session.athlete && <MaFichePublique key={session.athlete.id} athleteId={session.athlete.id} />}
 
       <Card>
         <h2 style={TITRE}>Mes données</h2>

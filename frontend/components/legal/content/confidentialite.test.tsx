@@ -153,7 +153,7 @@ describe("Politique de confidentialité (#333)", () => {
 
   it("dit ce que le titulaire peut montrer ou masquer sur sa fiche publique, et l'inclut dans l'export (#1692)", () => {
     const texte = rendre();
-    expect(texte).toMatch(/liens vers ses profils Strava, Garmin Connect, Polar Flow ou Suunto, y afficher un objectif de saison et un résultat épinglé, et y masquer ses records, sa progression ou la comparaison/);
+    expect(texte).toMatch(/liens vers ses profils Strava, Garmin Connect, Polar Flow ou Suunto, y afficher un objectif de saison et un résultat épinglé, et y masquer ses records, sa progression ou la comparaison, depuis la page Mon compte \(l.objectif se choisit depuis la page Mon espace\)/);
     expect(texte).toMatch(/objectifs, réglages de la fiche publique, déclarations de bénévolat/);
   });
 

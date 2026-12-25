@@ -91,6 +91,34 @@ class ClubSummary(BaseModel):
     licensees: ClubLicensees | None = None
 
 
+class ClubSeasonFigures(BaseModel):
+    season: int
+    participations: int
+    events: int
+    athletes: int
+    # `None` : aucune liste de licenciés pour la saison.
+    licensees_raced: int | None
+    podiums: int
+    by_type: dict[str, int]
+
+
+class ClubSeasonPodium(BaseModel):
+    event_name: str
+    event_date: str
+    rank: int
+    scope: str
+    names: list[str]
+
+
+class ClubSeasonReport(BaseModel):
+    """Bilan d'une saison et de la précédente (#1954)."""
+
+    current: ClubSeasonFigures
+    previous: ClubSeasonFigures
+    # Saison demandée seule ; les podiums sans personne à nommer ne sont que comptés.
+    podiums: list[ClubSeasonPodium]
+
+
 class ClubOutingCourse(BaseModel):
     id: int
     name: str

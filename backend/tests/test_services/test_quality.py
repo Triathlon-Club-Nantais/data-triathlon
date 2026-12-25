@@ -160,3 +160,57 @@ def test_un_dns_classe_et_chronometre_est_signale():
     ]
     report = quality.analyze(parts)
     assert report.anomalies == {quality.ANOMALY_NON_FINISHER_WITH_RESULT: 1}
+
+
+# --- #2163: ranks that do not follow the displayed times ---
+
+
+def _ranking(seconds, is_relay=False):
+    return [
+        _part(rank_overall=rank, total_time=f"{s // 3600:02d}:{s // 60 % 60:02d}:{s % 60:02d}", is_relay=is_relay)
+        for rank, s in enumerate(seconds, start=1)
+    ]
+
+
+#: Twenty finishers, five minutes apart.
+_IN_ORDER = [3600 + 300 * place for place in range(20)]
+
+
+def _swapped(*pairs):
+    times = list(_IN_ORDER)
+    for a, b in pairs:
+        times[a], times[b] = times[b], times[a]
+    return times
+
+
+def test_ranks_that_do_not_follow_the_times_are_reported_with_their_count():
+    report = quality.analyze(_ranking(_swapped((0, 1), (6, 7))))
+    assert report.is_reliable is False
+    assert report.anomalies == {quality.ANOMALY_RANKS_AGAINST_TIMES: 2}
+
+
+def test_times_too_good_for_their_rank_are_misplaced():
+    report = quality.analyze(_ranking([*_IN_ORDER[:18], 600, 700]))
+    assert report.anomalies == {quality.ANOMALY_RANKS_AGAINST_TIMES: 2}
+
+
+def test_one_wrong_time_at_the_top_counts_for_one_rank_only():
+    """5% of the ranking exactly: isolated, so not reported, even if everyone behind is faster."""
+    assert quality.analyze(_ranking([30000, *_IN_ORDER[1:]])).is_reliable is True
+
+
+def test_ranks_a_minute_away_from_the_times_are_tolerated():
+    """Sprint finishes and staggered starts."""
+    assert quality.analyze(_ranking([3660, 3600] * 10)).is_reliable is True
+    assert quality.analyze(_ranking([3661, 3600] * 10)).is_reliable is False
+
+
+def test_the_share_of_misplaced_ranks_is_judged_within_each_ranking():
+    solos = _ranking([3600 + place for place in range(200)])
+    report = quality.analyze(solos + _ranking(_swapped((0, 1), (6, 7)), is_relay=True))
+    assert report.anomalies == {quality.ANOMALY_RANKS_AGAINST_TIMES: 2}
+
+
+def test_a_race_ranked_by_laps_does_not_compare_ranks_with_times():
+    parts = _ranking(_swapped((0, 1), (6, 7)))
+    assert quality.analyze(parts, ranked_by_laps=True).is_reliable is True

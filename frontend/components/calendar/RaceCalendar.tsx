@@ -1,7 +1,8 @@
 "use client";
 import dynamic from "next/dynamic";
 import Link from "next/link";
-import { useState } from "react";
+import { useSearchParams } from "next/navigation";
+import { useEffect, useId, useState } from "react";
 import { ChevronDown } from "lucide-react";
 import { Alert, AnnonceStatut, Badge, Button, Card, Input, SegmentedControl } from "@/components/tcn";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -150,10 +151,45 @@ function RaceCard({ race, canTarget }: { race: Race; canTarget: boolean }) {
   );
 }
 
+const FILTER_PARAMS = { query: "q", department: "departement", kind: "discipline", status: "inscriptions" } as const;
+const VIEW_PARAM = "vue";
+
+/** Une valeur qu'aucune épreuve ne porte est ignorée : son filtre ne saurait pas se nommer. */
+function filtersFrom(params: URLSearchParams, races: Race[]): RaceFilters {
+  const known = (key: "department" | "kind" | "status") => {
+    const value = params.get(FILTER_PARAMS[key]);
+    return races.some((race) => race[key] === value) ? value! : "";
+  };
+  return {
+    query: params.get(FILTER_PARAMS.query) ?? "",
+    department: known("department"),
+    kind: known("kind"),
+    status: known("status"),
+  };
+}
+
 /** `races` : les épreuves à venir, déjà triées par date. */
 export function RaceCalendar({ races }: { races: Race[] }) {
-  const [filters, setFilters] = useState<RaceFilters>(NO_FILTERS);
-  const [view, setView] = useState("list");
+  const sp = useSearchParams();
+  const [filters, setFilters] = useState(() => filtersFrom(sp, races));
+  const [view, setView] = useState(() => (sp.get(VIEW_PARAM) === "carte" ? "map" : "list"));
+  const [unfolded, setUnfolded] = useState(false);
+  const panelId = useId();
+
+  // Sans tableau de dépendances : le lien « Calendrier » de la navigation vide l'adresse, pas les filtres.
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const write = (name: string, value: string) => (value ? params.set(name, value) : params.delete(name));
+    for (const key of Object.keys(FILTER_PARAMS) as (keyof RaceFilters)[]) write(FILTER_PARAMS[key], filters[key]);
+    write(VIEW_PARAM, view === "map" ? "carte" : "");
+    const qs = params.toString();
+    const search = qs ? `?${qs}` : "";
+    // L'état existant, pas `null` : Next y verrait une navigation à chaque frappe (cf. `EventList`).
+    if (search !== window.location.search) {
+      window.history.replaceState(window.history.state, "", `${window.location.pathname}${search}`);
+    }
+  });
+
   const attached = Boolean(useHydratedSession().data?.athlete);
   const targets = new Set(attached ? goalCandidates(races, "", new Date()).map((r) => r.id) : []);
   const set = (key: keyof RaceFilters) => (value: string) => setFilters((f) => ({ ...f, [key]: value }));
@@ -166,6 +202,7 @@ export function RaceCalendar({ races }: { races: Race[] }) {
     );
   }
 
+  const active = [filters.department, filters.kind, filters.status].filter(Boolean).length;
   const shown = filterRaces(races, filters);
   const count = motCompte(shown.length, "épreuve");
   const unplaced = shown.filter((r) => !r.coords).length;
@@ -187,27 +224,41 @@ export function RaceCalendar({ races }: { races: Race[] }) {
           onChange={(e) => set("query")(e.target.value)}
           containerStyle={{ padding: "8px 14px" }}
         />
-        <FilterSelect
-          label="Département"
-          all="Tous les départements"
-          value={filters.department}
-          onChange={set("department")}
-          choices={options(races, (r) => r.department, departmentLabel)}
-        />
-        <FilterSelect
-          label="Discipline"
-          all="Toutes les disciplines"
-          value={filters.kind}
-          onChange={set("kind")}
-          choices={options(races, (r) => r.kind, (v) => v)}
-        />
-        <FilterSelect
-          label="État des inscriptions"
-          all="Toutes les inscriptions"
-          value={filters.status}
-          onChange={set("status")}
-          choices={options(races, (r) => r.status, (v) => STATUS_LABELS[v as RegistrationStatus])}
-        />
+        <div className="sm:hidden">
+          <Button
+            variant="secondary"
+            size="sm"
+            aria-expanded={unfolded}
+            aria-controls={panelId}
+            iconRight={<ChevronDown className={`size-4 ${unfolded ? "rotate-180" : ""}`} aria-hidden />}
+            onClick={() => setUnfolded((open) => !open)}
+          >
+            {active > 0 ? `Filtres (${motCompte(active, "actif")})` : "Filtres"}
+          </Button>
+        </div>
+        <div id={panelId} className={`${unfolded ? "flex" : "hidden"} flex-col gap-3 sm:contents`}>
+          <FilterSelect
+            label="Département"
+            all="Tous les départements"
+            value={filters.department}
+            onChange={set("department")}
+            choices={options(races, (r) => r.department, departmentLabel)}
+          />
+          <FilterSelect
+            label="Discipline"
+            all="Toutes les disciplines"
+            value={filters.kind}
+            onChange={set("kind")}
+            choices={options(races, (r) => r.kind, (v) => v)}
+          />
+          <FilterSelect
+            label="État des inscriptions"
+            all="Toutes les inscriptions"
+            value={filters.status}
+            onChange={set("status")}
+            choices={options(races, (r) => r.status, (v) => STATUS_LABELS[v as RegistrationStatus])}
+          />
+        </div>
       </div>
 
       <div className="flex flex-wrap items-center justify-between gap-3">

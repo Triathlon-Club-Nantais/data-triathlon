@@ -18,7 +18,8 @@ en attente, il disparaît sans trace, même pour un bénévole.
 « Ils préparent », sur la page Club : les épreuves cibles à venir dont l'objectif
 porte `shared_with_club`, consentement distinct de `public`. Regroupées par date et
 par nom (casse, accents et ponctuation ignorés), relues à chaque appel. N'y figurent
-jamais : une personne opposée, une fiche rattachée à plusieurs comptes ou qui porte un
+jamais : un compte qui n'est plus adhérent (`membership.is_member`), une personne
+opposée, une fiche rattachée à plusieurs comptes ou qui porte un
 libellé d'équipe, un mineur. Une date de naissance de mineur écarte la fiche, qu'elle
 vienne d'elle, de la demande d'adhésion du compte (en attente ou refusée) ou d'un profil
 de la section jeunes au même nom, variantes de fusion comprises ; un profil sans date

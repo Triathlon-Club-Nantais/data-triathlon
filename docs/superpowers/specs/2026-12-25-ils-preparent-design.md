@@ -26,6 +26,7 @@ choix qu'il laissait ouverts.
   mineurs n'est jamais complète.
   Sans aucune preuve, la personne n'apparaît pas, même si elle a coché la case.
 - **Fiche d'équipe.** Son libellé nomme des équipiers qui n'ont rien accepté.
+- **Anciens adhérents.** Sans accès au site, ils ne pourraient plus décocher la case.
 - **Personnes opposées.** Fiche anonymisée ou nom présent dans la liste des
   oppositions.
 - **Fiche partagée par plusieurs comptes.** Même règle que la fiche publique : on

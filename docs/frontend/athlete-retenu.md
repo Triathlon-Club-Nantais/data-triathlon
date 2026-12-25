@@ -171,6 +171,10 @@ reste derrière le code d'accès.
 
 ## Réglages de la fiche publique (#1692)
 
+Le formulaire (`components/auth/MaFichePublique.tsx`) vit dans `/mon-compte`,
+pour un compte rattaché seulement (#2177) ; l'objectif affiché se choisit dans
+l'onglet Objectifs de Mon espace.
+
 `GET /athletes/{id}` porte `public_page` (`hidden`, `links`, `goal`,
 `pinned_participation_id`). La page `athletes/[id]/page.tsx` le lit côté
 serveur et **ne rend pas** un bloc masqué (`best_times`, `progression`,

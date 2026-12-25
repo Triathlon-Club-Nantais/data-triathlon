@@ -8,7 +8,7 @@ export const GUIDE_MEMBRE: GuideSection[] = [
     etapes: [
       "Ouvrir « Accueil » depuis la navigation principale : la dernière sortie du club, puis un raccourci vers chaque espace.",
       "Voir la saison du club en chiffres et ses dernières épreuves, et changer de saison avec le sélecteur en haut de « Accueil ».",
-      "Ouvrir « Mon espace » pour votre propre saison : son sélecteur de saison choisit la ou les saisons à afficher, et un filtre par discipline est disponible.",
+      "Ouvrir « Mon espace » pour votre propre saison : son sélecteur de saison choisit la ou les saisons à afficher, et un filtre par discipline est disponible. L'onglet « Progression » réunit vos records, votre courbe, votre rythme et vos disciplines.",
     ],
     captures: [
       {
@@ -120,6 +120,7 @@ export const GUIDE_MEMBRE: GuideSection[] = [
       "Cliquer sur « Ajouter un objectif » et choisir « Un temps à battre » (discipline et temps cible au format H:MM:SS), « Nombre d'épreuves » ou « Une épreuve cible ».",
       "Pour une épreuve cible, la rechercher par son nom parmi les épreuves à venir du calendrier et les épreuves importées de la saison, ou utiliser « Saisir l'épreuve à la main » (nom et date). Le temps visé est facultatif.",
       "Cocher « Objectif majeur de la saison » pour l'afficher en tête de « Mon espace », avec le nombre de jours restants avant une épreuve cible à venir.",
+      "Pour une épreuve à venir choisie dans le calendrier, l'objectif montre l'état des inscriptions, avec « S'inscrire » quand elles sont ouvertes. Si le calendrier change la date, « Mettre à jour la date » la reprend. Une fois l'épreuve passée, un lien permet de l'ajouter si elle n'est pas encore sur le site.",
       "Cliquer sur « Enregistrer » : la progression se calcule sur vos résultats validés de la saison, et « Atteint » s'affiche une fois l'objectif tenu.",
       "Utiliser « Modifier » ou « Supprimer » sur la ligne d'un objectif : « Supprimer » demande d'abord une confirmation (« Supprimer cet objectif ? »). Les objectifs ne se fixent que sur la saison en cours (les saisons passées sont en lecture seule). Un objectif reste privé, sauf si vous cochez « Afficher sur ma fiche publique » ou, pour une épreuve cible, « Montrer au club que je prépare cette épreuve » : votre nom et l'épreuve s'affichent alors sous « Ils préparent », sur la page Club (adultes seulement).",
     ],
@@ -156,7 +157,7 @@ export const GUIDE_MEMBRE: GuideSection[] = [
       "Cliquer sur « Ce résultat est à moi » en haut de la page.",
       "Attendre le club : « Réclamation en attente » s'affiche, il vérifie qu'il s'agit bien de vous puis déplace le résultat sur votre fiche. Vous pouvez la retirer avec « Annuler la réclamation ».",
       "Sur un relais, le bouton se lit « Je faisais partie de cette équipe » : le club ajoute alors votre fiche à l'équipe.",
-      "Un relais, un swimrun ou un raid publié sous le seul nom d'équipe : dans « Mon espace », carte « Un résultat d'équipe manque ? », chercher le nom de l'équipe puis cliquer sur « C'était mon équipe », qui envoie la même demande au club.",
+      "Un relais, un swimrun ou un raid publié sous le seul nom d'équipe : dans « Mon espace », onglet « Épreuves », carte « Un résultat d'équipe manque ? », chercher le nom de l'équipe puis cliquer sur « C'était mon équipe », qui envoie la même demande au club.",
       "En cas de refus, un message le rappelle sur ce résultat. Le bouton n'apparaît pas sur un résultat encore en attente de validation, ni sur un résultat déjà rangé sur votre fiche.",
     ],
     captures: [],
@@ -166,7 +167,7 @@ export const GUIDE_MEMBRE: GuideSection[] = [
     titre: "Ma fiche publique",
     casUsage: "Choisir ce que votre fiche athlète montre aux autres visiteurs.",
     etapes: [
-      "Ouvrir « Mon espace » (compte rattaché à votre fiche), puis la carte « Ma fiche publique ».",
+      "Ouvrir le menu de votre compte, puis « Mon compte » : la carte « Ma fiche publique » apparaît si votre compte est rattaché à votre fiche.",
       "Cocher « Masquer mes records », « Masquer ma progression » ou « Masquer la comparaison ». Masquer un bloc n'efface rien : vos résultats restent publics.",
       "Ajouter jusqu'à trois liens vers vos profils Strava, Garmin Connect, Polar Flow ou Suunto, et choisir un « Résultat épinglé ».",
       "Cliquer sur « Enregistrer », puis vérifier avec « Voir ma fiche ». Si plusieurs comptes sont rattachés à la même fiche, les liens, l'objectif et le résultat épinglé n'y sont pas affichés.",
@@ -213,7 +214,7 @@ export const GUIDE_MEMBRE: GuideSection[] = [
     casUsage: "Repérer les prochaines épreuves de la région et voir où en sont leurs inscriptions.",
     etapes: [
       "Ouvrir « Calendrier » depuis la navigation (sur mobile, sous « Plus »).",
-      "Filtrer par nom ou commune, département, discipline ou état des inscriptions, en « Liste » ou en « Carte ».",
+      "Filtrer par nom ou commune, département, discipline ou état des inscriptions, en « Liste » ou en « Carte ». L'adresse de la page garde vos choix : copiez-la pour les partager.",
       "Cliquer sur « Exporter (.ics) » pour ajouter la sélection à votre agenda.",
       "Pour viser une épreuve de la saison en cours, cliquer sur « En faire mon objectif » (compte rattaché à votre fiche) : le formulaire s'ouvre prérempli dans « Mon espace », il reste à l'enregistrer.",
       "Le calendrier est tenu par Clément, et son suivi n'est pas exhaustif : « Fiche et signalement » ouvre la page où signaler un changement.",
