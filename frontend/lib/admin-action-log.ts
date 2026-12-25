@@ -80,6 +80,7 @@ const ACTION_LABELS: Record<string, string> = {
   "sessions.revoke": "Fermeture de sessions",
   "account.delete": "Suppression d'un compte",
   "pending_provider.handle": "Traitement d'un chronométreur signalé",
+  "training_group.attendance_export": "Export de l'assiduité d'un groupe",
   "youth_profile.delete": "Suppression d'un profil jeune",
   "youth_profile.export": "Export d'un profil jeune",
   "youth_profile.log_entry_delete": "Suppression d'une entrée du journal d'un jeune",
@@ -233,6 +234,7 @@ const ENTITES: Record<string, { label: string; href?: string; unique?: boolean }
   sessions: { label: "Sessions" },
   pending_provider: { label: "Chronométreur signalé" },
   youth_profile: { label: "Profil jeune" },
+  training_group: { label: "Groupe d'entraînement" },
 };
 
 export type LigneDetail = { label: string; value: string; href?: string };

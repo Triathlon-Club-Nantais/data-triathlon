@@ -16998,6 +16998,60 @@
         ]
       }
     },
+    "/api/v1/admin/training-groups/{training_group_id}/attendance-export": {
+      "get": {
+        "description": "L'assiduité du groupe sur une saison, en CSV (#1958). Ni le nom de fichier ni le\njournal ne portent le nom d'un jeune.",
+        "operationId": "export_training_group_attendance_api_v1_admin_training_groups__training_group_id__attendance_export_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "training_group_id",
+            "required": true,
+            "schema": {
+              "maximum": 2147483647,
+              "minimum": 1,
+              "title": "Training Group Id",
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Année de fin de la saison FFTri.",
+            "in": "query",
+            "name": "season",
+            "required": true,
+            "schema": {
+              "description": "Année de fin de la saison FFTri.",
+              "maximum": 2100,
+              "minimum": 2000,
+              "title": "Season",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "text/csv": {}
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Export Training Group Attendance",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
     "/api/v1/admin/training-groups/{training_group_id}/members": {
       "post": {
         "operationId": "add_training_group_member_api_v1_admin_training_groups__training_group_id__members_post",

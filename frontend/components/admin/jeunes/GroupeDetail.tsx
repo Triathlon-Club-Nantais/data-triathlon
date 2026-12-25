@@ -2,7 +2,7 @@
 import { useState } from "react";
 import { toast } from "sonner";
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import {
   Dialog,
   DialogContent,
@@ -24,6 +24,7 @@ import {
   useTrainingGroup,
 } from "@/lib/queries/admin/youth";
 import { localToday } from "@/lib/utils/date";
+import { currentFftriSeason } from "@/lib/utils/season";
 
 /**
  * Un groupe : son nom, ses membres, et les gestes de `jeunes:write` (#1291).
@@ -97,6 +98,8 @@ export function GroupeDetail({
           </p>
         ) : (
           <div className="space-y-4">
+            <ExportAssiduite groupId={groupId} />
+
             {peutEcrire && (
               <Renommer
                 key={data.name}
@@ -169,6 +172,38 @@ export function GroupeDetail({
         )}
       </DialogContent>
     </Dialog>
+  );
+}
+
+/** L'assiduité d'une saison FFTri en CSV (#1958) : la lecture suffit, l'export est journalisé. */
+function ExportAssiduite({ groupId }: { groupId: number }) {
+  const enCours = currentFftriSeason();
+  const [saison, setSaison] = useState(enCours);
+  return (
+    <div className="flex flex-wrap items-end gap-2">
+      <div className="space-y-1.5">
+        <Label htmlFor="groupe-saison">Saison</Label>
+        <select
+          id="groupe-saison"
+          className="border-input h-9 rounded-md border bg-transparent px-2 text-sm"
+          value={saison}
+          onChange={(e) => setSaison(Number(e.target.value))}
+        >
+          {[enCours, enCours - 1, enCours - 2].map((annee) => (
+            <option key={annee} value={annee}>
+              {annee - 1}-{annee}
+            </option>
+          ))}
+        </select>
+      </div>
+      <a
+        href={`/api/v1/admin/training-groups/${groupId}/attendance-export?season=${saison}`}
+        download
+        className={buttonVariants({ variant: "outline", className: "tcn-cible-tactile" })}
+      >
+        Exporter l&apos;assiduité (CSV)
+      </a>
+    </div>
   );
 }
 

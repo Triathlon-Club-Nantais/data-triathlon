@@ -6,7 +6,7 @@ contrôle) ou par un autre sous-domaine est du même site, et porte les cookies 
 session sur un `<form>` ou un `fetch` en `no-cors`, sans preflight CORS.
 
 Règle, pour `POST`/`PUT`/`PATCH`/`DELETE` et pour les `GET` qui écrivent au journal
-d'administration (export d'un profil jeune, #1964) :
+d'administration (export d'un profil jeune, #1964 ; de l'assiduité d'un groupe, #1958) :
 
 - `Sec-Fetch-Site`, quand le navigateur l'envoie, tranche seul : `same-origin` et
   `none` (adresse tapée) passent, `same-site` et `cross-site` sont refusés. Un
@@ -22,7 +22,7 @@ from starlette.types import ASGIApp, Receive, Scope, Send
 
 _WRITE_METHODS = frozenset({"POST", "PUT", "PATCH", "DELETE"})
 # Tout segment : le routeur lit aussi `+7` ou `7.0` comme l'identifiant 7.
-_LOGGED_READ = re.compile(r"/admin/profiles/[^/]+/export/?$")
+_LOGGED_READ = re.compile(r"/admin/(profiles/[^/]+/export|training-groups/[^/]+/attendance-export)/?$")
 _ALLOWED_FETCH_SITES = frozenset({"same-origin", "none"})
 _BODY = json.dumps(
     {"detail": "Requête refusée : son origine n'est pas l'interface du site."}
