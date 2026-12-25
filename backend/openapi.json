@@ -16813,18 +16813,95 @@
     },
     "/api/v1/admin/season-validations.csv": {
       "get": {
-        "description": "Les saisons validées en CSV pour le bureau (#1953).",
+        "description": "La liste « Athlètes par saison » en CSV, avec ses filtres, pour le bureau (#1953).",
         "operationId": "export_season_validations_api_v1_admin_season_validations_csv_get",
         "parameters": [
           {
             "in": "query",
-            "name": "season",
-            "required": true,
+            "name": "seasons",
+            "required": false,
             "schema": {
-              "maximum": 2100,
-              "minimum": 2000,
-              "title": "Season",
-              "type": "integer"
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Seasons"
+            }
+          },
+          {
+            "description": "Retire les disciplines hors fédération triathlon (liste réglée en admin).",
+            "in": "query",
+            "name": "federal_only",
+            "required": false,
+            "schema": {
+              "default": false,
+              "description": "Retire les disciplines hors fédération triathlon (liste réglée en admin).",
+              "title": "Federal Only",
+              "type": "boolean"
+            }
+          },
+          {
+            "in": "query",
+            "name": "gender",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "M",
+                    "F"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Gender"
+            }
+          },
+          {
+            "description": "Recherche par nom et prénom, mot à mot.",
+            "in": "query",
+            "name": "q",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 100,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Recherche par nom et prénom, mot à mot.",
+              "title": "Q"
+            }
+          },
+          {
+            "in": "query",
+            "name": "status",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "validated",
+                    "not_validated",
+                    "quota_met_unvalidated"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Status"
             }
           }
         ],

@@ -12,7 +12,7 @@ import { trouverRang } from "@/lib/utils/rang";
 import { foldAccents } from "@/lib/utils/text";
 import { motCompte, plural } from "@/lib/utils/format";
 import { SEUIL_RAPPEL_POSITION } from "@/lib/club";
-import { SEXE_PARAM, chezLesSexe, genderFromSexeParam } from "@/lib/scope";
+import { SEXE_PARAM, SPORTS_PARAM, chezLesSexe, federalOnlyFromParam, genderFromSexeParam } from "@/lib/scope";
 import { FieldLabel } from "@/components/layout/FieldLabel";
 import { RetirerFiltreSexe } from "@/components/layout/RetirerFiltreSexe";
 import { SexeToggle } from "@/components/layout/SexeToggle";
@@ -35,6 +35,12 @@ function filterAthletes(athletes: AthleteSeasonActivity[], query: string): Athle
 
 /** Statut de validation (#709, FR-014) — filtre client, comme le tri (research.md). */
 type FiltreValidation = "tous" | "valides" | "non_valides" | "quota_met_unvalidated";
+
+const EXPORT_STATUS: Record<Exclude<FiltreValidation, "tous">, string> = {
+  valides: "validated",
+  non_valides: "not_validated",
+  quota_met_unvalidated: "quota_met_unvalidated",
+};
 
 /** Quota atteint (#1542, barème calculé par le serveur) mais saison pas encore validée. */
 function isAwaitingValidation(a: AthleteSeasonActivity): boolean {
@@ -82,7 +88,7 @@ export function AthleteSeasonList({
   canValidate = false,
 }: {
   athletes: AthleteSeasonActivity[];
-  /** Saison affichée quand elle est unique : la validation et l'export en dépendent. */
+  /** Saison affichée quand elle est unique : la validation en dépend. */
   season?: number | null;
   /** Pouvoir `athletes:season_validate` (#1953). Confort d'écran, l'API reste juge. */
   canValidate?: boolean;
@@ -142,6 +148,15 @@ export function AthleteSeasonList({
   const selectable = canValidate && season !== null && filtreValidation === "quota_met_unvalidated";
   // Seules les lignes affichées partent : une case masquée par la recherche ne valide rien.
   const selection = selectable ? sorted.filter((a) => selected.has(a.id)) : [];
+
+  // Les filtres de l'écran, rejoués par l'API sur la même requête que la liste.
+  const exportParams = new URLSearchParams({
+    seasons: season === null ? (sp.get("seasons") ?? "") : String(season),
+    federal_only: String(Boolean(federalOnlyFromParam(sp.get(SPORTS_PARAM) ?? undefined))),
+  });
+  if (gender) exportParams.set("gender", gender);
+  if (query.trim()) exportParams.set("q", query.trim());
+  if (singleSeason && filtreValidation !== "tous") exportParams.set("status", EXPORT_STATUS[filtreValidation]);
 
   function toggle(id: number) {
     const next = new Set(selected);
@@ -232,7 +247,7 @@ export function AthleteSeasonList({
           </div>
         )}
       </div>
-      {canValidate && season !== null && (
+      {canValidate && (
         <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", justifyContent: "flex-end", gap: 12 }}>
           {selectable && (
             <Button
@@ -245,12 +260,16 @@ export function AthleteSeasonList({
             </Button>
           )}
           <a
-            href={`/api/v1/admin/season-validations.csv?season=${season}`}
+            href={`/api/v1/admin/season-validations.csv?${exportParams}`}
             download
+            aria-describedby="export-content"
             className="tcn-cible-tactile inline-flex items-center text-sm font-semibold text-accent-ink underline underline-offset-2"
           >
-            Exporter les saisons validées (CSV)
+            Exporter la liste affichée (CSV)
           </a>
+          <p id="export-content" style={{ flexBasis: "100%", textAlign: "right", fontSize: 12, color: "var(--tcn-text-faint)" }}>
+            Le fichier reprend la liste affichée et ses filtres : {motCompte(sorted.length, "athlète")}.
+          </p>
         </div>
       )}
       <RappelPosition
@@ -308,13 +327,15 @@ export function AthleteSeasonList({
                 style={{
                   display: "flex",
                   flex: 1,
+                  // Sans lui, un nom long pousse la ligne cochable hors de la carte.
+                  minWidth: 0,
                   alignItems: "center",
                   justifyContent: "space-between",
                   padding: "14px 26px",
                   borderBottom: "1px solid var(--tcn-border-faint)",
                 }}
               >
-                <div style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 15, color: "var(--tcn-ink)", fontWeight: 700 }}>
+                <div style={{ display: "flex", flexWrap: "wrap", minWidth: 0, alignItems: "center", gap: 8, fontSize: 15, color: "var(--tcn-ink)", fontWeight: 700 }}>
                   <span>
                     <span data-testid="athlete-row-nom">{a.nom}</span>{" "}
                     <span style={{ fontWeight: 500, color: "var(--tcn-text-faint)" }}>{a.prenom}</span>

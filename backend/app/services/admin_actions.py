@@ -897,30 +897,63 @@ def unvalidate_season(db: Session, *, athlete_id: int, season: int, user_id: int
     logger.info("Admin %s unvalidated season %s for athlete %s", user_id, season, athlete_id)
 
 
-def season_validations_export(db: Session, *, season: int) -> list[tuple]:
-    """Lignes de l'export du bureau (#1953) : une par saison validée."""
-    validations = season_validation_repository.list_for_season(db, season)
-    ids = [athlete.id for _, athlete in validations]
-    federal_counts = {
-        athlete.id: federal
-        for athlete, *_, federal in athlete_repository.list_with_season_participation_count(
-            db, seasons=[season], athlete_ids=ids
-        )
-    }
-    volunteers = volunteer_action_repository.athlete_ids_with_validated_action(
-        db, athlete_ids=ids, season=season
+def season_validations_export(
+    db: Session,
+    *,
+    seasons: list[int],
+    federal_only: bool = False,
+    gender: str | None = None,
+    q: str | None = None,
+    status: str | None = None,
+) -> list[tuple]:
+    """Lignes de l'export du bureau (#1953) : la liste « Athlètes par saison » et ses filtres.
+
+    Comme à l'écran, quota, bénévolat et validation n'existent que sur une saison unique :
+    ailleurs les colonnes sont vides et `status` est ignoré.
+    """
+    rows = athlete_repository.list_with_season_participation_count(
+        db, seasons=seasons, club_only=True, federal_only=federal_only, q=q
     )
-    return [
-        (
+    if gender:
+        rows = [row for row in rows if row[0].gender == gender]
+    single_season = len(seasons) == 1
+    validations: dict = {}
+    volunteers: set[int] = set()
+    if single_season:
+        validations = {
+            athlete.id: validation
+            for validation, athlete in season_validation_repository.list_for_season(db, seasons[0])
+        }
+        volunteers = volunteer_action_repository.athlete_ids_with_validated_action(
+            db, athlete_ids=[athlete.id for athlete, *_ in rows], season=seasons[0]
+        )
+
+    lines = []
+    for athlete, total, _, _, federal in rows:
+        if not single_season:
+            lines.append((athlete.nom, athlete.prenom, total, "", "", "", "", ""))
+            continue
+        validation = validations.get(athlete.id)
+        if (
+            (status == "validated" and not validation)
+            or (status == "not_validated" and validation)
+            or (
+                status == "quota_met_unvalidated"
+                and (validation or not season_quota_met(federal, athlete.id in volunteers))
+            )
+        ):
+            continue
+        lines.append((
             athlete.nom,
             athlete.prenom,
-            federal_counts.get(athlete.id, 0),
+            total,
+            federal,
             "Oui" if athlete.id in volunteers else "Non",
-            validation.validated_by.display_name or validation.validated_by.email,
-            opposition_service.club_today(validation.validated_at),
-        )
-        for validation, athlete in validations
-    ]
+            "Oui" if validation else "Non",
+            (validation.validated_by.display_name or validation.validated_by.email) if validation else "",
+            opposition_service.club_today(validation.validated_at) if validation else "",
+        ))
+    return lines
 
 
 def season_quota(db: Session, *, athlete_id: int, season: int) -> dict:

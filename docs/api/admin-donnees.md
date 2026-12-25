@@ -52,7 +52,7 @@ ressource).
 | `PUT /admin/participations/{id}/teammates` (#894) | `participations:reassign` |
 | `GET /admin/athletes/{id}/season-quota` (#709) | `athletes:season_validate` |
 | `POST /admin/athletes/{id}/season-validations` (#709) | `athletes:season_validate` |
-| `GET /admin/season-validations.csv?season=` (#1953) | `athletes:season_validate` |
+| `GET /admin/season-validations.csv?seasons=&federal_only=&gender=&q=&status=` (#1953) : la liste « Athlètes par saison » telle que filtrée | `athletes:season_validate` |
 | `DELETE /admin/athletes/{id}/season-validations/{season}` (#709) | `athletes:season_validate` |
 
 **Les trois routes de saison portent la validation de saison** (#709) : le quota

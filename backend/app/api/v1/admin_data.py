@@ -12,7 +12,7 @@ en HTTP. La transaction se clôt ici — le service `flush`, la route `commit` �
 ce qui rend l'action et sa trace indissociables (FR-015) : un refus lève avant
 le commit, et rien n'est écrit, ni la donnée ni le journal.
 """
-from typing import Annotated
+from typing import Annotated, Literal
 
 from fastapi import APIRouter, Depends, Path, Query, Response
 from sqlalchemy.orm import Session
@@ -21,7 +21,7 @@ from app.api.deps import MAX_PAGE, require_permission
 from app.core.analytics import capture_event
 from app.core.database import get_db
 from app.core.permissions import P
-from app.core.season import SEASON_MAX, SEASON_MIN
+from app.core.season import SEASON_MAX, SEASON_MIN, parse_seasons
 from app.models.user import User
 from app.repositories import athlete_repository, participation_repository
 from app.schemas.admin import (
@@ -407,16 +407,26 @@ def validate_season(
     responses={200: {"content": {"text/csv": {}}}},
 )
 def export_season_validations(
-    season: int = Query(..., ge=SEASON_MIN, le=SEASON_MAX),
+    seasons: str | None = Query(None),
+    federal_only: bool = Query(False, description="Retire les disciplines hors fédération triathlon (liste réglée en admin)."),
+    gender: Literal["M", "F"] | None = Query(None),
+    q: str | None = Query(None, description="Recherche par nom et prénom, mot à mot.", max_length=100),
+    status: Literal["validated", "not_validated", "quota_met_unvalidated"] | None = Query(None),
     db: Session = Depends(get_db),
     _: User = Depends(require_permission(P.ATHLETES_SEASON_VALIDATE)),
 ):
-    """Les saisons validées en CSV pour le bureau (#1953)."""
-    rows = admin_actions.season_validations_export(db, season=season)
+    """La liste « Athlètes par saison » en CSV, avec ses filtres, pour le bureau (#1953)."""
+    parsed_seasons = parse_seasons(seasons)
+    rows = admin_actions.season_validations_export(
+        db, seasons=parsed_seasons, federal_only=federal_only, gender=gender, q=q, status=status
+    )
+    suffix = "_".join(str(year) for year in sorted(parsed_seasons))
+    if len(parsed_seasons) == 1:
+        suffix = f"{parsed_seasons[0]}-{parsed_seasons[0] + 1}"
     return Response(
         athlete_csv.render_season_validations(rows),
         media_type="text/csv; charset=utf-8",
-        headers={"Content-Disposition": f'attachment; filename="validations-{season}-{season + 1}.csv"'},
+        headers={"Content-Disposition": f'attachment; filename="athletes-{suffix or 'saisons'}.csv"'},
     )
 
 
