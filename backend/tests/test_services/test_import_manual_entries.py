@@ -669,3 +669,18 @@ def test_no_official_result_is_stored_twice_beside_a_pending_entry(db_session, o
 
     times = [p.total_time for p in db_session.query(Participation)]
     assert len(times) == len(set(times))
+
+
+@pytest.mark.parametrize("other", ["BLAIN TRI", "Non licencié"])
+@pytest.mark.parametrize("order", [1, -1], ids=["other-last", "other-first"])
+def test_a_reread_does_not_give_the_members_record_a_namesakes_club(db_session, order, other):
+    _persist(db_session, _line("3", club="TRIATHLON CLUB NANTAIS", event_name="Tri Z", event_date=date(2026, 5, 1)))
+    member = db_session.query(Participation).one().athlete
+    lines = [_line(None, club="TRIATHLON CLUB NANTAIS"), _line(None, club=other, total_time="01:05:00")][::order]
+
+    for _ in range(3):
+        import_persistence.persist_results(db_session, URL, [replace(line) for line in lines])
+        db_session.flush()
+        db_session.refresh(member)
+
+        assert member.club == "TRIATHLON CLUB NANTAIS"

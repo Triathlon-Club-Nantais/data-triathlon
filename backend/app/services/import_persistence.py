@@ -947,6 +947,7 @@ class _Persister:
             club = None if is_placeholder_club(item.scraped.club) else item.scraped.club
             if (
                 club and self._club_of(athlete) != club and not athlete.club_locked
+                and not self._rereads_namesakes_clubs(course_id, item)
                 and athlete_repository.club_is_current(course_date, latest_clubs.get(athlete.id))
             ):
                 # Même règle que la branche « existant » de
@@ -1044,6 +1045,14 @@ class _Persister:
             and is_placeholder_club(item.scraped.club) and self._namesakes[key] > 1
             and any(map(is_tcn, self._namesake_clubs.get(key, ())))
         )
+
+    def _rereads_namesakes_clubs(self, course_id: int, item: _PendingResolution) -> bool:
+        """A bibless name under several clubs, read again: the line is not routed to its namesake's
+        record, so its club would overwrite whichever record the identity reaches."""
+        if item.bib is not None or not self._without_bib[course_id].get(import_fields.source_key(item.scraped)):
+            return False
+        clubs = self._namesake_clubs.get(import_fields.namesake_key(item.scraped), ())
+        return len({canonical_club_key(c, self._club_aliases) for c in clubs if not is_placeholder_club(c)}) > 1
 
     def _club_keys(self, athlete_ids: set[int]) -> dict[int, set[str]]:
         return mapping.club_keys(self.db, athlete_ids, self._club_aliases)

@@ -155,6 +155,8 @@ Sans statut publié, le statut est déduit du temps conservé (finisher ou DNF).
   dossard que la saisie, l'épreuve reçoit l'anomalie `bib_held_by_entry`
   (compte seul, sans nom). Pour l'enregistrer : supprimer la saisie, puis
   relire l'épreuve ;
+- relu sans dossard sous **plusieurs clubs**, un même nom ne change plus le club
+  d'aucune fiche : la ligne d'un homonyme n'est pas renvoyée sur la sienne ;
 - une saisie **en attente** est remplacée par la ligne publiée de même dossard
   (sans dossard, de même nom) dès qu'elle porte un temps ou un rang, ou un statut
   quand la saisie n'a pas de temps (un DNF, DNS ou DSQ publié n'efface donc pas un
