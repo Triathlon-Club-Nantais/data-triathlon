@@ -94,7 +94,7 @@ export function SeasonSelector({ seasons }: { seasons: Season[] }) {
     captureEvent("season_changed", { season_count: next.length, seasons: next });
     const current = searchParams.toString();
     const href = buildSeasonsHref(next, latestQuery(current), pathname);
-    // Seul `/resultats` a une seconde commande qui réécrit l'adresse (ses filtres).
+    // Seul `/resultats` suit ses demandes en cours (`ResultsFilters` les purge).
     if (pathname === "/resultats") recordQuery(href.split("?")[1] ?? "", current);
     startTransition(() => router.push(href));
   }

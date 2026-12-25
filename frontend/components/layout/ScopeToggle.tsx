@@ -2,6 +2,7 @@
 import { useRouter, useSearchParams, usePathname } from "next/navigation";
 import { useTransition } from "react";
 import { Users, Globe } from "lucide-react";
+import { latestQuery, recordQuery } from "@/lib/sent-queries";
 import { cn } from "@/lib/utils";
 import { SCOPE_PARAM, SCOPE_CLUB } from "@/lib/scope";
 import { CLUB_NAME, CLUB_NAME_SHORT } from "@/lib/club";
@@ -18,10 +19,11 @@ export function ScopeToggle() {
   const clubActive = sp.get(SCOPE_PARAM) === SCOPE_CLUB;
 
   function setScope(club: boolean) {
-    const params = new URLSearchParams(sp.toString());
+    const params = new URLSearchParams(latestQuery(sp.toString()));
     if (club) params.set(SCOPE_PARAM, SCOPE_CLUB);
     else params.delete(SCOPE_PARAM);
     const qs = params.toString();
+    if (pathname === "/resultats") recordQuery(qs, sp.toString());
     startTransition(() => router.push(`${pathname}${qs ? `?${qs}` : ""}`));
   }
 

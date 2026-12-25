@@ -4,6 +4,7 @@ import userEvent from "@testing-library/user-event";
 import { buildResultsQuery, ResultsFilters } from "./ResultsFilters";
 import { nomComplet, writeAthlete } from "@/components/layout/AthletePicker";
 import { SeasonSelector } from "@/components/dashboard/SeasonSelector";
+import { ScopeToggle } from "@/components/layout/ScopeToggle";
 
 describe("buildResultsQuery", () => {
   it("ignore les champs vides", () => {
@@ -330,6 +331,19 @@ describe("ResultsFilters: the URL is slow to change (#2064)", () => {
     render(<SeasonSelector seasons={seasons} />);
     await pickSeason();
     expect(push).toHaveBeenLastCalledWith("/resultats?name=marie&seasons=2023");
+  });
+
+  it("does not bring cleared filters back when the scope changes before it lands", async () => {
+    searchParams = new URLSearchParams("name=marie&event_type=triathlon-m");
+    render(
+      <>
+        <ScopeToggle />
+        <ResultsFilters />
+      </>,
+    );
+    await userEvent.click(screen.getByRole("button", { name: "Réinitialiser" }));
+    await userEvent.click(screen.getByRole("button", { name: /Membres/ }));
+    expect(push).toHaveBeenLastCalledWith("/resultats?scope=club");
   });
 
   it("drops a keystroke made right before « Réinitialiser »", async () => {

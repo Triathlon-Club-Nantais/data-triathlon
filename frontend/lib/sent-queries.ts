@@ -1,6 +1,6 @@
 /**
  * Requêtes de `/resultats` demandées et pas encore posées dans l'URL, dans l'ordre d'envoi (#2064).
- * Partagées entre les filtres et le sélecteur de saison : chacun réécrit l'adresse entière.
+ * Partagées entre les filtres, le tri, la portée et la saison : chacun réécrit l'adresse entière.
  */
 export const sentQueries = new Set<string>();
 

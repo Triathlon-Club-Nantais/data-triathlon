@@ -2,7 +2,7 @@
 import dynamic from "next/dynamic";
 import { Suspense } from "react";
 import { useSearchParams } from "next/navigation";
-import { skipToken, useQuery } from "@tanstack/react-query";
+import { useQuery } from "@tanstack/react-query";
 import { SeasonSelector, SeasonTags } from "@/components/dashboard/SeasonSelector";
 import { PageHeader } from "@/components/layout/PageHeader";
 import { PageShell } from "@/components/layout/PageShell";
@@ -66,10 +66,13 @@ function CarteMap() {
 function Saisons({ etiquettes = false }: { etiquettes?: boolean }) {
   const sp = useSearchParams();
   const scope = scopeFromParam(sp.get("scope"));
+  const seasons = selectedSeasonsOrCurrent(sp.get("seasons"));
   // Lecture seule de la requête de la carte : en panne, elle porte déjà le message et relance les deux.
+  // `queryFn` identique à celui de `MapView` : la requête partagée prend le dernier posé pour ses reprises.
   const { isError: mapFailed } = useQuery({
-    queryKey: queryKeys.eventsGeo(scope, selectedSeasonsOrCurrent(sp.get("seasons"))),
-    queryFn: skipToken,
+    queryKey: queryKeys.eventsGeo(scope, seasons),
+    queryFn: () => apiClient.getEventsGeo({ scope, seasons }),
+    enabled: false,
   });
   const { data, error, isPending, refetch } = useQuery({
     queryKey: queryKeys.seasons(scope),
