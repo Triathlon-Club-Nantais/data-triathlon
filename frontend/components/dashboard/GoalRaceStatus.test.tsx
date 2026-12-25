@@ -159,7 +159,7 @@ describe("GoalRaceStatus before the race (#2173)", () => {
   it.each([
     ["a goal without a calendar race", { calendar_race_id: null }],
     ["a finished race", { outcome: "reached" as const }],
-    ["a race awaiting results", { outcome: "awaiting_results" as const }],
+    ["a time that is not compared", { outcome: "awaiting_results" as const, not_judged: "relay" as const }],
   ])("does not read the calendar for %s", async (_case, goal) => {
     show(goal);
 
@@ -174,6 +174,40 @@ describe("GoalRaceStatus after the race (#2173)", () => {
 
     expect(screen.getByRole("link", { name: "l'ajouter" })).toHaveAttribute("href", "/ajouter");
     expect(document.body).toHaveTextContent("Si l'épreuve n'est pas encore sur le site");
+  });
+
+  describe("when the calendar knows the race", () => {
+    const PAST = { outcome: "awaiting_results" as const, race_date: "2026-12-06" };
+
+    it("offers the new date of a postponed race instead of its results", async () => {
+      show(PAST);
+
+      expect(await screen.findByRole("button", { name: /^Mettre à jour la date/ })).toBeInTheDocument();
+      expect(screen.getByText(/15\/05\/2027/)).toBeInTheDocument();
+      expect(screen.queryByRole("link", { name: "l'ajouter" })).toBeNull();
+    });
+
+    it("says the race was cancelled", async () => {
+      calendar({ status: "annule", registrationUrl: null, date: "2026-12-06" });
+      show(PAST);
+
+      expect(await screen.findByText("Épreuve annulée")).toBeInTheDocument();
+      expect(screen.queryByRole("link", { name: "l'ajouter" })).toBeNull();
+    });
+
+    it.each([
+      ["took place as planned", () => calendar({ date: "2026-12-06" })],
+      ["left the calendar", () => calendar({ id: "autre" })],
+      ["cannot be read", () => readCalendar.mockImplementation(async () => new Response(null, { status: 503 }))],
+    ])("still offers to add a race that %s", async (_case, arrange) => {
+      arrange();
+      show(PAST);
+
+      await waitFor(() => expect(readCalendar).toHaveBeenCalled());
+      await new Promise((r) => setTimeout(r, 0));
+      expect(screen.getByRole("link", { name: "l'ajouter" })).toBeInTheDocument();
+      expect(screen.queryByText("Inscriptions ouvertes")).toBeNull();
+    });
   });
 
   it.each([

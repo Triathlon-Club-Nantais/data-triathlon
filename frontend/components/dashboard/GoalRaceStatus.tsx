@@ -7,30 +7,35 @@ import { statusLabel } from "@/lib/calendar/races";
 import { useUpdateGoalDate } from "@/lib/queries/auth";
 import { useCalendarRaces } from "@/lib/queries/calendar";
 import type { SeasonGoal } from "@/lib/types";
-import { formatDate } from "@/lib/utils/date";
+import { formatDate, localToday } from "@/lib/utils/date";
 import { currentSeason, seasonOf } from "@/lib/utils/season";
 
 /** Ce que l'adhérent peut faire pour son épreuve cible : s'inscrire avant, ajouter les résultats après (#2173). */
 export function GoalRaceStatus({ goal }: { goal: SeasonGoal }) {
   if (goal.kind !== "race") return null;
-  if (goal.outcome === "upcoming" && goal.calendar_race_id) return <CalendarStatus goal={goal} />;
-  if (goal.outcome === "awaiting_results" && !goal.course_id && !goal.not_judged) {
-    return (
-      <p style={{ margin: "4px 0 0", fontSize: 13, color: "var(--tcn-text-muted)" }}>
-        Si l&apos;épreuve n&apos;est pas encore sur le site, vous pouvez{" "}
-        <Link href="/ajouter" className="text-accent-ink underline underline-offset-2">l&apos;ajouter</Link>.
-      </p>
-    );
-  }
-  return null;
+  const awaiting = goal.outcome === "awaiting_results" && !goal.course_id && !goal.not_judged;
+  if (goal.calendar_race_id && (awaiting || goal.outcome === "upcoming")) return <CalendarStatus goal={goal} />;
+  return awaiting ? <AddResults /> : null;
 }
 
-/** Calendrier en panne ou épreuve retirée : rien, l'objectif se lit sans lui. */
+function AddResults() {
+  return (
+    <p style={{ margin: "4px 0 0", fontSize: 13, color: "var(--tcn-text-muted)" }}>
+      Si l&apos;épreuve n&apos;est pas encore sur le site, vous pouvez{" "}
+      <Link href="/ajouter" className="text-accent-ink underline underline-offset-2">l&apos;ajouter</Link>.
+    </p>
+  );
+}
+
+/** Calendrier en panne ou épreuve retirée : l'objectif se lit sans lui. */
 function CalendarStatus({ goal }: { goal: SeasonGoal }) {
   const race = useCalendarRaces(true).data?.find((r) => r.id === goal.calendar_race_id);
   const save = useUpdateGoalDate();
   const block = useRef<HTMLDivElement>(null);
-  if (!race) return null;
+  if (goal.outcome === "awaiting_results") {
+    // Date de l'objectif passée : le calendrier ne compte que si l'épreuve n'a pas eu lieu.
+    if (!race || (race.status !== "annule" && race.date < localToday())) return <AddResults />;
+  } else if (!race) return null;
 
   const moved = race.status !== "annule" && race.date !== goal.race_date;
   const sameSeason = seasonOf(race.date) === currentSeason();
