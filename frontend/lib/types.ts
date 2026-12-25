@@ -1204,6 +1204,8 @@ export interface SeasonGoal {
   count: number | null;
   reached: boolean;
   course_id: number | null;
+  /** Opaque id of the calendar race; absent from the public athlete page. */
+  calendar_race_id?: string | null;
   race_name: string | null;
   race_date: string | null;
   major: boolean;
@@ -1216,7 +1218,7 @@ export interface SeasonGoal {
 
 // `public` obligatoire : le PUT remplace tout, l'omettre remettrait l'objectif en privé (#1692).
 export type SeasonGoalWrite = Pick<SeasonGoal, "kind" | "event_type" | "target" | "major" | "public"> &
-  Partial<Pick<SeasonGoal, "course_id" | "race_name" | "race_date">>;
+  Partial<Pick<SeasonGoal, "course_id" | "calendar_race_id" | "race_name" | "race_date">>;
 
 /** Ma réclamation d'un résultat rangé sur une autre fiche (#1637). */
 export interface ResultClaim {

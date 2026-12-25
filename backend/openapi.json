@@ -4715,6 +4715,17 @@
       },
       "ExportedSeasonGoal": {
         "properties": {
+          "calendar_race_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Calendar Race Id"
+          },
           "created_at": {
             "title": "Created At",
             "type": "string"
@@ -4759,6 +4770,7 @@
           "kind",
           "event_type",
           "target",
+          "calendar_race_id",
           "public",
           "created_at"
         ],
@@ -6474,6 +6486,168 @@
           "participations"
         ],
         "title": "MergeImpactCourse",
+        "type": "object"
+      },
+      "MySeasonGoalRead": {
+        "description": "L'objectif vu par son compte ; la fiche publique s'en tient à `SeasonGoalRead`.",
+        "properties": {
+          "best_time": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Best Time"
+          },
+          "calendar_race_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Calendar Race Id"
+          },
+          "count": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Count"
+          },
+          "course_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Course Id"
+          },
+          "event_type": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Event Type"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "kind": {
+            "title": "Kind",
+            "type": "string"
+          },
+          "major": {
+            "title": "Major",
+            "type": "boolean"
+          },
+          "not_judged": {
+            "anyOf": [
+              {
+                "enum": [
+                  "relay",
+                  "unreliable",
+                  "laps"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Not Judged"
+          },
+          "outcome": {
+            "enum": [
+              "upcoming",
+              "awaiting_results",
+              "reached",
+              "missed"
+            ],
+            "title": "Outcome",
+            "type": "string"
+          },
+          "public": {
+            "title": "Public",
+            "type": "boolean"
+          },
+          "race_date": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Race Date"
+          },
+          "race_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Race Name"
+          },
+          "reached": {
+            "title": "Reached",
+            "type": "boolean"
+          },
+          "season": {
+            "title": "Season",
+            "type": "integer"
+          },
+          "target": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Target"
+          }
+        },
+        "required": [
+          "id",
+          "season",
+          "kind",
+          "event_type",
+          "target",
+          "best_time",
+          "count",
+          "reached",
+          "course_id",
+          "race_name",
+          "race_date",
+          "major",
+          "public",
+          "outcome",
+          "calendar_race_id"
+        ],
+        "title": "MySeasonGoalRead",
         "type": "object"
       },
       "MyVolunteerActionOut": {
@@ -9718,6 +9892,19 @@
       },
       "SeasonGoalWrite": {
         "properties": {
+          "calendar_race_id": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Calendar Race Id"
+          },
           "course_id": {
             "anyOf": [
               {
@@ -18290,7 +18477,7 @@
               "application/json": {
                 "schema": {
                   "items": {
-                    "$ref": "#/components/schemas/SeasonGoalRead"
+                    "$ref": "#/components/schemas/MySeasonGoalRead"
                   },
                   "title": "Response List Goals Api V1 Auth Me Goals Get",
                   "type": "array"
@@ -18332,7 +18519,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/SeasonGoalRead"
+                  "$ref": "#/components/schemas/MySeasonGoalRead"
                 }
               }
             },
@@ -18421,7 +18608,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/SeasonGoalRead"
+                  "$ref": "#/components/schemas/MySeasonGoalRead"
                 }
               }
             },
