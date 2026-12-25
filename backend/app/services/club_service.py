@@ -196,20 +196,98 @@ def get_club_summary(
 _GENDER_ORDER = ("F", "M")
 
 
-def get_club_best_times(
-    db: Session, *, season: int | None = None, federal_only: bool = False
-) -> list[ClubBestTime]:
-    """Meilleur temps du club par format calibré et par genre (#1588), toutes
-    saisons sans `season`. À temps égal, la première épreuve courue garde la ligne."""
+#: Distance de chaque segment d'un triathlon, en km, par taille.
+_SEGMENT_KM = {
+    "xs": {"swim": 0.4, "bike": 10, "run": 2.5},
+    "s": {"swim": 0.75, "bike": 20, "run": 5},
+    "m": {"swim": 1.5, "bike": 40, "run": 10},
+    "l": {"swim": 1.9, "bike": 90, "run": 21.1},
+    "xl": {"swim": 3.8, "bike": 180, "run": 42.2},
+}
+#: Allure (km/h) au delà de laquelle un segment n'a pas la distance de son format.
+#: Mesuré le 2026-12-25 : ces plafonds écartent 11 épreuves sur 96 où le club a couru,
+#: à la natation, au vélo ou à la course raccourcis, et gardent toutes les autres.
+_SEGMENT_MAX_KMH = {"swim": 5.2, "bike": 48, "run": 19.5}
+#: Part des arrivants au delà du plafond qui dit l'épreuve raccourcie, et non une ligne fausse.
+_SHORT_COURSE_SHARE = 0.05
+
+
+def _best_per_format(timed_rows) -> dict:
+    """`(temps, ligne)` le plus rapide par format et genre. À temps égal, la première
+    épreuve courue garde la ligne."""
     best = {}
-    for row in club_stats_repository.club_best_time_rows(db, season=season, federal_only=federal_only):
-        seconds = to_seconds(row.total_time, strict=True)
+    for seconds, row in timed_rows:
         if not seconds:
             continue
         key = (row.event_type, row.gender)
         order = (seconds, row.event_date or date.max, row.participation_id)
         if key not in best or order < best[key][0]:
             best[key] = (order, row)
+    return {key: (order[0], row) for key, (order, row) in best.items()}
+
+
+def _too_fast(event_type: str, segment: str, seconds: int) -> bool:
+    kilometres = _SEGMENT_KM[event_type.rsplit("-", 1)[1]][segment]
+    return kilometres * 3600 / seconds > _SEGMENT_MAX_KMH[segment]
+
+
+def _courses_with_comparable_segments(db: Session, course_ids: list[int]) -> set[int]:
+    """Épreuves aux splits fiables dont aucun segment n'est visiblement raccourci.
+
+    Un seul segment raccourci écarte les trois : l'épreuve n'a pas le format annoncé.
+    """
+    courses = {c.id: c for c in club_stats_repository.courses_with_sources(db, course_ids) if is_stats_eligible(c)}
+    verdicts = defaultdict(list)
+    for course_id, _, splits in club_stats_repository.course_split_gap_rows(db, sorted(courses)):
+        for segment in _SEGMENT_MAX_KMH:
+            if seconds := to_seconds((splits or {}).get(segment), strict=True):
+                verdicts[course_id, segment].append(_too_fast(courses[course_id].event_type, segment, seconds))
+    short = {
+        course_id for (course_id, _), too_fast in verdicts.items()
+        if sum(too_fast) > _SHORT_COURSE_SHARE * len(too_fast)
+    }
+    return set(courses) - short
+
+
+def _best_segments(db: Session, rows, segment: str) -> dict:
+    """Meilleur temps d'un segment (#1960), hors segments aberrants.
+
+    Une ligne doit porter tous ses segments et leur somme retomber sur son total
+    (sinon une transition ou un parcours manque), et tenir une allure possible.
+    Les épreuves se jugent sur tous leurs arrivants, donc seulement celles des
+    premiers temps, jusqu'à ce que chaque format ait un temps admis.
+    """
+    candidates = []
+    for row in rows:
+        gap = split_gap.gap(row.total_time, row.splits, event_type=row.event_type, is_relay=False)
+        if gap is None or abs(gap) > split_gap.EVENT_GAP_RATIO:
+            continue
+        seconds = to_seconds(row.splits[segment], strict=True)
+        if seconds and not _too_fast(row.event_type, segment, seconds):
+            candidates.append((seconds, row))
+    comparable: set[int] = set()
+    while True:
+        best = _best_per_format(candidates)
+        unjudged = {row.course_id for _, row in best.values()} - comparable
+        if not unjudged:
+            return best
+        kept = _courses_with_comparable_segments(db, sorted(unjudged))
+        comparable |= kept
+        candidates = [c for c in candidates if c[1].course_id not in unjudged - kept]
+
+
+def get_club_best_times(
+    db: Session, *, season: int | None = None, federal_only: bool = False, segment: str | None = None
+) -> list[ClubBestTime]:
+    """Meilleur temps du club par format calibré et par genre (#1588), toutes
+    saisons sans `season`, sur le total ou sur un segment (#1960)."""
+    rows = club_stats_repository.club_best_time_rows(
+        db, season=season, federal_only=federal_only, with_splits=segment is not None
+    )
+    if segment:
+        best = _best_segments(db, rows, segment)
+    else:
+        best = _best_per_format((to_seconds(row.total_time, strict=True), row) for row in rows)
 
     def position(row):
         discipline, size = row.event_type.rsplit("-", 1)
@@ -226,8 +304,9 @@ def get_club_best_times(
             event_date=row.event_date.isoformat() if row.event_date else None,
             gender=row.gender,
             total_time=row.total_time,
+            segment_time=_format_seconds(seconds) if segment else None,
         )
-        for row in sorted((row for _, row in best.values()), key=position)
+        for seconds, row in sorted(best.values(), key=lambda timed: position(timed[1]))
     ]
 
 

@@ -78,10 +78,14 @@ def get_club_best_times(
         False,
         description="Exclut les disciplines hors fédération triathlon (trail, course à pied, cyclisme).",
     ),
+    segment: Literal["swim", "bike", "run"] | None = Query(
+        None,
+        description="Classe sur ce segment au lieu du temps total : triathlons seuls, segments aberrants écartés.",
+    ),
     db: Session = Depends(get_db),
 ):
     """Meilleur temps du club par format calibré (XS à XL) et par genre (#1588)."""
-    return club_service.get_club_best_times(db, season=season, federal_only=federal_only)
+    return club_service.get_club_best_times(db, season=season, federal_only=federal_only, segment=segment)
 
 
 @router.get("/club/season-report", response_model=ClubSeasonReport)

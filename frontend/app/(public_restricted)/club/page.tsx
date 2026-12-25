@@ -90,7 +90,8 @@ export default async function ClubPage({
         <ClubBestTimesCard
           seasonLines={seasonBestTimes}
           allLines={allBestTimes}
-          seasonLabel={seasonLabel(Math.max(...selected))}
+          season={Math.max(...selected)}
+          federalOnly={federal_only}
           gender={gender}
         />
       </div>

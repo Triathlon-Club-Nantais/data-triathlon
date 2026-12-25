@@ -2286,6 +2286,18 @@
             "title": "Participation Id",
             "type": "integer"
           },
+          "segment_time": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Temps du segment demandé, absent sans `segment`.",
+            "title": "Segment Time"
+          },
           "total_time": {
             "title": "Total Time",
             "type": "string"
@@ -20227,6 +20239,29 @@
               "description": "Exclut les disciplines hors fédération triathlon (trail, course à pied, cyclisme).",
               "title": "Federal Only",
               "type": "boolean"
+            }
+          },
+          {
+            "description": "Classe sur ce segment au lieu du temps total : triathlons seuls, segments aberrants écartés.",
+            "in": "query",
+            "name": "segment",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "swim",
+                    "bike",
+                    "run"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Classe sur ce segment au lieu du temps total : triathlons seuls, segments aberrants écartés.",
+              "title": "Segment"
             }
           }
         ],
