@@ -301,6 +301,14 @@ def test_a_youth_line_under_no_club_gives_way_to_the_entrys_club_line(db_session
     assert _rows(db_session) == [("", "SAISIE", "00:59:00")]
 
 
+def test_a_lone_youth_line_under_no_club_is_the_entrys(db_session):
+    _entry(db_session, bib=None)
+
+    _persist(db_session, _line("9", club="Fém", category="MIM"))
+
+    assert _rows(db_session) == [("", "SAISIE", "00:59:00")]
+
+
 @pytest.mark.parametrize("order", [1, -1])
 def test_a_line_under_no_club_gives_way_to_the_entrys_club_line(db_session, order):
     _entry(db_session, bib=None)
