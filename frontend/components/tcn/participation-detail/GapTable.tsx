@@ -54,7 +54,7 @@ export function GapTable({
                 {namesAbove ? (
                   <>
                     <span aria-hidden="true">{LETTERS[index]}</span>
-                    <span className="sr-only">{heading}</span>
+                    <span className="sr-only">{`${LETTERS[index]} : ${heading}`}</span>
                   </>
                 ) : (
                   heading
