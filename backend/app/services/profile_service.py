@@ -12,7 +12,7 @@ from datetime import date
 
 from sqlalchemy.orm import Session
 
-from app.core.exceptions import DomainError, NotFoundError
+from app.core.exceptions import DomainError, DuplicateError, NotFoundError
 from app.core.time import utcnow
 from app.models.personal_profile import PersonalProfile
 from app.models.user import User
@@ -248,16 +248,20 @@ def add_log_entry(
     *,
     text: str,
     entry_date=None,
+    idempotency_key: str | None = None,
 ) -> PersonalProfile:
     """Ajoute une entrée. Le journal conserve **tout** son historique
     (FR-006 de spec.md) — cette fonction ne remplace jamais rien."""
-    profile_repository.add_log_entry(
+    entry = profile_repository.add_log_entry(
         db,
         profile_id=profile.id,
         text=text,
         entry_date=entry_date,
         created_by_user_id=actor.id,
+        idempotency_key=idempotency_key,
     )
+    if entry.text != text:
+        raise DuplicateError("Cet envoi a déjà servi pour une autre entrée : rechargez la page.")
     logger.info(
         "Profile log entry added: actor=%s profile=%s", actor.id, profile.id
     )

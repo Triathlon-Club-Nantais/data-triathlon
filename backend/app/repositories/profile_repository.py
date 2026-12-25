@@ -8,6 +8,7 @@ ici. Patron `app/repositories/group_repository.py`.
 from datetime import date
 
 from sqlalchemy import select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.models.personal_profile import PersonalProfile
@@ -86,15 +87,31 @@ def add_log_entry(
     text: str,
     entry_date: date | None = None,
     created_by_user_id: int | None = None,
+    idempotency_key: str | None = None,
 ) -> ProfileLogEntry:
+    """Rend l'entrée déjà écrite sous cette clé, sans rien ajouter. L'index unique fait
+    attendre au second envoi la fin du premier : une lecture préalable ne le verrait pas."""
     entry = ProfileLogEntry(
         profile_id=profile_id,
         text=text,
         entry_date=entry_date or date.today(),
         created_by_user_id=created_by_user_id,
+        idempotency_key=idempotency_key,
     )
-    db.add(entry)
-    db.flush()
+    try:
+        with db.begin_nested():
+            db.add(entry)
+    except IntegrityError:
+        written = db.scalar(
+            select(ProfileLogEntry).where(
+                ProfileLogEntry.profile_id == profile_id,
+                ProfileLogEntry.idempotency_key == idempotency_key,
+            )
+        )
+        # Sans clé, ou pour une autre contrainte : rien n'est trouvé.
+        if written is None:
+            raise
+        return written
     return entry
 
 

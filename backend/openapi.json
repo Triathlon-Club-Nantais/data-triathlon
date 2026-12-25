@@ -8208,7 +8208,7 @@
       },
       "ProfileLogEntryCreate": {
         "additionalProperties": false,
-        "description": "Corps de `POST /admin/profiles/{id}/log-entries`.\n\n`entry_date` absente vaut la date du jour (posé côté service) — une\nsaisie a posteriori reste possible en la fournissant explicitement.",
+        "description": "Corps de `POST /admin/profiles/{id}/log-entries`.\n\n`entry_date` absente vaut la date du jour (posé côté service) — une\nsaisie a posteriori reste possible en la fournissant explicitement.\n\n`idempotency_key`, tirée par le client, se répète d'un envoi à ses nouveaux\nessais : l'entrée n'est écrite qu'une fois (#2115).",
         "properties": {
           "entry_date": {
             "anyOf": [
@@ -8221,6 +8221,18 @@
               }
             ],
             "title": "Entry Date"
+          },
+          "idempotency_key": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Idempotency Key"
           },
           "text": {
             "minLength": 1,

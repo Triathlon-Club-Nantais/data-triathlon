@@ -203,7 +203,12 @@ def add_log_entry(
     appel après l'ajout."""
     profile = profile_service.get_profile_or_404(db, profile_id)
     profile_service.add_log_entry(
-        db, actor, profile, text=body.text, entry_date=body.entry_date
+        db,
+        actor,
+        profile,
+        text=body.text,
+        entry_date=body.entry_date,
+        idempotency_key=str(body.idempotency_key) if body.idempotency_key else None,
     )
     view = _detail_for(db, actor, profile)
     db.commit()
