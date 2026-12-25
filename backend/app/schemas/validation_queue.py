@@ -33,5 +33,6 @@ class PublishedMatch(BaseModel):
     course_id: int
     event_name: str
     event_date: date | None = None
+    is_relay: bool = False
     #: La personne de la saisie porte déjà ce résultat, ou en est équipière.
     includes_athlete: bool

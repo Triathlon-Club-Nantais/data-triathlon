@@ -54,6 +54,7 @@ def find_published_matches(db: Session) -> list[PublishedMatch]:
                 course_id=row.course_id,
                 event_name=row.course.name,
                 event_date=row.course.event_date,
+                is_relay=row.course.is_relay,
                 includes_athlete=not someone_else,
             ))
     return matches

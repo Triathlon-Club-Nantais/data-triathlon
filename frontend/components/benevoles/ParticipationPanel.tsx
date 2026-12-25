@@ -152,7 +152,8 @@ export function ParticipationPanel({
           <Alert status="warning" title="Résultat peut-être déjà publié">
             Même place et même temps sur{" "}
             <Link href={`/courses/${publishedMatch.course_id}`} target="_blank" className="underline underline-offset-2">
-              {publishedMatch.event_name}
+              {formatEventName(publishedMatch.event_name, publishedMatch.is_relay)}{" "}
+              <span className="sr-only">(nouvel onglet)</span>
             </Link>{" "}
             ({formatDate(publishedMatch.event_date) || "date inconnue"}).{" "}
             {publishedMatch.includes_athlete

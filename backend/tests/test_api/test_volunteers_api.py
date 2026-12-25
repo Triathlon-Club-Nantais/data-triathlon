@@ -778,7 +778,7 @@ def test_a_published_result_is_pointed_out_whatever_its_event_name(benevole_conn
 
     assert benevole_connecte.get(PUBLISHED).json() == [{
         "participation_id": entry.id, "course_id": row.course_id, "event_name": "Triathlon officiel",
-        "event_date": "2026-05-17", "includes_athlete": True,
+        "event_date": "2026-05-17", "is_relay": False, "includes_athlete": True,
     }]
 
 
