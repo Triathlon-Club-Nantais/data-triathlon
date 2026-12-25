@@ -160,6 +160,12 @@ def test_distance_km_saisie_est_transmise_a_l_epreuve(client, db_session):
     assert _created(client, db_session, payload).course.distance_km == 42.5
 
 
+@pytest.mark.parametrize("distance", ["Infinity", "-Infinity", "NaN", "1e400"])
+def test_a_distance_that_is_not_a_finite_number_is_refused(client, distance):
+    response = client.post("/api/v1/participations", json={**_payload(), "distance_km": distance})
+    assert response.status_code == 422
+
+
 def test_sortie_porte_les_nouveaux_champs(client, db_session):
     payload = _payload(bib="99")
     payload["team_name"] = "Les Foulées"
