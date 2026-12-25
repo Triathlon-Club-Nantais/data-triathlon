@@ -15,9 +15,9 @@ describe("ExportProfile", () => {
   });
 
   it("links to each session whose note a coach has to reread", () => {
-    render(<ExportProfile profileId={7} sessionsWithNote={[{ id: 3, date: "2026-10-03" }]} />);
+    render(<ExportProfile profileId={7} sessionsWithNote={[{ id: 3, date: "2026-10-03", start_time: "09:30:00" }]} />);
 
-    expect(screen.getByRole("link", { name: /Séance du .*2026/ })).toHaveAttribute(
+    expect(screen.getByRole("link", { name: /Séance du .*2026, 09:30$/ })).toHaveAttribute(
       "href",
       "/encadrement/jeunes/appel/3",
     );

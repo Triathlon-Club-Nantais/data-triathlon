@@ -9,7 +9,7 @@ export function ExportProfile({
   sessionsWithNote,
 }: {
   profileId: number;
-  sessionsWithNote: { id: number; date: string }[];
+  sessionsWithNote: { id: number; date: string; start_time: string | null }[];
 }) {
   return (
     <Card className="space-y-2 p-4">
@@ -38,6 +38,7 @@ export function ExportProfile({
                   className="tcn-cible-tactile inline-flex items-center underline underline-offset-2"
                 >
                   Séance du {formatDate(session.date)}
+                  {session.start_time && `, ${session.start_time.slice(0, 5)}`}
                 </Link>
               </li>
             ))}

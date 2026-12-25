@@ -8432,11 +8432,24 @@
           "id": {
             "title": "Id",
             "type": "integer"
+          },
+          "start_time": {
+            "anyOf": [
+              {
+                "format": "time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Start Time"
           }
         },
         "required": [
           "id",
-          "date"
+          "date",
+          "start_time"
         ],
         "title": "ProfileNotedSessionRead",
         "type": "object"

@@ -1437,13 +1437,14 @@ les effacements se rejouent alors à la main après la mise en ligne.
    ```sql
    SELECT created_at, user_id, action, entity_id, payload FROM admin_action_log
    WHERE action IN ('youth_profile.log_entry_delete', 'youth_profile.delete',
+                    'youth_profile.measurement_delete',
                     'account.delete', 'member_emails.remove', 'opposition.apply')
      AND created_at >= '<instant restauré, UTC>'
    ORDER BY created_at;
    ```
 
-   La purge de rétention et la suppression d'un test chronométré ne sont pas au
-   journal. Lancer aussi ces requêtes sur **les deux bases** et comparer : un `id`
+   La purge de rétention n'est pas au journal, ni les tests supprimés avant que
+   leur suppression y entre. Lancer aussi ces requêtes sur **les deux bases** et comparer : un `id`
    présent sur la restaurée et absent de la remplacée a été effacé (sauf si
    l'incident lui-même l'a détruit : ne pas le rejouer).
 
@@ -1489,7 +1490,7 @@ les effacements se rejouent alors à la main après la mise en ligne.
    from app.services.auth import accounts
 
    LOG_ENTRIES = []  # (entity_id, log_entry_id du payload), ex. [(7, 31)]
-   MEASUREMENTS = []  # (profile_id, id) absents de la base remplacée
+   MEASUREMENTS = []  # youth_profile.measurement_delete et id absents de la base remplacée
    PROFILES = []  # youth_profile.delete et id absents de la base remplacée
    MEMBERSHIP_ENDS = {}  # ex. {7: "2025-06-30"}
    MEMBER_EMAILS = []  # entity_id des member_emails.remove
@@ -1502,11 +1503,11 @@ les effacements se rejouent alors à la main après la mise en ligne.
        for profile_id, entry_id in LOG_ENTRIES:
            if profile_repository.get_log_entry(db, profile_id, entry_id):
                profile = profile_repository.get(db, profile_id)
-               profile_service.delete_log_entry(db, actor, profile, entry_id)
+               profile_service.delete_log_entry(db, actor, profile, entry_id, may_empty=True)
        for profile_id, measurement_id in MEASUREMENTS:
            if profile_repository.get_measurement(db, profile_id, measurement_id):
                profile = profile_repository.get(db, profile_id)
-               profile_service.delete_measurement(db, actor, profile, measurement_id)
+               profile_service.delete_measurement(db, actor, profile, measurement_id, may_empty=True)
        for profile_id in PROFILES:
            if profile := profile_repository.get(db, profile_id):
                profile_service.delete_profile(db, actor, profile)

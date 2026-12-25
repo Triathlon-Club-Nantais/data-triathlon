@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { useDangerConfirm } from "@/components/admin/DangerConfirm";
 import { useDeleteProfile } from "@/lib/queries/admin/youth";
 import { queryKeys } from "@/lib/queries/keys";
+import { motCompte, plural } from "@/lib/utils/format";
 
 /** L'effacement d'un profil à la demande (#1966), puis le retour à la liste. */
 export function DeleteProfile({
@@ -40,7 +41,7 @@ export function DeleteProfile({
         description:
           "Le profil, son journal, ses tests, ses groupes et ses présences sont effacés définitivement. Les notes de séance restent : relisez celles qui citent ce jeune." +
           (notedSessions > 0
-            ? ` Ses séances avec une note (${notedSessions}) sont listées sur la fiche : ouvrez-les avant de supprimer, la liste disparaît avec le profil.`
+            ? ` ${motCompte(notedSessions, "séance")} avec une note ${plural(notedSessions, "est listée", "sont listées")} sur la fiche : ${plural(notedSessions, "ouvrez-la", "ouvrez-les")} avant de supprimer, la liste disparaît avec le profil.`
             : ""),
       }))
     ) {

@@ -154,7 +154,11 @@ def profile_detail_view(
         "groups": groups,
         # La note porte sur la séance entière : un encadrant la relit, rien ne s'efface d'office (#2138).
         "sessions_with_note": [
-            {"id": row.training_session.id, "date": row.training_session.date}
+            {
+                "id": row.training_session.id,
+                "date": row.training_session.date,
+                "start_time": row.training_session.start_time,
+            }
             for row in training_session_repository.list_participations_of_profile(db, profile.id)
             if row.training_session.note.strip()
         ],

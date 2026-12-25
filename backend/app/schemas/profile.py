@@ -94,6 +94,7 @@ class ProfileNotedSessionRead(BaseModel):
 
     id: int
     date: date_
+    start_time: time | None
 
 
 class ProfileDetailRead(ProfileRead):

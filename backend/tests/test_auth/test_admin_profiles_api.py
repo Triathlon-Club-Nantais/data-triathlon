@@ -755,4 +755,4 @@ def test_the_detail_lists_the_sessions_of_the_youth_that_carry_a_note(client, pr
 
     body = client.get(f"{BASE}/{profile['id']}").json()
 
-    assert body["sessions_with_note"] == [{"id": noted["id"], "date": "2026-10-03"}]
+    assert body["sessions_with_note"] == [{"id": noted["id"], "date": "2026-10-03", "start_time": None}]
