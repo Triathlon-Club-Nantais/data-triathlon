@@ -270,6 +270,7 @@ class KlikegoProvider(FanoutProvider):
         on_heat_start: Callable[[str, str, int, int], None] | None = None,
         on_detail_progress: Callable[[str, str, int, int, int, int], None] | None = None,
         single_heat: bool = False,
+        max_participants: int | None = None,
     ) -> tuple[list[ScrapedResult], FanoutTrace]:
         """Fan-out par défaut ; `single_heat=True` cible le `?heat=X` de l'URL.
 
@@ -294,6 +295,7 @@ class KlikegoProvider(FanoutProvider):
             results = klikego.scrape_event_all(
                 event_id, heat_query, event_name, slug,
                 on_detail_progress=detail_progress,
+                max_participants=max_participants,
             )
             return results, FanoutTrace(heats_enumerated=1)
 
@@ -302,6 +304,7 @@ class KlikegoProvider(FanoutProvider):
             event_id, event_name, slug,
             cache_probe=cache_probe, on_heat_start=on_heat_start,
             on_detail_progress=on_detail_progress,
+            max_participants=max_participants,
         )
 
 

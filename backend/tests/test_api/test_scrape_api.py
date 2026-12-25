@@ -4,6 +4,7 @@ from datetime import date
 import pytest
 
 from app.scrapers.base import FanoutTrace, ScrapedResult
+from app.services import import_service
 
 
 def _result(bib, nom):
@@ -534,7 +535,7 @@ def test_scrape_event_single_heat_defaut_vrai_si_omis(client, monkeypatch):
 
     captured = {}
 
-    def fake_import_event(db, url, settings, force=False, persist=True, *, single_heat=False):
+    def fake_import_event(db, url, settings, force=False, persist=True, *, single_heat=False, **_):
         captured["single_heat"] = single_heat
         return {
             "imported": 0, "updated": 0, "skipped": 0, "reconciled": 0,
@@ -552,7 +553,7 @@ def test_scrape_event_forwards_single_heat(client, monkeypatch):
 
     captured = {}
 
-    def fake_import_event(db, url, settings, force=False, persist=True, *, single_heat=False):
+    def fake_import_event(db, url, settings, force=False, persist=True, *, single_heat=False, **_):
         captured["single_heat"] = single_heat
         return {
             "imported": 0, "updated": 0, "skipped": 0, "reconciled": 0,
@@ -574,7 +575,7 @@ def test_scrape_event_stream_forwards_single_heat(client, monkeypatch):
     captured = {}
 
     def fake_iter_import_event(
-        db, url, settings, force=False, persist=True, *, single_heat=False,
+        db, url, settings, force=False, persist=True, *, single_heat=False, **_,
     ):
         captured["single_heat"] = single_heat
         yield {
@@ -590,3 +591,20 @@ def test_scrape_event_stream_forwards_single_heat(client, monkeypatch):
     ) as resp:
         list(resp.iter_text())
     assert captured["single_heat"] is False
+
+
+@pytest.mark.parametrize("route", ["/api/v1/scrape/event", "/api/v1/scrape/event/stream"])
+def test_import_routes_defer_large_events(client, monkeypatch, route):
+    """#2001 : les deux routes publiques passent par l'aiguillage."""
+    seen = []
+
+    def fake_import(db, url, settings, **kwargs):
+        seen.append(kwargs["defer_large"])
+        return {"imported": 0, "updated": 0, "skipped": 0, "courses": []}
+
+    monkeypatch.setattr(import_service, "import_event", fake_import)
+    monkeypatch.setattr(import_service, "iter_import_event", lambda *a, **k: [fake_import(*a, **k) | {"phase": "done"}])
+
+    client.post(route, json={"url": "https://www.klikego.com/resultats/x/1"})
+
+    assert seen == [True]

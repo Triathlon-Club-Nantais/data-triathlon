@@ -35,6 +35,7 @@ def dispatch_batch(
     limit: int | None = None,
     urls: list[str] | None = None,
     dry_run: bool = False,
+    single_heat: bool = False,
     transport=None,
 ) -> str:
     """Demande une exécution et rend son `correlation_id`.
@@ -66,6 +67,10 @@ def dispatch_batch(
             "correlation_id": correlation_id,
         },
     }
+
+    # Envoyée au besoin seulement : un `main` qui ne la déclare pas répondrait 422.
+    if single_heat:
+        payload["inputs"]["single_heat"] = "true"
 
     # Contrôle ici, pas dans la route : il protège tout appelant du dispatch.
     if sum(len(value) for value in payload["inputs"].values()) > INPUTS_MAX_CHARS:

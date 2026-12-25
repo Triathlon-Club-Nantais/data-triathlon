@@ -458,7 +458,7 @@ def _patch_klikego_fanout(monkeypatch, results_by_heat: dict[str, list], failure
 
     def fake_fanout(
         event_id, event_name, slug,
-        *, cache_probe=None, on_heat_start=None, on_detail_progress=None,
+        *, cache_probe=None, on_heat_start=None, on_detail_progress=None, max_participants=None,
     ):
         all_results = []
         trace = FanoutTrace()
@@ -664,7 +664,7 @@ def test_klikego_single_heat_sur_url_sans_heat_scrape_le_heat_vide(monkeypatch):
 
     captured = {}
 
-    def fake_scrape_event_all(event_id, heat, event_name, slug, *, on_detail_progress=None):
+    def fake_scrape_event_all(event_id, heat, event_name, slug, *, on_detail_progress=None, **_):
         captured.update(
             event_id=event_id, heat=heat, event_name=event_name, slug=slug,
         )
@@ -703,7 +703,7 @@ def test_klikego_single_heat_relaie_la_progression_de_la_phase_c(monkeypatch):
     from app.scrapers import klikego
     from app.scrapers.registry import KlikegoProvider
 
-    def fake_scrape_event_all(event_id, heat, event_name, slug, *, on_detail_progress=None):
+    def fake_scrape_event_all(event_id, heat, event_name, slug, *, on_detail_progress=None, **_):
         on_detail_progress(12, 40)
         on_detail_progress(40, 40)
         return []

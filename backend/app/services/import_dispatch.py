@@ -22,6 +22,7 @@ from app.core.config import Settings
 from app.core.database import SessionLocal
 from app.core.exceptions import (
     DomainError,
+    ImportTooLargeError,
     InvalidUrlError,
     ProviderNotSupportedError,
     ResultsUnavailableError,
@@ -168,9 +169,16 @@ def _make_cache_probe(db: Session, settings: Settings):
     return probe
 
 
+def _size_limit(provider, max_participants: int | None) -> dict:
+    """Seul Klikego connaît la taille avant la phase coûteuse (une requête par participant)."""
+    if max_participants is None or not isinstance(provider, registry.KlikegoProvider):
+        return {}
+    return {"max_participants": max_participants}
+
+
 def scrape_all(
     url: str, db: Session, settings: Settings, *, single_heat: bool = False,
-    use_cache_probe: bool = True,
+    use_cache_probe: bool = True, max_participants: int | None = None,
 ) -> tuple[list[ScrapedResult], FanoutTrace | None]:
     """Scrape l'URL et remonte optionnellement la `FanoutTrace` du provider.
 
@@ -197,21 +205,24 @@ def scrape_all(
     provider = registry.get_provider(url)
 
     try:
+        limit = _size_limit(provider, max_participants)
         if isinstance(provider, registry.FanoutProvider):
             # Providers fan-out (patron #156/#195) : cache TTL par sous-unité.
             # `single_heat` n'a de sens que pour ceux dont l'URL le porte
             # (Klikego avec ?heat=…). Les autres retombent sur leur contrat
             # historique (événement entier en pot commun).
             if single_heat:
-                outcome = registry_scrape_event_all(url, single_heat=True)
+                outcome = registry_scrape_event_all(url, single_heat=True, **limit)
             else:
-                outcome = registry_scrape_event_all(url, cache_probe=cache_probe)
+                outcome = registry_scrape_event_all(url, cache_probe=cache_probe, **limit)
         else:
             # Autres providers, et URL non reconnue (`get_provider` → None, le
             # dispatcher lève) : trace synthétique 1-heat du dispatcher.
             outcome = registry_scrape_event_all(url)
     except ValueError as exc:
         raise _cause(exc, provider) from exc
+    except ImportTooLargeError:
+        raise
     except Exception as exc:
         logger.warning("Échec import %s : %s", url, exc)
         raise ScraperError(f"Erreur lors de l'import : {exc}") from exc
@@ -224,7 +235,7 @@ def scrape_all(
 
 def scrape_all_streaming(
     url: str, db: Session, settings: Settings, *, use_cache_probe: bool = True,
-    single_heat: bool = False,
+    single_heat: bool = False, max_participants: int | None = None,
 ) -> Iterator[dict]:
     """Variante générateur de `scrape_all`, pour le SSE.
 
@@ -288,7 +299,9 @@ def scrape_all_streaming(
 
     if not isinstance(provider, registry.FanoutProvider):
         # Chemin non-fan-out : bloquant unique, aucun yield intermédiaire.
-        results, trace = scrape_all(url, db, settings, use_cache_probe=use_cache_probe)
+        results, trace = scrape_all(
+            url, db, settings, use_cache_probe=use_cache_probe, max_participants=max_participants,
+        )
         return (results, trace)
 
     if single_heat and not isinstance(provider, registry.KlikegoProvider):
@@ -351,6 +364,7 @@ def scrape_all_streaming(
                 kwargs = {"cache_probe": cache_probe, "on_heat_start": on_heat_start}
                 if isinstance(provider, registry.KlikegoProvider):
                     kwargs["on_detail_progress"] = on_detail_progress
+            kwargs.update(_size_limit(provider, max_participants))
             # La trace voyage avec les résultats, propres à ce thread (#1016).
             # Déballée par le générateur, hors du relais d'erreur de scrape.
             holder["outcome"] = registry_scrape_event_all(url, **kwargs)
@@ -381,6 +395,8 @@ def scrape_all_streaming(
 
     if "error" in holder:
         exc = holder["error"]
+        if isinstance(exc, ImportTooLargeError):
+            raise exc
         if isinstance(exc, ValueError):
             raise _cause(exc, provider) from exc
         logger.warning("Échec import %s : %s", url, exc)
