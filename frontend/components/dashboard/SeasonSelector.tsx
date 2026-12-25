@@ -3,6 +3,7 @@ import { useRouter, usePathname, useSearchParams } from "next/navigation";
 import { useState, useTransition } from "react";
 import { captureEvent } from "@/lib/posthog";
 import { RANK_PARAM } from "@/lib/rank";
+import { latestQuery, recordQuery } from "@/lib/sent-queries";
 import type { Season } from "@/lib/types";
 import { Badge } from "@/components/tcn";
 import { cn } from "@/lib/utils";
@@ -91,7 +92,11 @@ export function SeasonSelector({ seasons }: { seasons: Season[] }) {
 
   function apply(next: number[]) {
     captureEvent("season_changed", { season_count: next.length, seasons: next });
-    startTransition(() => router.push(buildSeasonsHref(next, searchParams.toString(), pathname)));
+    const current = searchParams.toString();
+    const href = buildSeasonsHref(next, latestQuery(current), pathname);
+    // Seul `/resultats` a une seconde commande qui réécrit l'adresse (ses filtres).
+    if (pathname === "/resultats") recordQuery(href.split("?")[1] ?? "", current);
+    startTransition(() => router.push(href));
   }
 
   // Repli sur la première saison retenue, pas sur la saison en cours : quitter

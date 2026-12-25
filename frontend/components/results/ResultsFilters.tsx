@@ -1,6 +1,6 @@
 "use client";
 import { useRouter, useSearchParams } from "next/navigation";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { useDebounce } from "@/hooks/useDebounce";
 import { X } from "lucide-react";
 import { captureEvent } from "@/lib/posthog";
@@ -21,6 +21,7 @@ import { Sheet, SheetClose, SheetContent, SheetTitle } from "@/components/ui/she
 import { SlidersHorizontal } from "lucide-react";
 import { EVENT_TYPE_OPTIONS, eventTypeLabel } from "@/lib/constants";
 import { formatDate } from "@/lib/utils/date";
+import { latestQuery, recordQuery, sentQueries } from "@/lib/sent-queries";
 
 export function buildResultsQuery(filters: Record<string, string | undefined>): string {
   const params = new URLSearchParams();
@@ -62,35 +63,24 @@ export function ResultsFilters() {
     sp.get(cle),
   ).length;
 
-  const scope = sp.get("scope") ?? undefined;
-  const sort = sp.get("sort") ?? undefined;
-  const seasons = sp.get("seasons") ?? undefined;
-
-  function urlFor(filters: Record<string, string | undefined>) {
-    const qs = buildResultsQuery({ ...filters, scope, sort, seasons });
-    return `/resultats${qs ? `?${qs}` : ""}`;
-  }
-
-  // Requêtes demandées et pas encore posées dans l'URL, dans l'ordre d'envoi.
-  // Tant que la navigation tarde, `sp` rend l'ancienne adresse : les filtres
-  // appliqués sont ceux de la dernière demande (#2064).
-  const sentQueries = useRef(new Set<string>());
-
   function appliedFilters() {
-    return new URLSearchParams([...sentQueries.current].at(-1) ?? sp.toString());
+    return new URLSearchParams(latestQuery(sp.toString()));
   }
 
   function navigate(method: "push" | "replace", filters: Record<string, string | undefined>) {
-    const url = urlFor(filters);
-    const query = url.split("?")[1] ?? "";
-    // Revenir à l'adresse affichée ne la changera pas : rien ne resterait à attendre.
-    if (query === sp.toString()) sentQueries.current.clear();
-    else {
-      sentQueries.current.delete(query);
-      sentQueries.current.add(query);
-    }
-    router[method](url);
+    const applied = appliedFilters();
+    const query = buildResultsQuery({
+      ...filters,
+      scope: applied.get("scope") ?? undefined,
+      sort: applied.get("sort") ?? undefined,
+      seasons: applied.get("seasons") ?? undefined,
+    });
+    recordQuery(query, sp.toString());
+    router[method](`/resultats${query ? `?${query}` : ""}`);
   }
+
+  // Quitter l'écran abandonne les demandes en cours.
+  useEffect(() => () => sentQueries.clear(), []);
 
   // Les champs suivent tout de suite : une frappe encore en attente relancerait
   // sinon la recherche live et annulerait ce geste.
@@ -161,17 +151,18 @@ export function ResultsFilters() {
   useEffect(() => {
     // Quand l'URL rend une de nos demandes, la saisie est peut-être déjà plus
     // loin : la resynchroniser l'effacerait.
-    const enAttente = sentQueries.current;
-    if (enAttente.has(urlCourante)) {
+    if (sentQueries.has(urlCourante)) {
       // Celles envoyées avant elle ne se poseront plus.
-      for (const url of enAttente) {
-        enAttente.delete(url);
+      for (const url of sentQueries) {
+        sentQueries.delete(url);
         if (url === urlCourante) break;
       }
       return;
     }
-    enAttente.clear();
+    sentQueries.clear();
     const params = new URLSearchParams(urlCourante);
+    // La règle ne tolère ce setState que sous une garde lue dans un ref ; la garde vit ici dans un module.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     setName(params.get("name") ?? "");
     setEventName(params.get("event_name") ?? "");
     setEventType(params.get("event_type") ?? "");
