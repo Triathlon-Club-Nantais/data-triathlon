@@ -169,6 +169,11 @@ export function AppNav({ initialExpanded = false }: { initialExpanded?: boolean 
     .map((s) => ({ ...s, items: s.items.filter((i) => !dansLaBarre.has(i.id)) }))
     .filter((s) => s.items.length > 0);
 
+  // Espace public : le compteur d'une entrée du tiroir se lit sur « Plus » (#2175).
+  // Au back-office, « Sommaire » porte déjà le total.
+  const compteTiroir =
+    espaceAffiche === "public" ? sectionsReste.flatMap((s) => s.items).find((i) => i.count) : undefined;
+
   // Repli sur toutes les sections de l'espace quand il ne reste rien (#621) : la barre
   // basse est masquée pendant que le tiroir est ouvert (le `Sheet` passe
   // par-dessus), donc un visiteur dont la barre porte tout (anonyme, ou
@@ -484,12 +489,14 @@ export function AppNav({ initialExpanded = false }: { initialExpanded?: boolean 
           aria-haspopup="dialog"
           aria-expanded={drawerOpen}
           aria-controls={drawerOpen ? TIROIR_ID : undefined}
+          aria-label={compteTiroir?.count ? `Plus, ${libelleCompteur(compteTiroir.badge, compteTiroir.count)}` : undefined}
           onClick={() => setDrawerOpen(true)}
           style={ongletBarre(plusActif)}
         >
           {plusActif && <span data-trait-actif style={traitOnglet} />}
           <Ellipsis size={20} />
           <span>Plus</span>
+          {!!compteTiroir?.count && <PastilleOnglet count={compteTiroir.count} />}
         </button>
       </nav>
 

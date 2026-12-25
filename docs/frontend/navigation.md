@@ -92,12 +92,14 @@ basse fixe porte les onglets de l'espace courant, marqués `bottomBar` dans
 calculés sur le profil ; le back-office ouvre sur « Sommaire », qui porte le
 total « À traiter » ; seuls les onglets publics doivent être visibles sans
 session, les autres espaces étant gardés ; `nav.config.test.ts` borne leur
-nombre), puis un onglet « Plus », toujours présent, qui ouvre le
+nombre ; la barre publique porte Accueil, Mon espace, Résultats et Espace club, #2175),
+puis un onglet « Plus », toujours présent, qui porte dans l'espace public le compteur de
+« Validation des épreuves » et ouvre le
 tiroir (#1012 : sept onglets à
 375 px repliaient leurs libellés sur deux lignes ; cinq au plus tiennent sur
 une ligne, ~75 px chacun). Un `labelCourt` change le **texte visible**, et le
 nom accessible **commence par lui** (WCAG 2.5.3, commande vocale) : `label`
-seul s'il commence déjà par le court (« Validation des épreuves »), sinon
+seul s'il commence déjà par le court (« Identités des athlètes »), sinon
 les deux (« Accueil, tableau de bord »). L'onglet courant porte, en plus de
 sa couleur, un trait `--tcn-orange` de 3 px (pendant de `barreActive` du
 rail, WCAG 1.4.1), et « Plus » s'allume quand la page courante vit dans le
