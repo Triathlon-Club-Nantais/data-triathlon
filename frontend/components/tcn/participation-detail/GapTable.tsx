@@ -7,7 +7,7 @@ import { formatDeltaSeconds } from "./ComparisonTable";
  * Deux résultats face à face, segment par segment (#1956, #1959). L'écart va du
  * résultat de la page vers l'autre : « + » dit qu'il est plus lent. Un segment
  * n'apparaît que si les deux l'ont publié, et aucun si l'une des épreuves n'a pas
- * ses temps intermédiaires complets.
+ * ses temps intermédiaires complets. Classée aux tours, une épreuve ne donne pas d'écart.
  */
 export function GapTable({
   mine,
@@ -20,6 +20,7 @@ export function GapTable({
   headings: [string, string];
   ranks: [string, string];
 }) {
+  const byLaps = mine.course.ranked_by_laps || other.course.ranked_by_laps;
   const reliable = mine.course.has_reliable_splits && other.course.has_reliable_splits;
   const keys = reliable ? (mine.stats?.segments ?? Object.keys(mine.splits ?? {})) : [];
   const lines = [
@@ -36,7 +37,7 @@ export function GapTable({
         <thead>
           <tr>
             <td style={cellStyle} />
-            {[...headings, "Écart"].map((heading) => (
+            {[...headings, ...(byLaps ? [] : ["Écart"])].map((heading) => (
               <th key={heading} scope="col" style={{ ...cellStyle, overflowWrap: "anywhere" }}>
                 {heading}
               </th>
@@ -48,7 +49,7 @@ export function GapTable({
             <th scope="row" style={labelStyle}>Classement</th>
             <td style={cellStyle}>{ranks[0]}</td>
             <td style={cellStyle}>{ranks[1]}</td>
-            <td style={cellStyle} />
+            {!byLaps && <td style={cellStyle} />}
           </tr>
           {lines.map(({ label, times }) => {
             const [a, b] = times.map(comparableSeconds);
@@ -57,17 +58,25 @@ export function GapTable({
                 <th scope="row" style={labelStyle}>{label}</th>
                 <td style={cellStyle}>{times[0] || "—"}</td>
                 <td style={cellStyle}>{times[1] || "—"}</td>
-                <td style={{ ...cellStyle, fontWeight: 700, whiteSpace: "nowrap" }}>
-                  {a != null && b != null ? formatDeltaSeconds(a - b) : "—"}
-                </td>
+                {!byLaps && (
+                  <td style={{ ...cellStyle, fontWeight: 700, whiteSpace: "nowrap" }}>
+                    {a != null && b != null ? formatDeltaSeconds(a - b) : "—"}
+                  </td>
+                )}
               </tr>
             );
           })}
         </tbody>
       </table>
       <p style={{ marginTop: 10, fontSize: 13, color: "var(--tcn-text-faint)" }}>
-        Écart : « + » quand ce résultat est plus lent, « − » quand il est plus rapide.
-        {!reliable && " Les temps intermédiaires ne sont pas assez complets pour comparer les segments."}
+        {byLaps ? (
+          "Épreuve classée au nombre de tours : les temps ne se comparent pas."
+        ) : (
+          <>
+            Écart : « + » quand ce résultat est plus lent, « − » quand il est plus rapide.
+            {!reliable && " Les temps intermédiaires ne sont pas assez complets pour comparer les segments."}
+          </>
+        )}
       </p>
     </>
   );

@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { render, screen } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
 import type { Participation } from "@/lib/types";
 
 const getParticipation = vi.fn();
@@ -366,6 +366,18 @@ describe("ParticipationDetailPage — édition précédente (#1956)", () => {
   });
 
   it.each([
+    ["l'édition courante", { ...current, course: { ...current.course, ranked_by_laps: true } }, previous],
+    ["la précédente", current, { ...previous, course: { ...previous.course, ranked_by_laps: true } }],
+  ])("n'affiche ni écart ni légende quand %s est classée aux tours", async (_cas, mine, before) => {
+    getAthlete.mockResolvedValue(fiche([mine, before]));
+    await renderPage(mine);
+    expect(within(bloc()!).queryByRole("columnheader", { name: "Écart" })).not.toBeInTheDocument();
+    expect(bloc()!.textContent).not.toContain("−2 min 29 s");
+    expect(bloc()!.textContent).not.toContain("plus lent");
+    expect(bloc()!.textContent).toContain("classée au nombre de tours");
+  });
+
+  it.each([
     ["aucune édition antérieure", fiche([current])],
     ["progression masquée par l'athlète", fiche([current, previous], ["progression"])],
     ["comparaison masquée par l'athlète", fiche([current, previous], ["comparison"])],
@@ -397,9 +409,9 @@ describe("ParticipationDetailPage — comparaison à un arrivant (#1959)", () =>
     course,
   });
 
-  async function renderDuel(row: Participation | Error, vs: string | string[] = "43") {
+  async function renderDuel(row: Participation | Error, vs: string | string[] = "43", mine = current) {
     getParticipation.mockImplementation((id: number) => {
-      if (id === 42) return Promise.resolve(current);
+      if (id === 42) return Promise.resolve(mine);
       return row instanceof Error ? Promise.reject(row) : Promise.resolve(row);
     });
     const ui = await ParticipationDetailPage({
@@ -417,6 +429,17 @@ describe("ParticipationDetailPage — comparaison à un arrivant (#1959)", () =>
     }
     // Pas de course à pied chez l'autre : le segment sort.
     expect(texte).not.toContain("Course");
+  });
+
+  it("n'affiche ni écart ni légende sur une épreuve classée aux tours", async () => {
+    const laps = { ...course, ranked_by_laps: true };
+    getAthlete.mockResolvedValue(fiche([]));
+    await renderDuel({ ...other, course: laps }, "43", { ...current, course: laps });
+    const duel = screen.getByTestId("duel");
+    expect(within(duel).queryByRole("columnheader", { name: "Écart" })).not.toBeInTheDocument();
+    expect(duel.textContent).toContain("02:01:00");
+    expect(duel.textContent).not.toContain("+1 min 31 s");
+    expect(duel.textContent).not.toContain("plus lent");
   });
 
   it.each([

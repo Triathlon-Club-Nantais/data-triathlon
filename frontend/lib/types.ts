@@ -57,6 +57,8 @@ export interface CourseBrief {
   quality_issues?: Record<string, number> | null;
   // Splits complets pour tous les finishers (#1699), règle unique du serveur.
   has_reliable_splits?: boolean;
+  // Classée au nombre de tours (#993) : le temps n'y départage personne.
+  ranked_by_laps?: boolean;
   // Météo du jour de course (#1370, Open-Meteo) ; null = pas encore servie.
   weather_temperature_c?: number | null;
   weather_wind_kmh?: number | null;
