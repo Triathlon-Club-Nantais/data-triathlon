@@ -176,13 +176,14 @@ export function ResultsFilters() {
 
   useEffect(() => {
     const onReplaced = (event: Event) => followQuery((event as CustomEvent<string>).detail);
-    // Un lien vers `/resultats` abandonne la navigation en cours ; vers l'adresse affichée, l'URL ne change pas.
+    // Un lien vers `/resultats` remplace la demande en cours et la saisie en attente.
     function onClick(event: MouseEvent) {
       const newTab = event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey;
-      if (newTab || sentQueries.size === 0) return;
-      if ((event.target as Element).closest("a")?.pathname !== "/resultats") return;
-      sentQueries.clear();
-      followQuery(urlCourante);
+      const link = (event.target as Element).closest("a");
+      if (newTab || link?.pathname !== "/resultats" || link.target) return;
+      const query = new URLSearchParams(link.search).toString();
+      recordQuery(query, urlCourante);
+      followQuery(query);
     }
     window.addEventListener(FILTERS_REPLACED, onReplaced);
     document.addEventListener("click", onClick, true);

@@ -415,6 +415,35 @@ describe("ResultsFilters: the URL is slow to change (#2064)", () => {
     expect(athlete()).toHaveValue("");
   });
 
+  it("does not replay over the link a search still being typed", async () => {
+    searchParams = new URLSearchParams("name=zzz");
+    render(
+      <>
+        {menuLink()}
+        <ResultsFilters />
+      </>,
+    );
+    await userEvent.type(athlete(), "a");
+    await userEvent.click(screen.getByRole("link", { name: "Résultats" }));
+    await pastDebounce();
+    expect(replace).not.toHaveBeenCalled();
+    expect(athlete()).toHaveValue("");
+  });
+
+  it("starts the next request from the link just followed", async () => {
+    searchParams = new URLSearchParams("name=zzz&event_type=triathlon-m");
+    render(
+      <>
+        {menuLink()}
+        <ScopeToggle />
+        <ResultsFilters />
+      </>,
+    );
+    await userEvent.click(screen.getByRole("link", { name: "Résultats" }));
+    await userEvent.click(screen.getByRole("button", { name: /Membres TCN/ }));
+    expect(push).toHaveBeenLastCalledWith("/resultats?scope=club");
+  });
+
   it("keeps the pending search when the link opens in a new tab", async () => {
     searchParams = new URLSearchParams();
     render(
