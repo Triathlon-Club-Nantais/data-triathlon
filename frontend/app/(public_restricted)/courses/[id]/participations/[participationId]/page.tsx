@@ -165,6 +165,7 @@ export default async function ParticipationDetailPage({
                 other={opponent}
                 headings={[personName(participation), personName(opponent)]}
                 ranks={[rankLabel(participation), rankLabel(opponent)]}
+                namesAbove
               />
             )}
           </DuelPicker>
