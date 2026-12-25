@@ -79,9 +79,9 @@ def test_list_training_session_views_query_count_does_not_grow_with_sessions(
         event.remove(engine, "before_cursor_execute", _mouchard)
 
     assert [vue["participant_count"] for vue in vues] == [1] * 5
-    # Séances (leurs groupes #1291 et encadrants #1957 en `selectinload`), comptes
-    # agrégés, puis les comptes qui peuvent encadrer.
-    assert len(requetes) == 5, requetes
+    # Séances (leurs groupes #1291 et encadrants #1957 en `selectinload`), puis les
+    # comptes agrégés.
+    assert len(requetes) == 4, requetes
 
 
 def test_training_session_detail_view_lists_participants(db_session, actor, profile):
