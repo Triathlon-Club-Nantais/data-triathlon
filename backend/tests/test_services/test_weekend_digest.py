@@ -376,6 +376,18 @@ def test_a_youth_race_names_nobody_whatever_the_category(db_session, category):
     assert digest.podiums == []
 
 
+@pytest.mark.parametrize("category", ["MIX", "SEX", ""])
+@pytest.mark.parametrize("name", ["Duo parents-enfants", "Relais Parent / Enfant"])
+def test_a_family_duo_is_shown_without_any_name(db_session, name, category):
+    """Its child may have no known birth date, and the race name is not a youth signal (#2168)."""
+    course = _course(db_session, name=name)
+    _relay(db_session, course, [("Tom", "Martin"), ("Lou", "Petit")], category=category, rank_overall=1)
+
+    (digest,) = collect(db_session, START, END)
+
+    assert digest.podiums == [DigestPodium("", 1, "overall")]
+
+
 @pytest.mark.parametrize("marked_on", ["result", "course"])
 @pytest.mark.parametrize(("raced_solo", "named"), [(True, "Alice Martin"), (False, "")])
 def test_a_relay_without_team_names_its_carrier_only_if_a_member(db_session, marked_on, raced_solo, named):
