@@ -9,6 +9,7 @@ const getStats = vi.fn();
 const getClubSummary = vi.fn();
 const listParticipations = vi.fn();
 const getClubBestTimes = vi.fn();
+const getClubUpcomingRaces = vi.fn();
 const listSeasons = vi.fn();
 
 vi.mock("@/lib/api/server", () => ({
@@ -17,6 +18,7 @@ vi.mock("@/lib/api/server", () => ({
     getClubSummary: (opts: unknown, fetchOpts?: unknown) => getClubSummary(opts, fetchOpts),
     listParticipations: (filters: unknown, fetchOpts?: unknown) => listParticipations(filters, fetchOpts),
     getClubBestTimes: (opts: unknown, fetchOpts?: unknown) => getClubBestTimes(opts, fetchOpts),
+    getClubUpcomingRaces: (fetchOpts?: unknown) => getClubUpcomingRaces(fetchOpts),
     listSeasons: (opts: unknown, fetchOpts?: unknown) => listSeasons(opts, fetchOpts),
   },
   SHORT_REVALIDATE_SECONDS: 30,
@@ -78,6 +80,7 @@ beforeEach(() => {
   getClubSummary.mockResolvedValue(SUMMARY);
   listParticipations.mockResolvedValue([part({ id: 1 })]);
   getClubBestTimes.mockResolvedValue([]);
+  getClubUpcomingRaces.mockResolvedValue([]);
   listSeasons.mockResolvedValue(SEASONS);
 });
 
@@ -232,5 +235,24 @@ describe("ClubPage", () => {
 
     expect(screen.getByRole("group", { name: "Sexe" })).toBeInTheDocument();
     expect(screen.getByText("Sexe", { selector: "div" })).toBeVisible();
+  });
+});
+
+describe("ClubPage, « Ils préparent » (#1955)", () => {
+  it("shows the races members agreed to share", async () => {
+    getClubUpcomingRaces.mockResolvedValue([
+      { race_name: "Tri de Vannes", race_date: "2027-06-01", athletes: [{ id: 3, nom: "INCONNU", prenom: "Zoé" }] },
+    ]);
+    await renderClub({});
+
+    expect(screen.getByRole("heading", { name: "Ils préparent" })).toBeInTheDocument();
+  });
+
+  it("survives the failure of that list", async () => {
+    getClubUpcomingRaces.mockRejectedValue(new Error("503"));
+    await renderClub({});
+
+    expect(screen.getByRole("heading", { name: "Espace club" })).toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: "Ils préparent" })).toBeNull();
   });
 });

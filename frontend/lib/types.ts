@@ -371,6 +371,13 @@ export interface ClubBestTime {
   total_time: string;
 }
 
+/** Épreuve à venir et adhérents qui acceptent de dire au club qu'ils la préparent (#1955). */
+export interface ClubUpcomingRace {
+  race_name: string;
+  race_date: string;
+  athletes: { id: number; nom: string; prenom: string }[];
+}
+
 /** Dernière sortie du club (#1619) : `null` côté API quand la saison n'a aucune course TCN. */
 export interface ClubLastOuting {
   end_date: string;
@@ -1221,6 +1228,8 @@ export interface SeasonGoal {
   major: boolean;
   /** L'objectif s'affiche sur la fiche publique (#1692). */
   public: boolean;
+  /** L'épreuve cible s'affiche sur la page Club (#1955) ; absent de la fiche publique. */
+  shared_with_club?: boolean;
   outcome: "upcoming" | "awaiting_results" | "reached" | "missed";
   /** Pourquoi le résultat ne se compare pas au temps visé (#1893). */
   not_judged?: "relay" | "unreliable" | "laps" | null;
@@ -1228,7 +1237,7 @@ export interface SeasonGoal {
 
 // `public` obligatoire : le PUT remplace tout, l'omettre remettrait l'objectif en privé (#1692).
 export type SeasonGoalWrite = Pick<SeasonGoal, "kind" | "event_type" | "target" | "major" | "public"> &
-  Partial<Pick<SeasonGoal, "course_id" | "calendar_race_id" | "race_name" | "race_date">>;
+  Partial<Pick<SeasonGoal, "course_id" | "calendar_race_id" | "race_name" | "race_date" | "shared_with_club">>;
 
 /** Ma réclamation d'un résultat rangé sur une autre fiche (#1637). */
 export interface ResultClaim {

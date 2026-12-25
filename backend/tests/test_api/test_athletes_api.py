@@ -658,3 +658,29 @@ def test_public_page_drops_a_stored_link_outside_the_allowlist(client, db_sessio
     response = client.get(f"/api/v1/athletes/{athlete.id}")
     assert response.status_code == 200
     assert [link["label"] for link in response.json()["public_page"]["links"]] == ["Strava"]
+
+
+def test_season_activity_opens_to_the_season_validation_permission(client, db_session):
+    """#1953 — le bureau qui valide les saisons lit la liste sans `pages:preview`."""
+    from app.api.v1.auth import session_cookie_name
+    from app.core.config import get_settings
+    from app.models.organisation import Organisation
+    from app.models.role_permission import RolePermission
+    from app.repositories import role_repository, user_repository, user_role_repository
+    from app.services.auth import session as session_service
+
+    user = user_repository.create(db_session, email="bureau@exemple.fr")
+    role = role_repository.create(db_session, slug="bureau-saisons", name="Bureau")
+    role.permissions.append(RolePermission(permission_code="athletes:season_validate"))
+    db_session.flush()
+    user_role_repository.grant(
+        db_session,
+        user_id=user.id,
+        role_id=role.id,
+        organisation_id=db_session.query(Organisation).first().id,
+    )
+    token = session_service.open_for(db_session, user)
+    db_session.commit()
+    client.cookies.set(session_cookie_name(get_settings()), token)
+
+    assert client.get("/api/v1/athletes/season-activity").status_code == 200

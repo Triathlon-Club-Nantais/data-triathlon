@@ -38,4 +38,8 @@ class SeasonGoal(Base):
     major: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default=false())
     #: Montré sur la fiche publique si l'athlète le décide (#1692) ; privé par défaut.
     public: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default=false())
+    #: Épreuve cible montrée sur la page Club (#1955) ; consentement distinct de `public`.
+    shared_with_club: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, default=False, server_default=false()
+    )
     created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)

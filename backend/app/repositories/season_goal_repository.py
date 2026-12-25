@@ -1,9 +1,13 @@
 """Accès données des objectifs de saison (#1373). Toujours par compte : un
-objectif ne se lit jamais sans son propriétaire."""
+objectif ne se lit jamais sans son propriétaire, sauf l'épreuve cible qu'il partage."""
+from datetime import date
+
 from sqlalchemy import func, select, update
 from sqlalchemy.orm import Session
 
-from app.models.season_goal import SeasonGoal
+from app.models.athlete import Athlete
+from app.models.season_goal import KIND_RACE, SeasonGoal
+from app.models.user import User
 
 
 def create(db: Session, *, user_id: int, **fields) -> SeasonGoal:
@@ -55,3 +59,21 @@ def count_for(db: Session, user_id: int, season: int) -> int:
 def delete(db: Session, goal: SeasonGoal) -> None:
     db.delete(goal)
     db.flush()
+
+
+def list_shared_from(db: Session, day: date) -> list[tuple[SeasonGoal, Athlete]]:
+    """Épreuves cibles partagées avec le club à partir de `day` (#1955), avec la fiche du compte.
+
+    Une fiche rattachée à plusieurs comptes est écartée, comme sur la fiche publique.
+    """
+    single_account = select(User.athlete_id).group_by(User.athlete_id).having(func.count(User.id) == 1)
+    return list(db.execute(
+        select(SeasonGoal, Athlete)
+        .join(User, User.id == SeasonGoal.user_id)
+        .join(Athlete, Athlete.id == User.athlete_id)
+        .where(
+            SeasonGoal.kind == KIND_RACE, SeasonGoal.shared_with_club.is_(True), SeasonGoal.race_date >= day,
+            Athlete.id.in_(single_account.where(User.athlete_id.is_not(None))),
+        )
+        .order_by(SeasonGoal.race_date, SeasonGoal.id)
+    ).tuples())

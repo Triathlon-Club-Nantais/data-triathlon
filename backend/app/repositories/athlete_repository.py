@@ -896,6 +896,7 @@ def list_with_season_participation_count(
     seasons: list[int],
     club_only: bool = False,
     federal_only: bool = False,
+    athlete_ids: Collection[int] | None = None,
 ) -> list[tuple[Athlete, int, int, int, int]]:
     """Athlètes avec ≥1 participation sur `seasons`, et quatre compteurs distincts (#274, #709, #1542).
 
@@ -958,6 +959,8 @@ def list_with_season_participation_count(
     )
     if club_only:
         query = query.filter(_club_record(seasons))
+    if athlete_ids is not None:
+        query = query.filter(Athlete.id.in_(athlete_ids))
     if seasons:
         query = query.filter(season_clause(seasons))
     if federal_only:

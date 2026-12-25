@@ -8,6 +8,7 @@ import { DisciplineToggle } from "@/components/layout/DisciplineToggle";
 import { RankTypeToggle } from "@/components/layout/RankTypeToggle";
 import { ClubBestTimesCard } from "@/components/club/ClubBestTimesCard";
 import { ClubDashboard } from "@/components/club/ClubDashboard";
+import { ClubUpcomingRacesCard } from "@/components/club/ClubUpcomingRacesCard";
 import { SexeToggle } from "@/components/layout/SexeToggle";
 import { SCOPE_CLUB, SEXE_PARAM, SPORTS_ALL, SPORTS_PARAM, federalOnlyFromParam, genderFromSexeParam } from "@/lib/scope";
 import { CLUB_NAME } from "@/lib/club";
@@ -30,7 +31,7 @@ export default async function ClubPage({
 
   // Fenêtre de revalidation courte (#352) — même raison qu'en page d'accueil.
   const revalidateOpts = { revalidateSeconds: SHORT_REVALIDATE_SECONDS };
-  const [stats, summary, recent, seasonBestTimes, allBestTimes, seasonList] = await Promise.all([
+  const [stats, summary, recent, seasonBestTimes, allBestTimes, upcomingRaces, seasonList] = await Promise.all([
     apiServer.getStats({ scope: SCOPE_CLUB, seasons: selected, federal_only, gender }, revalidateOpts),
     // Aperçu seul : la liste complète pesait 215 ko de la page (#1354).
     apiServer.getClubSummary({ federal_only, podiums: "preview", seasons: selected, gender }, revalidateOpts),
@@ -42,6 +43,8 @@ export default async function ClubPage({
     // L'onglet « saison » suit la plus récente de la sélection.
     apiServer.getClubBestTimes({ season: Math.max(...selected), federal_only }, revalidateOpts),
     apiServer.getClubBestTimes({ federal_only }, revalidateOpts),
+    // Sans cache : un consentement retiré doit disparaître dès la visite suivante (#1955).
+    apiServer.getClubUpcomingRaces().catch(() => []),
     // Sélecteur décoratif : sa panne ne doit pas emporter la page.
     apiServer.listSeasons({ scope: SCOPE_CLUB, federal_only }, revalidateOpts).catch(() => []),
   ]);
@@ -83,6 +86,7 @@ export default async function ClubPage({
           seasons={selected}
           gender={gender}
         />
+        <ClubUpcomingRacesCard races={upcomingRaces} />
         <ClubBestTimesCard
           seasonLines={seasonBestTimes}
           allLines={allBestTimes}

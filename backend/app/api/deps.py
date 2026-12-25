@@ -472,7 +472,7 @@ def volunteer_login_rate_limit(request: Request) -> None:
     )
 
 
-def require_permission(code: Permission | str) -> Callable[..., User]:
+def require_permission(*codes: Permission | str) -> Callable[..., User]:
     """Fabrique la garde d'une ressource. **Nomme un pouvoir, jamais un rôle** (FR-017).
 
     Elle **compose `current_user`**, et c'est ce qui rend l'ordre 401-avant-403
@@ -485,6 +485,8 @@ def require_permission(code: Permission | str) -> Callable[..., User]:
     site public, et une garde de préfixe le supprimerait sans que rien ne le
     nomme.
 
+    Plusieurs codes : l'un d'eux suffit (#1953).
+
     Passer `P.X` plutôt qu'une chaîne n'est pas du confort :
     `require_permission("pending_providres")` refuserait tout le monde, en
     silence. `tests/test_permissions_catalogue.py` tient les deux bouts par AST.
@@ -495,7 +497,7 @@ def require_permission(code: Permission | str) -> Callable[..., User]:
         user: User = Depends(current_user),
         db: Session = Depends(get_db),
     ) -> User:
-        if authorization.has_permission(db, user, code):
+        if any(authorization.has_permission(db, user, code) for code in codes):
             return user
         # FR-034 — sans cette trace, un refus n'est diagnosticable par personne :
         # le message rendu, lui, tait délibérément le pouvoir exigé. En anglais
@@ -503,7 +505,7 @@ def require_permission(code: Permission | str) -> Callable[..., User]:
         logger.warning(
             "Access denied: user %s lacks %s for %s %s",
             user.id,
-            code,
+            " or ".join(map(str, codes)),
             request.method,
             request.url.path,
         )

@@ -16,9 +16,10 @@ from app.schemas.club import (
     ClubSeasonReport,
     ClubSplitMedians,
     ClubSummary,
+    ClubUpcomingRace,
 )
 from app.schemas.ids import DbId
-from app.services import club_service, season_report, stats_service
+from app.services import club_service, club_upcoming_races, season_report, stats_service
 
 router = APIRouter(tags=["club"])
 
@@ -96,6 +97,12 @@ def get_club_season_report(
 ):
     """Bilan de saison pour l'assemblée générale (#1954) ; aucun mineur n'y est nommé."""
     return season_report.get_season_report(db, season=season, federal_only=federal_only)
+
+
+@router.get("/club/upcoming-races", response_model=list[ClubUpcomingRace])
+def get_club_upcoming_races(db: Session = Depends(get_db)):
+    """« Ils préparent » : épreuves à venir des adhérents qui l'acceptent, mineurs exclus (#1955)."""
+    return club_upcoming_races.list_upcoming_races(db)
 
 
 @router.get("/club/last-outing", response_model=ClubLastOuting | None)

@@ -1097,6 +1097,30 @@
         "title": "AthleteMergeSide",
         "type": "object"
       },
+      "AthleteName": {
+        "description": "Une fiche réduite à son nom.",
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "nom": {
+            "title": "Nom",
+            "type": "string"
+          },
+          "prenom": {
+            "default": "",
+            "title": "Prenom",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "nom"
+        ],
+        "title": "AthleteName",
+        "type": "object"
+      },
       "AthleteParticipationOut": {
         "description": "Participation vue depuis la fiche athlète : porte la taille du classement.\n\n`course_finishers` = nombre de finishers classés de la course, dans le même\ngroupe solo/relais. `None` si le groupe n'a aucun classé. Champ réservé à la\nfiche athlète : le mettre sur `ParticipationOut` ferait payer l'agrégat aux\nroutes de liste, qui n'en ont pas l'usage.",
         "properties": {
@@ -3061,6 +3085,34 @@
         "title": "ClubSummary",
         "type": "object"
       },
+      "ClubUpcomingRace": {
+        "description": "Une épreuve à venir et les adhérents qui acceptent de dire au club qu'ils la préparent (#1955).",
+        "properties": {
+          "athletes": {
+            "items": {
+              "$ref": "#/components/schemas/AthleteName"
+            },
+            "title": "Athletes",
+            "type": "array"
+          },
+          "race_date": {
+            "format": "date",
+            "title": "Race Date",
+            "type": "string"
+          },
+          "race_name": {
+            "title": "Race Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "race_name",
+          "race_date",
+          "athletes"
+        ],
+        "title": "ClubUpcomingRace",
+        "type": "object"
+      },
       "CoachRead": {
         "description": "Un compte encadrant (#1957), son nom seul.",
         "properties": {
@@ -4906,6 +4958,10 @@
             "title": "Season",
             "type": "integer"
           },
+          "shared_with_club": {
+            "title": "Shared With Club",
+            "type": "boolean"
+          },
           "target": {
             "anyOf": [
               {
@@ -4929,6 +4985,7 @@
           "calendar_race_id",
           "major",
           "public",
+          "shared_with_club",
           "created_at"
         ],
         "title": "ExportedSeasonGoal",
@@ -6775,6 +6832,10 @@
             "title": "Season",
             "type": "integer"
           },
+          "shared_with_club": {
+            "title": "Shared With Club",
+            "type": "boolean"
+          },
           "target": {
             "anyOf": [
               {
@@ -6802,7 +6863,8 @@
           "major",
           "public",
           "outcome",
-          "calendar_race_id"
+          "calendar_race_id",
+          "shared_with_club"
         ],
         "title": "MySeasonGoalRead",
         "type": "object"
@@ -10174,6 +10236,11 @@
               }
             ],
             "title": "Race Name"
+          },
+          "shared_with_club": {
+            "default": false,
+            "title": "Shared With Club",
+            "type": "boolean"
           },
           "target": {
             "anyOf": [
@@ -16716,6 +16783,47 @@
         ]
       }
     },
+    "/api/v1/admin/season-validations.csv": {
+      "get": {
+        "description": "Les saisons validées en CSV pour le bureau (#1953).",
+        "operationId": "export_season_validations_api_v1_admin_season_validations_csv_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "season",
+            "required": true,
+            "schema": {
+              "maximum": 2100,
+              "minimum": 2000,
+              "title": "Season",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "text/csv": {}
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Export Season Validations",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
     "/api/v1/admin/sessions/revoke": {
       "post": {
         "description": "Ferme des sessions. Corps absent → **toutes** ; une adresse → ses comptes.\n\n**Une adresse ferme tous les comptes qui la portent.** `users.email` n'est\npas unique (FR-003), et l'écran qui appelle cette route liste des *adresses*,\npas des comptes : en épargner un sous incident serait l'erreur coûteuse.\nMême cible que la CLI, à l'inverse de `grant-role` qui refuse de trancher.\n\nSans corps, elle ferme **la session de l'appelant** avec les autres. Ce n'est\npas un effet de bord à corriger : sous fuite, le jeton de celui qui clique est\nsuspect comme les autres. L'écran l'annonce avant le geste, et la requête\nsuivante rendra 401.\n\nIdempotente, et un « 0 session fermée » est un succès : révoquer deux fois de\nsuite n'est pas une erreur, et distinguer les deux appartient au compte rendu,\npas au code de statut. Une adresse inconnue en est un aussi — l'écran ne\npropose que des adresses de sa propre liste, il n'y a pas de faute de frappe\npossible, là où la CLI la refuse. **Aucun compte n'est désactivé** : on coupe\ndes jetons, on ne met personne dehors.",
@@ -20643,6 +20751,32 @@
           }
         },
         "summary": "Get Club Summary",
+        "tags": [
+          "club"
+        ]
+      }
+    },
+    "/api/v1/club/upcoming-races": {
+      "get": {
+        "description": "« Ils préparent » : épreuves à venir des adhérents qui l'acceptent, mineurs exclus (#1955).",
+        "operationId": "get_club_upcoming_races_api_v1_club_upcoming_races_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/ClubUpcomingRace"
+                  },
+                  "title": "Response Get Club Upcoming Races Api V1 Club Upcoming Races Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Get Club Upcoming Races",
         "tags": [
           "club"
         ]

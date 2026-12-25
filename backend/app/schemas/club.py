@@ -3,6 +3,8 @@ from datetime import date
 
 from pydantic import BaseModel
 
+from app.schemas.athlete import AthleteName
+
 
 class ClubRosterEntry(BaseModel):
     """Un athlète du roster club, avec ses podiums ventilés par portée."""
@@ -167,3 +169,11 @@ class ClubSplitMedians(BaseModel):
     swim: str | None = None
     bike: str | None = None
     run: str | None = None
+
+
+class ClubUpcomingRace(BaseModel):
+    """Une épreuve à venir et les adhérents qui acceptent de dire au club qu'ils la préparent (#1955)."""
+
+    race_name: str
+    race_date: date
+    athletes: list[AthleteName]

@@ -64,13 +64,12 @@ _ADULT_CATEGORY_RE = re.compile(
 )
 
 
+def is_adult_category(category: str | None) -> bool:
+    return _ADULT_CATEGORY_RE.fullmatch(_category_code(category)) is not None
+
+
 def _category_code(category: str | None) -> str:
     return "".join((deaccent(category) or "").split()).upper()
-
-
-def is_adult_category(category: str | None) -> bool:
-    """Espoir, senior ou master : la catégorie suffit à établir la majorité."""
-    return bool(_ADULT_CATEGORY_RE.fullmatch(_category_code(category)))
 
 
 def needs_anonymity(event_name: str | None, category: str | None, event_year: int | None) -> bool:

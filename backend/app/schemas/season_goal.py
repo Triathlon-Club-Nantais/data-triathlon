@@ -21,6 +21,7 @@ class SeasonGoalWrite(BaseModel):
     calendar_race_id: str | None = Field(None, min_length=1, max_length=200)
     major: bool = False
     public: bool = False
+    shared_with_club: bool = False
 
 
 class SeasonGoalRead(BaseModel):
@@ -56,7 +57,11 @@ class MySeasonGoalRead(SeasonGoalRead):
     """L'objectif vu par son compte ; la fiche publique s'en tient à `SeasonGoalRead`."""
 
     calendar_race_id: str | None
+    shared_with_club: bool
 
     @classmethod
     def of(cls, progress: "GoalProgress") -> "MySeasonGoalRead":
-        return cls(**SeasonGoalRead.of(progress).model_dump(), calendar_race_id=progress.goal.calendar_race_id)
+        return cls(
+            **SeasonGoalRead.of(progress).model_dump(), calendar_race_id=progress.goal.calendar_race_id,
+            shared_with_club=progress.goal.shared_with_club,
+        )

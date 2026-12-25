@@ -68,7 +68,10 @@ def _fields(db: Session, data: SeasonGoalWrite) -> dict:
     if data.kind != KIND_RACE:
         if target is None or (data.kind == KIND_TIME and event_type is None):
             raise InvalidGoalError()
-        fields = {"course_id": None, "race_name": None, "race_date": None, "calendar_race_id": None}
+        fields = {
+            "course_id": None, "race_name": None, "race_date": None, "calendar_race_id": None,
+            "shared_with_club": False,
+        }
     else:
         course_id, race_name, race_date = data.course_id, (data.race_name or "").strip(), data.race_date
         if course_id is not None:
@@ -88,6 +91,7 @@ def _fields(db: Session, data: SeasonGoalWrite) -> dict:
         fields = {
             "course_id": course_id, "race_name": race_name, "race_date": race_date,
             "calendar_race_id": data.calendar_race_id if course_id is None else None,
+            "shared_with_club": data.shared_with_club,
         }
     if event_type is not None and event_type not in CANONICAL_TYPES:
         raise InvalidGoalError()

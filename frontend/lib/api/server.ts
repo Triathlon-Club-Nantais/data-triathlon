@@ -13,6 +13,7 @@ import type {
   ClubBestTime,
   ClubLastOuting,
   ClubSummary,
+  ClubUpcomingRace,
   CourseDetail,
   CourseQuery,
   CourseSource,
@@ -290,6 +291,9 @@ export const apiServer = {
     opts: { season?: number; federal_only?: boolean } = {},
     fetchOpts: FetchOpts = {},
   ) => serverFetch<ClubBestTime[]>(`/club/best-times${toQuery(opts)}`, fetchOpts),
+  /** Épreuves à venir que des adhérents acceptent de montrer au club (#1955). */
+  getClubUpcomingRaces: (fetchOpts: FetchOpts = {}) =>
+    serverFetch<ClubUpcomingRace[]>("/club/upcoming-races", fetchOpts),
   /** Dernière sortie du club dans la saison en cours (#1619), `null` sans course TCN. */
   getClubLastOuting: (opts: { federal_only?: boolean; seasons?: number[] } = {}, fetchOpts: FetchOpts = {}) =>
     serverFetch<ClubLastOuting | null>(`/club/last-outing${toQuery(opts)}`, fetchOpts),

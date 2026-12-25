@@ -7,7 +7,7 @@ du `conftest` local. Les tests de refus ouvrent leur propre session, plus
 Les trois issues de chaque ressource — 401 anonyme, 403 connecté sans le
 pouvoir, succès avec — suivent le patron de `test_course_reliability_api.py`.
 """
-from datetime import date
+from datetime import date, datetime
 
 import pytest
 
@@ -1253,6 +1253,62 @@ def test_unvalidating_an_absurd_season_is_refused(client, db_session, coureur):
 )
 def test_public_pagination_rejects_an_overflowing_page(client, chemin):
     assert client.get(chemin, params={"page": 10**20}).status_code == 422
+
+
+# --- GET /admin/season-validations.csv (#1953) ------------------------------
+
+
+def test_season_validations_export_lists_the_validated_athletes_and_neutralizes_formulas(
+    client, db_session, epreuve
+):
+    athlete = athlete_repository.get_or_create(db_session, nom="=HOSTILE", prenom="Eva")
+    participation_repository.create(db_session, athlete_id=athlete.id, course_id=epreuve.id, bib_number="9")
+    athlete_repository.get_or_create(db_session, nom="NONVALIDE", prenom="Noé")
+    user = _session_etroite(client, db_session, P.ATHLETES_SEASON_VALIDATE)
+    user.display_name = "+Bureau"
+    validation = season_validation_repository.create(
+        db_session, athlete_id=athlete.id, season=2025, validated_by_user_id=user.id
+    )
+    # 23 h 30 UTC le 31 décembre : déjà le 1er janvier à Paris.
+    validation.validated_at = datetime(2025, 12, 31, 23, 30)
+    db_session.commit()
+
+    reponse = client.get("/api/v1/admin/season-validations.csv", params={"season": 2025})
+
+    assert reponse.status_code == 200
+    assert reponse.headers["content-disposition"] == 'attachment; filename="validations-2025-2026.csv"'
+    assert reponse.text.lstrip("\ufeff").splitlines() == [
+        "Nom;Prénom;Épreuves comptées pour le quota;Bénévolat;Validé par;Date",
+        "'=HOSTILE;Eva;1;Non;'+Bureau;2026-01-01",
+    ]
+
+
+def test_season_validations_export_counts_the_validated_athletes_only(client, db_session, epreuve, monkeypatch):
+    user = _session_etroite(client, db_session, P.ATHLETES_SEASON_VALIDATE)
+    athlete = athlete_repository.get_or_create(db_session, nom="EXCLUSIF", prenom="Eva")
+    season_validation_repository.create(db_session, athlete_id=athlete.id, season=2025, validated_by_user_id=user.id)
+    db_session.commit()
+    aggregate = athlete_repository.list_with_season_participation_count
+    loaded = []
+
+    def spy(*args, **kwargs):
+        rows = aggregate(*args, **kwargs)
+        loaded.extend(row[0].id for row in rows)
+        return rows
+
+    monkeypatch.setattr(athlete_repository, "list_with_season_participation_count", spy)
+
+    client.get("/api/v1/admin/season-validations.csv", params={"season": 2025})
+
+    assert loaded == [athlete.id]
+
+
+def test_season_validations_export_without_the_permission_returns_403(client, db_session):
+    _session_etroite(client, db_session, P.PAGES_PREVIEW)
+
+    reponse = client.get("/api/v1/admin/season-validations.csv", params={"season": 2025})
+
+    assert reponse.status_code == 403
 
 
 # --- Renommage vers un nom qui ne désigne personne (#2170) -------------------
