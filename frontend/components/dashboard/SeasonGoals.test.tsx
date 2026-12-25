@@ -102,6 +102,18 @@ describe("SeasonGoals (#1373)", () => {
     expect(nombre).toHaveTextContent("Atteint");
   });
 
+  it("retries a failed goals read", async () => {
+    getSeasonGoals.mockRejectedValueOnce(new Error("Erreur réseau"));
+    afficher();
+
+    const retry = await screen.findByRole("button", { name: "Réessayer" });
+    expect(screen.getByRole("alert")).toHaveTextContent("Erreur réseau");
+    await userEvent.click(retry);
+
+    expect(await screen.findByText("6 épreuves")).toBeInTheDocument();
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+
   it("adds a time goal from the form", async () => {
     createSeasonGoal.mockResolvedValue(TEMPS);
     afficher();
