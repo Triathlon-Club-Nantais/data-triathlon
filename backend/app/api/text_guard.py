@@ -21,20 +21,33 @@ def _refusal(loc: tuple) -> RequestValidationError:
     )
 
 
+def _children(value):
+    if isinstance(value, dict):
+        for key, item in value.items():
+            yield key, key
+            yield key, item
+    else:
+        yield from enumerate(value)
+
+
 def _check(loc: tuple, value) -> None:
-    # Pile explicite : un JSON très imbriqué ne doit pas épuiser la récursion.
-    pending = [(loc, value)]
-    while pending:
-        loc, value = pending.pop()
-        if isinstance(value, str):
-            if _FORBIDDEN.search(value):
-                raise _refusal(loc)
-        elif isinstance(value, dict):
-            for key, item in reversed(value.items()):
-                pending.append(((*loc, key), item))
-                pending.append(((*loc, key), key))
-        elif isinstance(value, list):
-            pending.extend(((*loc, index), item) for index, item in reversed(list(enumerate(value))))
+    # Pile d'itérateurs et chemin unique : un JSON profond ou large, envoyé par un anonyme,
+    # ne doit épuiser ni la récursion ni la mémoire.
+    path = list(loc[:-1])
+    stack = [iter([(loc[-1], value)])]
+    while stack:
+        for key, item in stack[-1]:
+            if isinstance(item, str):
+                if _FORBIDDEN.search(item):
+                    raise _refusal((*path, key))
+            elif isinstance(item, (dict, list)):
+                path.append(key)
+                stack.append(_children(item))
+                break
+        else:
+            stack.pop()
+            if path:
+                path.pop()
 
 
 async def reject_invalid_text(request: Request) -> None:
