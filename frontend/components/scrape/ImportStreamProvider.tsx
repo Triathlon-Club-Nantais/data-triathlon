@@ -133,7 +133,9 @@ function annoncer(
     captureEvent("results_import_failed", { reason: motif });
     const attente = Math.max(0, (state.retryAfter ?? 0) - Math.floor((Date.now() - state.endedAt) / 1000));
     const echec = echecImport(state, attente)!;
-    if (motif === "plafond" || motif === "en_cours") {
+    if (motif === "differe") {
+      toast.success(echec.titre, { ...persistant, description: echec.description });
+    } else if (motif === "plafond" || motif === "en_cours") {
       toast.warning(echec.titre, {
         ...persistant,
         description: echec.description,

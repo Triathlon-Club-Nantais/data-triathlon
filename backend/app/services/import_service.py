@@ -13,8 +13,11 @@ from sqlalchemy.orm import Session
 
 from app.core.config import Settings
 from app.core.exceptions import (
+    DeferralFailedError,
     DomainError,
     ImportAlreadyRunningError,
+    ImportDeferredError,
+    ImportTooLargeError,
     InvalidUrlError,
     PersistenceError,
     ProviderNotSupportedError,
@@ -22,7 +25,7 @@ from app.core.exceptions import (
 )
 from app.core.time import utcnow
 from app.repositories import course_repository, lock_repository
-from app.services import import_dispatch, import_persistence
+from app.services import import_dispatch, import_persistence, large_import
 from app.services.deadlock import deadlock_retries
 from app.services.scrape_marker import scraping
 
@@ -31,7 +34,7 @@ logger = logging.getLogger(__name__)
 
 def import_event(
     db: Session, url: str, settings: Settings, force: bool = False, persist: bool = True,
-    *, single_heat: bool = False,
+    *, single_heat: bool = False, defer_large: bool = False,
 ) -> dict:
     """Import complet (bloquant). Renvoie {imported, updated, skipped, reconciled, [cached]}.
 
@@ -56,15 +59,25 @@ def import_event(
         # Relâche la lecture du cache : le scrape peut durer des minutes (#1015).
         db.rollback()
 
+    if defer_large:
+        large_import.ensure_not_pending(url, single_heat=single_heat)
     with scraping(url, single_heat=single_heat):
-        return _scrape_and_persist(db, url, settings, force=force, persist=persist, single_heat=single_heat)
+        try:
+            return _scrape_and_persist(
+                db, url, settings, force=force, persist=persist, single_heat=single_heat,
+                max_participants=large_import.MAX_WEB_PARTICIPANTS if defer_large else None,
+            )
+        except ImportTooLargeError:
+            large_import.defer(url, settings, single_heat=single_heat)
 
 
 def _scrape_and_persist(
     db: Session, url: str, settings: Settings, *, force: bool, persist: bool, single_heat: bool,
+    max_participants: int | None,
 ) -> dict:
     results, trace = import_dispatch.scrape_all(
         url, db, settings, single_heat=single_heat, use_cache_probe=not force,
+        max_participants=max_participants,
     )
     if not results:
         return {
@@ -141,7 +154,7 @@ def _lock_url_and_recheck_cache(
 
 def iter_import_event(
     db: Session, url: str, settings: Settings, force: bool = False, persist: bool = True,
-    *, single_heat: bool = False,
+    *, single_heat: bool = False, defer_large: bool = False,
 ) -> Iterator[dict]:
     """
     Générateur de progression pour le SSE. Émet des dicts de phase :
@@ -151,7 +164,10 @@ def iter_import_event(
     `error_kind` (#1367) range l'échec pour l'analytics, sans le texte du
     message, qui peut citer une URL ou un nom : `invalid_url`,
     `unsupported_provider`, `unsupported_url`, `results_unavailable`, `scraper`,
-    `persistence` ou `already_running` (#2000).
+    `persistence`, `already_running` (#2000), `deferred` ou `deferral_failed` (#2001).
+
+    `defer_large=True` (les routes d'import, jamais la CLI) confie au batch une
+    épreuve trop grande pour le process web (`large_import`).
 
     La phase `done` porte un contrat stable — `imported`, `updated`, `skipped`,
     `reconciled`, `reassignments`, `passive_sources`, `total`, `courses` — sur
@@ -185,16 +201,23 @@ def iter_import_event(
         db.rollback()
 
     try:
+        if defer_large:
+            large_import.ensure_not_pending(url, single_heat=single_heat)
         with scraping(url, single_heat=single_heat):
-            yield from _iter_scrape_and_persist(
-                db, url, settings, force=force, persist=persist, single_heat=single_heat,
-            )
-    except ImportAlreadyRunningError as exc:
+            try:
+                yield from _iter_scrape_and_persist(
+                    db, url, settings, force=force, persist=persist, single_heat=single_heat,
+                    max_participants=large_import.MAX_WEB_PARTICIPANTS if defer_large else None,
+                )
+            except ImportTooLargeError:
+                large_import.defer(url, settings, single_heat=single_heat)
+    except (ImportAlreadyRunningError, ImportDeferredError, DeferralFailedError) as exc:
         yield {"phase": "error", "message": exc.message, "error_kind": exc.error_kind}
 
 
 def _iter_scrape_and_persist(
     db: Session, url: str, settings: Settings, *, force: bool, persist: bool, single_heat: bool,
+    max_participants: int | None,
 ) -> Iterator[dict]:
     yield {"phase": "scraping", "message": "Récupération des participants…"}
     try:
@@ -205,6 +228,7 @@ def _iter_scrape_and_persist(
         # y compris sur un heat Klikego de 250 finishers (revue finale #698).
         results, trace = yield from import_dispatch.scrape_all_streaming(
             url, db, settings, single_heat=single_heat, use_cache_probe=not force,
+            max_participants=max_participants,
         )
     except (ProviderNotSupportedError, ScraperError) as exc:
         yield {"phase": "error", "message": exc.message, "error_kind": exc.error_kind}

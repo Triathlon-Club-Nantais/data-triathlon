@@ -287,7 +287,7 @@ export function TcnScrapeForm() {
 
   const inputStatus = showUrlError
     ? "error"
-    : phase === "error"
+    : phase === "error" && motifEchec !== "differe"
         ? "warning"
         : running
           ? "active"
@@ -525,6 +525,24 @@ export function TcnScrapeForm() {
             <Alert
               status="warning"
               title="Import déjà en cours"
+              action={<Button variant="secondary" size="sm" onClick={submit}>Réessayer</Button>}
+            >
+              {error}
+            </Alert>
+          </div>
+        )}
+        {motifEchec === "differe" && (
+          <div style={{ marginTop: 14 }}>
+            <Alert status="success" title="Épreuve disponible plus tard">
+              {error}
+            </Alert>
+          </div>
+        )}
+        {motifEchec === "trop_grande" && (
+          <div style={{ marginTop: 14 }}>
+            <Alert
+              status="warning"
+              title="Épreuve trop grande pour être importée maintenant"
               action={<Button variant="secondary" size="sm" onClick={submit}>Réessayer</Button>}
             >
               {error}
@@ -1005,5 +1023,7 @@ function ImportBar({
  *  d'exception, qui porte l'anglais du navigateur sur une coupure réseau. */
 function toastEchec(state: ImportState) {
   const echec = echecImport(state, state.retryAfter ?? 0);
-  if (echec) toast.error(echec.titre, { description: echec.description });
+  if (!echec) return;
+  const annonce = motifEchecDe(state) === "differe" ? toast.success : toast.error;
+  annonce(echec.titre, { description: echec.description });
 }

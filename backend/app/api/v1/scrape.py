@@ -33,7 +33,7 @@ def scrape_event(
     distinct_id = str(user.id) if user else ANONYMOUS_DISTINCT_ID
     try:
         result = import_service.import_event(
-            db, str(body.url), settings, single_heat=body.single_heat,
+            db, str(body.url), settings, single_heat=body.single_heat, defer_large=True,
         )
     except Exception as exc:
         _capture_outcome(str(body.url), {
@@ -81,7 +81,7 @@ def scrape_event_stream(
         outcome = None
         try:
             for event in import_service.iter_import_event(
-                db, str(body.url), settings, single_heat=body.single_heat,
+                db, str(body.url), settings, single_heat=body.single_heat, defer_large=True,
             ):
                 emit(event)
                 if event.get("phase") in ("done", "error"):

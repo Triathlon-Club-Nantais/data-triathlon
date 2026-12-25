@@ -12,11 +12,14 @@ import { formatAttente, motCompte, plural } from "@/lib/utils/format";
  *  page est en cause, donc le seul qui vaille une saisie manuelle et un
  *  signalement au back-office. Sauf `already_running` (#2000) : l'import en cours
  *  va écrire le résultat, il n'y a rien à saisir. */
-export type MotifEchec = "plafond" | "service" | "en_cours" | "lecture";
+export type MotifEchec = "plafond" | "service" | "en_cours" | "differe" | "trop_grande" | "lecture";
 
 export function motifEchec(state: Pick<ImportState, "phase" | "errorStatus" | "errorKind">): MotifEchec | null {
   if (state.phase !== "error") return null;
   if (state.errorKind === "already_running") return "en_cours";
+  // Épreuve trop grande pour le site (#2001) : confiée au batch, ou non.
+  if (state.errorKind === "deferred") return "differe";
+  if (state.errorKind === "deferral_failed") return "trop_grande";
   if (state.errorStatus === 429) return "plafond";
   if (state.errorStatus === 0 || (state.errorStatus !== null && state.errorStatus >= 500)) return "service";
   return "lecture";
@@ -99,6 +102,10 @@ export function echecImport(
       titre: "Import déjà en cours",
       description: state.error ?? "Cette épreuve est en cours d'import. Réessayez dans quelques minutes.",
     };
+  if (motif === "differe")
+    return { titre: "Épreuve disponible plus tard", description: state.error ?? "" };
+  if (motif === "trop_grande")
+    return { titre: "Épreuve trop grande pour être importée maintenant", description: state.error ?? "" };
   if (motif === "lecture")
     return {
       titre: "Impossible d'importer automatiquement",

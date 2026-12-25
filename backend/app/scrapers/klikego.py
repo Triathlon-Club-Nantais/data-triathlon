@@ -17,7 +17,7 @@ import httpx
 from bs4 import BeautifulSoup
 
 from app.core import http
-from app.core.exceptions import ScraperError
+from app.core.exceptions import ImportTooLargeError, ScraperError
 
 from .base import (
     STATUS_DNF,
@@ -406,6 +406,7 @@ def _scrape_single_heat(
     event_id: str, heat: str, heat_label: str, event_name: str, slug: str,
     event_date: object, client: httpx.Client,
     *, on_detail_progress: Callable[[int, int], None] | None = None,
+    max_participants: int | None = None,
 ) -> list["ScrapedResult"]:
     """Scrape un heat Klikego (finishers + DNF/DNS/DSQ) — extraction du corps original.
 
@@ -445,6 +446,9 @@ def _scrape_single_heat(
         client=client,
         client_factory=lambda: http.client(timeout=30, headers=HEADERS),
     )
+    # La taille est connue ici, avant la phase C, qui coûte une requête par participant.
+    if max_participants is not None and len(results) > max_participants:
+        raise ImportTooLargeError()
     for r in results:
         r.event_name = plat.course_name(r.event_name, heat_label)
     _mark_duo_heat(results)
@@ -510,6 +514,7 @@ def _mark_duo_heat(results: list["ScrapedResult"]) -> None:
 def scrape_event_all(
     event_id: str, heat: str, event_name: str, slug: str,
     *, on_detail_progress: Callable[[int, int], None] | None = None,
+    max_participants: int | None = None,
 ) -> list["ScrapedResult"]:
     """Scrape un seul heat Klikego — contrat historique.
 
@@ -530,7 +535,7 @@ def scrape_event_all(
         event_date = _fetch_event_date(event_id, slug, client)
         return _scrape_single_heat(
             event_id, heat, "", event_name, slug, event_date, client,
-            on_detail_progress=on_detail_progress,
+            on_detail_progress=on_detail_progress, max_participants=max_participants,
         )
 
 
@@ -539,6 +544,7 @@ def scrape_event_fanout(
     *, cache_probe: Callable[[str], bool] | None = None,
     on_heat_start: Callable[[str, str, int, int], None] | None = None,
     on_detail_progress: Callable[[str, str, int, int, int, int], None] | None = None,
+    max_participants: int | None = None,
 ) -> tuple[list["ScrapedResult"], FanoutTrace]:
     """Scrape tous les heats publiés d'un événement Klikego (issue #156).
 
@@ -603,10 +609,16 @@ def scrape_event_fanout(
                     event_id, heat_slug, heat_label, event_name, slug,
                     heat_date or event_date, client,
                     on_detail_progress=detail_progress,
+                    # Le plafond porte sur l'événement : les heats déjà lus comptent.
+                    max_participants=(
+                        None if max_participants is None else max_participants - len(all_results)
+                    ),
                 )
                 for scraped in heat_results:
                     scraped.heat_dated = heat_date is not None
                 all_results.extend(heat_results)
+            except ImportTooLargeError:
+                raise
             except Exception as exc:
                 logger.warning("Heat %s de %s en échec : %s", heat_slug, event_id, exc)
                 trace.failures.append({"heat_slug": heat_slug, "reason": str(exc)})

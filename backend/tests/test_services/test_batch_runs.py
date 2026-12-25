@@ -480,3 +480,12 @@ def test_an_empty_report_archive_says_so():
 
     with pytest.raises(batch_runs.BatchReportUnreadableError):
         _fetch(_handler_bilan([_artefact()], tampon.getvalue()))
+
+
+def test_single_heat_is_sent_only_when_asked():
+    """#2001 : absente sinon, pour qu'un `main` qui ne la déclare pas ne réponde pas 422."""
+    handler, vues = _capture()
+
+    _dispatch(handler, single_heat=True)
+
+    assert json.loads(vues[0].content)["inputs"]["single_heat"] == "true"
