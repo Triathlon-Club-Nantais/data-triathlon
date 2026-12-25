@@ -533,10 +533,10 @@ class _Persister:
         course = resolution.course
         if resolution.passive_source is not None:
             self._note_passive(course, resolution.passive_source)
-        else:
+        elif course.id not in self._reached_by_active:
             self._reached_by_active.add(course.id)
-        if course.id not in self._courses:
-            # Constat de la machine, réécrit à chaque passage (#993).
+            # Constat de la machine, réécrit à chaque passage (#993) de la source active :
+            # une source passive ne sait pas toujours reconnaître ce format.
             course.ranked_by_laps = scraped.ranked_by_laps
         self._courses[course.id] = course
         self._heat_names[course.id].add(scraped.event_name)

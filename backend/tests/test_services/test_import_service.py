@@ -517,6 +517,25 @@ def test_a_lap_count_course_is_marked_and_left_out_of_time_statistics(db_session
     assert participation_stats_service.build(db_session, ligne) is None
 
 
+def test_a_passive_source_leaves_the_lap_count_mark_alone(db_session, patch_scraper):
+    """Only the active source says how the course is ranked."""
+    other_url = "https://autre.test/epreuve"
+    patch_scraper([_result("1", "UN", total_time="02:00:20", ranked_by_laps=True)])
+    import_service.import_event(db_session, URL, _settings())
+    course = course_repository.get_latest_by_source_url(db_session, URL)
+
+    patch_scraper([_result("1", "UN", total_time="02:00:20", source_url=other_url)])
+    import_service.import_event(db_session, other_url, _settings())
+    db_session.refresh(course)
+    assert [source.url for source in course.sources if not source.is_active] == [other_url]
+    assert course.ranked_by_laps is True
+
+    patch_scraper([_result("1", "UN", total_time="02:00:20")])
+    import_service.import_event(db_session, URL, _settings(), force=True)
+    db_session.refresh(course)
+    assert course.ranked_by_laps is False
+
+
 def test_import_calcule_l_indice_de_fiabilite(db_session, patch_scraper):
     patch_scraper([_result("1", "DUPONT", rank_overall=1), _result("2", "MARTIN", rank_overall=2)])
     import_service.import_event(db_session, URL, _settings())
