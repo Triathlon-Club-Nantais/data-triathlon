@@ -80,6 +80,15 @@ def is_tcn(club: str | None) -> bool:
 _CITY_LABEL = re.compile(r"\(\s*\d{5}\s*\)\s*$")
 
 
+_UNLICENSED_KEYS = frozenset({"nonlicencie", "nonlicenciee"})
+
+
+def is_unlicensed(label: str | None) -> bool:
+    """Whether a label says no club at all: empty, or « Non licencié »."""
+    key = broad_club_key(label or "")
+    return not key or key in _UNLICENSED_KEYS
+
+
 def is_significant_club(label: str | None) -> bool:
     """Vrai si `label` désigne un club qui sépare deux personnes (#1209) :
     non vide, pas une ville, hors de la portée TCN (ambiguë comprise)."""

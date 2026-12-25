@@ -256,3 +256,32 @@ def test_an_anonymised_entry_follows_its_youth_line_once_the_club_is_corrected(d
     _persist(db_session, _line("7", category="MIM", club="TCN"), teammate)
 
     assert ("7", "SAISIE", "01:00:00") in _rows(db_session)
+
+
+@pytest.mark.parametrize("club", ["Non licencié", "NON LICENCIEE", "Non licencié(e)", "", None])
+@pytest.mark.parametrize(("entry_bib", "line_bib"), [("70", "7"), (None, "7"), (None, None)])
+def test_an_unlicensed_or_clubless_line_is_not_another_club(db_session, club, entry_bib, line_bib):
+    _entry(db_session, bib=entry_bib)
+
+    _persist(db_session, _line(line_bib, club=club))
+
+    assert [time for *_, time in _rows(db_session)] == ["00:59:00"]
+    assert _held(db_session) == (1 if entry_bib and line_bib else 0)
+
+
+def test_an_unlicensed_entry_takes_the_line_published_under_a_club(db_session):
+    row = _entry(db_session, bib=None)
+    row.club = "Non licencié"
+    db_session.flush()
+
+    _persist(db_session, _line("7", club="BLAIN TRI"))
+
+    assert [time for *_, time in _rows(db_session)] == ["00:59:00"]
+
+
+def test_an_unlicensed_youth_line_is_still_judged_as_another_club(db_session):
+    _entry(db_session, bib="70")
+
+    _persist(db_session, _line("7", category="MIM", club="Non licencié"))
+
+    assert len(_rows(db_session)) == 2
