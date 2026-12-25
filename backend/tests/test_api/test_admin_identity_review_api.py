@@ -15,7 +15,7 @@ from tests.test_api.test_admin_data_api import _session_etroite
 
 @pytest.fixture
 def swapped(db_session):
-    first = Athlete(nom="DUPONT", prenom="Jean", club="A", gender="M")
+    first = Athlete(nom="DUPONT", prenom="Jean", club="Triathlon Club Nantais", gender="M")
     second = Athlete(nom="JEAN", prenom="Dupont", club="B", gender="F")
     db_session.add_all([first, second])
     db_session.commit()

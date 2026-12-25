@@ -116,7 +116,7 @@ def test_homonyms_are_listed_when_one_is_a_licensed_member(db_session):
 
 def test_a_swapped_pair_the_recovery_would_not_merge_is_listed(db_session):
     """Q3 : sans club ni genre communs, la reprise ne fusionne pas ; la paire va en revue."""
-    first = _athlete(db_session, "DUPONT", "Jean", club="A", gender="M")
+    first = _athlete(db_session, "DUPONT", "Jean", club=TCN, gender="M")
     second = _athlete(db_session, "JEAN", "Dupont", club="B", gender="F")
 
     assert _reasons(db_session) == [("swapped", [first.id, second.id])]
@@ -130,8 +130,8 @@ def test_a_swapped_pair_the_recovery_will_merge_is_not_listed(db_session):
 
 
 def test_a_swapped_pair_on_one_race_is_listed_even_with_agreeing_signals(db_session):
-    first = _athlete(db_session, "DUPONT", "Jean", club="CLUB")
-    second = _athlete(db_session, "JEAN", "Dupont", club="CLUB")
+    first = _athlete(db_session, "DUPONT", "Jean", club=TCN)
+    second = _athlete(db_session, "JEAN", "Dupont", club=TCN)
     course = _course(db_session)
     _result(db_session, first, course, "1")
     _result(db_session, second, course, "2")
@@ -143,7 +143,7 @@ def test_a_swapped_pair_on_one_race_is_listed_even_with_agreeing_signals(db_sess
 
 
 def test_a_concatenated_pair_is_listed(db_session):
-    split = _athlete(db_session, "DUPONT", "Jean", club="A")
+    split = _athlete(db_session, "DUPONT", "Jean", club=TCN)
     whole = _athlete(db_session, "DUPONT JEAN", "", club="B")
 
     assert _reasons(db_session) == [("concatenated", [split.id, whole.id])]
@@ -159,7 +159,7 @@ def test_a_principal_record_on_a_variant_of_another_one_is_listed(db_session):
 
 
 def test_candidates_come_in_a_stable_order(db_session):
-    first = _athlete(db_session, "DUPONT", "Jean", club="A", gender="M")
+    first = _athlete(db_session, "DUPONT", "Jean", club=TCN, gender="M")
     second = _athlete(db_session, "JEAN", "Dupont", club="B", gender="F")
     principal = _athlete(db_session, "MARTIN", "Thomas", club=TCN)
     homonym = _athlete(db_session, "MARTIN", "Thomas", homonym_rank=1)
@@ -170,7 +170,7 @@ def test_candidates_come_in_a_stable_order(db_session):
 
 
 def test_an_ignored_pair_is_no_longer_listed_and_the_gesture_is_logged(db_session):
-    first = _athlete(db_session, "DUPONT", "Jean", club="A", gender="M")
+    first = _athlete(db_session, "DUPONT", "Jean", club=TCN, gender="M")
     second = _athlete(db_session, "JEAN", "Dupont", club="B", gender="F")
     admin = user_repository.create(db_session, email="admin@exemple.fr")
 
@@ -259,8 +259,8 @@ def test_a_concatenated_pair_the_recovery_will_merge_is_not_listed(db_session):
 
 def test_a_pair_the_merge_would_refuse_stays_listed_despite_agreeing_signals(db_session):
     """Deux comptes membres : la reprise ne pourra pas fusionner, la paire reste en revue."""
-    first = _athlete(db_session, "DUPONT", "Jean", club="CLUB", gender="M")
-    second = _athlete(db_session, "JEAN", "Dupont", club="CLUB", gender="M")
+    first = _athlete(db_session, "DUPONT", "Jean", club=TCN, gender="M")
+    second = _athlete(db_session, "JEAN", "Dupont", club=TCN, gender="M")
     for athlete, email in [(first, "a@x.fr"), (second, "b@x.fr")]:
         user_repository.create(db_session, email=email).athlete_id = athlete.id
     db_session.flush()
@@ -269,8 +269,8 @@ def test_a_pair_the_merge_would_refuse_stays_listed_despite_agreeing_signals(db_
 
 
 def test_a_pair_on_one_relay_counts_as_a_shared_race(db_session):
-    first = _athlete(db_session, "DUPONT", "Jean", club="CLUB")
-    second = _athlete(db_session, "JEAN", "Dupont", club="CLUB")
+    first = _athlete(db_session, "DUPONT", "Jean", club=TCN)
+    second = _athlete(db_session, "JEAN", "Dupont", club=TCN)
     relay = _result(db_session, first, _course(db_session, "Relais", is_relay=True), "9")
     participation_repository.replace_teammates(db_session, relay, [first.id, second.id])
 
@@ -278,7 +278,7 @@ def test_a_pair_on_one_relay_counts_as_a_shared_race(db_session):
 
 
 def test_a_pair_is_listed_once_under_its_first_reason(db_session):
-    kept = _athlete(db_session, "DUPONT", "Jean", club="A", gender="M")
+    kept = _athlete(db_session, "DUPONT", "Jean", club=TCN, gender="M")
     db_session.add(AthleteAlias(last_name_key="jean", first_name_key="dupont", athlete_id=kept.id))
     recreated = _athlete(db_session, "JEAN", "Dupont", club="B", gender="F")
 
@@ -295,16 +295,16 @@ def test_numbered_or_placeholder_records_are_left_out_of_swapped_and_concatenate
 
 
 def test_cases_of_one_reason_come_by_smallest_id(db_session):
-    late = _athlete(db_session, "ZORRO", "Ana", club="A", gender="M")
+    late = _athlete(db_session, "ZORRO", "Ana", club=TCN, gender="M")
     early_twin = _athlete(db_session, "ANA", "Zorro", club="B", gender="F")
-    other = _athlete(db_session, "BERT", "Luc", club="A", gender="M")
+    other = _athlete(db_session, "BERT", "Luc", club=TCN, gender="M")
     other_twin = _athlete(db_session, "LUC", "Bert", club="B", gender="F")
 
     assert _reasons(db_session) == [("swapped", [late.id, early_twin.id]), ("swapped", [other.id, other_twin.id])]
 
 
 def test_the_count_matches_the_list(db_session):
-    _athlete(db_session, "DUPONT", "Jean", club="A", gender="M")
+    _athlete(db_session, "DUPONT", "Jean", club=TCN, gender="M")
     _athlete(db_session, "JEAN", "Dupont", club="B", gender="F")
 
     assert athlete_identity_review.count(db_session) == len(athlete_identity_review.find_candidates(db_session)) == 1
@@ -313,6 +313,56 @@ def test_the_count_matches_the_list(db_session):
 @pytest.fixture
 def admin(db_session):
     return user_repository.create(db_session, email="admin-clubs@exemple.fr")
+
+
+@pytest.mark.parametrize("total_time", [None, "", "00:00:00"])
+def test_a_dns_bib_without_time_or_rank_is_not_a_second_bib(db_session, total_time):
+    member = _athlete(db_session, "MARTIN", "Thomas", club=TCN)
+    course = _course(db_session)
+    _result(db_session, member, course, "1", total_time="02:00:00", rank_overall=3)
+    participation_repository.create(
+        db_session, athlete_id=member.id, course_id=course.id, bib_number="2", status="DNS", total_time=total_time
+    )
+
+    assert _reasons(db_session) == []
+
+
+@pytest.mark.parametrize("outcome", [{"total_time": "02:10:00"}, {"rank_overall": 40}])
+def test_a_dns_bib_with_a_time_or_a_rank_stays_a_second_bib(db_session, outcome):
+    member = _athlete(db_session, "MARTIN", "Thomas", club=TCN)
+    course = _course(db_session)
+    _result(db_session, member, course, "1", total_time="02:00:00")
+    participation_repository.create(
+        db_session, athlete_id=member.id, course_id=course.id, bib_number="2", status="DNS", **outcome
+    )
+
+    assert _reasons(db_session) == [("same_course_bibs", [member.id])]
+
+
+@pytest.mark.parametrize("nom,prenom", [("JEAN", "Dupont"), ("DUPONT JEAN", "")])
+def test_a_pair_outside_the_club_is_not_listed(db_session, nom, prenom):
+    _athlete(db_session, "DUPONT", "Jean", club="A")
+    _athlete(db_session, nom, prenom, club="B")
+
+    assert _reasons(db_session) == []
+
+
+def test_a_pair_is_listed_when_only_a_counted_result_ties_it_to_the_club(db_session):
+    split = _athlete(db_session, "DUPONT", "Jean", club=TCN)
+    whole = _athlete(db_session, "DUPONT JEAN", "", club="B")
+    _result(db_session, whole, _course(db_session), "1", club=TCN)
+
+    assert _reasons(db_session) == [("concatenated", [split.id, whole.id])]
+
+
+@pytest.mark.parametrize(
+    "label",
+    [".", "-", "Fém", "Mas", "INDIV LIGUE PAYS DE LA LOIRE", "LIGUE PAYS DE LOIRE"],
+)
+def test_a_label_that_is_no_club_opens_no_multi_club_case(db_session, label):
+    _member_with_clubs(db_session, TCN, label)
+
+    assert _reasons(db_session) == []
 
 
 def _member_with_clubs(db, *clubs):
@@ -446,11 +496,11 @@ def test_a_confirmed_club_the_record_no_longer_carries_is_named_from_the_whole_b
 
 def test_the_list_and_its_count_are_kept_in_memory_until_a_commit(db_session):
     # #1352, #1384 : ni la liste ni la pastille ne relancent la revue entière à chaque page.
-    _athlete(db_session, "DUPONT", "Jean", club="A", gender="M")
+    _athlete(db_session, "DUPONT", "Jean", club=TCN, gender="M")
     _athlete(db_session, "JEAN", "Dupont", club="B", gender="F")
     assert athlete_identity_review.count(db_session) == 1
 
-    _athlete(db_session, "MARTIN", "Paul", club="A", gender="M")
+    _athlete(db_session, "MARTIN", "Paul", club=TCN, gender="M")
     _athlete(db_session, "PAUL", "Martin", club="B", gender="F")
     assert len(athlete_identity_review.cached_candidates(db_session)) == 1
     assert athlete_identity_review.count(db_session) == 1
@@ -461,7 +511,7 @@ def test_the_list_and_its_count_are_kept_in_memory_until_a_commit(db_session):
 
 
 def test_an_arbitration_refreshes_the_count(db_session, admin):
-    first = _athlete(db_session, "DUPONT", "Jean", club="A", gender="M")
+    first = _athlete(db_session, "DUPONT", "Jean", club=TCN, gender="M")
     second = _athlete(db_session, "JEAN", "Dupont", club="B", gender="F")
     assert athlete_identity_review.count(db_session) == 1
 
@@ -476,7 +526,7 @@ def test_an_arbitration_refreshes_the_count(db_session, admin):
 def test_merging_the_pair_refreshes_the_count(db_session, admin):
     from app.services import athlete_merge
 
-    first = _athlete(db_session, "DUPONT", "Jean", club="A", gender="M")
+    first = _athlete(db_session, "DUPONT", "Jean", club=TCN, gender="M")
     second = _athlete(db_session, "JEAN", "Dupont", club="B", gender="F")
     assert athlete_identity_review.count(db_session) == 1
 
