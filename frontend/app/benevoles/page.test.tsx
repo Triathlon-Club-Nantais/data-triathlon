@@ -17,6 +17,7 @@ const {
   searchAthletesBenevole,
   updateParticipationFieldsBenevole,
   getValidationQueueHistory,
+  getPublishedMatches,
   getSession,
 } = vi.hoisted(() => ({
   getBenevoleQueue: vi.fn(),
@@ -31,6 +32,7 @@ const {
   // Toujours en attente : ValidationBacklogChart (US13, #466) est secondaire à
   // cette page, cette suite n'a pas à en asserter le contenu.
   getValidationQueueHistory: vi.fn(() => new Promise(() => {})),
+  getPublishedMatches: vi.fn(async () => []),
   getSession: vi.fn(),
 }));
 
@@ -49,6 +51,7 @@ vi.mock("@/lib/api/client", async (importOriginal) => {
       searchAthletesBenevole,
       updateParticipationFieldsBenevole,
       getValidationQueueHistory,
+      getPublishedMatches,
       getSession,
     },
   };

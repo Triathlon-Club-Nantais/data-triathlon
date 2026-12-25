@@ -26,6 +26,13 @@
               }
             ]
           },
+          "coached_sessions": {
+            "items": {
+              "$ref": "#/components/schemas/ExportedCoachedSession"
+            },
+            "title": "Coached Sessions",
+            "type": "array"
+          },
           "feedback": {
             "items": {
               "$ref": "#/components/schemas/ExportedFeedback"
@@ -100,7 +107,8 @@
           "public_page",
           "volunteer_actions",
           "feedback",
-          "results"
+          "results",
+          "coached_sessions"
         ],
         "title": "AccountExport",
         "type": "object"
@@ -3052,6 +3060,25 @@
         "title": "ClubSummary",
         "type": "object"
       },
+      "CoachRead": {
+        "description": "Un compte encadrant (#1957), son nom seul.",
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name"
+        ],
+        "title": "CoachRead",
+        "type": "object"
+      },
       "ColumnPreview": {
         "description": "Une colonne du fichier, telle que l'écran la présente.",
         "properties": {
@@ -4436,6 +4463,58 @@
           "club"
         ],
         "title": "ExportedAthlete",
+        "type": "object"
+      },
+      "ExportedCoachedSession": {
+        "description": "Une séance encadrée par le compte (#1957), sans sa note ni ses inscrits.",
+        "properties": {
+          "date": {
+            "format": "date",
+            "title": "Date",
+            "type": "string"
+          },
+          "location": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Location"
+          },
+          "session_type": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Session Type"
+          },
+          "start_time": {
+            "anyOf": [
+              {
+                "format": "time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Start Time"
+          }
+        },
+        "required": [
+          "date",
+          "start_time",
+          "location",
+          "session_type"
+        ],
+        "title": "ExportedCoachedSession",
         "type": "object"
       },
       "ExportedFeedback": {
@@ -9170,6 +9249,52 @@
         "title": "PublicPageSettingsWrite",
         "type": "object"
       },
+      "PublishedMatch": {
+        "description": "Résultat publié de même rang et de même temps qu'une saisie en attente (#2153).",
+        "properties": {
+          "course_id": {
+            "title": "Course Id",
+            "type": "integer"
+          },
+          "event_date": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Event Date"
+          },
+          "event_name": {
+            "title": "Event Name",
+            "type": "string"
+          },
+          "includes_athlete": {
+            "title": "Includes Athlete",
+            "type": "boolean"
+          },
+          "is_relay": {
+            "default": false,
+            "title": "Is Relay",
+            "type": "boolean"
+          },
+          "participation_id": {
+            "title": "Participation Id",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "participation_id",
+          "course_id",
+          "event_name",
+          "includes_athlete"
+        ],
+        "title": "PublishedMatch",
+        "type": "object"
+      },
       "RankBucket": {
         "properties": {
           "podiums": {
@@ -11198,6 +11323,16 @@
         "additionalProperties": false,
         "description": "Création d'un entraînement. Seule `date` est obligatoire (#868).",
         "properties": {
+          "coach_ids": {
+            "default": [],
+            "items": {
+              "maximum": 2147483647.0,
+              "minimum": 1.0,
+              "type": "integer"
+            },
+            "title": "Coach Ids",
+            "type": "array"
+          },
           "date": {
             "format": "date",
             "title": "Date",
@@ -11257,6 +11392,13 @@
       "TrainingSessionDetailRead": {
         "description": "Un entraînement et sa liste de participants inscrits.",
         "properties": {
+          "coaches": {
+            "items": {
+              "$ref": "#/components/schemas/CoachRead"
+            },
+            "title": "Coaches",
+            "type": "array"
+          },
           "date": {
             "format": "date",
             "title": "Date",
@@ -11349,6 +11491,7 @@
           "group_ids",
           "recurrence_id",
           "detached",
+          "coaches",
           "participants"
         ],
         "title": "TrainingSessionDetailRead",
@@ -11357,6 +11500,13 @@
       "TrainingSessionRead": {
         "description": "Un entraînement tel qu'il apparaît dans la liste du calendrier.\n\n`participant_count` évite un aller-retour par séance pour afficher la\nliste ; il ne remplace pas le détail, qui seul nomme les inscrits.",
         "properties": {
+          "coaches": {
+            "items": {
+              "$ref": "#/components/schemas/CoachRead"
+            },
+            "title": "Coaches",
+            "type": "array"
+          },
           "date": {
             "format": "date",
             "title": "Date",
@@ -11441,15 +11591,32 @@
           "participant_count",
           "group_ids",
           "recurrence_id",
-          "detached"
+          "detached",
+          "coaches"
         ],
         "title": "TrainingSessionRead",
         "type": "object"
       },
       "TrainingSessionUpdate": {
         "additionalProperties": false,
-        "description": "Modification d'un entraînement. Les cinq champs sont facultatifs et\nindépendants — seuls ceux fournis sont écrits (même patron que `GroupUpdate`).\n\n`note` (#869) n'est *pas* nullable côté modèle (`TrainingSession.note`,\n`NOT NULL`, défaut `\"\"`) : un `PATCH` envoyant `null` n'a pas de sens\n(« pas de note » se dit `\"\"`), traité côté route comme « champ absent ».",
+        "description": "Modification d'un entraînement. Les champs sont facultatifs et\nindépendants — seuls ceux fournis sont écrits (même patron que `GroupUpdate`).\n\n`note` (#869) n'est *pas* nullable côté modèle (`TrainingSession.note`,\n`NOT NULL`, défaut `\"\"`) : un `PATCH` envoyant `null` n'a pas de sens\n(« pas de note » se dit `\"\"`), traité côté route comme « champ absent ».",
         "properties": {
+          "coach_ids": {
+            "anyOf": [
+              {
+                "items": {
+                  "maximum": 2147483647.0,
+                  "minimum": 1.0,
+                  "type": "integer"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Coach Ids"
+          },
           "date": {
             "anyOf": [
               {
@@ -16723,6 +16890,32 @@
         ]
       }
     },
+    "/api/v1/admin/training-coaches": {
+      "get": {
+        "description": "Les comptes qu'on peut choisir comme encadrants (#1957).",
+        "operationId": "list_training_coaches_api_v1_admin_training_coaches_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/CoachRead"
+                  },
+                  "title": "Response List Training Coaches Api V1 Admin Training Coaches Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "List Training Coaches",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
     "/api/v1/admin/training-groups": {
       "get": {
         "operationId": "list_training_groups_api_v1_admin_training_groups_get",
@@ -19665,6 +19858,32 @@
           }
         },
         "summary": "Queue History",
+        "tags": [
+          "benevoles"
+        ]
+      }
+    },
+    "/api/v1/benevoles/queue/published": {
+      "get": {
+        "description": "Saisies en attente dont le résultat est déjà publié (#2153). Une indication : rien n'est tranché.",
+        "operationId": "queue_published_matches_api_v1_benevoles_queue_published_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/PublishedMatch"
+                  },
+                  "title": "Response Queue Published Matches Api V1 Benevoles Queue Published Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Queue Published Matches",
         "tags": [
           "benevoles"
         ]

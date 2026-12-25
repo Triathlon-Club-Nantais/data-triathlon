@@ -3,15 +3,16 @@ import { act, renderHook as renderHookBrut, waitFor } from "@testing-library/rea
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import type { AthleteBrief, Participation } from "@/lib/types";
 
-const { getBenevoleQueue, getBenevoleRejected, toastSuccess } = vi.hoisted(() => ({
+const { getBenevoleQueue, getBenevoleRejected, getPublishedMatches, toastSuccess } = vi.hoisted(() => ({
   getBenevoleQueue: vi.fn(),
   getBenevoleRejected: vi.fn(),
+  getPublishedMatches: vi.fn(async () => []),
   toastSuccess: vi.fn(),
 }));
 
 vi.mock("@/lib/api/client", async (importOriginal) => {
   const original = await importOriginal<typeof import("@/lib/api/client")>();
-  return { ...original, apiClient: { getBenevoleQueue, getBenevoleRejected } };
+  return { ...original, apiClient: { getBenevoleQueue, getBenevoleRejected, getPublishedMatches } };
 });
 vi.mock("sonner", () => ({ toast: { success: toastSuccess, error: vi.fn() } }));
 
@@ -185,6 +186,16 @@ describe("useFileValidation", () => {
     const { result } = await monter();
     act(() => result.current.surChangement(participation(2, { bib_number: "413" })));
     expect(badgeRefreshes()).toBe(1);
+  });
+
+  it("looks for published results again after a field save (#2153)", async () => {
+    const { result } = await monter();
+    await waitFor(() => expect(result.current.publishedMatches).toEqual([]));
+    const calls = getPublishedMatches.mock.calls.length;
+
+    act(() => result.current.surChangement(participation(2, { rank_overall: 13 })));
+
+    await waitFor(() => expect(getPublishedMatches.mock.calls.length).toBe(calls + 1));
   });
 
   it("logging out goes back to the gate, says so and refreshes the badge (#1232)", async () => {

@@ -45,6 +45,7 @@ function seance(id: number, champs: Partial<TrainingSession> = {}): TrainingSess
     group_ids: [],
     recurrence_id: null,
     detached: false,
+    coaches: [],
     ...champs,
   };
 }

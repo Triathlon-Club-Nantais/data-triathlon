@@ -15,6 +15,7 @@ const SEANCE: TrainingSession = {
   group_ids: [],
   recurrence_id: null,
   detached: false,
+  coaches: [],
 };
 
 describe("EntrainementForm", () => {
@@ -91,5 +92,24 @@ describe("EntrainementForm", () => {
     render(<EntrainementForm soumettre={vi.fn()} enCours={false} libelleSoumission="Créer" />);
 
     expect(screen.getByRole("button", { name: /créer/i })).toBeDisabled();
+  });
+
+  it("propose les encadrants, garde celui déjà noté et les soumet (#1957)", async () => {
+    const soumettre = vi.fn();
+    render(
+      <EntrainementForm
+        entrainement={{ ...SEANCE, coaches: [{ id: 9, name: "Ancien" }] }}
+        soumettre={soumettre}
+        enCours={false}
+        libelleSoumission="Enregistrer"
+        encadrants={[{ id: 7, name: "Camille" }]}
+      />,
+    );
+
+    expect(screen.getByRole("checkbox", { name: "Ancien" })).toBeChecked();
+    await userEvent.click(screen.getByRole("checkbox", { name: "Camille" }));
+    await userEvent.click(screen.getByRole("button", { name: "Enregistrer" }));
+
+    expect(soumettre).toHaveBeenCalledWith(expect.objectContaining({ coach_ids: [7, 9] }));
   });
 });
