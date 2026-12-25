@@ -377,9 +377,6 @@ export function mayHaveBeenWritten(error: unknown) {
   return !(error instanceof ApiError && error.status >= 400 && error.status < 500);
 }
 
-/** Les clés des envois sans réponse sûre, hors composant : la note d'appel se referme puis se rouvre. */
-const sendKeys = new Map<string, string>();
-
 // `randomUUID` n'existe pas hors HTTPS (essai sur un téléphone du réseau local).
 const newSendKey = () =>
   Array.from(crypto.getRandomValues(new Uint8Array(16)), (byte) => byte.toString(16).padStart(2, "0")).join("");
@@ -403,11 +400,13 @@ export function useSendLogEntry() {
       client.invalidateQueries({ queryKey: queryKeys.profile(profileId) });
       return written;
     }
-    const slot = `${profileId}\n${text}`;
-    const key = (doubtful === text && sendKeys.get(slot)) || newSendKey();
-    sendKeys.set(slot, key);
+    // Hors composant (la note d'appel se referme puis se rouvre), vidée avec la session, et
+    // propre au jour : le même texte un autre jour est une autre entrée.
+    const slot = queryKeys.appelLocal("send-key", profileId, localToday(), text);
+    const key = (doubtful === text && client.getQueryData<string>(slot)) || newSendKey();
+    client.setQueryData(slot, key);
     await add.mutateAsync({ id: profileId, text, key });
-    sendKeys.delete(slot);
+    client.removeQueries({ queryKey: slot });
     return written;
   };
 }

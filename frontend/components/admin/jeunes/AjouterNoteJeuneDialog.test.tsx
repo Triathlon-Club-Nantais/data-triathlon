@@ -175,6 +175,22 @@ describe("AjouterNoteJeuneDialog", () => {
       await waitFor(() => expect(addProfileLogEntry).toHaveBeenCalledTimes(2));
     });
 
+    it("writes the same note again on a later day, under a new key (#2115)", async () => {
+      vi.useFakeTimers({ toFake: ["Date"] });
+      vi.setSystemTime(new Date(2026, 11, 21, 18, 0));
+      await lose();
+      vi.setSystemTime(new Date(2026, 11, 23, 18, 0));
+      getProfile.mockResolvedValue(journal());
+      addProfileLogEntry.mockResolvedValue({});
+
+      await send();
+
+      await waitFor(() => expect(addProfileLogEntry).toHaveBeenCalledTimes(2));
+      const [first, later] = addProfileLogEntry.mock.calls.map((call) => call[3]);
+      expect(later).not.toBe(first);
+      vi.useRealTimers();
+    });
+
     it("sends nothing while the journal cannot be read", async () => {
       await lose();
       getProfile.mockRejectedValue(new ApiError(0, "Erreur réseau"));
