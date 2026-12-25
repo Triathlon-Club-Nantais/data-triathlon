@@ -1,4 +1,5 @@
 """Licenciés du club par saison (#1202)."""
+import os
 from datetime import date
 
 import pytest
@@ -21,6 +22,11 @@ from app.repositories import (
     course_repository,
     participation_repository,
     tcn_count_repository,
+)
+
+_SQLITE_ONLY = pytest.mark.skipif(
+    bool(os.environ.get("TEST_POSTGRES_URL")),
+    reason="`EXPLAIN QUERY PLAN` est propre à SQLite ; le job PostgreSQL (#947) ne le lit pas.",
 )
 
 
@@ -378,6 +384,7 @@ def test_an_ambiguous_licensee_is_always_to_settle(db_session):
     assert club_member_repository.count_to_settle(db_session, 2026) == 1
 
 
+@_SQLITE_ONLY
 def test_count_to_settle_reads_records_through_the_identity_index(db_session):
     """#2155: the badge is computed on every back-office page, over every record."""
     from sqlalchemy import event
