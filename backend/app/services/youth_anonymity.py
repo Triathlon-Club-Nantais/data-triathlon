@@ -251,7 +251,7 @@ class ClubYouth:
         )
         if not anonymised and not self.is_youth_row(course, scraped.category, [scraped.event_name]):
             self.keep(course.id, scraped)
-            if existing and existing.athlete_locked:
+            if existing and (existing.athlete_locked or existing.teammate_links):
                 self._named_records[course.id] |= {a.id for a in athletes}
             return Decision(scraped)
         protected = existing is not None and self._protected(existing)

@@ -1394,3 +1394,23 @@ def test_rereading_an_adult_race_does_not_query_each_row(db_session):
         event.remove(db_session.get_bind(), "before_cursor_execute", count)
 
     assert len(queries) < len(rows)
+
+
+@pytest.mark.parametrize("new_bib", ["", "7"], ids=["bibless", "bib-added"])
+def test_a_youth_in_a_relay_composed_by_an_admin_keeps_the_name_on_their_own_row(db_session, new_bib):
+    solo = _row("", "PARTI", "Lou", club=TCN, event_name="Tri A", category="MIM")
+    relay = _row("5", "LES X", "", club="", event_name="Tri A", category="SEM")
+    _persist(db_session, relay)
+    db_session.query(Course).one().is_relay = True
+    team = [_athlete(db_session, "PARTI", "Lou"), _athlete(db_session, "EQUIPIER", "Sam")]
+    admin_actions.set_teammates(
+        db_session, participation_id=_by_bib(db_session, "5").id, teammates=[a.id for a in team],
+        user_id=user_repository.create(db_session, email="admin@example.org", display_name="Admin").id,
+    )
+    db_session.expire_all()
+    _persist(db_session, solo, relay)
+
+    moved = _row(new_bib, "PARTI", "Lou", club="BLAIN TRI", event_name="Tri A", category="MIM")
+    _persist(db_session, moved, relay)
+
+    assert "PARTI" in [p.athlete.nom for p in db_session.query(Participation).filter(Participation.bib_number.is_(None))]
