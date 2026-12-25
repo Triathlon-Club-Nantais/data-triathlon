@@ -80,7 +80,9 @@ export default async function SeasonReportPage({
   searchParams: Promise<Record<string, string | undefined>>;
 }) {
   const sp = await searchParams;
-  const season = parseSeasonsParam(sp.season)[0] ?? currentSeason();
+  const asked = parseSeasonsParam(sp.season)[0];
+  // Les bornes de l'API : au-delà, elle répondrait 422.
+  const season = asked !== undefined && asked >= 2000 && asked <= 2100 ? asked : currentSeason();
   const federal_only = federalOnlyFromParam(sp.sports);
 
   const [report, seasonList] = await Promise.all([
@@ -95,6 +97,14 @@ export default async function SeasonReportPage({
   const disciplines = [...new Set([...now.keys(), ...before.keys()])].sort(
     (a, b) => (now.get(b) ?? 0) - (now.get(a) ?? 0),
   );
+  const scope = federal_only
+    ? "Disciplines de la fédération de triathlon seulement : trail, course à pied et cyclisme sont exclus."
+    : "Toutes les disciplines, trail, course à pied et cyclisme compris.";
+  // Une saison entamée se compare à une saison complète : le document le dit.
+  const asOf =
+    season === currentSeason()
+      ? ` Saison en cours, chiffres au ${new Date().toLocaleDateString("fr-FR", { timeZone: "Europe/Paris", day: "2-digit", month: "2-digit", year: "numeric" })}.`
+      : "";
   const unnamed = current.podiums - podiums.length;
   const sportsSuffix = federal_only ? "" : `&${SPORTS_PARAM}=${SPORTS_ALL}`;
 
@@ -106,7 +116,7 @@ export default async function SeasonReportPage({
           backLabel="Espace club"
           eyebrow={CLUB_NAME}
           title="Bilan de saison"
-          description={`${seasonLabel(season)}, comparée à la précédente.`}
+          description={`${seasonLabel(season)}, comparée à la précédente.${asOf} ${scope}`}
           actions={
             <div className="flex flex-wrap items-center gap-3 print:hidden">
               <DisciplineToggle />
@@ -114,7 +124,7 @@ export default async function SeasonReportPage({
             </div>
           }
         />
-        <nav aria-label="Saison du bilan" className="flex flex-wrap gap-3 text-sm">
+        <nav aria-label="Saison du bilan" className="flex flex-wrap gap-3 text-sm print:hidden">
           {seasonList.map(({ start_year }) => (
             <Link
               key={start_year}
@@ -160,7 +170,7 @@ export default async function SeasonReportPage({
         </section>
 
         <p className="text-xs text-muted-foreground">
-          Résultats validés portant le nom du club. Les licenciés ayant couru comptent toutes les disciplines.
+          Résultats validés portant le nom du club, ou d&apos;un licencié rattaché à sa fiche, même sans le nom du club. Les licenciés ayant couru suivent le même périmètre de disciplines, équipiers de relais compris.
         </p>
       </div>
     </PageShell>

@@ -8,6 +8,7 @@ from datetime import date
 
 from sqlalchemy.orm import Session
 
+from app.core.youth import is_family_duo
 from app.repositories import (
     athlete_repository,
     club_member_repository,
@@ -30,6 +31,9 @@ def _is_adult(born: date | None, category: str | None, on: date) -> bool:
 
 
 def _names(entry: ClubPodiumEntry, signals: tuple, team: list[tuple], members: set[int]) -> list[str]:
+    # Parents et enfants : une ligne d'adulte peut être celle de l'enfant (#2168).
+    if is_family_duo(entry.event_name):
+        return []
     category, birth_date = signals
     on = date.fromisoformat(entry.event_date)
     if team:
@@ -53,7 +57,7 @@ def _names(entry: ClubPodiumEntry, signals: tuple, team: list[tuple], members: s
 
 def _figures(db: Session, season: int, federal_only: bool, podiums: int) -> ClubSeasonFigures:
     stats = stats_service.get_stats(db, club_only=True, seasons=[season], federal_only=federal_only)
-    activity = club_member_repository.licensee_activity(db, season)
+    activity = club_member_repository.licensee_activity(db, season, federal_only=federal_only)
     return ClubSeasonFigures(
         season=season,
         participations=stats["total"],

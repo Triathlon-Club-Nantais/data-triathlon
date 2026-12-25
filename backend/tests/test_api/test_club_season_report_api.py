@@ -1,6 +1,8 @@
 """Bilan de saison du club (#1954) : chiffres, comparaison, et personne de nommé à tort."""
 from datetime import date
 
+import pytest
+
 from app.models.club_member import LINK_AUTO, SOURCE_FFTRI, ClubMember
 from app.repositories import athlete_repository, course_repository, participation_repository
 
@@ -88,3 +90,62 @@ def test_report_does_not_name_an_opposed_athlete(client, db_session):
 
     assert report["current"]["podiums"] == 1
     assert report["podiums"] == []
+
+
+def test_report_names_nobody_on_a_parent_and_child_race(client, db_session):
+    _result(db_session, _course(db_session, "Aquathlon Parents Enfants"), "PARENT")
+    db_session.commit()
+
+    report = _report(client)
+
+    assert report["current"]["podiums"] == 1
+    assert report["podiums"] == []
+
+
+def test_report_does_not_name_a_teammate_from_another_club(client, db_session):
+    course = _course(db_session, "Relais", is_relay=True)
+    member, relay = _result(db_session, course, "GRAND", birth_date=date(1990, 1, 1), is_relay=True)
+    # La fiche de membre se prouve par un résultat individuel.
+    _result(db_session, _course(db_session), "GRAND", birth_date=date(1990, 1, 1), rank_overall=40, rank_category=40)
+    guest = athlete_repository.get_or_create(db_session, nom="AILLEURS", prenom="Alex", club="ASPTT")
+    guest.birth_date = date(1990, 1, 1)
+    participation_repository.replace_teammates(db_session, relay, [member.id, guest.id])
+    db_session.commit()
+
+    assert _named(_report(client)) == {"Alex GRAND"}
+
+
+def test_report_does_not_name_on_a_youth_category_despite_an_adult_birth_date(client, db_session):
+    _result(db_session, _course(db_session), "DOUTE", birth_date=date(1990, 1, 1), category="MIH")
+    db_session.commit()
+
+    assert _report(client)["podiums"] == []
+
+
+@pytest.mark.parametrize("label", ["DUPONT, DURAND", "DUPONT / DURAND"])
+def test_report_does_not_publish_a_team_label(client, db_session, label):
+    _result(db_session, _course(db_session), label, "")
+    db_session.commit()
+
+    report = _report(client)
+
+    assert report["current"]["podiums"] == 1
+    assert report["podiums"] == []
+
+
+def test_report_counts_licensees_within_the_asked_disciplines(client, db_session):
+    athlete, _ = _result(db_session, _course(db_session, "Trail", event_type="trail"), "SENTIER")
+    db_session.add(ClubMember(
+        season=2025, nom="SENTIER", prenom="Alex", licence_id="L1", athlete_id=athlete.id,
+        link_status=LINK_AUTO, source=SOURCE_FFTRI,
+    ))
+    db_session.commit()
+
+    raced = {
+        federal_only: client.get(
+            "/api/v1/club/season-report", params={"season": 2025, "federal_only": federal_only}
+        ).json()["current"]["licensees_raced"]
+        for federal_only in (True, False)
+    }
+
+    assert raced == {True: 0, False: 1}

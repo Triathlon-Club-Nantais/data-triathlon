@@ -980,10 +980,3 @@
 html .leaflet-container img.leaflet-tile { mix-blend-mode: normal; }
 /* Il reste le fond qui transparaît entre deux bords lissés : 1 px de recouvrement. */
 html .leaflet-container.tcn-zoom-fractionnaire img.leaflet-tile { width: 257px !important; height: 257px !important; }
-
-/* Impression (bilan de saison, #1954) : la navigation ne part pas sur le papier. */
-@media print {
-  nav {
-    display: none !important;
-  }
-}

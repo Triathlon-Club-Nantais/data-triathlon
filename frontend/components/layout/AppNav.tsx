@@ -231,7 +231,7 @@ export function AppNav({ initialExpanded = false }: { initialExpanded?: boolean 
       {/* ── Rail / panneau — md+ ── */}
       <nav
         aria-label="Navigation principale"
-        className="sticky top-0 z-30 hidden h-screen flex-none md:flex md:flex-col"
+        className="sticky top-0 z-30 hidden h-screen flex-none md:flex md:flex-col print:hidden"
         style={{
           width: expanded ? "var(--tcn-nav-panel)" : "var(--tcn-nav-rail)",
           background: "var(--tcn-surface)",
@@ -450,7 +450,7 @@ export function AppNav({ initialExpanded = false }: { initialExpanded?: boolean 
       {/* ── Barre basse mobile — les onglets de l'espace courant (#482, NAV-4) ── */}
       <nav
         aria-label="Navigation"
-        className="fixed inset-x-0 bottom-0 z-30 flex md:hidden"
+        className="fixed inset-x-0 bottom-0 z-30 flex md:hidden print:hidden"
         style={{
           height: "var(--tcn-nav-bottom)",
           background: "var(--tcn-surface)",

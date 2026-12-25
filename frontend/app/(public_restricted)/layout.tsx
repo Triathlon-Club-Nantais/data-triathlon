@@ -71,7 +71,7 @@ export default async function ProtegeLayout({ children }: { children: ReactNode 
           l'entrée la plus fréquentée de la nav — même arbitrage, et même
           habillage discret, que le guide admin (`app/admin/layout.tsx`). */}
       <div
-        className="mx-auto flex justify-end px-4 pt-4 sm:px-8 md:px-10"
+        className="mx-auto flex justify-end px-4 pt-4 sm:px-8 md:px-10 print:hidden"
         style={{ maxWidth: "var(--tcn-content-max)" }}
       >
         <Link

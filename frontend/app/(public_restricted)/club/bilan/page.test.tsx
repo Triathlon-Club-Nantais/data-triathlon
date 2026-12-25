@@ -80,4 +80,27 @@ describe("/club/bilan", () => {
     await userEvent.click(screen.getByRole("button", { name: "Imprimer" }));
     expect(print).toHaveBeenCalled();
   });
+
+  it("écrit sur le document le périmètre des disciplines", async () => {
+    await renderPage({ season: "2024" });
+    expect(screen.getByText(/trail, course à pied et cyclisme sont exclus/)).toBeInTheDocument();
+
+    await renderPage({ season: "2024", sports: "all" });
+    expect(screen.getByText(/trail, course à pied et cyclisme compris/)).toBeInTheDocument();
+  });
+
+  it("date les chiffres de la saison en cours, pas d'une saison close", async () => {
+    vi.useFakeTimers({ toFake: ["Date"], now: new Date("2026-10-31T23:30:00Z") });
+    await renderPage({ season: "2025" });
+    expect(screen.queryByText(/Saison en cours/)).not.toBeInTheDocument();
+
+    await renderPage({ season: "2026" });
+    expect(screen.getByText(/Saison en cours, chiffres au 01\/11\/2026/)).toBeInTheDocument();
+    vi.useRealTimers();
+  });
+
+  it.each(["1500", "2101"])("revient à la saison en cours pour ?season=%s", async (season) => {
+    await renderPage({ season });
+    expect(getClubSeasonReport).toHaveBeenLastCalledWith({ season: currentSeason(), federal_only: true });
+  });
 });
