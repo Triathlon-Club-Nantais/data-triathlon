@@ -11,7 +11,8 @@ année de naissance, #1255), qui qualifie toutes ses lignes,
 et la catégorie de la ligne, pour un heat mixte ou muet. Dans un nom d'épreuve,
 « parents-enfants » (et ses variantes) et « pour les enfants » ne comptent pas :
 duos familiaux et courses caritatives classent des adultes (#2168). Les autres
-signaux du même nom, et la catégorie, comptent toujours.
+signaux du même nom, et la catégorie, comptent toujours, et un âge d'enfant écrit
+autrement (« de 6 à 9 ans ») garde la tournure comme signal.
 """
 import re
 from datetime import date
@@ -32,7 +33,13 @@ _WORD_SPLIT_RE = re.compile(r"[^a-z0-9]+")
 # Un duo familial ou une course caritative compte des adultes, et l'anonymisation est
 # irréversible : ces tournures du nom d'épreuve ne le rendent pas jeune à elles seules.
 _NOT_YOUTH_WORDING_RE = re.compile(
-    r"\bparents?(?:\s*[-–/]\s*|\s+(?:et\s+)?)enfants?\b|\bpour\s+les\s+enfants\b"
+    r"\bparents?(?:\s*[-‐‑–—/]\s*|\s+(?:et\s+)?)enfants?\b|\bpour\s+les\s+enfants\b"
+)
+# Un âge écrit hors des formes lues ci-dessus : « enfants » reste alors le seul signal
+# de la course, et la tournure n'est pas écartée.
+_CHILD_AGE_HINT_RE = re.compile(
+    r"\b\d{1,2}\s*(?:a|et)\s*(?:1[0-5]|\d)\s*ans\b|\bmoins\s+de\s+(?:1[0-6]|\d)\s*ans\b"
+    r"|\bnee?s?\s+(?:entre|de)\b|\b20\d\d\s*[-/]\s*20\d\d\b"
 )
 # Codes FFTri/FFA : BB, EA, MP (ou MPO, Klikego, #1255), PO, PU, BE, MI, suivis ou non du sexe.
 # `M1F` (master) ne s'y confond pas.
@@ -65,5 +72,7 @@ def is_youth(event_name: str | None, category: str | None, *, event_year: int | 
     code = "".join((category or "").split()).upper()
     if _YOUTH_CATEGORY_RE.fullmatch(code):
         return True
-    name = _NOT_YOUTH_WORDING_RE.sub(" ", (deaccent(event_name) or "").lower())
+    name = (deaccent(event_name) or "").lower()
+    if not _CHILD_AGE_HINT_RE.search(name):
+        name = _NOT_YOUTH_WORDING_RE.sub(" ", name)
     return _has_youth_word(name, event_year) or _has_youth_word(category or "", event_year)

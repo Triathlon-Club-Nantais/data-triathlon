@@ -70,6 +70,9 @@ def test_birth_years_are_read_against_the_race_year():
     "Duo parents – enfants",
     "10 km Courir pour les enfants",
     "Course POUR LES ENFANTS",
+    "Duo parents — enfants",
+    "Duo parents\u2011enfants",
+    "Courir pour les enfants - 10 km (16 à 19 ans)",
     "Foulées pour l'enfance",
 ])
 def test_family_and_charity_wordings_do_not_make_a_youth_heat(event_name):
@@ -85,6 +88,13 @@ def test_family_and_charity_wordings_do_not_make_a_youth_heat(event_name):
     ("10 km Courir pour les enfants", "Enfants"),
     ("Triathlon S", "Enfants"),
     ("Enfants 6-9 ans", ""),
+    # Un âge que les signaux généraux ne lisent pas : la tournure compte alors.
+    ("Course pour les enfants de 6 à 9 ans", ""),
+    ("Course pour les enfants de moins de 12 ans", ""),
+    ("Course pour les enfants nés entre 2014 et 2017", ""),
+    ("Course pour les enfants nés de 2014 à 2017", ""),
+    ("Course pour les enfants (2016-2018)", ""),
+    ("Duo parents-enfants 6 à 9 ans", ""),
 ])
 def test_other_youth_signals_still_count_beside_those_wordings(event_name, category):
     assert is_youth(event_name, category, event_year=2026) is True
