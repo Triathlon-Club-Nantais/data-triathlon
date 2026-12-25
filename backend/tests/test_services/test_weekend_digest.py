@@ -354,6 +354,28 @@ def test_a_mixed_team_category_is_not_a_youth_one(db_session):
     assert [podium.name for podium in digest.podiums] == ["Alice Martin, Carl Petit"]
 
 
+def test_a_mixed_team_missing_a_name_is_shown_without_any(db_session):
+    """« MIX » says nothing of the age of the teammate left."""
+    course = _course(db_session)
+    _relay(db_session, course, [("Tom", "Martin"), ("Lou", "Petit")], category="MIX", rank_overall=1)
+    athlete_repository.get_or_create(db_session, nom="Martin", prenom="Tom").birth_date = date(2014, 6, 1)
+    db_session.flush()
+
+    (digest,) = collect(db_session, START, END)
+
+    assert digest.podiums == [DigestPodium("", 1, "overall")]
+
+
+@pytest.mark.parametrize("category", ["SEH", "V1M", "MIX", ""])
+def test_a_youth_race_names_nobody_whatever_the_category(db_session, category):
+    course = _course(db_session, name="Relais Kids")
+    _relay(db_session, course, [("Paul", "Adulte"), ("Lou", "Petit")], category=category, rank_overall=1)
+
+    (digest,) = collect(db_session, START, END)
+
+    assert digest.podiums == []
+
+
 @pytest.mark.parametrize("marked_on", ["result", "course"])
 @pytest.mark.parametrize(("raced_solo", "named"), [(True, "Alice Martin"), (False, "")])
 def test_a_relay_without_team_names_its_carrier_only_if_a_member(db_session, marked_on, raced_solo, named):

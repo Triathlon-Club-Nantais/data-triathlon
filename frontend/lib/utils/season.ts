@@ -28,9 +28,9 @@ export function seasonLabel(startYear: number): string {
   return `Saison ${startYear} — ${startYear + 1}`;
 }
 
-// Bornes d'une saison, miroir de `SEASON_MIN` et `SEASON_MAX` du backend.
-const SEASON_MIN = 2000;
-const SEASON_MAX = 2100;
+// Miroir de `parse_seasons` côté backend : hors de ces bornes, il ignore la valeur et rend toutes les épreuves.
+const SEASON_MIN = 1;
+const SEASON_MAX = 9998;
 
 /** Parse un CSV d'années (« 2025,2023 ») : tolère espaces, ignore non entiers et hors bornes, dédoublonne. */
 export function parseSeasonsParam(raw?: string | null): number[] {
