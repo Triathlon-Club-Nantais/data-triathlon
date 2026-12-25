@@ -155,6 +155,8 @@ Sans statut publié, le statut est déduit du temps conservé (finisher ou DNF).
   dossard que la saisie, l'épreuve reçoit l'anomalie `bib_held_by_entry`
   (compte seul, sans nom). Pour l'enregistrer : supprimer la saisie, puis
   relire l'épreuve ;
+- à la relecture, un libellé qui ne nomme aucun club (« Fém ») n'écrase pas le
+  club enregistré d'un résultat, comme un club vide (#2184) ;
 - relu sans dossard sous **plusieurs clubs**, un même nom ne change plus le club
   d'aucune fiche : la ligne d'un homonyme n'est pas renvoyée sur la sienne ;
 - une saisie **en attente** est remplacée par la ligne publiée de même dossard

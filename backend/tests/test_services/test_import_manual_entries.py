@@ -684,3 +684,15 @@ def test_a_reread_does_not_give_the_members_record_a_namesakes_club(db_session, 
         db_session.refresh(member)
 
         assert member.club == "TRIATHLON CLUB NANTAIS"
+
+
+@pytest.mark.parametrize("club", ["TRIATHLON CLUB NANTAIS", "BLAIN TRI"])
+@pytest.mark.parametrize(
+    "label, replaces", [("Fém", False), ("Homme", False), ("Non licencié", True), ("ASPTT", True)],
+)
+def test_only_a_label_naming_a_club_replaces_a_stored_club_at_a_reread(db_session, club, label, replaces):
+    _persist(db_session, _line("7", club=club))
+
+    _three_reads(db_session, [_line("7", club=label)])
+
+    assert db_session.query(Participation).one().club == (label if replaces else club)
