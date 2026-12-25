@@ -1,6 +1,7 @@
 """Aiguillage des gros imports vers le batch (#2001)."""
 import base64
 import time
+from datetime import timedelta
 from urllib.parse import parse_qs, urlsplit
 
 import httpx
@@ -9,7 +10,8 @@ import pytest
 from app.core import http
 from app.core.config import get_settings
 from app.core.exceptions import DeferralFailedError, ImportDeferredError
-from app.models.course import Course
+from app.core.time import utcnow
+from app.models.course import Course, CourseSource
 from app.services import batch_runs, import_dispatch, import_service, large_import
 
 EVENT = "https://www.klikego.com/resultats/marathon-test/123"
@@ -155,9 +157,9 @@ def test_failed_dispatch_imports_nothing_and_allows_a_retry(
     assert len(dispatched) == 1
 
 
-def test_an_address_holding_a_second_line_is_never_sent(klikego, dispatched):
+def test_an_address_holding_a_second_line_is_never_sent(db_session, klikego, dispatched):
     with pytest.raises(DeferralFailedError):
-        large_import.defer(f"{EVENT}?a=1\nhttps://evil.test", get_settings(), single_heat=False)
+        large_import.defer(db_session, f"{EVENT}?a=1\nhttps://evil.test", get_settings(), single_heat=False)
     assert dispatched == []
 
 
@@ -240,3 +242,71 @@ def test_launches_are_capped_per_day(db_session, klikego, dispatched):
     assert dispatched == []
     large_import._launches[:] = [now - 25 * 3600] * large_import.MAX_DAILY_DISPATCHES
     assert _stream(db_session)["error_kind"] == "deferred"
+
+
+def _age(seconds):
+    """Comme si le dernier lancement datait de `seconds`."""
+    large_import._launches[:] = [launched - seconds for launched in large_import._launches]
+    for key, launched in list(large_import._dispatched.items()):
+        large_import._dispatched[key] = launched - seconds
+
+
+def _stale(db):
+    """Cache périmé, comme le jour de la course (10 minutes)."""
+    for course in db.query(Course):
+        course.scraped_at = utcnow() - timedelta(days=40)
+    db.commit()
+
+
+@pytest.mark.parametrize("passive", [False, True])
+def test_an_online_event_is_served_then_updated_at_most_hourly(
+    db_session, klikego, dispatched, passive,
+):
+    """Une épreuve en base n'est pas annoncée « plus tard », même connue par une source passive."""
+    klikego[0].update({"marathon": 4})
+    url = f"{EVENT}?heat=marathon"
+    with pytest.raises(ImportDeferredError):
+        _blocking(db_session, url, single_heat=True)
+    _run_batch(db_session, dispatched[0])
+    if passive:
+        source = db_session.query(CourseSource).one()
+        source.is_active = False
+        db_session.add(CourseSource(
+            course_id=source.course_id, url="https://chrono.example/x", provider="autre", is_active=True,
+        ))
+    _stale(db_session)
+
+    _age(12 * 60)
+    served = _blocking(db_session, url, single_heat=True)
+    assert (served["cached"], len(served["courses"]), len(dispatched)) == (True, 1, 1)
+
+    _age(60 * 60)
+    updating = _stream(db_session, url, single_heat=True)
+    assert (updating["error_kind"], len(dispatched)) == ("updating", 2)
+    assert "déjà en ligne" in updating["message"]
+    assert _stream(db_session, url, single_heat=True)["phase"] == "done"
+    assert len(dispatched) == 2
+
+
+def test_a_bare_address_asking_for_a_single_heat_imports_the_event(db_session, klikego, dispatched):
+    klikego[0].update({"marathon": 4})
+
+    assert _stream(db_session, single_heat=True)["error_kind"] == "deferred"
+    assert (dispatched[0]["urls"], dispatched[0]["single_heat"]) == ([EVENT], False)
+
+
+def test_free_text_in_the_heat_never_reaches_the_workflow(db_session, klikego, dispatched):
+    klikego[0].update({"marathon": 4})
+
+    _stream(db_session, f"{EVENT}?heat=marathon%26search%3DDUPONT", single_heat=True)
+
+    assert dispatched[0]["urls"] == [EVENT]
+
+
+def test_a_slug_holding_free_text_is_never_sent(db_session, klikego, dispatched):
+    klikego[0].update({"marathon": 4})
+
+    event = _stream(db_session, EVENT.replace("marathon-test", "Jean%20DUPONT"))
+
+    assert event["error_kind"] == "deferral_failed"
+    assert dispatched == []

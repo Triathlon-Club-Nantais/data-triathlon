@@ -281,13 +281,21 @@ def get_latest_by_source_url(db: Session, source_url: str) -> Course | None:
     return _by_active_source(db, CourseSource.url == source_url).first()
 
 
-def has_scrape_since(db: Session, source_url: str, since: datetime) -> bool:
-    """Une course de cette URL, ou d'un heat d'un événement, a-t-elle été scrapée depuis `since` ?"""
+def list_by_event_url(db: Session, source_url: str) -> list[Course]:
+    """Les courses de cette URL, ou des heats d'un événement, sources **passives comprises**.
+
+    Répond à « l'épreuve est-elle en base ? » (#2001), pas au cache TTL.
+    """
     clause = or_(
         CourseSource.url == source_url,
         CourseSource.url.startswith(f"{source_url}?heat=", autoescape=True),
     )
-    return _by_active_source(db, clause).filter(Course.scraped_at >= since).first() is not None
+    return (
+        db.query(Course)
+        .filter(Course.id.in_(select(CourseSource.course_id).where(clause)))
+        .order_by(Course.scraped_at.desc(), Course.id)
+        .all()
+    )
 
 
 def list_by_source_url(db: Session, source_url: str) -> list[Course]:

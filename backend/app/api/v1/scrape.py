@@ -129,7 +129,7 @@ def _capture_outcome(
             # par fournisseur doit pouvoir l'écarter.
             "cached": bool(outcome.get("cached")),
         }
-    elif outcome.get("error_kind") == "deferred":
+    elif outcome.get("error_kind") in ("deferred", "updating"):
         # Partie sur le batch (#2001) : ni un import, ni un échec.
         event, properties = "event_scrape_deferred", {"provider": provider}
     else:

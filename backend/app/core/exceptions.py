@@ -99,6 +99,13 @@ class ImportDeferredError(DomainError):
     error_kind = "deferred"
 
 
+class ImportUpdatingError(ImportDeferredError):
+    """L'épreuve est déjà en base, et sa mise à jour est confiée à ce traitement."""
+
+    message = "Cette épreuve est déjà en ligne : une mise à jour est lancée à part."
+    error_kind = "updating"
+
+
 class DeferralFailedError(DomainError):
     """Épreuve trop grande pour le process web, et le traitement séparé n'a pas pu partir."""
 

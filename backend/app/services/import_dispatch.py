@@ -30,6 +30,7 @@ from app.core.exceptions import (
     UnsupportedUrlError,
 )
 from app.core.youth import is_youth
+from app.models.course import Course
 from app.repositories import course_repository, participation_repository
 from app.scrapers import registry
 from app.scrapers import scrape_event_all as registry_scrape_event_all
@@ -478,9 +479,13 @@ def cached_result(db: Session, url: str, settings: Settings) -> dict | None:
     latest = course_repository.get_latest_by_source_url(db, url)
     if not (latest and cache.is_fresh(db, latest, settings)):
         return None
-    heats = course_repository.list_by_source_url(db, url)
-    total = sum(participation_repository.count_for_course(db, c.id) for c in heats)
     logger.info("Cache TTL frais pour %s — re-scraping court-circuité", url)
+    return stored_result(db, course_repository.list_by_source_url(db, url))
+
+
+def stored_result(db: Session, heats: list[Course]) -> dict:
+    """Le résultat d'un import qui rend des courses en base, sans rien scraper."""
+    total = sum(participation_repository.count_for_course(db, c.id) for c in heats)
     return {
         "imported": 0,
         "updated": 0,
