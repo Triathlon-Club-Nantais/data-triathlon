@@ -508,3 +508,32 @@ describe("ImportStreamProvider — portée d'un import repris (#1902)", () => {
     expect(importEventStream.mock.calls[1][2]).toBe(false);
   });
 });
+
+describe("ImportStreamProvider — flux coupé après son ouverture (#2230)", () => {
+  it("le toast dit que l'import a pu continuer et propose de renvoyer l'adresse", async () => {
+    let fermer!: () => void;
+    const coupure = new Promise<void>((resolve) => {
+      fermer = resolve;
+    });
+    importEventStream.mockReturnValue(
+      (async function* () {
+        yield { phase: "scraping" } as ImportProgressEvent;
+        await coupure;
+      })(),
+    );
+    const { naviguer } = monter();
+    await lancer();
+    naviguer(false);
+
+    await act(async () => fermer());
+
+    await waitFor(() => expect(toast.warning).toHaveBeenCalledTimes(1));
+    const [titre, options] = dernier(toast.warning);
+    expect(titre).toBe("Connexion coupée avant la fin");
+    expect(options.description).toContain("l'import a pu continuer");
+    expect(options.description).toContain("sans risque");
+    expect(options.action.label).toBe("Renvoyer l'adresse");
+    expect(toast.error).not.toHaveBeenCalled();
+    expect(captureEvent).toHaveBeenCalledWith("results_import_failed", { reason: "coupure" });
+  });
+});

@@ -19,7 +19,16 @@ async function* readEventStream<T extends { phase: string }>(res: Response): Asy
   let purged = false;
   try {
     while (true) {
-      const { done, value } = await reader.read();
+      let lu: ReadableStreamReadResult<Uint8Array>;
+      try {
+        lu = await reader.read();
+      } catch (e) {
+        if ((e as Error).name === "AbortError") throw e;
+        // Coupure après l'ouverture : le flux finit sans phase finale, et chaque
+        // hook le dit en français plutôt qu'avec le texte du navigateur (#2229).
+        break;
+      }
+      const { done, value } = lu;
       if (done) break;
       buf += decoder.decode(value, { stream: true });
       const parts = buf.split("\n\n");

@@ -520,6 +520,17 @@ export function TcnScrapeForm() {
             </Alert>
           </div>
         )}
+        {motifEchec === "coupure" && (
+          <div style={{ marginTop: 14 }}>
+            <Alert
+              status="warning"
+              title={echecImport(importStream.state, 0)!.titre}
+              action={<Button variant="secondary" size="sm" onClick={submit}>Renvoyer l&apos;adresse</Button>}
+            >
+              {echecImport(importStream.state, 0)!.description}
+            </Alert>
+          </div>
+        )}
         {motifEchec === "en_cours" && (
           <div style={{ marginTop: 14 }}>
             <Alert

@@ -137,14 +137,14 @@ function annoncer(
       // Rien à relancer tout de suite (#2001).
       const annonce = motif === "differe" ? toast.success : toast.error;
       annonce(echec.titre, { ...persistant, description: echec.description });
-    } else if (motif === "plafond" || motif === "en_cours") {
+    } else if (motif === "plafond" || motif === "en_cours" || motif === "coupure") {
       toast.warning(echec.titre, {
         ...persistant,
         description: echec.description,
         action:
           motif === "plafond"
             ? { label: "Voir le décompte", onClick: () => aller("/ajouter") }
-            : { label: "Relancer l'import", onClick: relancer },
+            : { label: motif === "coupure" ? "Renvoyer l'adresse" : "Relancer l'import", onClick: relancer },
       });
     } else {
       toast.error(echec.titre, {

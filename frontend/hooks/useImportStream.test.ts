@@ -44,6 +44,7 @@ describe("useImportStream — la cause de l'échec", () => {
 
     await waitFor(() => expect(result.current.state.phase).toBe("error"));
     expect(result.current.state.errorStatus).toBe(0);
+    expect(result.current.state.errorKind).toBeNull();
     expect(result.current.state.retryAfter).toBeNull();
   });
 
@@ -181,6 +182,7 @@ describe("useImportStream — fin du flux (#985)", () => {
     expect(result.current.state.running).toBe(false);
     expect(result.current.state.error).toBe("Connexion interrompue avant la fin de l'import.");
     expect(result.current.state.errorStatus).toBe(0);
+    expect(result.current.state.errorKind).toBe("stream_cut");
   });
 
   it("rend l'état final complet sur le chemin nominal", async () => {

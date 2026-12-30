@@ -12,11 +12,13 @@ import { formatAttente, motCompte, plural } from "@/lib/utils/format";
  *  page est en cause, donc le seul qui vaille une saisie manuelle et un
  *  signalement au back-office. Sauf `already_running` (#2000) : l'import en cours
  *  va écrire le résultat, il n'y a rien à saisir. */
-export type MotifEchec = "plafond" | "service" | "en_cours" | "differe" | "trop_grande" | "lecture";
+export type MotifEchec = "plafond" | "service" | "coupure" | "en_cours" | "differe" | "trop_grande" | "lecture";
 
 export function motifEchec(state: Pick<ImportState, "phase" | "errorStatus" | "errorKind">): MotifEchec | null {
   if (state.phase !== "error") return null;
   if (state.errorKind === "already_running") return "en_cours";
+  // Le serveur continue l'import après une coupure (#2230) : ce n'est pas un service muet.
+  if (state.errorKind === "stream_cut") return "coupure";
   // Épreuve trop grande pour le site (#2001) : confiée au batch, ou non.
   if (state.errorKind === "deferred" || state.errorKind === "updating") return "differe";
   if (state.errorKind === "deferral_failed") return "trop_grande";
@@ -108,6 +110,11 @@ export function echecImport(
     return {
       titre: "Le service n'a pas répondu",
       description: "Connexion interrompue ou service momentanément indisponible. L'adresse collée n'est pas en cause.",
+    };
+  if (motif === "coupure")
+    return {
+      titre: "Connexion coupée avant la fin",
+      description: "La suite ne nous est pas parvenue, mais l'import a pu continuer. Vous pouvez renvoyer la même adresse sans risque.",
     };
   if (motif === "en_cours")
     return {

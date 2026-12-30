@@ -130,3 +130,35 @@ describe("importEventStream — détail de validation", () => {
     vi.unstubAllGlobals();
   });
 });
+
+describe("coupure après l'ouverture du flux (#2229, #2230)", () => {
+  function fluxQuiLeve(erreur: Error) {
+    let lu = false;
+    return new ReadableStream<Uint8Array>({
+      pull(controller) {
+        if (lu) return controller.error(erreur);
+        lu = true;
+        controller.enqueue(new TextEncoder().encode('data: {"phase":"scraping"}\n\n'));
+      },
+    });
+  }
+
+  async function phases(erreur: Error) {
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue({ ok: true, body: fluxQuiLeve(erreur) } as unknown as Response));
+    const lues: string[] = [];
+    try {
+      for await (const ev of importEventStream("http://x/race")) lues.push(ev.phase);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+    return lues;
+  }
+
+  it("termine le flux sans lever : le hook dit lui-même la coupure", async () => {
+    await expect(phases(new TypeError("network error"))).resolves.toEqual(["scraping"]);
+  });
+
+  it("laisse remonter un arrêt volontaire", async () => {
+    await expect(phases(new DOMException("stop", "AbortError"))).rejects.toThrow("stop");
+  });
+});

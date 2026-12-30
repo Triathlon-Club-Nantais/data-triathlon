@@ -229,7 +229,7 @@ porter une query string, le message d'erreur citer une URL ou un nom.
 `results_import_started` porte le slug du fournisseur détecté par
 `/scrape/detect` (`null` si la détection n'a pas encore répondu ou ne reconnaît
 rien), `results_import_failed` une cause fermée, `reason`, qui vaut `lecture`,
-`plafond`, `service`, `en_cours` ou `trop_grande` (`motifEchec` de `lib/import-outcome.ts`, la cause qui
+`plafond`, `service`, `coupure` (flux ouvert puis arrêté sans phase finale), `en_cours` ou `trop_grande` (`motifEchec` de `lib/import-outcome.ts`, la cause qui
 choisit déjà le toast). Le détail par type d'erreur serveur vit dans
 `event_scrape_failed.error_kind`. Aucune PII athlète dans ces événements : le scraping
 mono-athlète a été retiré, seul l'import d'épreuve complète existe, et
