@@ -49,6 +49,18 @@ globale en carte de bas de page. Pas d'écran ni d'entrée de navigation
 dédiés — un unique bouton ne les justifiait pas. Jumelle de la CLI, la
 redondance étant le but : le back-office suppose une session, la CLI non.
 
+**La garde est à deux étages** (#1915). Next rend la page en même temps que ses
+layouts et la met dans le flux RSC même quand le layout ne l'affiche pas. Toute
+page serveur du groupe s'exporte donc par `guardPage`
+(`components/site-access/site-access-guard.tsx`), qui attend le contrôle avant de
+l'exécuter et rend le formulaire sur un refus, navigation côté client comprise.
+`app/routes-garde-site.test.ts` l'exige de toute nouvelle page et de tout
+layout imbriqué (hors `carte/layout.tsx`, qui ne lit rien), et refuse
+`generateMetadata` dans le groupe, qui s'exécuterait hors de la garde. Le layout, lui,
+montre la navigation et un squelette pendant l'attente (`Suspense`). Un contrôle
+hors délai mène à l'écran d'erreur ; les autres pannes (5xx, réseau) laissent
+passer, l'API gardant les données.
+
 **`mon-compte`** (#1663) est aussi une route sœur : supprimer son compte ne
 doit pas dépendre du code d'accès au site. Sa garde est celle d'`encadrement`
 (`spaceRefusal`, `app/mon-compte/layout.tsx`) avec un pouvoir toujours accordé :

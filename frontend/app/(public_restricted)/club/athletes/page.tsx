@@ -9,6 +9,7 @@ import { PreviewRefusal, hasPagesPreview } from "@/components/layout/PreviewRefu
 import { SCOPE_CLUB, federalOnlyFromParam } from "@/lib/scope";
 import { CLUB_NAME } from "@/lib/club";
 import { currentSeason, parseSeasonsParam } from "@/lib/utils/season";
+import { guardPage } from "@/components/site-access/site-access-guard";
 
 export const metadata: Metadata = { title: "Athlètes par saison" };
 
@@ -16,7 +17,7 @@ export const metadata: Metadata = { title: "Athlètes par saison" };
 // cours par défaut. `?seasons=` est lu ici (rendu serveur), comme sur
 // /mon-espace — c'est ce qui impose `router.push` plutôt que `pushState` dans
 // `SeasonSelector` (cf. docs/frontend/donnees-serveur.md).
-export default async function AthletesSeasonPage({
+async function AthletesSeasonPage({
   searchParams,
 }: {
   searchParams: Promise<Record<string, string | undefined>>;
@@ -96,3 +97,5 @@ export default async function AthletesSeasonPage({
     </PageShell>
   );
 }
+
+export default guardPage(AthletesSeasonPage);

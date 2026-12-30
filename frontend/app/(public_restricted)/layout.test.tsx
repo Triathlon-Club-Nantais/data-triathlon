@@ -18,7 +18,8 @@ vi.mock("@/components/site-access/SiteAccessGate", () => ({
   ),
 }));
 
-import ProtegeLayout from "./layout";
+import { SiteAccessGuard as ProtegeLayout } from "@/components/site-access/site-access-guard";
+import Layout from "./layout";
 import { useSiteAccessOpen } from "@/components/site-access/site-access-open";
 
 function SondeAccesOuvert() {
@@ -155,5 +156,19 @@ describe("Garde d'accès au site (#509)", () => {
       DynamicServerError,
     );
     expect(journal).not.toHaveBeenCalled();
+  });
+});
+
+describe("Pending shell (#1915)", () => {
+  // `checkSiteAccess` never answers: only the Suspense fallback renders.
+  it("announces the loading with real text and reserves the Guide row", async () => {
+    checkSiteAccess.mockReturnValue(new Promise(() => {}));
+
+    render(<Layout>secret</Layout>);
+
+    const status = screen.getByRole("status");
+    expect(status).toHaveTextContent("Chargement");
+    expect(screen.getByTestId("guide-row")).toHaveClass("pt-4");
+    expect(screen.getByTestId("guide-row").firstElementChild).toHaveClass("h-5", "max-md:h-11");
   });
 });

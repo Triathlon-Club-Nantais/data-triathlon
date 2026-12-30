@@ -26,10 +26,11 @@ import { estRelais } from "@/lib/utils/relais";
 import { ProgressionChart } from "@/components/charts/ProgressionChart";
 import { AthleteComparisonChart } from "@/components/charts/AthleteComparisonChart";
 import { PinnedResult, PublicGoal, PublicLinks } from "@/components/athletes/PublicPageExtras";
+import { guardPage } from "@/components/site-access/site-access-guard";
 
 export const metadata: Metadata = { title: "Athlète" };
 
-export default async function AthletePage({
+async function AthletePage({
   params,
   searchParams,
 }: {
@@ -305,3 +306,5 @@ export default async function AthletePage({
     </PageShell>
   );
 }
+
+export default guardPage(AthletePage);

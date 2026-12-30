@@ -8,10 +8,11 @@ import { Eyebrow } from "@/components/tcn";
 import { FieldLabel } from "@/components/layout/FieldLabel";
 import { PageShell } from "@/components/layout/PageShell";
 import { MonEspace } from "@/components/mon-espace/MonEspace";
+import { guardPage } from "@/components/site-access/site-access-guard";
 
 export const metadata: Metadata = { title: "Mon espace" };
 
-export default async function DashboardPage({
+async function DashboardPage({
   searchParams,
 }: {
   searchParams: Promise<Record<string, string | undefined>>;
@@ -66,3 +67,5 @@ export default async function DashboardPage({
     </PageShell>
   );
 }
+
+export default guardPage(DashboardPage);
