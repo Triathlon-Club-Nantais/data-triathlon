@@ -111,6 +111,12 @@ class _PendingResolution:
     reconcile_blocked: bool = False
 
 
+def _team_of(scraped: ScrapedResult) -> tuple:
+    """Lines of one race published under one team name, however it is cut in last and first name."""
+    name = import_fields.team_key(import_fields.published_name(scraped))
+    return scraped.event_name, scraped.event_date, scraped.event_type, scraped.is_relay, name
+
+
 class _Persister:
     """Persiste les résultats scrapés en **upsert**, avec déduplication.
 
@@ -131,17 +137,17 @@ class _Persister:
     def __init__(
         self, db: Session, event_url: str, published: set, namesakes: Counter | None = None,
         namesake_clubs: dict[tuple, list[str | None]] | None = None, result_clubs: dict[tuple, list[str | None]] | None = None,
-        namesake_lines: dict[tuple, list[tuple[str | None, str | None]]] | None = None,
+        team_lines: dict[tuple, list[tuple[str | None, str | None, str | None]]] | None = None,
     ):
         self.db = db
         self._namesakes = namesakes or Counter()
         self._namesake_clubs = namesake_clubs or {}
         #: Clubs of the lines published with a time or a rank, per name.
         self._result_clubs = result_clubs or {}
-        #: (club, bib) of the published lines, per name.
-        self._namesake_lines = namesake_lines or {}
-        # Bibs and bibless (row id, source key) stored before this scrape, held entries included (#2212).
-        self._stored_bibs: dict[int, set[str]] = {}
+        #: (club, bib, source key) of the published lines, per team name: see `_team_of`.
+        self._team_lines = team_lines or {}
+        # Source key per bib and bibless (row id, source key) stored before this scrape, held entries included (#2212).
+        self._stored_bibs: dict[int, dict[str, str | None]] = {}
         self._stored_bibless: dict[int, list[tuple[int, str | None]]] = {}
         # Hand-typed results no line writes on (#2112), left out of every matching index.
         self._held: dict[int, list[Participation]] = {}
@@ -273,7 +279,9 @@ class _Persister:
         if course_id in self._by_bib:
             return
         rows = participation_repository.list_for_course(self.db, course_id)
-        self._stored_bibs[course_id] = {row.bib_number for row in rows if row.bib_number}
+        self._stored_bibs[course_id] = {
+            row.bib_number: import_fields.stored_source_key(row) for row in rows if row.bib_number
+        }
         self._stored_bibless[course_id] = [
             (row.id, import_fields.stored_source_key(row)) for row in rows if not row.bib_number
         ]
@@ -435,15 +443,17 @@ class _Persister:
         It still joins the relay when it lost its club and nothing else can be it (#2212)."""
         if row is None or self._under_club_of(row, scraped.club):
             return False
-        lines = self._namesake_lines.get(import_fields.namesake_key(scraped), ())
-        own_bibs = [bib for club, bib in lines if self._under_club_of(row, club)]
-        if not own_bibs:
+        lines = self._team_lines.get(_team_of(scraped), ())
+        own = [(bib, key) for club, bib, key in lines if self._under_club_of(row, club)]
+        if not own:
             return False
+        stored_bibs = self._stored_bibs[course_id]
         key = import_fields.source_key(scraped)
         return not (
-            import_fields.is_clubless(scraped.club)
-            and self._stored_bibs[course_id].issuperset(own_bibs)
-            and sum(not bib for _, bib in lines) == 1
+            not row.is_rejected
+            and import_fields.is_clubless(scraped.club)
+            and all(bib in stored_bibs and stored_bibs[bib] == line_key for bib, line_key in own)
+            and sum(not bib for _, bib, _ in lines) == 1
             and not any(other != row.id and stored == key for other, stored in self._stored_bibless[course_id])
         )
 
@@ -456,10 +466,16 @@ class _Persister:
             return
         row = teams[0]
         stored = self._stored_bibs[course_id]
-        if bib in stored or bib in self._added_bibs[course_id] or not self._under_club_of(row, scraped.club):
+        if (
+            row.is_rejected or bib in stored or bib in self._added_bibs[course_id]
+            or not self._under_club_of(row, scraped.club)
+        ):
             return
-        lines = self._namesake_lines.get(import_fields.namesake_key(scraped), ())
-        if {other for club, other in lines if self._under_club_of(row, club) and other not in stored} != {bib}:
+        # A bib stored under another name is as new as an unknown one; `None` is a line still without bib.
+        if {
+            other for club, other, key in self._team_lines.get(_team_of(scraped), ())
+            if self._under_club_of(row, club) and (other is None or other not in stored or stored[other] != key)
+        } != {bib}:
             return
         teams.clear()
         key = import_fields.stored_source_key(row)
@@ -675,7 +691,8 @@ class _Persister:
                 self._excluded_ranks[course.id].add(scraped.rank_overall)
             self.skipped += 1
             return
-        if bib and (scraped.is_relay or course.is_relay):
+        # A secondary source would hide the relay from the active one, which would add it again.
+        if bib and resolution.passive_source is None and (scraped.is_relay or course.is_relay):
             self._renumber_composed_relay(course.id, bib, scraped)
         if bib is None and self._held[course.id] and import_fields.is_clubless(scraped.club):
             self._spare_club_duplicates(course, scraped)
@@ -1630,15 +1647,17 @@ def persist_steps(
     import_passes.prepare_batch(db, url, results)
     namesake_clubs = defaultdict(list)
     result_clubs = defaultdict(list)
-    namesake_lines = defaultdict(list)
+    team_lines = defaultdict(list)
     for scraped in scraped_all:
-        namesake_lines[import_fields.namesake_key(scraped)].append((scraped.club, scraped.bib_number))
+        team_lines[_team_of(scraped)].append(
+            (scraped.club, scraped.bib_number or None, import_fields.source_key(scraped))
+        )
         namesake_clubs[import_fields.namesake_key(scraped)].append(scraped.club)
         if scraped.total_time or scraped.rank_overall:
             result_clubs[import_fields.namesake_key(scraped)].append(scraped.club)
     persisted = _Persister(db, url, published, Counter(
         key for key, _ in {(import_fields.namesake_key(r), r.bib_number) for r in scraped_all}
-    ), namesake_clubs, result_clubs, namesake_lines)
+    ), namesake_clubs, result_clubs, team_lines)
     yield 0, persisted
     for done, scraped in enumerate(results, start=1):
         persisted.add(scraped)
