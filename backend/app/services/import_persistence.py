@@ -131,12 +131,18 @@ class _Persister:
     def __init__(
         self, db: Session, event_url: str, published: set, namesakes: Counter | None = None,
         namesake_clubs: dict[tuple, list[str | None]] | None = None, result_clubs: dict[tuple, list[str | None]] | None = None,
+        namesake_lines: dict[tuple, list[tuple[str | None, str | None]]] | None = None,
     ):
         self.db = db
         self._namesakes = namesakes or Counter()
         self._namesake_clubs = namesake_clubs or {}
         #: Clubs of the lines published with a time or a rank, per name.
         self._result_clubs = result_clubs or {}
+        #: (club, bib) of the published lines, per name.
+        self._namesake_lines = namesake_lines or {}
+        # Bibs and bibless (row id, source key) stored before this scrape, held entries included (#2212).
+        self._stored_bibs: dict[int, set[str]] = {}
+        self._stored_bibless: dict[int, list[tuple[int, str | None]]] = {}
         # Hand-typed results no line writes on (#2112), left out of every matching index.
         self._held: dict[int, list[Participation]] = {}
         # Bibs whose published line is not stored because such a result takes its place.
@@ -267,6 +273,10 @@ class _Persister:
         if course_id in self._by_bib:
             return
         rows = participation_repository.list_for_course(self.db, course_id)
+        self._stored_bibs[course_id] = {row.bib_number for row in rows if row.bib_number}
+        self._stored_bibless[course_id] = [
+            (row.id, import_fields.stored_source_key(row)) for row in rows if not row.bib_number
+        ]
         self._held[course_id] = [row for row in rows if self._holds(self._courses[course_id], row)]
         held_ids = {row.id for row in self._held[course_id]}
         matchable = [row for row in rows if row.id not in held_ids]
@@ -415,17 +425,48 @@ class _Persister:
             return True
         return stored != key[-1] and self._namesakes[(*key[:-1], stored)] > 0
 
-    def _left_to_its_club(self, row: Participation | None, scraped: ScrapedResult) -> bool:
-        """Another line of the name is published under the composed relay's club, this one is not."""
-        if row is None:
+    def _under_club_of(self, row: Participation, club: str | None) -> bool:
+        return import_fields.is_clubless(club) == import_fields.is_clubless(row.club) and not (
+            import_fields.is_other_club(row.club, club, self._club_aliases, youth=False)
+        )
+
+    def _left_to_its_club(self, course_id: int, row: Participation | None, scraped: ScrapedResult) -> bool:
+        """Another line of the name is published under the composed relay's club, this one is not.
+        It still joins the relay when it lost its club and nothing else can be it (#2212)."""
+        if row is None or self._under_club_of(row, scraped.club):
             return False
+        lines = self._namesake_lines.get(import_fields.namesake_key(scraped), ())
+        own_bibs = [bib for club, bib in lines if self._under_club_of(row, club)]
+        if not own_bibs:
+            return False
+        key = import_fields.source_key(scraped)
+        return not (
+            import_fields.is_clubless(scraped.club)
+            and self._stored_bibs[course_id].issuperset(own_bibs)
+            and sum(not bib for _, bib in lines) == 1
+            and not any(other != row.id and stored == key for other, stored in self._stored_bibless[course_id])
+        )
 
-        def own(club: str | None) -> bool:
-            return import_fields.is_clubless(club) == import_fields.is_clubless(row.club) and not (
-                import_fields.is_other_club(row.club, club, self._club_aliases, youth=False)
-            )
-
-        return not own(scraped.club) and any(map(own, self._namesake_clubs.get(import_fields.namesake_key(scraped), ())))
+    def _renumber_composed_relay(self, course_id: int, bib: str, scraped: ScrapedResult) -> None:
+        """A composed relay is only found by its team name while it has no bib: it takes the one
+        its line now carries, when a single new bib under its club can be that line (#2212)."""
+        name = import_fields.team_key(import_fields.published_name(scraped))
+        teams = self._teams_without_bib[course_id].get(name)
+        if not teams or len(teams) != 1 or teams[0] is None:
+            return
+        row = teams[0]
+        stored = self._stored_bibs[course_id]
+        if bib in stored or bib in self._added_bibs[course_id] or not self._under_club_of(row, scraped.club):
+            return
+        lines = self._namesake_lines.get(import_fields.namesake_key(scraped), ())
+        if {other for club, other in lines if self._under_club_of(row, club) and other not in stored} != {bib}:
+            return
+        teams.clear()
+        key = import_fields.stored_source_key(row)
+        self._without_bib[course_id][key] = [r for r in self._without_bib[course_id].get(key, []) if r is not row]
+        participation_repository.update(self.db, row, flush=False, bib_number=bib)
+        self._by_bib[course_id][bib] = row
+        self._bibs_by_athlete[course_id].setdefault(row.athlete_id, set()).add(bib)
 
     def _spare_club_duplicates(self, course: Course, scraped: ScrapedResult) -> None:
         """A line without a club never rewrites the member's club row already stored beside a
@@ -634,6 +675,8 @@ class _Persister:
                 self._excluded_ranks[course.id].add(scraped.rank_overall)
             self.skipped += 1
             return
+        if bib and (scraped.is_relay or course.is_relay):
+            self._renumber_composed_relay(course.id, bib, scraped)
         if bib is None and self._held[course.id] and import_fields.is_clubless(scraped.club):
             self._spare_club_duplicates(course, scraped)
         decision = youth_anonymity.Decision(scraped)
@@ -772,7 +815,7 @@ class _Persister:
             # main, et `set_teammates` compose alors ses résultats.
             team_rows = self._teams_without_bib[course.id].get(import_fields.team_key(import_fields.published_name(scraped)))
             # A line that belongs to a youth entry is not the composed relay's.
-            if team_rows and self._left_to_its_club(team_rows[-1], scraped):
+            if team_rows and self._left_to_its_club(course.id, team_rows[-1], scraped):
                 self._used.add(team_rows[-1].id)
             elif team_rows and not (youth_entry is not None and team_rows[-1] is not youth_entry):
                 team_row = team_rows.pop()
@@ -1587,13 +1630,15 @@ def persist_steps(
     import_passes.prepare_batch(db, url, results)
     namesake_clubs = defaultdict(list)
     result_clubs = defaultdict(list)
+    namesake_lines = defaultdict(list)
     for scraped in scraped_all:
+        namesake_lines[import_fields.namesake_key(scraped)].append((scraped.club, scraped.bib_number))
         namesake_clubs[import_fields.namesake_key(scraped)].append(scraped.club)
         if scraped.total_time or scraped.rank_overall:
             result_clubs[import_fields.namesake_key(scraped)].append(scraped.club)
     persisted = _Persister(db, url, published, Counter(
         key for key, _ in {(import_fields.namesake_key(r), r.bib_number) for r in scraped_all}
-    ), namesake_clubs, result_clubs)
+    ), namesake_clubs, result_clubs, namesake_lines)
     yield 0, persisted
     for done, scraped in enumerate(results, start=1):
         persisted.add(scraped)
