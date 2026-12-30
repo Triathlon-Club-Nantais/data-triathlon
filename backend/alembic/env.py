@@ -8,14 +8,18 @@ from sqlalchemy import engine_from_config, make_url, pool
 from app.core.config import get_settings
 from app.core.database import POSTGRES_CONNECT_TIMEOUT_SECONDS, Base
 
-# Chargement pour l'effet de bord seul : le package `app.models` enregistre toutes
-# les tables sur `Base.metadata`, dont `--autogenerate` se sert pour comparer le
-# modèle au schéma en base. Aucun symbole n'en est utilisé ici, d'où l'appel
-# explicite plutôt qu'un `import app.models` que tout détecteur d'import inutilisé
-# (ruff F401, CodeQL py/unused-import) signale.
-importlib.import_module("app.models")
-
 config = context.config
+
+# Chargement pour l'effet de bord seul : le package `app.models` enregistre toutes
+# les tables sur `Base.metadata`, dont `--autogenerate` et `check` se servent pour
+# comparer le modèle au schéma en base. `alembic upgrade`, joué à chaque démarrage
+# du service, ne compare rien et s'en passe (#2132). Tout autre appel, y compris
+# par `alembic.command` (sans `cmd_opts`), les charge. `import_module` : aucun
+# symbole n'est utilisé ici, ce qu'un `import app.models` ferait signaler.
+_command = getattr(config.cmd_opts, "cmd", None)
+if not _command or _command[0].__name__ != "upgrade":
+    importlib.import_module("app.models")
+
 config.set_main_option("sqlalchemy.url", get_settings().database_url)
 
 if config.config_file_name is not None:

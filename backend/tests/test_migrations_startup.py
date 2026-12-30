@@ -77,7 +77,7 @@ def test_a_failed_migration_keeps_the_server_down(db_url, tmp_path, start_comman
     assert not served
 
 
-def test_a_startup_with_nothing_to_migrate_does_not_import_the_scrapers(db_url):  # noqa: F811
+def test_a_startup_with_nothing_to_migrate_imports_neither_scrapers_nor_models(db_url):  # noqa: F811
     """Alembic charge **toutes** les migrations à chaque démarrage : un import
     applicatif en tête de l'une d'elles se paie à chaque fois. Il se pose dans
     `upgrade()`."""
@@ -87,8 +87,19 @@ def test_a_startup_with_nothing_to_migrate_does_not_import_the_scrapers(db_url):
         sys.executable,
         "-c",
         "import sys; from alembic.config import main; main(['upgrade', 'head']);"
-        " print(sorted(m for m in sys.modules if m.startswith(('app.scrapers', 'app.services'))))",
+        " print(sorted(m for m in sys.modules if m.startswith(('app.scrapers', 'app.services', 'app.models'))))",
     ])
 
     assert result.returncode == 0, result.stderr
     assert result.stdout.strip() == "[]"
+
+
+def test_check_still_sees_the_models(db_url):  # noqa: F811
+    """`env.py` ne saute les modèles que pour `upgrade` : sans eux, `check`
+    proposerait de supprimer toutes les tables."""
+    upgraded = _run(["alembic", "upgrade", "head"])
+    assert upgraded.returncode == 0, upgraded.stderr
+
+    result = _run(["alembic", "check"])
+
+    assert result.returncode == 0, result.stdout + result.stderr

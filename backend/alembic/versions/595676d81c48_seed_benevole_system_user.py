@@ -20,8 +20,6 @@ from typing import Sequence, Union
 import sqlalchemy as sa
 from alembic import op
 
-from app.models.user import SYSTEM_USER_EMAIL
-
 revision: str = '595676d81c48'
 down_revision: Union[str, None] = 'c9d0e1f2a3b4'
 branch_labels: Union[str, Sequence[str], None] = None
@@ -32,6 +30,8 @@ __all__ = ["revision", "down_revision", "branch_labels", "depends_on", "upgrade"
 
 
 def upgrade() -> None:
+    from app.models.user import SYSTEM_USER_EMAIL
+
     op.bulk_insert(
         sa.table(
             'users',
@@ -52,6 +52,8 @@ def upgrade() -> None:
 
 
 def downgrade() -> None:
+    from app.models.user import SYSTEM_USER_EMAIL
+
     op.execute(
         sa.text("DELETE FROM users WHERE email = :email").bindparams(email=SYSTEM_USER_EMAIL)
     )
