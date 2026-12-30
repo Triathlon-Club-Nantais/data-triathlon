@@ -144,6 +144,7 @@ class _Persister:
         self, db: Session, event_url: str, published: set, namesakes: Counter | None = None,
         namesake_clubs: dict[tuple, list[str | None]] | None = None, result_clubs: dict[tuple, list[str | None]] | None = None,
         team_lines: dict[tuple, list[tuple[str | None, str | None, str | None]]] | None = None,
+        adult_lines: list[ScrapedResult] | None = None,
     ):
         self.db = db
         self._namesakes = namesakes or Counter()
@@ -152,6 +153,7 @@ class _Persister:
         self._result_clubs = result_clubs or {}
         #: (club, bib, source key) of the published lines, per team name: see `_team_of`.
         self._team_lines = team_lines or {}
+        self._adult_lines = adult_lines or []
         # Source key per bib stored before this scrape, held entries included (#2212).
         self._stored_bibs: dict[int, dict[str, str | None]] = {}
         # Hand-typed results no line writes on (#2112), left out of every matching index.
@@ -394,7 +396,7 @@ class _Persister:
                 elif same_bib and youth_anonymity.is_anonymised(row):
                     self._release(course_id, row)
                 elif (
-                    names and (same_bib or len(self._namesake_clubs.get(import_fields.namesake_key(scraped), ())) == 1)
+                    names and (same_bib or self._only_result_of_its_name(course_id, row, bib, scraped))
                     and self._youth.keeps_names(course, scraped, row.id)
                 ):
                     # An empty label too: « Non licencié » left on a licensee would anonymise them.
@@ -406,6 +408,7 @@ class _Persister:
                 elif names and not (
                     row.category
                     or import_fields.is_other_club(row.club, scraped.club, self._club_aliases, youth=True)
+                    or self._has_adult_line(row, scraped)
                 ):
                     # It stays protected: without this, a race whose name says nothing never judges it.
                     row.category = scraped.category
@@ -445,6 +448,27 @@ class _Persister:
                 self._held_bibs[course_id].add(bib)
             return True
         return False
+
+    def _only_result_of_its_name(
+        self, course_id: int, row: Participation, bib: str | None, scraped: ScrapedResult
+    ) -> bool:
+        """Without a common bib, a line is an entry's only when nothing else can be its owner."""
+        return not (
+            youth_anonymity.is_adult_category(row.category)
+            or len(self._namesake_clubs.get(import_fields.namesake_key(scraped), ())) > 1
+            or bib in self._by_bib[course_id]
+            or any(o is not row and import_fields.names_entry(o, scraped) for o in self._participations[course_id])
+        )
+
+    def _has_adult_line(self, row: Participation, scraped: ScrapedResult) -> bool:
+        """An adult line of the heat may be the entry's own: same bib, or a compatible club."""
+        heat = import_fields.namesake_key(scraped)[:-1]
+        return any(
+            (line.bib_number and line.bib_number == row.bib_number
+             or not import_fields.is_other_club(row.club, line.club, self._club_aliases, youth=True))
+            and import_fields.namesake_key(line)[:-1] == heat and import_fields.names_entry(row, line)
+            for line in self._adult_lines
+        )
 
     def _another_persons_line(self, row: Participation, scraped: ScrapedResult, *, youth: bool) -> bool:
         """A name match gives way to another club, or to a line published in the stored name order.
@@ -1680,7 +1704,10 @@ def persist_steps(
             result_clubs[import_fields.namesake_key(scraped)].append(scraped.club)
     persisted = _Persister(db, url, published, Counter(
         key for key, _ in {(import_fields.namesake_key(r), r.bib_number) for r in scraped_all}
-    ), namesake_clubs, result_clubs, team_lines)
+    ), namesake_clubs, result_clubs, team_lines, [
+        r for r in scraped_all
+        if not youth_anonymity.needs_anonymity(r.event_name, r.category, r.event_date.year if r.event_date else None)
+    ])
     # A bibless « TCN » line is read last: the line naming the club has attached the record by then.
     results.sort(key=persisted.reads_last)
     yield 0, persisted

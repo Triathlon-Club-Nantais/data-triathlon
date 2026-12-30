@@ -1377,3 +1377,86 @@ def test_the_proof_of_an_entry_never_goes_to_the_next_holder_of_its_bib(db_sessi
     holder = db_session.query(Participation).filter_by(bib_number="5").one()
     assert (holder.athlete.nom, holder.total_time, holder.evidence_url) == ("AUTRE", "01:05:00", None)
     assert not any(p.evidence_url for p in db_session.query(Participation))
+
+
+def _listed_member(db):
+    db.add(ClubMember(season=2025, nom="SAISIE", prenom="Sam", link_status=LINK_UNLINKED, source="file"))
+    db.flush()
+
+
+@pytest.mark.usefixtures("_tcn_is_ambiguous")
+@pytest.mark.parametrize("order", [1, -1], ids=["adult-first", "youth-first"])
+def test_a_namesake_youth_line_gives_no_category_to_an_adult_read_at_its_bib(db_session, order):
+    row = _validated(db_session, "1", None)
+    row.category = None
+    db_session.flush()
+    lines = [_line("1", category="SEM", club=""), _youth_line(None, "BLAIN TRI", total_time="01:05:00")]
+
+    counts = _reads(db_session, lines[::order])
+
+    assert counts == [1, 1, 1, 1]
+    assert (row.athlete.nom, row.total_time, bool(row.evidence_url)) == ("SAISIE", "00:59:00", True)
+
+
+@pytest.mark.usefixtures("_tcn_is_ambiguous")
+@pytest.mark.parametrize("order", [1, -1], ids=["adult-first", "youth-first"])
+@pytest.mark.parametrize("club", [None, "BLAIN TRI"], ids=["clubless", "clubbed"])
+def test_a_namesake_youth_line_gives_no_category_beside_a_compatible_adult_line(db_session, club, order):
+    row = _validated(db_session, None, club)
+    row.category = None
+    db_session.flush()
+    lines = [
+        _line(None, category="SEM", club=club or ""),
+        _youth_line(None, club or "", total_time="01:05:00"),
+    ]
+
+    counts = _reads(db_session, lines[::order])
+
+    assert counts == [1, 1, 1, 1]
+    assert (row.athlete.nom, row.total_time, bool(row.evidence_url)) == ("SAISIE", "00:59:00", True)
+
+
+@pytest.mark.usefixtures("_tcn_is_ambiguous")
+@pytest.mark.parametrize("line_club", ["nantes (44100)", ""], ids=["city", "empty"])
+def test_an_entry_does_not_borrow_the_line_of_a_licensee_already_stored(db_session, line_club):
+    _listed_member(db_session)
+    line = _youth_line("1", line_club, total_time="01:05:00")
+    _persist(db_session, line)
+    row = _validated(db_session, None, "BLAIN TRI")
+
+    counts = _reads(db_session, [line], times=3)
+
+    assert counts == [2, 2, 2]
+    assert _anonymous(row) and not row.evidence_url
+    member = db_session.query(Participation).filter_by(bib_number="1").one()
+    assert (member.athlete.nom, member.total_time) == ("SAISIE", "01:05:00")
+
+
+@pytest.mark.usefixtures("_tcn_is_ambiguous")
+@pytest.mark.parametrize("member_first", [True, False], ids=["member-entry-first", "other-entry-first"])
+@pytest.mark.parametrize("member_bib", ["1", None], ids=["bib", "bibless"])
+def test_an_entry_does_not_borrow_the_line_of_a_licensee_with_their_own_entry(db_session, member_bib, member_first):
+    _listed_member(db_session)
+    clubs = [(member_bib, TCN), (None, "BLAIN TRI")]
+    rows = {club: _validated(db_session, bib, club) for bib, club in clubs[:: 1 if member_first else -1]}
+
+    counts = _reads(db_session, [_youth_line("1", "", total_time="01:05:00")], times=3)
+
+    assert len(set(counts)) == 1
+    assert _anonymous(rows["BLAIN TRI"]) and not rows["BLAIN TRI"].evidence_url
+    assert rows[TCN].athlete.nom == "SAISIE" and rows[TCN].evidence_url
+
+
+@pytest.mark.usefixtures("_tcn_is_ambiguous")
+def test_an_adult_entry_leaves_the_youth_licensee_line_their_own_result(db_session):
+    _listed_member(db_session)
+    row = _validated(db_session, None, "BLAIN TRI")
+    row.category = "SEM"
+    db_session.flush()
+
+    counts = _reads(db_session, [_youth_line("2", "", total_time="01:05:00")], times=3)
+
+    assert counts == [2, 2, 2]
+    assert (row.club, row.athlete.nom, row.total_time, bool(row.evidence_url)) == ("BLAIN TRI", "SAISIE", "00:59:00", True)
+    other = db_session.query(Participation).filter_by(bib_number="2").one()
+    assert (other.athlete.nom, other.total_time) == ("SAISIE", "01:05:00")
