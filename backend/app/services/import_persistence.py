@@ -13,7 +13,13 @@ from dataclasses import dataclass, replace
 from sqlalchemy.orm import Session
 
 from app.core.athlete_identity import athlete_identity_keys, identity_key
-from app.core.club import canonical_club_key, is_placeholder_club, is_significant_club, is_tcn
+from app.core.club import (
+    canonical_club_key,
+    is_placeholder_club,
+    is_significant_club,
+    is_tcn,
+    normalize_club,
+)
 from app.core.gender import normalize_gender
 from app.core.identity import identity_hashes
 from app.models.athlete import Athlete
@@ -254,6 +260,9 @@ class _Persister:
         ]
         return [*self._passive.values(), *silent]
 
+    def reads_last(self, scraped: ScrapedResult) -> bool:
+        return not scraped.bib_number and normalize_club(scraped.club) in self._youth.labels.ambiguous
+
     def reached(self, course_id: int) -> bool:
         """Vrai si au moins une ligne a rejoint cette épreuve."""
         return course_id in self._courses
@@ -346,11 +355,17 @@ class _Persister:
             # The line is skipped, but its adult category must reach an entry typed without one, or
             # the race name alone makes it a youth and anonymises it. A typed category stays.
             for row in entries:
+                # Another bib under another club is another person: the entry stays judged as a youth.
+                other = bib and row.bib_number and row.bib_number != bib and import_fields.is_other_club(
+                    row.club, scraped.club, self._club_aliases, youth=True
+                )
                 if (
-                    not row.category and import_fields.names_entry(row, scraped)
+                    not (row.category or other) and import_fields.names_entry(row, scraped)
                     and (bib and row.bib_number == bib or self._namesakes[import_fields.namesake_key(scraped)] == 1)
                 ):
                     row.category = scraped.category
+        # Entries that took the label of their own line, which names no club.
+        relabelled: set[int] = set()
         if youth:
             # Youth anonymity (#1906) comes before another club's entry of the same person.
             for row in [r for r in entries if not self._youth.club_entry(r)]:
@@ -373,9 +388,27 @@ class _Persister:
                             and self._namesakes[(*key[:-1], import_fields.stored_source_key(row))] > 0))
                     if not somebody_else:
                         row.club = label
+                        # The TCN line read next has to see the record attached to the club.
+                        self.db.flush()
                 # An anonymised row names nobody any more: its bib is all that designates it.
-                elif names or same_bib and youth_anonymity.is_anonymised(row):
+                elif same_bib and youth_anonymity.is_anonymised(row):
                     self._release(course_id, row)
+                elif (
+                    names and (same_bib or len(self._namesake_clubs.get(import_fields.namesake_key(scraped), ())) == 1)
+                    and self._youth.keeps_names(course, scraped, row.id)
+                ):
+                    # An empty label too: « Non licencié » left on a licensee would anonymise them.
+                    row.club = youth_anonymity.written(scraped.club)
+                    self.db.flush()
+                    relabelled.add(row.id)
+                elif names and same_bib:
+                    self._release(course_id, row)
+                elif names and not (
+                    row.category
+                    or import_fields.is_other_club(row.club, scraped.club, self._club_aliases, youth=True)
+                ):
+                    # It stays protected: without this, a race whose name says nothing never judges it.
+                    row.category = scraped.category
         else:
             # An anonymised entry protects nobody: its bib goes back to the published line.
             for row in [r for r in entries if bib and r.bib_number == bib and youth_anonymity.is_anonymised(r)]:
@@ -398,11 +431,12 @@ class _Persister:
                 continue
             if row.teammate_links and self._pending_entry_awaits(course_id, import_fields.source_key(scraped)):
                 continue
-            if youth and not self._youth.club_entry(row):
+            if youth and row.id not in relabelled and not self._youth.club_entry(row):
                 label = self._youth.tcn_label_of(scraped)
                 if not label:
                     continue  # both stay anonymous, each on its own row, from the first reading
                 row.club = label
+                self.db.flush()
             elif not youth and not row.category and self._youth.is_youth_row(course, None):
                 row.category = scraped.category
             self._served_entries.add(row.id)
@@ -1647,6 +1681,8 @@ def persist_steps(
     persisted = _Persister(db, url, published, Counter(
         key for key, _ in {(import_fields.namesake_key(r), r.bib_number) for r in scraped_all}
     ), namesake_clubs, result_clubs, team_lines)
+    # A bibless « TCN » line is read last: the line naming the club has attached the record by then.
+    results.sort(key=persisted.reads_last)
     yield 0, persisted
     for done, scraped in enumerate(results, start=1):
         persisted.add(scraped)

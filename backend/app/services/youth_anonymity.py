@@ -87,6 +87,12 @@ def _youth_race(names: Collection[str | None], category: str | None, event_date:
     return any(needs_anonymity(name, category, year) for name in names)
 
 
+def _line_clubs(scraped: ScrapedResult, people: int) -> list[str]:
+    """The published club of each person of a line."""
+    per_member = scraped.teammate_clubs if scraped.teammates else None
+    return list(per_member) if per_member else [scraped.club] * people
+
+
 def _persons(participation: Participation) -> list[Athlete]:
     return [link.athlete for link in participation.teammate_links] or [participation.athlete]
 
@@ -239,6 +245,12 @@ class ClubYouth:
                 verdicts.append(bool(identity_hashes(*pair) & hashes))
         return verdicts
 
+    def keeps_names(self, course: Course, scraped: ScrapedResult, row_id: int) -> bool:
+        """Whether a published line alone keeps every name it carries, on this stored row."""
+        pairs = scraped_pairs(scraped)
+        clubs = _line_clubs(scraped, len(pairs))
+        return all(self._verdicts(course.event_date, pairs, self._records(pairs), clubs, row_id))
+
     def stored(self, course: Course, row: Participation, *, club: str | None) -> dict[int, bool]:
         """One verdict per record of a stored row."""
         athletes = _persons(row)
@@ -290,12 +302,12 @@ class ClubYouth:
             return Decision(scraped)
         pairs = scraped_pairs(scraped)
         per_member = scraped.teammate_clubs if scraped.teammates else None
-        clubs = list(per_member) if per_member else [scraped.club] * len(pairs)
+        clubs = _line_clubs(scraped, len(pairs))
         # A label naming no club (« Fém ») is never written over the stored one, or the row is
         # judged under it from the next reading and loses its name.
         scraped = replace(
-            scraped, club=_written(scraped.club),
-            teammate_clubs=scraped.teammate_clubs and tuple(map(_written, scraped.teammate_clubs)),
+            scraped, club=written(scraped.club),
+            teammate_clubs=scraped.teammate_clubs and tuple(map(written, scraped.teammate_clubs)),
         )
         row_id = existing.id if existing else None
         records = self._records(pairs)
@@ -476,7 +488,7 @@ def _listed(
     return listed
 
 
-def _written(club: str) -> str:
+def written(club: str) -> str:
     return "" if is_placeholder_club(club) else club
 
 
