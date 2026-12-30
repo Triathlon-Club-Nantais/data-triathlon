@@ -22,7 +22,7 @@ describe("manifest (#1962)", () => {
     });
   });
 
-  it("déclare des icônes présentes, à la taille annoncée, dont une maskable", () => {
+  it("declares existing icons at their announced size, one of them maskable", () => {
     const icons = manifest().icons!;
     for (const icon of icons) expect(pngSize(join("public", icon.src))).toBe(icon.sizes);
     expect(icons.map((i) => i.sizes)).toEqual(expect.arrayContaining(["192x192", "512x512"]));
