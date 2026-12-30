@@ -13,7 +13,8 @@ de la page les déstructure (mesuré le 23/12/2026, #2024) :
   dossard|diploma|classement|classementCat|nom|cat|sexe|classementSexe|
   club_ou_ville|inter|officiel|reel|endurance|photo
 `inter` n'est rempli que sur une requête `inter=<checkpoint>`, qui laisse alors
-vides `classementSexe`, `officiel` et `reel`. Un autre nombre de champs lève.
+vides `classementSexe`, `officiel` et `reel`. Un autre nombre de champs lève, sauf
+un `|` dans un nom d'équipe (#2231).
 """
 import base64
 import logging
@@ -161,6 +162,11 @@ def decode_data_block(html: str) -> list[list[str]]:
         raise ScraperError("Bloc de données de la page de résultats illisible") from exc
     rows = [line.split("|") for line in text.split("\n") if line.strip()]
     for row in rows:
+        # #2231 — un « | » saisi dans un nom d'équipe coupe le nom en deux. La
+        # suite porte alors le « . » final des noms d'équipe : sans lui, le champ
+        # en trop reste une forme inconnue.
+        if len(row) == _FIELD_COUNT + 1 and row[5].endswith(" ."):
+            row[4:6] = [f"{row[4]}|{row[5]}"]
         if len(row) != _FIELD_COUNT:
             raise ScraperError(
                 f"Format de résultats non reconnu : {len(row)} champs au lieu de {_FIELD_COUNT}, "

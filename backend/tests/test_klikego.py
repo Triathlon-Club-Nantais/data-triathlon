@@ -838,6 +838,30 @@ def test_fanout_reports_a_heat_with_an_unknown_row_format_as_failed(monkeypatch)
     assert "Format de résultats" in trace.failures[0]["reason"]
 
 
+def test_decode_data_block_rejoins_a_team_name_holding_the_separator():
+    """#2231 : un « | » saisi dans un nom d'équipe donne 15 champs."""
+    line = "12|true|18|2|LES INVENTES |><(> .|V3|F|2|VILLE (00000)||05:03:26|||"
+    [row] = decode_data_block(_encode_block([line]))
+    r = parse_data_row(row, event_id="1360808403296-10", heat="triathlon-l-relais")
+    assert f"{r['athlete_name']} {r['athlete_firstname']}" == "LES INVENTES |><(> ."
+    assert (r["club"], r["total_time"]) == ("VILLE (00000)", "05:03:26")
+    assert (r["category"], r["gender"], r["rank_gender"]) == ("V3", "F", 2)
+
+
+@pytest.mark.parametrize("line", [
+    # colonne ajoutée après le nom : la suite du nom ne finit pas par « . »
+    "12|true|18|2|INVENTE Camille|FRA|V3|F|2|CLUB||05:03:26|||",
+    # « | » ailleurs que dans le nom : le sexe n'est plus à sa place
+    "12|true|18|2|LES INVENTES .|V3|F|2|CLUB |TEST||05:03:26|||",
+    "12|true|18|2|LES INVENTES .|V3|F|2|CLUB||05:03:26||||",
+])
+def test_decode_data_block_still_refuses_other_fifteen_field_rows(line):
+    from app.core.exceptions import ScraperError
+
+    with pytest.raises(ScraperError, match="15 champs au lieu de 14"):
+        decode_data_block(_encode_block([line]))
+
+
 # ── parse_data_row — transformation d'une ligne du data block en dict ────────
 
 
