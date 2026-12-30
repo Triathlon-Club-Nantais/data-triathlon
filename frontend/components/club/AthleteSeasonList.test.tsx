@@ -606,7 +606,7 @@ describe("validation en masse et export (#1953)", () => {
     rerender(<AthleteSeasonList athletes={athletes} season={2024} canValidate />);
 
     expect(box("DUPONT")).not.toBeChecked();
-    expect(validateButton()).toBeDisabled();
+    expect(validateButton()).toHaveAttribute("aria-disabled", "true");
   });
 
   it("nomme les échecs, garde leurs coches et dit à part ce qui était déjà validé", async () => {
@@ -662,7 +662,9 @@ describe("validation en masse et export (#1953)", () => {
 
     await userEvent.click(screen.getByRole("radio", { name: "Quota atteint, à valider" }));
     const button = screen.getByRole("button", { name: /Valider la sélection/ });
-    expect(button).toBeDisabled();
+    expect(button).toHaveAttribute("aria-disabled", "true");
+    await userEvent.click(button);
+    expect(validateSeason).not.toHaveBeenCalled();
     await userEvent.click(screen.getByRole("checkbox", { name: /DUPONT/ }));
     await userEvent.click(button);
 
@@ -784,18 +786,28 @@ describe("tout sélectionner et progression de l'envoi (#2228)", () => {
     expect(box("ROUX")).not.toBeChecked();
   });
 
-  it("désactive la case et annonce la progression pendant l'envoi", async () => {
+  it("garde le focus, annonce la progression et n'envoie qu'une fois", async () => {
     let finish!: () => void;
     validateSeason.mockReturnValue(new Promise<void>((resolve) => (finish = resolve)));
     await show();
     await userEvent.click(box("DUPONT"));
 
-    await userEvent.click(screen.getByRole("button", { name: /Valider la sélection/ }));
+    // La région doit exister avant que son texte change.
+    const announcement = screen.getAllByRole("status").find((el) => el.textContent === "")!;
+    const button = screen.getByRole("button", { name: /Valider la sélection/ });
 
-    expect(screen.getByRole("button", { name: "Validation en cours…" })).toBeDisabled();
+    await userEvent.dblClick(button);
+
+    expect(validateSeason).toHaveBeenCalledTimes(1);
+    expect(announcement).toHaveTextContent("Validation en cours…");
+    expect(button).toHaveAttribute("aria-busy", "true");
+    expect(button).toHaveAttribute("aria-disabled", "true");
+    expect(button).toHaveFocus();
     expect(selectAll()).toBeDisabled();
     await act(async () => finish());
     expect(selectAll()).toBeEnabled();
-    expect(screen.queryByRole("button", { name: "Validation en cours…" })).not.toBeInTheDocument();
+    expect(announcement).toBeEmptyDOMElement();
+    expect(button).toHaveAccessibleName("Valider la sélection (0)");
+    expect(button).toHaveFocus();
   });
 });

@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { toast } from "sonner";
 import type { AthleteSeasonActivity } from "@/lib/types";
-import { Button, Card, Input, VousChip } from "@/components/tcn";
+import { AnnonceStatut, Button, Card, Input, VousChip } from "@/components/tcn";
 import { useValidateSeason } from "@/lib/queries/admin/data";
 import { ApiError } from "@/lib/api/client";
 import { useSelectedAthlete } from "@/components/layout/AthletePicker";
@@ -177,6 +177,7 @@ export function AthleteSeasonList({
   }
 
   async function validateSelection() {
+    if (validating || selection.length === 0) return;
     setValidating(true);
     const handled = new Set<number>();
     const already: string[] = [];
@@ -261,12 +262,15 @@ export function AthleteSeasonList({
       </div>
       {canValidate && (
         <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", justifyContent: "flex-end", gap: 12 }}>
+          <AnnonceStatut texte={validating ? "Validation en cours…" : ""} />
           {selectable && (
+            // Jamais `disabled` : le bouton perdrait le focus clavier (#644).
             <Button
               size="sm"
               onClick={validateSelection}
-              disabled={selection.length === 0 || validating}
+              aria-disabled={selection.length === 0 || validating}
               aria-busy={validating}
+              style={{ opacity: selection.length === 0 || validating ? 0.55 : undefined }}
             >
               {validating ? "Validation en cours…" : `Valider la sélection (${selection.length})`}
             </Button>
