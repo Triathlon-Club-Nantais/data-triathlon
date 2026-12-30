@@ -221,6 +221,8 @@ describe("before_send, écrans réservés (#1904)", () => {
       expect(send(CLICK)).toBeNull();
       expect(send({ event: "$rageclick", properties: { $elements: [{ $el_text: "Camille" }] } })).toBeNull();
       expect(send({ event: "$copy_autocapture", properties: { $selected_content: "Camille" } })).toBeNull();
+      // Visite guidée, activable à distance : texte de l'élément visé, sans `$elements`.
+      expect(send({ event: "product tour step shown", properties: { $product_tour_step_element_text: "Camille" } })).toBeNull();
       expect(send({ event: "$pageview", properties: {} })).not.toBeNull();
       expect(send({ event: "$exception", properties: {} })).not.toBeNull();
     },
