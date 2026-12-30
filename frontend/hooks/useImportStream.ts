@@ -42,7 +42,8 @@ export interface ImportState {
   // en cause), `0` = coupure réseau, sinon le statut HTTP du refus. Trois
   // écrans distincts en dépendent, dont un seul signale le fournisseur.
   errorStatus: number | null;
-  // Cause annoncée par le flux (`error_kind`, #1869), `null` hors événement `error`.
+  // Cause annoncée par le flux (`error_kind`, #1869), ou `stream_cut` posé ici
+  // quand le flux ouvert s'arrête sans phase finale (#2230). `null` sinon.
   errorKind: string | null;
   // Secondes à attendre avant un nouvel essai (en-tête `Retry-After` du 429).
   retryAfter: number | null;
@@ -177,6 +178,7 @@ export function useImportStreamController() {
           phase: "error",
           error: "Connexion interrompue avant la fin de l'import.",
           errorStatus: 0,
+          errorKind: "stream_cut",
           endedAt: Date.now(),
         }));
       }

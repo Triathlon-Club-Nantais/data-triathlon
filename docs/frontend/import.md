@@ -11,7 +11,12 @@ une `Error` nue.
 
 - `useImportStream` expose `errorStatus` : `null` = le flux s'est ouvert
   avant d'annoncer l'échec, donc la page **est** en cause ; `0` = coupure
-  réseau ; sinon le statut HTTP du refus. `TcnScrapeForm` en tire trois
+  réseau ; sinon le statut HTTP du refus. Un flux **ouvert puis coupé** sans
+  phase finale ajoute `errorKind: "stream_cut"` (#2230) : l'écran et le toast
+  disent que l'import a pu continuer et proposent de renvoyer l'adresse, sans
+  « service muet ». `readEventStream` (`lib/api/sse.ts`) avale l'exception de
+  lecture pour que les trois hooks de flux annoncent eux-mêmes la coupure
+  (#2229). `TcnScrapeForm` tire du statut trois
   écrans — plafond de débit (décompte sur `retryAfter`, l'en-tête
   `Retry-After` de `deps.py`), service muet (« Réessayer »), lecture
   impossible (saisie manuelle). **`reportPendingProvider` n'est appelé que

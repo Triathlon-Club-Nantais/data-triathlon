@@ -624,6 +624,24 @@ describe("TcnScrapeForm — trois échecs, trois écrans (#491, ACT-2)", () => {
   });
 });
 
+describe("TcnScrapeForm — flux coupé après son ouverture (#2230)", () => {
+  it("dit que l'import a pu continuer et permet de renvoyer l'adresse", async () => {
+    const { rerenderForm } = renderForm();
+    await userEvent.type(champUrl(), "https://www.klikego.com/resultats/x");
+    importMock.set({ phase: "error", error: "coupé", errorStatus: 0, errorKind: "stream_cut" });
+    rerenderForm();
+
+    expect(screen.getByText("Connexion coupée avant la fin")).toBeInTheDocument();
+    expect(screen.getByText(/l'import a pu continuer/)).toHaveTextContent("sans risque");
+    expect(screen.queryByText("Le service n'a pas répondu")).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Saisir à la main" })).not.toBeInTheDocument();
+    expect(apiClient.reportPendingProvider).not.toHaveBeenCalled();
+
+    await userEvent.click(screen.getByRole("button", { name: "Renvoyer l'adresse" }));
+    expect(importMock.start).toHaveBeenCalledWith("https://www.klikego.com/resultats/x", true, null);
+  });
+});
+
 describe("TcnScrapeForm — épreuve déjà en cours d'import (#2000)", () => {
   it("ne propose ni saisie manuelle ni signalement", async () => {
     const { rerenderForm } = renderForm();
