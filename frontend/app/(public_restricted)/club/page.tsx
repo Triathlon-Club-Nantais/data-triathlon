@@ -14,7 +14,7 @@ import { SCOPE_CLUB, SEXE_PARAM, SPORTS_ALL, SPORTS_PARAM, federalOnlyFromParam,
 import { CLUB_NAME } from "@/lib/club";
 import { SeasonSelector, SeasonTags } from "@/components/dashboard/SeasonSelector";
 import { currentSeason, parseSeasonsParam, seasonLabel } from "@/lib/utils/season";
-import { gardePage } from "@/components/site-access/garde-acces";
+import { guardPage } from "@/components/site-access/site-access-guard";
 
 export const metadata: Metadata = { title: "Espace club" };
 
@@ -100,4 +100,4 @@ async function ClubPage({
   );
 }
 
-export default gardePage(ClubPage);
+export default guardPage(ClubPage);

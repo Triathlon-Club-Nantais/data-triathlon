@@ -9,7 +9,7 @@ import { PreviewRefusal, hasPagesPreview } from "@/components/layout/PreviewRefu
 import { SCOPE_CLUB, federalOnlyFromParam } from "@/lib/scope";
 import { CLUB_NAME } from "@/lib/club";
 import { currentSeason, parseSeasonsParam } from "@/lib/utils/season";
-import { gardePage } from "@/components/site-access/garde-acces";
+import { guardPage } from "@/components/site-access/site-access-guard";
 
 export const metadata: Metadata = { title: "Athlètes par saison" };
 
@@ -98,4 +98,4 @@ async function AthletesSeasonPage({
   );
 }
 
-export default gardePage(AthletesSeasonPage);
+export default guardPage(AthletesSeasonPage);

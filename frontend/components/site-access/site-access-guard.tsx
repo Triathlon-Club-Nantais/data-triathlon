@@ -28,7 +28,7 @@ function panne(erreur: unknown): typeof INDISPONIBLE {
 }
 
 /** Un seul appel par requête, partagé entre le layout et la page. */
-const etatAcces = cache(async () => {
+const accessState = cache(async () => {
   try {
     return await apiServer.checkSiteAccess();
   } catch (erreur) {
@@ -36,7 +36,7 @@ const etatAcces = cache(async () => {
   }
 });
 
-const ecranCode = cache(async () => {
+const codeScreen = cache(async () => {
   return <SiteAccessGate connexion={await connexionAdherent()} />;
 });
 
@@ -46,12 +46,12 @@ const ecranCode = cache(async () => {
  * elle, le contenu partait avant la réponse du contrôle, et à un anonyme.
  * Toute page serveur du groupe passe par là (`app/routes-garde-site.test.ts`).
  */
-export function gardePage<A extends unknown[], R extends ReactNode | Promise<ReactNode>>(page: (...args: A) => R) {
-  return async (...args: A) => ((await etatAcces()) === false ? ecranCode() : page(...args));
+export function guardPage<A extends unknown[], R extends ReactNode | Promise<ReactNode>>(page: (...args: A) => R) {
+  return async (...args: A) => ((await accessState()) === false ? codeScreen() : page(...args));
 }
 
-export async function GardeAcces({ children }: { children: ReactNode }) {
-  const acces = await etatAcces();
+export async function SiteAccessGuard({ children }: { children: ReactNode }) {
+  const acces = await accessState();
   // `=== false` et non `!acces` : seul un 401 **avéré** dit que le cookie est
   // absent ou invalide. Une panne rend le sentinelle, et ne doit jamais être
   // lue comme un refus — cf. `admin/layout.tsx` pour le même raisonnement.
@@ -71,7 +71,7 @@ export async function GardeAcces({ children }: { children: ReactNode }) {
   // point d'entrée après une déconnexion : c'est le même formulaire, avec
   // `apres="accueil"` puisqu'il n'y a là aucune page demandée à rejouer.
   if (acces === false) {
-    return ecranCode();
+    return codeScreen();
   }
   return (
     <>

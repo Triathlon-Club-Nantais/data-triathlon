@@ -3,7 +3,7 @@ import { PageHeader } from "@/components/layout/PageHeader";
 import { PageShell } from "@/components/layout/PageShell";
 import { SeasonRecap } from "@/components/dashboard/SeasonRecap";
 import { currentSeason } from "@/lib/utils/season";
-import { gardePage } from "@/components/site-access/garde-acces";
+import { guardPage } from "@/components/site-access/site-access-guard";
 
 export const metadata: Metadata = { title: "Récap de saison" };
 
@@ -24,4 +24,4 @@ async function SeasonRecapPage({ searchParams }: { searchParams: Promise<{ saiso
   );
 }
 
-export default gardePage(SeasonRecapPage);
+export default guardPage(SeasonRecapPage);

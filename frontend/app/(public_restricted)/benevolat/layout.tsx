@@ -6,7 +6,7 @@ import { PageHeader } from "@/components/layout/PageHeader";
 import { PageShell } from "@/components/layout/PageShell";
 import { UnavailableScreen } from "@/components/layout/UnavailableScreen";
 import { destinationVisible, rankOf } from "@/components/layout/nav.config";
-import { gardePage } from "@/components/site-access/garde-acces";
+import { guardPage } from "@/components/site-access/site-access-guard";
 import { InvitationMonEspace } from "@/components/mon-espace/InvitationMonEspace";
 import { ApiError } from "@/lib/api/client";
 import { apiServer } from "@/lib/api/server";
@@ -50,4 +50,4 @@ async function BenevolatLayout({ children }: { children: ReactNode }) {
   return <DangerConfirmProvider>{children}</DangerConfirmProvider>;
 }
 
-export default gardePage(BenevolatLayout);
+export default guardPage(BenevolatLayout);

@@ -24,7 +24,7 @@ import { GenderDonut } from "@/components/charts/GenderDonut";
 import { CategoryBars } from "@/components/charts/CategoryBars";
 import { CATEGORY_PARAM, CLUB_PARAM, SCOPE_CLUB, SCOPE_PARAM, SEXE_PARAM, genderFromSexeParam, scopeFromParam } from "@/lib/scope";
 import { PAGE_SIZE_PARAM, boundPageSize, parsePageSize } from "@/lib/pageSize";
-import { gardePage } from "@/components/site-access/garde-acces";
+import { guardPage } from "@/components/site-access/site-access-guard";
 
 export const metadata: Metadata = { title: "Épreuve" };
 
@@ -254,4 +254,4 @@ async function CoursePage({
   );
 }
 
-export default gardePage(CoursePage);
+export default guardPage(CoursePage);

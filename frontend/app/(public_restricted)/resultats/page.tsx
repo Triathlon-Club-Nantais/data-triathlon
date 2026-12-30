@@ -14,7 +14,7 @@ import { monthlyCoverage } from "@/lib/utils/coverage";
 import { formatCount, plural } from "@/lib/utils/format";
 import { currentSeason, parseSeasonsParam } from "@/lib/utils/season";
 import type { EventOut, EventPage, ParticipationFilters } from "@/lib/types";
-import { gardePage } from "@/components/site-access/garde-acces";
+import { guardPage } from "@/components/site-access/site-access-guard";
 
 export const metadata: Metadata = { title: "Résultats" };
 
@@ -122,4 +122,4 @@ async function ResultatsPage({
   );
 }
 
-export default gardePage(ResultatsPage);
+export default guardPage(ResultatsPage);

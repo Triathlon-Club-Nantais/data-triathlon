@@ -9,7 +9,7 @@ import { formatToken } from "@/lib/utils/format";
 import { formatDate } from "@/lib/utils/date";
 import { formatEventName, pendingOnlyLabel } from "@/lib/utils/event";
 import type { EventOut } from "@/lib/types";
-import { gardePage } from "@/components/site-access/garde-acces";
+import { guardPage } from "@/components/site-access/site-access-guard";
 
 export const metadata: Metadata = { title: "Ajouter une épreuve" };
 
@@ -147,4 +147,4 @@ async function AjouterPage() {
   );
 }
 
-export default gardePage(AjouterPage);
+export default guardPage(AjouterPage);

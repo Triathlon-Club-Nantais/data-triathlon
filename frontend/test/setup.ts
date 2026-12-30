@@ -74,7 +74,7 @@ if (inject("coverage")) {
 
 // #1915 : un test de page rend la page, pas sa garde d'accès, qu'il faudrait
 // sinon simuler dans chacun. `vi.unmock` la rétablit.
-vi.mock("@/components/site-access/garde-acces", async (importOriginal) => ({
+vi.mock("@/components/site-access/site-access-guard", async (importOriginal) => ({
   ...(await importOriginal<object>()),
-  gardePage: <P>(page: P) => page,
+  guardPage: <P>(page: P) => page,
 }));

@@ -3,37 +3,37 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 const { checkSiteAccess } = vi.hoisted(() => ({ checkSiteAccess: vi.fn() }));
 vi.mock("@/lib/api/server", () => ({ apiServer: { checkSiteAccess } }));
 vi.mock("@/lib/site-access-login", () => ({ connexionAdherent: async () => null }));
-vi.unmock("@/components/site-access/garde-acces");
+vi.unmock("@/components/site-access/site-access-guard");
 
-import { gardePage } from "./garde-acces";
+import { guardPage } from "./site-access-guard";
 
 /** Garde de page (#1915) : rien ne s'exécute avant la réponse du contrôle. */
-describe("gardePage", () => {
+describe("guardPage", () => {
   const page = vi.fn(() => "contenu protégé");
   beforeEach(() => {
     vi.clearAllMocks();
     vi.spyOn(console, "error").mockImplementation(() => {});
   });
 
-  it("n'exécute pas la page tant que le contrôle n'a pas répondu", async () => {
-    let repondre!: (acces: boolean) => void;
-    checkSiteAccess.mockReturnValue(new Promise<boolean>((r) => (repondre = r)));
-    const rendu = gardePage(page)();
-    await new Promise((r) => setTimeout(r, 10));
+  it("does not run the page before the check answers", async () => {
+    let respond!: (granted: boolean) => void;
+    checkSiteAccess.mockReturnValue(new Promise<boolean>((resolve) => (respond = resolve)));
+    const rendered = guardPage(page)();
+    await new Promise((resolve) => setTimeout(resolve, 10));
     expect(page).not.toHaveBeenCalled();
-    repondre(true);
-    await expect(rendu).resolves.toBe("contenu protégé");
+    respond(true);
+    await expect(rendered).resolves.toBe("contenu protégé");
   });
 
-  it("n'exécute jamais la page sur un refus", async () => {
+  it("never runs the page on a refusal", async () => {
     checkSiteAccess.mockResolvedValue(false);
-    await gardePage(page)();
+    await guardPage(page)();
     expect(page).not.toHaveBeenCalled();
   });
 
-  it("lève sur un contrôle hors délai, sans exécuter la page", async () => {
+  it("throws on a timed out check, without running the page", async () => {
     checkSiteAccess.mockRejectedValue(new DOMException("délai", "TimeoutError"));
-    await expect(gardePage(page)()).rejects.toThrow("délai");
+    await expect(guardPage(page)()).rejects.toThrow("délai");
     expect(page).not.toHaveBeenCalled();
   });
 });

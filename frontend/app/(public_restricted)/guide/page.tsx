@@ -4,7 +4,7 @@ import { PageShell } from "@/components/layout/PageShell";
 import { GuideSommaire } from "@/components/guide/GuideSommaire";
 import { GuideSection } from "@/components/guide/GuideSection";
 import { GUIDE_MEMBRE } from "@/components/guide/guide-content.membre";
-import { gardePage } from "@/components/site-access/garde-acces";
+import { guardPage } from "@/components/site-access/site-access-guard";
 
 export const metadata: Metadata = { title: "Guide utilisateur" };
 
@@ -28,4 +28,4 @@ function GuidePage() {
   );
 }
 
-export default gardePage(GuidePage);
+export default guardPage(GuidePage);

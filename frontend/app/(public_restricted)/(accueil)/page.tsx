@@ -9,7 +9,7 @@ import { SCOPE_CLUB, federalOnlyFromParam } from "@/lib/scope";
 import { sortEventsByDateDesc } from "@/lib/utils/event";
 import { SeasonSelector, SeasonTags } from "@/components/dashboard/SeasonSelector";
 import { selectedSeasonsOrCurrent } from "@/lib/utils/season";
-import { gardePage } from "@/components/site-access/garde-acces";
+import { guardPage } from "@/components/site-access/site-access-guard";
 
 export const metadata: Metadata = { title: "Accueil" };
 
@@ -53,4 +53,4 @@ async function HomePage({ searchParams }: { searchParams: Promise<Record<string,
   );
 }
 
-export default gardePage(HomePage);
+export default guardPage(HomePage);

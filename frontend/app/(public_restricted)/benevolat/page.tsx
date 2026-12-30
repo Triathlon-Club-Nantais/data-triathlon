@@ -4,7 +4,7 @@ import { PageShell } from "@/components/layout/PageShell";
 import { MesDeclarations } from "@/components/benevolat/MesDeclarations";
 import { VolunteerActionForm } from "@/components/benevolat/VolunteerActionForm";
 import { EN_TETE_BENEVOLAT } from "@/components/benevolat/en-tete";
-import { gardePage } from "@/components/site-access/garde-acces";
+import { guardPage } from "@/components/site-access/site-access-guard";
 
 export const metadata: Metadata = { title: "Bénévolat" };
 
@@ -25,4 +25,4 @@ function BenevolatPage() {
   );
 }
 
-export default gardePage(BenevolatPage);
+export default guardPage(BenevolatPage);

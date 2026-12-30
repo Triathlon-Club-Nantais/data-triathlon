@@ -8,7 +8,7 @@ import { Eyebrow } from "@/components/tcn";
 import { FieldLabel } from "@/components/layout/FieldLabel";
 import { PageShell } from "@/components/layout/PageShell";
 import { MonEspace } from "@/components/mon-espace/MonEspace";
-import { gardePage } from "@/components/site-access/garde-acces";
+import { guardPage } from "@/components/site-access/site-access-guard";
 
 export const metadata: Metadata = { title: "Mon espace" };
 
@@ -68,4 +68,4 @@ async function DashboardPage({
   );
 }
 
-export default gardePage(DashboardPage);
+export default guardPage(DashboardPage);

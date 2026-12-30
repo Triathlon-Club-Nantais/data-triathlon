@@ -13,7 +13,7 @@ import type { ClubSeasonFigures, ClubSeasonReport } from "@/lib/club-season-repo
 import { formatDate } from "@/lib/utils/date";
 import { disciplineOf, formatCount, motCompte, ordinalFr } from "@/lib/utils/format";
 import { currentSeason, parseSeasonsParam, seasonLabel } from "@/lib/utils/season";
-import { gardePage } from "@/components/site-access/garde-acces";
+import { guardPage } from "@/components/site-access/site-access-guard";
 
 export const metadata: Metadata = { title: "Bilan de saison" };
 
@@ -211,4 +211,4 @@ async function SeasonReportPage({
   );
 }
 
-export default gardePage(SeasonReportPage);
+export default guardPage(SeasonReportPage);

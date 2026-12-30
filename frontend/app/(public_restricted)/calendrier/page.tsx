@@ -5,7 +5,7 @@ import { PageShell } from "@/components/layout/PageShell";
 import { Alert } from "@/components/tcn";
 import { fetchRaces } from "@/lib/calendar/fetch-races";
 import { parisDay, SOURCE_URL, upcomingRaces } from "@/lib/calendar/races";
-import { gardePage } from "@/components/site-access/garde-acces";
+import { guardPage } from "@/components/site-access/site-access-guard";
 
 export const metadata: Metadata = { title: "Calendrier" };
 
@@ -49,4 +49,4 @@ async function CalendrierPage() {
   );
 }
 
-export default gardePage(CalendrierPage);
+export default guardPage(CalendrierPage);

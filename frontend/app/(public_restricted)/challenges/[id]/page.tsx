@@ -13,7 +13,7 @@ import { SexeToggle } from "@/components/layout/SexeToggle";
 import { EmptyState } from "@/components/ui/empty-state";
 import { SEXE_PARAM, chezLesSexe, genderFromSexeParam } from "@/lib/scope";
 import { plural } from "@/lib/utils/format";
-import { gardePage } from "@/components/site-access/garde-acces";
+import { guardPage } from "@/components/site-access/site-access-guard";
 
 export const metadata: Metadata = { title: "Classement Challenge" };
 
@@ -112,4 +112,4 @@ async function ChallengePage({
   );
 }
 
-export default gardePage(ChallengePage);
+export default guardPage(ChallengePage);

@@ -5,27 +5,27 @@ vi.mock("next/headers", () => ({ cookies: async () => ({ getAll: () => [], get: 
 import { apiServer, SERVER_TIMEOUT_MS } from "./server";
 
 /** Délai maximal des appels serveur (#1915). */
-describe("apiServer : délai maximal", () => {
+describe("apiServer maximum delay", () => {
   afterEach(() => {
     vi.restoreAllMocks();
     vi.unstubAllGlobals();
   });
 
   it.each([
-    ["lecture publique", () => apiServer.getStats()],
+    ["public read", () => apiServer.getStats()],
     ["session", () => apiServer.getSession()],
-    ["route à pouvoir", () => apiServer.listAthleteSeasonActivity()],
-    ["contrôle d'accès", () => apiServer.checkSiteAccess()],
-  ])("abandonne un appel sans réponse (%s)", async (_cas, appeler) => {
-    const court = AbortSignal.timeout(5);
-    const delai = vi.spyOn(AbortSignal, "timeout").mockReturnValue(court);
+    ["permissioned route", () => apiServer.listAthleteSeasonActivity()],
+    ["access check", () => apiServer.checkSiteAccess()],
+  ])("aborts an unanswered call (%s)", async (_case, call) => {
+    const shortSignal = AbortSignal.timeout(5);
+    const timeoutSpy = vi.spyOn(AbortSignal, "timeout").mockReturnValue(shortSignal);
     vi.stubGlobal(
       "fetch",
       (_url: string, init: RequestInit) =>
-        new Promise((_, rejeter) => init.signal!.addEventListener("abort", () => rejeter(init.signal!.reason))),
+        new Promise((_, reject) => init.signal!.addEventListener("abort", () => reject(init.signal!.reason))),
     );
 
-    await expect(appeler()).rejects.toMatchObject({ name: "TimeoutError" });
-    expect(delai).toHaveBeenCalledWith(SERVER_TIMEOUT_MS);
+    await expect(call()).rejects.toMatchObject({ name: "TimeoutError" });
+    expect(timeoutSpy).toHaveBeenCalledWith(SERVER_TIMEOUT_MS);
   });
 });

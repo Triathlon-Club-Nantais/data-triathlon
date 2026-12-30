@@ -31,7 +31,7 @@ import { ordinalFr } from "@/lib/utils/format";
 import { Histogram, isMarkerInRange } from "@/components/charts/Histogram";
 import { CategoryBars } from "@/components/charts/CategoryBars";
 import { comparableSeconds } from "@/lib/utils/time";
-import { gardePage } from "@/components/site-access/garde-acces";
+import { guardPage } from "@/components/site-access/site-access-guard";
 
 export const metadata: Metadata = { title: "Résultat individuel" };
 
@@ -275,4 +275,4 @@ function ReturnLinks({ courseId, athleteId }: { courseId: string; athleteId: num
   );
 }
 
-export default gardePage(ParticipationDetailPage);
+export default guardPage(ParticipationDetailPage);

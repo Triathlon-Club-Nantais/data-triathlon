@@ -26,7 +26,7 @@ import { estRelais } from "@/lib/utils/relais";
 import { ProgressionChart } from "@/components/charts/ProgressionChart";
 import { AthleteComparisonChart } from "@/components/charts/AthleteComparisonChart";
 import { PinnedResult, PublicGoal, PublicLinks } from "@/components/athletes/PublicPageExtras";
-import { gardePage } from "@/components/site-access/garde-acces";
+import { guardPage } from "@/components/site-access/site-access-guard";
 
 export const metadata: Metadata = { title: "Athlète" };
 
@@ -307,4 +307,4 @@ async function AthletePage({
   );
 }
 
-export default gardePage(AthletePage);
+export default guardPage(AthletePage);
