@@ -8,6 +8,18 @@ un dossard. La règle de l'issue, appliquée seule, corrige le premier cas mais 
 « Relais composé » : résultat sans dossard, attribué à ses équipiers par un admin.
 Il n'est retrouvé que par son nom d'équipe (`_teams_without_bib`).
 
+## Cas A retiré après revue
+
+Le texte qui suit recommande l'option 3. Sa moitié « ligne sans dossard » (cas A) n'est
+pas livrée : `_left_to_its_club` garde la règle d'origine. La ligne du composé qui a
+perdu son club et une équipe homonyme sans club présentent le même état en base, et la
+même lecture. Aucune règle ne les distingue, et la jonction pouvait écraser le composé
+avec le résultat d'une autre équipe. Ce qui reste en cas A : un résultat en double, le
+composé garde ses valeurs. Un doublon visible vaut mieux qu'une donnée perdue.
+
+La reprise du dossard (cas B, D, E) est livrée, avec une condition de plus : quand le
+relais composé a un club, la ligne doit porter le même (`canonical_club_key`).
+
 ## Ce qui a été mesuré
 
 Sonde jetable sur `persist_results`, SQLite de test, sur `ab175e5e`. Chaque option a été

@@ -899,13 +899,13 @@ _BIB_2 = ("2", "01:50:00", "TCN")
 
 
 @pytest.mark.parametrize("order", [1, -1])
-def test_a_composed_relay_follows_its_clubless_line_beside_a_stored_bib(db_session, order):  # A
+def test_a_clubless_line_beside_a_stored_bib_leaves_the_composed_relay(db_session, order):  # A
     composed = _composed_beside_bib_2(db_session)
 
     _persist(db_session, *[_bib_line("2", "01:50:00"), _team_line("01:01:00", "")][::order])
 
-    assert _results(db_session) == [("", "01:01:00", "TCN"), _BIB_2]
-    assert composed.total_time == "01:01:00"
+    assert composed.total_time == "01:00:00"
+    assert _results(db_session) == [("", "01:00:00", "TCN"), ("", "01:01:00", ""), _BIB_2]
 
 
 @pytest.mark.parametrize("order", [1, -1])
@@ -958,24 +958,28 @@ def test_two_clubless_lines_beside_a_stored_bib_leave_the_composed_relay(db_sess
 
 
 @pytest.mark.parametrize("order", [1, -1])
-def test_the_bib_of_a_validated_entry_counts_as_stored(db_session, order):
+def test_a_clubless_line_beside_a_validated_entry_leaves_the_composed_relay(db_session, order):
     composed = _composed_requins(db_session, "TCN")
     _entry(db_session, bib="2", nom="LES REQUINS", prenom="")
 
     _persist(db_session, *[_bib_line("2", "01:50:00"), _team_line("01:01:00", "")][::order])
 
-    assert composed.total_time == "01:01:00"
-    assert _results(db_session) == [("", "01:01:00", "TCN"), ("2", "00:59:00", "TCN")]
+    assert composed.total_time == "01:00:00"
+    assert _results(db_session) == [("", "01:00:00", "TCN"), ("", "01:01:00", ""), ("2", "00:59:00", "TCN")]
 
 
 @pytest.mark.parametrize("order", [1, -1])
 def test_a_composed_relay_takes_neither_of_two_new_bibs(db_session, order):
     composed = _composed_requins(db_session, "TCN")
+    lines = [_bib_line("5", "01:01:00"), _bib_line("6", "01:30:00")]
 
-    _persist(db_session, *[_bib_line("5", "01:01:00"), _bib_line("6", "01:30:00")][::order])
+    _persist(db_session, *lines[::order])
+    _persist(db_session, *[*lines, _team_line("01:30:00", "")][::order])
 
     assert (composed.bib_number, composed.total_time) == (None, "01:00:00")
-    assert _results(db_session) == [("", "01:00:00", "TCN"), ("5", "01:01:00", "TCN"), ("6", "01:30:00", "TCN")]
+    assert _results(db_session) == [
+        ("", "01:00:00", "TCN"), ("", "01:30:00", ""), ("5", "01:01:00", "TCN"), ("6", "01:30:00", "TCN"),
+    ]
 
 
 def _dauphins_line(bib, time="01:40:00"):
@@ -997,12 +1001,67 @@ def test_a_bib_stored_for_a_validated_entry_of_another_name_does_not_open_the_re
 def test_a_bib_stored_for_another_team_does_not_open_the_relay(db_session, order):
     composed = _composed_requins(db_session, "TCN")
     _persist(db_session, _team_line("01:00:00", "TCN"), _dauphins_line("5"))
-    lines = [_dauphins_line("8"), _bib_line("5", "01:01:00"), _team_line("01:30:00", "")]
+    lines = [_dauphins_line("8"), _bib_line("5", "01:01:00")]
 
     _persist(db_session, *lines[::order])
+    _persist(db_session, *[*lines, _team_line("01:30:00", "")][::order])
 
     assert (composed.bib_number, composed.total_time) == (None, "01:00:00")
     assert ("", "01:30:00", "") in _results(db_session)
+
+
+@pytest.mark.parametrize("order", [1, -1])
+def test_a_namesake_after_a_secondary_then_active_source_leaves_the_relay_its_values(db_session, order):
+    composed = _composed_requins(db_session, "TCN")
+    other = "https://exemple.fr/autre-chrono"
+    for _ in range(2):
+        import_persistence.persist_results(db_session, other, [replace(_bib_line("5", "01:01:00"), source_url=other)])
+        db_session.flush()
+    _persist(db_session, _bib_line("5", "01:01:00"))
+
+    _persist(db_session, *[_bib_line("5", "01:01:00"), _team_line("01:30:00", "")][::order])
+
+    assert (composed.bib_number, composed.total_time, composed.club) == (None, "01:00:00", "TCN")
+
+
+@pytest.mark.parametrize("order", [1, -1])
+def test_a_bib_stored_for_the_name_under_another_club_does_not_open_the_relay(db_session, order):
+    composed = _composed_requins(db_session, "TCN")
+    _persist(db_session, _team_line("01:00:00", "TCN"), _bib_line("2", "01:30:00", "BLAIN TRI"))
+
+    _persist(db_session, *[_bib_line("2", "01:01:00"), _team_line("01:30:00", "")][::order])
+
+    assert (composed.bib_number, composed.total_time, composed.club) == (None, "01:00:00", "TCN")
+
+
+@pytest.mark.parametrize("order", [1, -1])
+def test_an_unlicensed_namesake_beside_a_stored_bib_leaves_the_composed_relay(db_session, order):
+    composed = _composed_beside_bib_2(db_session)
+
+    _persist(db_session, *[_bib_line("2", "01:50:00"), _team_line("01:30:00", "Non licencié")][::order])
+
+    assert (composed.total_time, composed.club) == ("01:00:00", "TCN")
+
+
+@pytest.mark.parametrize("order", [1, -1])
+@pytest.mark.parametrize("club", ["TCN", "nantes (44000)"])
+def test_a_composed_relay_does_not_take_the_bib_of_a_team_of_another_club(db_session, club, order):
+    composed = _composed_requins(db_session, club)
+
+    _persist(db_session, *[_bib_line("5", "01:40:00", "angers (49000)"), _dauphins_line("6")][::order])
+
+    assert (composed.bib_number, composed.total_time, composed.club) == (None, "01:00:00", club)
+
+
+@pytest.mark.parametrize("order", [1, -1])
+def test_a_bibless_line_of_the_team_spelled_with_a_hyphen_keeps_the_relay_without_bib(db_session, order):
+    composed = _composed_requins(db_session, "TCN")
+    hyphen = replace(_team_line("01:30:00", "TCN"), athlete_name="LES-REQUINS")
+
+    _persist(db_session, *[_bib_line("5", "01:01:00"), hyphen][::order])
+
+    assert (composed.bib_number, composed.total_time) == (None, "01:30:00")
+    assert _results(db_session) == [("", "01:30:00", "TCN"), ("5", "01:01:00", "TCN")]
 
 
 @pytest.mark.parametrize("order", [1, -1])
