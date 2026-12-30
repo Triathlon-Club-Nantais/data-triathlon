@@ -1037,6 +1037,8 @@ function ImportBar({
 function toastEchec(state: ImportState) {
   const echec = echecImport(state, state.retryAfter ?? 0);
   if (!echec) return;
-  const annonce = motifEchecDe(state) === "differe" ? toast.success : toast.error;
+  const motif = motifEchecDe(state);
+  const annonce =
+    motif === "differe" ? toast.success : motif === "coupure" || motif === "en_cours" ? toast.warning : toast.error;
   annonce(echec.titre, { description: echec.description });
 }
