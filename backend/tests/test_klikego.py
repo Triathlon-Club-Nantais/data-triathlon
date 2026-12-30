@@ -838,10 +838,13 @@ def test_fanout_reports_a_heat_with_an_unknown_row_format_as_failed(monkeypatch)
     assert "Format de résultats" in trace.failures[0]["reason"]
 
 
+_INTACT_ROW = "13|true|19|3|LES FICTIFS .|V3|F|3|VILLE (00000)||05:04:00|||"
+
+
 def test_decode_data_block_rejoins_a_team_name_holding_the_separator():
     """#2231 : un « | » saisi dans un nom d'équipe donne 15 champs."""
     line = "12|true|18|2|LES INVENTES |><(> .|V3|F|2|VILLE (00000)||05:03:26|||"
-    [row] = decode_data_block(_encode_block([line]))
+    row, _ = decode_data_block(_encode_block([line, _INTACT_ROW]))
     r = parse_data_row(row, event_id="1360808403296-10", heat="triathlon-l-relais")
     assert f"{r['athlete_name']} {r['athlete_firstname']}" == "LES INVENTES |><(> ."
     assert (r["club"], r["total_time"]) == ("VILLE (00000)", "05:03:26")
@@ -859,7 +862,22 @@ def test_decode_data_block_still_refuses_other_fifteen_field_rows(line):
     from app.core.exceptions import ScraperError
 
     with pytest.raises(ScraperError, match="15 champs au lieu de 14"):
-        decode_data_block(_encode_block([line]))
+        decode_data_block(_encode_block([line, _INTACT_ROW]))
+
+
+@pytest.mark.parametrize("index", range(5))
+def test_decode_data_block_refuses_a_column_inserted_before_the_name(index):
+    """#2231: on a team heat every name ends with " .", so every shifted row looks split."""
+    from app.core.exceptions import ScraperError
+
+    rows = [
+        "12|true|18|2|LES INVENTES .|V3|F|2|VILLE (00000)||05:03:26|||".split("|"),
+        _INTACT_ROW.split("|"),
+    ]
+    for row in rows:
+        row.insert(index, "X")
+    with pytest.raises(ScraperError, match="15 champs au lieu de 14"):
+        decode_data_block(_encode_block(["|".join(row) for row in rows]))
 
 
 # ── parse_data_row — transformation d'une ligne du data block en dict ────────

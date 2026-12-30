@@ -33,7 +33,10 @@ champs : l'ancien format à 12 champs n'est plus lu.
 Le rang par sexe a été **inséré** au milieu de la ligne, ce qui a fait importer
 des rangs comme clubs, sans erreur. `decode_data_block` lève désormais
 `ScraperError` dès qu'une ligne n'a pas 14 champs : la manche échoue (fan-out :
-`trace.failures`, import partiel) au lieu d'écrire des colonnes décalées.
+`trace.failures`, import partiel) au lieu d'écrire des colonnes décalées. Seule
+exception (#2231) : une ligne à 15 champs dont l'index 5 finit par « . » est
+recollée en un nom d'équipe, si le même bloc contient au moins une ligne à 14
+champs. Voir [`klikego.md`](klikego.md).
 
 Les épreuves importées pendant la fenêtre restent fausses, et un rescrape forcé
 ne suffit pas : quand la source ne publie pas de club, le vide n'écrase pas
