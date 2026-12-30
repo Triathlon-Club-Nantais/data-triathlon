@@ -65,6 +65,7 @@ stocke, et importe tous les participants de l'épreuve.
   [Chronoplace](scrapers/chronoplace.md),
   [chronoweb](scrapers/chronoweb.md),
   [Competitor](scrapers/competitor.md),
+  [Klikego](scrapers/klikego.md),
   [nextrun.fr](scrapers/nextrun.md),
   [ok-time](scrapers/oktime.md),
   [ProLiveSport](scrapers/prolivesport.md),
