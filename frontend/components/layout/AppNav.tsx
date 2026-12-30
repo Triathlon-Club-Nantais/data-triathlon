@@ -95,6 +95,7 @@ export function AppNav({ initialExpanded = false }: { initialExpanded?: boolean 
   // qu'un effet sur `session` : au premier chargement du menu (#1603), le
   // déclencheur se monte après la session (#1772).
   const relanceRail = useRef(false);
+  // Une relance qui répond « anonyme » le relaie à « Se connecter ».
   function relayerFocus(declencheur: HTMLButtonElement | null) {
     if (!declencheur || !relanceRail.current) return;
     relanceRail.current = false;
@@ -378,6 +379,7 @@ export function AppNav({ initialExpanded = false }: { initialExpanded?: boolean 
           ) : (
             <Tooltip>
               <TooltipTrigger
+                ref={relayerFocus}
                 disabled={expanded}
                 render={
                   <button
