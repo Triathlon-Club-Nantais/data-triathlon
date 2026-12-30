@@ -1349,6 +1349,11 @@ def test_a_licensees_line_without_a_club_gives_only_its_label(db_session, bib, c
 
     counts = _reads(db_session, [_youth_line(bib, line_club, total_time="01:05:00")], times=3)
 
+    if bib is None and club:
+        # Without a common bib, an entry under a club may be a homonym of the licensee.
+        assert counts == [2, 2, 2]
+        assert _anonymous(row) and not row.evidence_url
+        return
     assert counts == [1, 1, 1]
     assert (row.total_time, row.club, row.athlete.nom) == ("00:59:00", line_club, "SAISIE")
     assert row.evidence_url and row.splits
@@ -1460,3 +1465,28 @@ def test_an_adult_entry_leaves_the_youth_licensee_line_their_own_result(db_sessi
     assert (row.club, row.athlete.nom, row.total_time, bool(row.evidence_url)) == ("BLAIN TRI", "SAISIE", "00:59:00", True)
     other = db_session.query(Participation).filter_by(bib_number="2").one()
     assert (other.athlete.nom, other.total_time) == ("SAISIE", "01:05:00")
+
+
+@pytest.mark.usefixtures("_tcn_is_ambiguous")
+@pytest.mark.parametrize("club", ["BLAIN TRI", "Non licencié"], ids=["other", "unlicensed"])
+def test_an_entry_under_a_club_does_not_take_a_licensees_line_at_another_bib(db_session, club):
+    _listed_member(db_session)
+    row = _validated(db_session, None, club)
+
+    counts = _reads(db_session, [_youth_line("5", "", total_time="01:05:00")], times=3)
+
+    assert counts == [2, 2, 2]
+    assert _anonymous(row) and not row.evidence_url
+    member = db_session.query(Participation).filter_by(bib_number="5").one()
+    assert (member.athlete.nom, member.total_time) == ("SAISIE", "01:05:00")
+
+
+@pytest.mark.usefixtures("_tcn_is_ambiguous")
+def test_a_clubless_entry_takes_a_licensees_line_at_another_bib(db_session):
+    _listed_member(db_session)
+    row = _validated(db_session, None, None)
+
+    counts = _reads(db_session, [_youth_line("5", "", total_time="01:05:00")], times=3)
+
+    assert counts == [1, 1, 1]
+    assert (row.total_time, row.athlete.nom, bool(row.evidence_url)) == ("00:59:00", "SAISIE", True)

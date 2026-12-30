@@ -454,7 +454,8 @@ class _Persister:
     ) -> bool:
         """Without a common bib, a line is an entry's only when nothing else can be its owner."""
         return not (
-            youth_anonymity.is_adult_category(row.category)
+            is_significant_club(row.club)
+            or youth_anonymity.is_adult_category(row.category)
             or len(self._namesake_clubs.get(import_fields.namesake_key(scraped), ())) > 1
             or bib in self._by_bib[course_id]
             or any(o is not row and import_fields.names_entry(o, scraped) for o in self._participations[course_id])
