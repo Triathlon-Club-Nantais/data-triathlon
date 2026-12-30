@@ -30,6 +30,8 @@ vi.mock("@/lib/api/client", async (importOriginal) => {
 });
 
 import { UserMenu } from "./UserMenu";
+// Loaded on demand by UserMenu: a cold import can outlast the 1 s of `findBy*` on a busy runner.
+import "./UserMenuDropdown";
 
 const SESSION: SessionUser = {
   id: 1,
