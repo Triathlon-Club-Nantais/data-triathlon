@@ -103,3 +103,17 @@ def test_check_still_sees_the_models(db_url):  # noqa: F811
     result = _run(["alembic", "check"])
 
     assert result.returncode == 0, result.stdout + result.stderr
+
+
+def test_the_server_imports_its_app_with_the_collector_paused_then_frozen():
+    """Le ramasse-miettes reprend après le démarrage, et PostHog n'est chargé
+    qu'avec un jeton (#2132)."""
+    result = _run([
+        sys.executable,
+        "-c",
+        "import gc, sys; import app.main;"
+        " print(gc.isenabled(), gc.get_freeze_count() > 0, 'posthog' in sys.modules)",
+    ])
+
+    assert result.returncode == 0, result.stderr
+    assert result.stdout.splitlines()[-1] == "True True False"

@@ -15,15 +15,18 @@ Toutes les fonctions ci-dessous vérifient cette condition avant d'agir.
 import atexit
 import logging
 from contextvars import ContextVar
+from typing import TYPE_CHECKING
 
-from posthog import Posthog
 from starlette.requests import ClientDisconnect, Request
 from starlette.types import ASGIApp, Receive, Scope, Send
+
+if TYPE_CHECKING:
+    from posthog import Posthog
 
 logger = logging.getLogger(__name__)
 
 #: Instance partagée — ``None`` jusqu'à l'appel de ``init_posthog()``.
-posthog_client: Posthog | None = None
+posthog_client: "Posthog | None" = None
 
 #: `distinct_id` des événements émis sans utilisateur authentifié. Volontairement
 #: partagé entre tous les visiteurs anonymes : ces événements n'ont pas de
@@ -122,6 +125,8 @@ def init_posthog(token: str, host: str, debug: bool = False) -> None:
     # du constructeur, alors qu'il expose la valeur sous l'attribut `api_key` —
     # asymétrie qui a coûté un démarrage en production (`TypeError` dans le
     # lifespan, application startup failed). Un test tient désormais ce nom.
+    from posthog import Posthog  # 60 ms no instance without a token has to pay (#2132)
+
     posthog_client = Posthog(
         project_api_key=token,
         host=host,

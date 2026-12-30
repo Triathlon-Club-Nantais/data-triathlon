@@ -1,4 +1,5 @@
 """Environnement Alembic — branché sur Settings et Base.metadata de l'application."""
+import gc
 import importlib
 from logging.config import fileConfig
 
@@ -97,3 +98,8 @@ if context.is_offline_mode():
     run_migrations_offline()
 else:
     run_migrations_online()
+
+# `alembic upgrade` exits right after: frozen objects spare it a full collection of
+# everything it imported, on the way out (#2132). Never in a process that lives on.
+if _command and _command[0].__name__ == "upgrade":
+    gc.freeze()

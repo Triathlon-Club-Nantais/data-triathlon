@@ -4,6 +4,7 @@ from unittest.mock import MagicMock
 
 import pytest
 from fastapi.testclient import TestClient
+from posthog import Posthog
 from starlette.requests import ClientDisconnect
 
 from app.core import analytics
@@ -54,7 +55,7 @@ def test_unhandled_exception_is_sent_without_any_value(crashing_client, posthog)
 
 def test_nothing_personal_reaches_the_sdk_payload(crashing_client, monkeypatch):
     sent: list[dict] = []
-    client = analytics.Posthog(
+    client = Posthog(
         project_api_key="phc_fake", host="http://127.0.0.1:9",
         before_send=lambda event: sent.append(event),
     )

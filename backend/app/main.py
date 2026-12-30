@@ -3,6 +3,13 @@ Point d'entrée FastAPI — usine à application.
 
 Lancement : `uvicorn app.main:app --reload --port 8001`
 """
+# ruff: noqa: E402 (the collector is paused before the imports, on purpose)
+import gc
+
+# Importing the application allocates hundreds of thousands of long-lived objects and
+# almost no garbage: collecting while they pile up only burns startup CPU (#2132).
+gc.disable()
+
 import logging
 from contextlib import asynccontextmanager
 
@@ -213,3 +220,6 @@ def create_app() -> FastAPI:
 # L'API seule borne ses requêtes : la CLI de batch ne passe pas par ce module.
 database.bound_statement_duration(database.engine)
 app = create_app()
+# Everything built so far lives as long as the process: later collections skip it.
+gc.freeze()
+gc.enable()
