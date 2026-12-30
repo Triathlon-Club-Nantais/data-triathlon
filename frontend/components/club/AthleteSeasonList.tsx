@@ -149,6 +149,8 @@ export function AthleteSeasonList({
   // Seules les lignes affichées partent : une case masquée par la recherche ne valide rien.
   const selection = selectable ? sorted.filter((a) => selected.has(a.id)) : [];
 
+  const allSelected = sorted.length > 0 && selection.length === sorted.length;
+
   // Les filtres de l'écran, rejoués par l'API sur la même requête que la liste.
   const exportParams = new URLSearchParams({
     seasons: season === null ? (sp.get("seasons") ?? "") : String(season),
@@ -161,6 +163,16 @@ export function AthleteSeasonList({
   function toggle(id: number) {
     const next = new Set(selected);
     if (!next.delete(id)) next.add(id);
+    setSelected(next);
+  }
+
+  // Les coches des lignes masquées restent en l'état.
+  function toggleAll() {
+    const next = new Set(selected);
+    for (const a of sorted) {
+      if (allSelected) next.delete(a.id);
+      else next.add(a.id);
+    }
     setSelected(next);
   }
 
@@ -256,7 +268,7 @@ export function AthleteSeasonList({
               disabled={selection.length === 0 || validating}
               aria-busy={validating}
             >
-              Valider la sélection ({selection.length})
+              {validating ? "Validation en cours…" : `Valider la sélection (${selection.length})`}
             </Button>
           )}
           <a
@@ -316,6 +328,31 @@ export function AthleteSeasonList({
         </Card>
       ) : (
         <Card padding={0} style={{ overflow: "hidden" }}>
+          {selectable && (
+            <label
+              className="tcn-cible-tactile"
+              style={{
+                display: "flex",
+                alignItems: "center",
+                gap: 8,
+                padding: "8px 16px",
+                fontSize: 13,
+                borderBottom: "1px solid var(--tcn-border-faint)",
+              }}
+            >
+              <input
+                type="checkbox"
+                checked={allSelected}
+                // `indeterminate` n'existe pas en attribut HTML.
+                ref={(el) => {
+                  if (el) el.indeterminate = selection.length > 0 && !allSelected;
+                }}
+                onChange={toggleAll}
+                disabled={validating}
+              />
+              Tout sélectionner
+            </label>
+          )}
           {sorted.map((a) => {
             const moi = athleteRetenu?.id === a.id;
             const row = (

@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
-import { render, screen } from "@testing-library/react";
+import { act, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { AthleteSeasonActivity } from "@/lib/types";
 import { ApiError } from "@/lib/api/client";
@@ -702,5 +702,100 @@ describe("validation en masse et export (#1953)", () => {
     render(<AthleteSeasonList athletes={several} canValidate />);
 
     expect(exportQuery()).toBe("?seasons=2025%2C2024&federal_only=true");
+  });
+});
+
+describe("tout sélectionner et progression de l'envoi (#2228)", () => {
+  const athletes = [
+    athlete({ id: 1, nom: "DUPONT", gender: "F", season_validated: false, quota_met: true }),
+    athlete({ id: 2, nom: "MARTIN", gender: "M", season_validated: false, quota_met: true }),
+    athlete({ id: 3, nom: "ROUX", gender: "F", season_validated: false, quota_met: true }),
+  ];
+
+  beforeEach(() => {
+    searchParams = new URLSearchParams();
+    validateSeason.mockReset().mockResolvedValue({});
+  });
+
+  const selectAll = () => screen.getByRole("checkbox", { name: "Tout sélectionner" });
+  const box = (name: string) => screen.getByRole("checkbox", { name: new RegExp(name) });
+
+  async function show() {
+    const view = render(<AthleteSeasonList athletes={athletes} season={2025} canValidate />);
+    await userEvent.click(screen.getByRole("radio", { name: "Quota atteint, à valider" }));
+    return view;
+  }
+
+  it("coche puis décoche toutes les lignes affichées, au clavier", async () => {
+    await show();
+    selectAll().focus();
+
+    await userEvent.keyboard(" ");
+    for (const name of ["DUPONT", "MARTIN", "ROUX"]) expect(box(name)).toBeChecked();
+    expect(selectAll()).toBeChecked();
+    expect(screen.getByRole("button", { name: "Valider la sélection (3)" })).toBeEnabled();
+
+    await userEvent.keyboard(" ");
+    for (const name of ["DUPONT", "MARTIN", "ROUX"]) expect(box(name)).not.toBeChecked();
+    expect(selectAll()).not.toBeChecked();
+  });
+
+  it("montre l'état intermédiaire quand une partie des lignes affichées est cochée", async () => {
+    await show();
+    expect(selectAll()).not.toBePartiallyChecked();
+
+    await userEvent.click(box("DUPONT"));
+    expect(selectAll()).toBePartiallyChecked();
+    expect(selectAll()).not.toBeChecked();
+
+    await userEvent.click(selectAll());
+    expect(selectAll()).toBeChecked();
+    expect(selectAll()).not.toBePartiallyChecked();
+  });
+
+  it("se limite au sexe affiché", async () => {
+    searchParams = new URLSearchParams("sexe=F");
+    const { rerender } = await show();
+    await userEvent.click(selectAll());
+
+    searchParams = new URLSearchParams();
+    rerender(<AthleteSeasonList athletes={athletes} season={2025} canValidate />);
+
+    expect(box("DUPONT")).toBeChecked();
+    expect(box("ROUX")).toBeChecked();
+    expect(box("MARTIN")).not.toBeChecked();
+    expect(selectAll()).toBePartiallyChecked();
+  });
+
+  it("ne touche ni ne valide une ligne masquée par la recherche", async () => {
+    await show();
+    await userEvent.click(box("MARTIN"));
+    await userEvent.type(screen.getByRole("searchbox"), "DUPONT");
+    expect(selectAll()).not.toBePartiallyChecked();
+    await userEvent.click(selectAll());
+    await userEvent.click(selectAll());
+    await userEvent.click(selectAll());
+
+    await userEvent.click(screen.getByRole("button", { name: /Valider la sélection/ }));
+    await userEvent.clear(screen.getByRole("searchbox"));
+
+    expect(validateSeason.mock.calls).toEqual([[{ athleteId: 1, season: 2025 }]]);
+    expect(box("MARTIN")).toBeChecked();
+    expect(box("ROUX")).not.toBeChecked();
+  });
+
+  it("désactive la case et annonce la progression pendant l'envoi", async () => {
+    let finish!: () => void;
+    validateSeason.mockReturnValue(new Promise<void>((resolve) => (finish = resolve)));
+    await show();
+    await userEvent.click(box("DUPONT"));
+
+    await userEvent.click(screen.getByRole("button", { name: /Valider la sélection/ }));
+
+    expect(screen.getByRole("button", { name: "Validation en cours…" })).toBeDisabled();
+    expect(selectAll()).toBeDisabled();
+    await act(async () => finish());
+    expect(selectAll()).toBeEnabled();
+    expect(screen.queryByRole("button", { name: "Validation en cours…" })).not.toBeInTheDocument();
   });
 });
