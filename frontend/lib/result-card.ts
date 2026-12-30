@@ -147,10 +147,10 @@ export function drawSeasonCard(ctx: CanvasRenderingContext2D, model: SeasonCardM
   drawBackground(ctx);
   const largeur = CARD_WIDTH - 2 * MARGE;
   const ligne = (texte: string, taille: number, police: string, y: number, graisse = "", x = MARGE, place = largeur) => {
-    const police_css = (px: number) => `${graisse ? `${graisse} ` : ""}${px}px ${police}`;
-    ctx.font = police_css(taille);
+    const cssFont = (px: number) => `${graisse ? `${graisse} ` : ""}${px}px ${police}`;
+    ctx.font = cssFont(taille);
     const mesure = ctx.measureText(texte).width;
-    if (mesure > place) ctx.font = police_css(Math.floor((taille * place) / mesure));
+    if (mesure > place) ctx.font = cssFont(Math.floor((taille * place) / mesure));
     ctx.fillText(texte, x, y, place);
   };
 
