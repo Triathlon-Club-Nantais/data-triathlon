@@ -71,3 +71,10 @@ if (inject("coverage")) {
   configure({ asyncUtilTimeout: 3 * 1000 });
   vi.setConfig({ testTimeout: 3 * 5000 });
 }
+
+// #1915 : un test de page rend la page, pas sa garde d'accès, qu'il faudrait
+// sinon simuler dans chacun. `vi.unmock` la rétablit.
+vi.mock("@/components/site-access/site-access-guard", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  guardPage: <P>(page: P) => page,
+}));

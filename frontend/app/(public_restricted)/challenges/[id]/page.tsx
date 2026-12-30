@@ -13,6 +13,7 @@ import { SexeToggle } from "@/components/layout/SexeToggle";
 import { EmptyState } from "@/components/ui/empty-state";
 import { SEXE_PARAM, chezLesSexe, genderFromSexeParam } from "@/lib/scope";
 import { plural } from "@/lib/utils/format";
+import { guardPage } from "@/components/site-access/site-access-guard";
 
 export const metadata: Metadata = { title: "Classement Challenge" };
 
@@ -21,7 +22,7 @@ export const metadata: Metadata = { title: "Classement Challenge" };
  * liées. Un vrai `<table>` natif, sans `.tcn-table` : trois colonnes ne
  * débordent pas un écran étroit, et la sémantique native suffit.
  */
-export default async function ChallengePage({
+async function ChallengePage({
   params,
   searchParams,
 }: {
@@ -110,3 +111,5 @@ export default async function ChallengePage({
     </PageShell>
   );
 }
+
+export default guardPage(ChallengePage);

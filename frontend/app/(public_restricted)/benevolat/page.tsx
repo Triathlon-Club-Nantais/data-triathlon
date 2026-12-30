@@ -4,6 +4,7 @@ import { PageShell } from "@/components/layout/PageShell";
 import { MesDeclarations } from "@/components/benevolat/MesDeclarations";
 import { VolunteerActionForm } from "@/components/benevolat/VolunteerActionForm";
 import { EN_TETE_BENEVOLAT } from "@/components/benevolat/en-tete";
+import { guardPage } from "@/components/site-access/site-access-guard";
 
 export const metadata: Metadata = { title: "Bénévolat" };
 
@@ -12,7 +13,7 @@ export const metadata: Metadata = { title: "Bénévolat" };
  * déclaration de bénévolat depuis le retrait de l'auto-déclaration (#751,
  * #816). La garde est dans `layout.tsx` (#1976).
  */
-export default function BenevolatPage() {
+function BenevolatPage() {
   return (
     <PageShell>
       <div className="space-y-6">
@@ -23,3 +24,5 @@ export default function BenevolatPage() {
     </PageShell>
   );
 }
+
+export default guardPage(BenevolatPage);

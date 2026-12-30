@@ -14,6 +14,7 @@ import { monthlyCoverage } from "@/lib/utils/coverage";
 import { formatCount, plural } from "@/lib/utils/format";
 import { currentSeason, parseSeasonsParam } from "@/lib/utils/season";
 import type { EventOut, EventPage, ParticipationFilters } from "@/lib/types";
+import { guardPage } from "@/components/site-access/site-access-guard";
 
 export const metadata: Metadata = { title: "Résultats" };
 
@@ -49,7 +50,7 @@ async function fetchAllEventsForCoverage(
   return { ...batch, items };
 }
 
-export default async function ResultatsPage({
+async function ResultatsPage({
   searchParams,
 }: {
   searchParams: Promise<Record<string, string | undefined>>;
@@ -120,3 +121,5 @@ export default async function ResultatsPage({
     </PageShell>
   );
 }
+
+export default guardPage(ResultatsPage);
