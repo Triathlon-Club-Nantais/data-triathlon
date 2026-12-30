@@ -180,6 +180,23 @@ région Frankfurt, plan free, runtime python :
 > plus documentaire depuis `render-sleep.yml`, qui résout les services **par
 > leur nom** via l'API : un nom faux y sort rouge, il ne vise pas à côté.
 
+#### La commande de démarrage
+
+Sur les deux services, **Settings → Start Command** :
+
+```bash
+uv run --no-sync python -m app.serve --host 0.0.0.0 --port $PORT
+```
+
+`app.serve` joue les migrations puis sert, dans un seul processus (#2132) : un échec
+de migration arrête le processus sans jamais servir. Le changement se fait **à la
+main**, preview d'abord, et seulement quand le code déployé sur le service contient
+`app/serve.py` : sinon le démarrage échoue (`No module named app.serve`). La même
+précaution vaut pour le déploiement d'une branche ou d'une version antérieure sur un
+service déjà changé. L'ancienne commande,
+`uv run --no-sync alembic upgrade head && uv run --no-sync uvicorn app.main:app --host 0.0.0.0 --port $PORT`,
+marche toujours : la remettre le temps d'un retour arrière.
+
 Réglages restants à faire **dans le dashboard** (non supportés par le MCP) :
 
 **Service PROD `triathlon-backend-production`** :
@@ -1342,12 +1359,14 @@ sur `main`.
 
 ### Ce qui ne suffit pas
 
-Le démarrage enchaîne `alembic upgrade head` puis `uvicorn`. Une version
+Le démarrage joue `alembic upgrade head` puis sert l'API. Une version
 antérieure à la migration ne connaît pas la révision inscrite en base : Alembic
 s'arrête et le service ne démarre pas. Il en va de même du
 [Rollback du dashboard Render](https://render.com/docs/rollbacks), qui rejoue la
 commande de démarrage (et coupe l'Auto-Deploy ; sur le plan gratuit, l'artefact
-d'une ancienne version expire après 7 jours).
+d'une ancienne version expire après 7 jours). Une version sans `app/serve.py`
+demande en plus de remettre l'ancienne
+[commande de démarrage](#la-commande-de-démarrage).
 
 ### Procédure
 

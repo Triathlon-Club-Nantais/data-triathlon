@@ -12,6 +12,10 @@ l'arborescence, et chaque dossier qui a ses propres pièges porte son
   l'envers, donc le premier monté est le plus proche du routeur.
   `SecurityHeadersMiddleware` l'est à dessein, pour voir le schéma déjà réécrit
   par `ClientAddressMiddleware` (#396).
+- `app/serve.py` — le démarrage d'un service : `alembic upgrade head` puis `uvicorn`
+  dans un seul processus (#2132), en appelant leurs points d'entrée en ligne de
+  commande. Les migrations ne vont **pas** dans le lifespan : le développement et
+  les tests les joueraient aussi.
 - **Adresse du client** (`core/client_address.py`, #1533), clé de tous les
   plafonds par IP, à travers `rate_limit_key` (le /64 d'une IPv6, #1552 ;
   `scope["client"]` garde l'adresse exacte pour les journaux). Mesuré sur la preview le 16/10/2026 : `X-Forwarded-For`

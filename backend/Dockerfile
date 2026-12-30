@@ -26,10 +26,10 @@ COPY --chown=appuser:appuser . .
 RUN chown appuser:appuser /app
 USER appuser
 
-# Le venv du projet sur le PATH : alembic et uvicorn s'appellent sans préfixe.
+# Le venv du projet sur le PATH : `python` et `alembic` s'appellent sans préfixe.
 ENV PATH="/app/.venv/bin:$PATH"
 
 EXPOSE 8000
 
 # Applique les migrations puis démarre l'API.
-CMD ["sh", "-c", "alembic upgrade head && uvicorn app.main:app --host 0.0.0.0 --port ${PORT:-8000}"]
+CMD ["sh", "-c", "exec python -m app.serve --host 0.0.0.0 --port ${PORT:-8000}"]

@@ -41,7 +41,7 @@ services:
     # `.github/workflows/deploy.yml` en variable `APP_VERSION` (voir plus bas),
     # depuis le seul endroit qui connaisse le tag.
     buildCommand: uv sync --frozen --no-dev --compile-bytecode && uv run --no-sync python -m compileall -q app alembic
-    startCommand: uv run --no-sync alembic upgrade head && uv run --no-sync uvicorn app.main:app --host 0.0.0.0 --port $PORT
+    startCommand: uv run --no-sync python -m app.serve --host 0.0.0.0 --port $PORT
     envVars: &backend_env_vars
       - key: DATABASE_URL
         sync: false
@@ -155,7 +155,7 @@ services:
     region: frankfurt
     plan: free
     buildCommand: uv sync --frozen --no-dev --compile-bytecode && uv run --no-sync python -m compileall -q app alembic
-    startCommand: uv run --no-sync alembic upgrade head && uv run --no-sync uvicorn app.main:app --host 0.0.0.0 --port $PORT
+    startCommand: uv run --no-sync python -m app.serve --host 0.0.0.0 --port $PORT
     # `APP_VERSION` y reçoit un `git describe` (`v0.1.4-63-gxxxxxxx`) et non un
     # tag : une preview n'en porte pas.
     # Le dashboard porte en plus `DB_POOL_SIZE=3` et `DB_MAX_OVERFLOW=3` (#1734) :
