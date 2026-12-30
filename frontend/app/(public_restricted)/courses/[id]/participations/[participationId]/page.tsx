@@ -31,6 +31,7 @@ import { ordinalFr } from "@/lib/utils/format";
 import { Histogram, isMarkerInRange } from "@/components/charts/Histogram";
 import { CategoryBars } from "@/components/charts/CategoryBars";
 import { comparableSeconds } from "@/lib/utils/time";
+import { gardePage } from "@/components/site-access/garde-acces";
 
 export const metadata: Metadata = { title: "Résultat individuel" };
 
@@ -44,7 +45,7 @@ export const metadata: Metadata = { title: "Résultat individuel" };
  * participation qui n'appartient pas à la course de l'URL est traitée comme
  * introuvable, sans quoi n'importe quel `courseId` afficherait la même page.
  */
-export default async function ParticipationDetailPage({
+async function ParticipationDetailPage({
   params,
   searchParams,
 }: {
@@ -273,3 +274,5 @@ function ReturnLinks({ courseId, athleteId }: { courseId: string; athleteId: num
     </div>
   );
 }
+
+export default gardePage(ParticipationDetailPage);

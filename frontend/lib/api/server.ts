@@ -29,6 +29,18 @@ import type {
 const API_URL = process.env.API_URL || "http://localhost:8001";
 const BASE = `${API_URL}/api/v1`;
 
+/**
+ * Délai maximal d'un appel au backend (#1915), au-delà duquel `fetch` lève et le
+ * rendu aboutit à l'écran d'erreur. Au-dessus du réveil d'un service Render
+ * endormi (environ une minute), qui doit aboutir. Aucun envoi ni flux d'import
+ * ne passe par ce fichier : ils partent du navigateur.
+ */
+export const SERVER_TIMEOUT_MS = 90_000;
+
+// `signal` désactive la déduplication des `fetch` d'un même rendu par React.
+const appel = (path: string, init: RequestInit) =>
+  fetch(`${BASE}${path}`, { ...init, signal: AbortSignal.timeout(SERVER_TIMEOUT_MS) });
+
 /** Fenêtre de revalidation optionnelle (#352) — `undefined` garde `no-store`. */
 export type FetchOpts = { revalidateSeconds?: number; tags?: string[] };
 
@@ -145,7 +157,7 @@ function siteAccessCookieHeader(jar: Awaited<ReturnType<typeof cookies>>): strin
  */
 async function serverFetch<T>(path: string, opts: FetchOpts = {}): Promise<T> {
   const jar = await cookies();
-  const res = await fetch(`${BASE}${path}`, {
+  const res = await appel(path, {
     ...(opts.revalidateSeconds !== undefined
       ? { next: { revalidate: opts.revalidateSeconds, tags: opts.tags } }
       : { cache: "no-store" }),
@@ -174,7 +186,7 @@ async function serverFetch<T>(path: string, opts: FetchOpts = {}): Promise<T> {
  */
 async function serverFetchAuthed<T>(path: string): Promise<T | null> {
   const jar = await cookies();
-  const res = await fetch(`${BASE}${path}`, {
+  const res = await appel(path, {
     cache: "no-store",
     headers: { cookie: cookieHeader(jar) },
   });
@@ -202,7 +214,7 @@ async function serverFetchAuthed<T>(path: string): Promise<T | null> {
  */
 async function serverFetchPermissioned<T>(path: string): Promise<T> {
   const jar = await cookies();
-  const res = await fetch(`${BASE}${path}`, {
+  const res = await appel(path, {
     cache: "no-store",
     headers: { cookie: cookieHeader(jar) },
   });
@@ -227,7 +239,7 @@ async function serverFetchPermissioned<T>(path: string): Promise<T> {
  */
 async function serverFetchAuthedRaw(path: string): Promise<boolean> {
   const jar = await cookies();
-  const res = await fetch(`${BASE}${path}`, {
+  const res = await appel(path, {
     cache: "no-store",
     headers: { cookie: cookieHeader(jar) },
   });

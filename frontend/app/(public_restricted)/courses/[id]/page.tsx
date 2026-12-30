@@ -24,6 +24,7 @@ import { GenderDonut } from "@/components/charts/GenderDonut";
 import { CategoryBars } from "@/components/charts/CategoryBars";
 import { CATEGORY_PARAM, CLUB_PARAM, SCOPE_CLUB, SCOPE_PARAM, SEXE_PARAM, genderFromSexeParam, scopeFromParam } from "@/lib/scope";
 import { PAGE_SIZE_PARAM, boundPageSize, parsePageSize } from "@/lib/pageSize";
+import { gardePage } from "@/components/site-access/garde-acces";
 
 export const metadata: Metadata = { title: "Épreuve" };
 
@@ -59,7 +60,7 @@ function parsePage(raw: string | undefined): number {
   return Number.isInteger(n) && n >= 1 ? n : 1;
 }
 
-export default async function CoursePage({
+async function CoursePage({
   params,
   searchParams,
 }: {
@@ -253,3 +254,4 @@ export default async function CoursePage({
   );
 }
 
+export default gardePage(CoursePage);

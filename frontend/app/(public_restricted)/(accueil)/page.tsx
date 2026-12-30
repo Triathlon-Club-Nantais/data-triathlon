@@ -9,10 +9,11 @@ import { SCOPE_CLUB, federalOnlyFromParam } from "@/lib/scope";
 import { sortEventsByDateDesc } from "@/lib/utils/event";
 import { SeasonSelector, SeasonTags } from "@/components/dashboard/SeasonSelector";
 import { selectedSeasonsOrCurrent } from "@/lib/utils/season";
+import { gardePage } from "@/components/site-access/garde-acces";
 
 export const metadata: Metadata = { title: "Accueil" };
 
-export default async function HomePage({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
+async function HomePage({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   const sp = await searchParams;
   const federal_only = federalOnlyFromParam(sp.sports);
   const seasons = selectedSeasonsOrCurrent(sp.seasons);
@@ -51,3 +52,5 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
     </PageShell>
   );
 }
+
+export default gardePage(HomePage);

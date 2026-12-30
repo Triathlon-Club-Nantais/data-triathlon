@@ -13,6 +13,7 @@ import type { ClubSeasonFigures, ClubSeasonReport } from "@/lib/club-season-repo
 import { formatDate } from "@/lib/utils/date";
 import { disciplineOf, formatCount, motCompte, ordinalFr } from "@/lib/utils/format";
 import { currentSeason, parseSeasonsParam, seasonLabel } from "@/lib/utils/season";
+import { gardePage } from "@/components/site-access/garde-acces";
 
 export const metadata: Metadata = { title: "Bilan de saison" };
 
@@ -101,7 +102,7 @@ function ComparisonTable({
 }
 
 // Bilan pour l'assemblée générale (#1954) : une saison, comparée à la précédente.
-export default async function SeasonReportPage({
+async function SeasonReportPage({
   searchParams,
 }: {
   searchParams: Promise<Record<string, string | undefined>>;
@@ -209,3 +210,5 @@ export default async function SeasonReportPage({
     </PageShell>
   );
 }
+
+export default gardePage(SeasonReportPage);

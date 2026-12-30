@@ -5,6 +5,7 @@ import { PageShell } from "@/components/layout/PageShell";
 import { Alert } from "@/components/tcn";
 import { fetchRaces } from "@/lib/calendar/fetch-races";
 import { parisDay, SOURCE_URL, upcomingRaces } from "@/lib/calendar/races";
+import { gardePage } from "@/components/site-access/garde-acces";
 
 export const metadata: Metadata = { title: "Calendrier" };
 
@@ -16,7 +17,7 @@ function SourceLink({ path, children }: { path: string; children: React.ReactNod
   );
 }
 
-export default async function CalendrierPage() {
+async function CalendrierPage() {
   const races = await fetchRaces();
   return (
     <PageShell>
@@ -47,3 +48,5 @@ export default async function CalendrierPage() {
     </PageShell>
   );
 }
+
+export default gardePage(CalendrierPage);

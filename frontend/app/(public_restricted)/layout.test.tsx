@@ -18,7 +18,7 @@ vi.mock("@/components/site-access/SiteAccessGate", () => ({
   ),
 }));
 
-import ProtegeLayout from "./layout";
+import { GardeAcces as ProtegeLayout } from "@/components/site-access/garde-acces";
 import { useSiteAccessOpen } from "@/components/site-access/site-access-open";
 
 function SondeAccesOuvert() {

@@ -6,6 +6,7 @@ import { PageHeader } from "@/components/layout/PageHeader";
 import { PageShell } from "@/components/layout/PageShell";
 import { UnavailableScreen } from "@/components/layout/UnavailableScreen";
 import { destinationVisible, rankOf } from "@/components/layout/nav.config";
+import { gardePage } from "@/components/site-access/garde-acces";
 import { InvitationMonEspace } from "@/components/mon-espace/InvitationMonEspace";
 import { ApiError } from "@/lib/api/client";
 import { apiServer } from "@/lib/api/server";
@@ -22,7 +23,7 @@ import type { SessionUser } from "@/lib/types";
  * Monte aussi le dialog de confirmation partagé (#499), nécessaire à la
  * suppression.
  */
-export default async function BenevolatLayout({ children }: { children: ReactNode }) {
+async function BenevolatLayout({ children }: { children: ReactNode }) {
   let session: SessionUser | null;
   try {
     session = await apiServer.getSession();
@@ -48,3 +49,5 @@ export default async function BenevolatLayout({ children }: { children: ReactNod
   }
   return <DangerConfirmProvider>{children}</DangerConfirmProvider>;
 }
+
+export default gardePage(BenevolatLayout);

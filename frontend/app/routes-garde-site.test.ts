@@ -1,4 +1,4 @@
-import { readdirSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 
@@ -50,4 +50,18 @@ describe("Placement des routes vis-à-vis de la garde d'accès au site (#509)", 
       expect(restreintes).toContain(route);
     },
   );
+});
+
+// #1915 : le layout ne retient pas la page dans le flux RSC, chacune se garde.
+describe("Chaque page serveur du groupe gardé attend le contrôle d'accès (#1915)", () => {
+  const pages = readdirSync(GROUPE_RESTREINT, { recursive: true, encoding: "utf8" }).filter((f) =>
+    /(^|\/)page\.tsx$/.test(f),
+  );
+
+  it.each(pages)("%s", (page) => {
+    const source = readFileSync(join(GROUPE_RESTREINT, page), "utf8");
+    // Une page client ne sérialise que sa référence : ses données passent par l'API gardée.
+    if (source.startsWith('"use client"')) return;
+    expect(source).toMatch(/^export default gardePage\(/m);
+  });
 });

@@ -4,10 +4,11 @@ import { PageShell } from "@/components/layout/PageShell";
 import { GuideSommaire } from "@/components/guide/GuideSommaire";
 import { GuideSection } from "@/components/guide/GuideSection";
 import { GUIDE_MEMBRE } from "@/components/guide/guide-content.membre";
+import { gardePage } from "@/components/site-access/garde-acces";
 
 export const metadata: Metadata = { title: "Guide utilisateur" };
 
-export default function GuidePage() {
+function GuidePage() {
   return (
     <PageShell>
       <div className="space-y-6">
@@ -26,3 +27,5 @@ export default function GuidePage() {
     </PageShell>
   );
 }
+
+export default gardePage(GuidePage);

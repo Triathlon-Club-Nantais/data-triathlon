@@ -14,11 +14,12 @@ import { SCOPE_CLUB, SEXE_PARAM, SPORTS_ALL, SPORTS_PARAM, federalOnlyFromParam,
 import { CLUB_NAME } from "@/lib/club";
 import { SeasonSelector, SeasonTags } from "@/components/dashboard/SeasonSelector";
 import { currentSeason, parseSeasonsParam, seasonLabel } from "@/lib/utils/season";
+import { gardePage } from "@/components/site-access/garde-acces";
 
 export const metadata: Metadata = { title: "Espace club" };
 
 // La page Club est TOUJOURS filtrée sur le club, indépendamment de toute portée.
-export default async function ClubPage({
+async function ClubPage({
   searchParams,
 }: {
   searchParams: Promise<Record<string, string | undefined>>;
@@ -98,3 +99,5 @@ export default async function ClubPage({
     </PageShell>
   );
 }
+
+export default gardePage(ClubPage);

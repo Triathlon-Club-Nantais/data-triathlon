@@ -9,6 +9,7 @@ import { formatToken } from "@/lib/utils/format";
 import { formatDate } from "@/lib/utils/date";
 import { formatEventName, pendingOnlyLabel } from "@/lib/utils/event";
 import type { EventOut } from "@/lib/types";
+import { gardePage } from "@/components/site-access/garde-acces";
 
 export const metadata: Metadata = { title: "Ajouter une épreuve" };
 
@@ -39,7 +40,7 @@ function mentionAttente({ total, pending_count }: EventOut) {
   ) : null;
 }
 
-export default async function AjouterPage() {
+async function AjouterPage() {
   // « Derniers résultats enregistrés » (#201) : tri par date d'import, pas par
   // date d'épreuve, sans quoi une épreuve ancienne qu'on vient d'importer
   // resterait invisible sous 6 épreuves à venir déjà en base. Fenêtre de
@@ -145,3 +146,5 @@ export default async function AjouterPage() {
     </PageShell>
   );
 }
+
+export default gardePage(AjouterPage);

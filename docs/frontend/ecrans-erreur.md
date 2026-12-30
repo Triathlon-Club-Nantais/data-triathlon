@@ -51,6 +51,18 @@ points qui se re-cassent facilement :
   présente, injection de Next toujours là) ; une sonde ou un vérificateur de
   liens doit donc lire le `noindex`, pas le statut.
 
+**Statuts sous la garde d'accès** (#1915). Le `Suspense` du layout de
+`(public_restricted)` envoie le squelette avant la réponse du contrôle : **toute
+page du groupe répond donc 200 dès ce moment**. Les quatre fiches répondaient
+déjà 200 et une URL non matchée reste en 404. Écarts : un `notFound()` ajouté à
+une autre page du groupe serait un 200 avec `noindex`, et une erreur de rendu
+serveur, qui pouvait répondre 500, répond 200 puis affiche `error.tsx`.
+
+**Délai des appels serveur** (#1915) : 90 s (`SERVER_TIMEOUT_MS`,
+`lib/api/server.ts`), au-dessus du réveil d'un backend endormi. Au-delà, l'appel
+lève et la page aboutit à l'écran d'erreur. Les appels facultatifs rattrapés par
+un `.catch` rendent leur valeur de repli.
+
 Ce que ces trois écrans ne couvrent pas : la coquille 500 statique de Next
 (`_global-error.html`), qui reste son texte anglais sans `lang`, et un rendu
 serveur en échec dont le corps HTML part vide, les frontières étant rendues
