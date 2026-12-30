@@ -4,9 +4,12 @@ import { NAV_WIDTH_COOKIE } from "@/lib/nav-cookies";
 
 const DEFAULT_COOKIES = [{ name: "tcn_site_session", value: "jeton-de-test" }];
 
-const { getAll } = vi.hoisted(() => ({
-  getAll: vi.fn(() => [{ name: "tcn_site_session", value: "jeton-de-test" }]),
-}));
+const { getAll } = vi.hoisted(() => {
+  // Le projet `node` partage les modules d'un fichier à l'autre (#1797) : sans
+  // ce vidage, `server.ts` resterait lié au faux jar d'un fichier précédent.
+  vi.resetModules();
+  return { getAll: vi.fn(() => [{ name: "tcn_site_session", value: "jeton-de-test" }]) };
+});
 
 vi.mock("next/headers", () => ({
   // `get` doit refléter `getAll` : `serverFetch` (#586) ne lit plus le jar que
