@@ -7,7 +7,9 @@ import { Card, Eyebrow } from "@/components/tcn";
 import { apiClient } from "@/lib/api/client";
 import { RecapObjectifs } from "@/components/dashboard/RecapObjectifs";
 import { InvitationMonEspace } from "@/components/mon-espace/InvitationMonEspace";
+import { ImageDownloadButton } from "@/components/participations/ResultCardDownload";
 import { useHydratedSession, useSeasonGoals } from "@/lib/queries/auth";
+import { downloadSeasonCard, seasonCardModel } from "@/lib/result-card";
 import { isPodium } from "@/lib/utils/club-aggregate";
 import { formatDate } from "@/lib/utils/date";
 import { motCompte, ordinalFr } from "@/lib/utils/format";
@@ -86,6 +88,17 @@ export function SeasonRecap({ season, lastClosed }: { season: number; lastClosed
                 <li style={{ fontSize: 22, fontWeight: 700 }}>{motCompte(challenges.length, "challenge")}</li>
               )}
             </ul>
+            <div style={{ marginTop: 16, display: "flex" }}>
+              <ImageDownloadButton
+                libelle="Télécharger l'image"
+                telecharger={() =>
+                  downloadSeasonCard(
+                    seasonCardModel(detail.data.athlete, season, resultats),
+                    `recap-saison-${season}-${season + 1}.png`,
+                  )
+                }
+              />
+            </div>
           </Card>
           <RecapObjectifs season={season} />
           <BestTimesCard participations={resultats} />

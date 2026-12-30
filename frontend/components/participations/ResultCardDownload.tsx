@@ -13,18 +13,31 @@ import type { Participation } from "@/lib/types";
  */
 export function ResultCardDownload({ participation, libelle = "Télécharger l'image" }: { participation: Participation; libelle?: string }) {
   const session = useHydratedSession();
-  const [enCours, setEnCours] = useState(false);
-  const [echec, setEchec] = useState<string | null>(null);
 
   const sienne = session.data?.athlete?.id === participation.athlete.id;
   if (!sienne || participation.is_pending_validation || participation.is_relay) return null;
 
-  async function telecharger() {
+  return (
+    <ImageDownloadButton
+      libelle={libelle}
+      telecharger={() =>
+        downloadResultCard(resultCardModel(participation), `resultat-${slug(participation.course.name)}.png`)
+      }
+    />
+  );
+}
+
+/** Le bouton des images à partager : un seul téléchargement à la fois, l'échec dit sous le bouton. */
+export function ImageDownloadButton({ libelle, telecharger }: { libelle: string; telecharger: () => Promise<void> }) {
+  const [enCours, setEnCours] = useState(false);
+  const [echec, setEchec] = useState<string | null>(null);
+
+  async function lancer() {
     if (enCours) return;
     setEnCours(true);
     setEchec(null);
     try {
-      await downloadResultCard(resultCardModel(participation), `resultat-${slug(participation.course.name)}.png`);
+      await telecharger();
     } catch (erreur) {
       setEchec((erreur as Error).message);
     } finally {
@@ -34,7 +47,7 @@ export function ResultCardDownload({ participation, libelle = "Télécharger l'i
 
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
-      <Button variant="secondary" aria-disabled={enCours || undefined} onClick={telecharger}>
+      <Button variant="secondary" aria-disabled={enCours || undefined} onClick={lancer}>
         {libelle}
       </Button>
       {echec && (

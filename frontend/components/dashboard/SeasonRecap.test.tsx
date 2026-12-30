@@ -1,9 +1,10 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { AthleteDetail, Participation, SessionUser } from "@/lib/types";
 
-const { getSession, getAthlete, getSeasonGoals } = vi.hoisted(() => ({
+const { getSession, getAthlete, getSeasonGoals, downloadSeasonCard } = vi.hoisted(() => ({
+  downloadSeasonCard: vi.fn(),
   getSession: vi.fn(),
   getAthlete: vi.fn(),
   getSeasonGoals: vi.fn(),
@@ -12,6 +13,11 @@ vi.mock("@/lib/api/client", async (importOriginal) => {
   const original = await importOriginal<typeof import("@/lib/api/client")>();
   return { ...original, apiClient: { ...original.apiClient, getSession, getAthlete, getSeasonGoals } };
 });
+
+vi.mock("@/lib/result-card", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/result-card")>()),
+  downloadSeasonCard,
+}));
 
 import { SeasonRecap } from "./SeasonRecap";
 
@@ -106,6 +112,26 @@ describe("SeasonRecap (#1372)", () => {
 
     expect(await screen.findByText("Aucun résultat validé sur cette saison.")).toBeInTheDocument();
     expect(await screen.findByText("Non atteint")).toBeInTheDocument();
+  });
+
+  it("offers the season image, and hands its figures to the download (#1961)", async () => {
+    downloadSeasonCard.mockResolvedValue(undefined);
+    getAthlete.mockResolvedValue(detail([resultat({ rank_category: 2 }), resultat({ is_pending_validation: true })]));
+    afficher();
+
+    fireEvent.click(await screen.findByRole("button", { name: "Télécharger l'image" }));
+
+    await waitFor(() => expect(downloadSeasonCard).toHaveBeenCalled());
+    expect(downloadSeasonCard.mock.calls[0][0]).toMatchObject({ athlete: "Léa Martin", races: 1, podiums: 1 });
+    expect(downloadSeasonCard.mock.calls[0][1]).toBe("recap-saison-2025-2026.png");
+  });
+
+  it("offers no image for a season without a result", async () => {
+    getAthlete.mockResolvedValue(detail([]));
+    afficher();
+
+    await screen.findByText(/Aucun résultat validé sur cette saison/);
+    expect(screen.queryByRole("button", { name: "Télécharger l'image" })).not.toBeInTheDocument();
   });
 
   it("invites a member without a linked athlete to claim it", async () => {
