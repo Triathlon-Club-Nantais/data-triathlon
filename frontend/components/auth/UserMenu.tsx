@@ -53,11 +53,13 @@ export function UserMenu({
   // Le bouton « Réessayer » du tiroir disparaît avec la panne : sans relais, le
   // focus tomberait sur `body` au retour de la session.
   const tiroir = useRef<HTMLDivElement>(null);
+  const connexion = useRef<HTMLButtonElement>(null);
   const relance = useRef(false);
   useEffect(() => {
     if (session === undefined || !relance.current) return;
     relance.current = false;
-    if (document.activeElement === document.body) tiroir.current?.querySelector<HTMLElement>("a, button")?.focus();
+    if (document.activeElement !== document.body) return;
+    (connexion.current ?? tiroir.current?.querySelector<HTMLElement>("a, button"))?.focus();
   }, [session]);
 
   // Une session illisible n'est pas une session anonyme (#954) : proposer
@@ -101,6 +103,7 @@ export function UserMenu({
     // la topbar (« Ajouter une épreuve »).
     return (
       <Button
+        ref={connexion}
         variant="secondary"
         onClick={() => {
           // Mémorisé côté navigateur seulement (#494) : le backend redirige

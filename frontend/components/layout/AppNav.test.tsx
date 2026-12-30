@@ -548,6 +548,45 @@ describe("AppNav: unreadable session (#954)", () => {
     await waitFor(() => expect(compte).toHaveFocus());
   });
 
+  it("moves focus to « Se connecter » once the rail retry answers anonymous", async () => {
+    afficherEnPanne();
+    const reessayer = await screen.findByRole("button", { name: "Session indisponible, réessayer" });
+
+    getSession.mockRejectedValue(new ApiError(401, "anonyme"));
+    await userEvent.click(reessayer);
+
+    const connexion = await within(rail()).findByRole("button", { name: "Se connecter" });
+    await waitFor(() => expect(connexion).toHaveFocus());
+  });
+
+  it("moves focus to the drawer « Se connecter » once its retry answers anonymous", async () => {
+    afficherEnPanne();
+    await screen.findByRole("button", { name: "Session indisponible, réessayer" });
+    await userEvent.click(screen.getByRole("button", { name: "Ouvrir le menu" }));
+    const tiroir = await screen.findByRole("dialog");
+
+    getSession.mockRejectedValue(new ApiError(401, "anonyme"));
+    await userEvent.click(within(tiroir).getByRole("button", { name: "Réessayer" }));
+
+    const connexion = await within(tiroir).findByRole("button", { name: "Se connecter" });
+    await waitFor(() => expect(connexion).toHaveFocus());
+  });
+
+  it("leaves focus where the visitor moved it during the rail retry", async () => {
+    afficherEnPanne({ initialExpanded: true });
+    const reessayer = await screen.findByRole("button", { name: "Réessayer" });
+    let repondre!: (erreur: Error) => void;
+    getSession.mockReturnValue(new Promise((_, reject) => { repondre = reject; }));
+    await userEvent.click(reessayer);
+
+    const ailleurs = within(rail()).getAllByRole("link")[0];
+    act(() => ailleurs.focus());
+    await act(async () => repondre(new ApiError(401, "anonyme")));
+
+    await within(rail()).findByRole("button", { name: "Se connecter" });
+    expect(ailleurs).toHaveFocus();
+  });
+
   it("shows a neutral busy placeholder, not « Se connecter », while the session is pending", async () => {
     getSession.mockReturnValue(new Promise(() => {}));
     const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
