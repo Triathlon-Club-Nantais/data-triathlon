@@ -95,8 +95,8 @@ def _warn_if_auth_unconfigured() -> None:
 def _load_counter_scope() -> None:
     """Remplit le registre de la portée des compteurs depuis la base (#95).
 
-    Au démarrage, donc **après** `alembic upgrade head` — les deux tiennent dans
-    le même `startCommand` (`render.yaml`), dans cet ordre : la table et son
+    Au démarrage, donc **après** `alembic upgrade head` — `app.serve`, le
+    `startCommand` (`render.yaml`), les enchaîne dans cet ordre : la table et son
     amorçage existent quand cette fonction s'exécute.
 
     Une base injoignable au démarrage ne doit pas empêcher l'application de

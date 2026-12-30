@@ -328,8 +328,10 @@ data-triathlon/
 > *Blueprint*. Il sert ici de base de référence, à recopier dans le dashboard —
 > détail et conséquences dans [docs/ci-cd.md](docs/ci-cd.md).
 
-> Au démarrage, Render exécute `alembic upgrade head && uvicorn app.main:app …`
-> (migrations appliquées avant le lancement de l'API).
+> Au démarrage, Render exécute `python -m app.serve …` : les migrations sont
+> appliquées, puis l'API est servie, dans le même processus (#2132). La commande se
+> change **à la main** dans le dashboard, preview d'abord :
+> [docs/ci-cd.md](docs/ci-cd.md), § La commande de démarrage.
 
 ### Frontend → Vercel
 
