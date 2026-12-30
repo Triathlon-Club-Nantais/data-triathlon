@@ -55,7 +55,8 @@ qu'il compte une seule fois et hors de portée des bloqueurs (#1033).
   le `before_send` de `lib/posthog.ts` jette tout événement dont les propriétés
   portent un élément (`$elements`, `$elements_chain` ou `$el_text` : clics,
   clics morts, glissés morts, et ceux qu'une version future de posthog-js
-  ajoutera), parce que l'élément emporte son texte et ses `aria-label`, qui
+  ajoutera ; et les clés `$product_tour_step_element_*` d'une visite guidée),
+  parce que l'élément emporte son texte et ses `aria-label`, qui
   citent des noms et des adresses, ainsi que `$copy_autocapture` (texte copié).
   Le tri suit la forme de l'événement, pas une liste de noms. Un clic mort part
   jusqu'à 3 s après le geste : son horodatage est comparé à la sortie de l'écran

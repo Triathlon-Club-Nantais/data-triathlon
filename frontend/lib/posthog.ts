@@ -19,7 +19,8 @@ export function isPostHogEnabled(): boolean {
 // le nom d'un mineur.
 const STAFF_PATH = /^\/(admin|benevoles|encadrement)(\/|$)/;
 const YOUTH_PATH = /^\/encadrement\/jeunes(\/|$)/;
-const ELEMENT_PROPERTIES = ["$elements", "$elements_chain", "$el_text"];
+// Une visite guidée (activable à distance) décrit l'élément visé sous ses propres clés, sans `$elements`.
+const ELEMENT_KEY = /^\$(elements(_chain)?|el_text|product_tour_step_element_\w+)$/;
 
 // posthog-js envoie un clic mort jusqu'à 3 s après le geste : la page a pu changer entre-temps. La
 // page vue émise à chaque navigation passe ici et date la sortie de l'écran réservé.
@@ -33,7 +34,7 @@ function leaksStaffData({ event, properties, timestamp }: CaptureResult): boolea
   const capturedOnStaffPath = STAFF_PATH.test(pathname) || (timestamp !== undefined && timestamp.getTime() < leftStaffAt);
   if (!capturedOnStaffPath) return false;
   if (event === "$exception") return YOUTH_PATH.test(pathname);
-  return event === "$copy_autocapture" || ELEMENT_PROPERTIES.some((key) => key in (properties ?? {}));
+  return event === "$copy_autocapture" || Object.keys(properties ?? {}).some((key) => ELEMENT_KEY.test(key));
 }
 
 // Query string et fragment (#1530) : `ResultsFilters` y pousse `name=`, `RaceFinishers` `q=`. Tri
