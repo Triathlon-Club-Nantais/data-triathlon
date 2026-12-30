@@ -76,7 +76,7 @@ vi.mock("@/lib/api/client", () => ({
   },
 }));
 
-vi.mock("sonner", () => ({ toast: { error: vi.fn(), success: vi.fn(), message: vi.fn() } }));
+vi.mock("sonner", () => ({ toast: { error: vi.fn(), success: vi.fn(), message: vi.fn(), warning: vi.fn() } }));
 
 const { captureEvent } = vi.hoisted(() => ({ captureEvent: vi.fn() }));
 vi.mock("@/lib/posthog", () => ({ captureEvent }));
@@ -636,6 +636,7 @@ describe("TcnScrapeForm — flux coupé après son ouverture (#2230)", () => {
     expect(screen.queryByText("Le service n'a pas répondu")).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Saisir à la main" })).not.toBeInTheDocument();
     expect(apiClient.reportPendingProvider).not.toHaveBeenCalled();
+    await waitFor(() => expect(toast.warning).toHaveBeenCalledWith("Connexion coupée avant la fin", expect.anything()));
 
     await userEvent.click(screen.getByRole("button", { name: "Renvoyer l'adresse" }));
     expect(importMock.start).toHaveBeenCalledWith("https://www.klikego.com/resultats/x", true, null);
@@ -651,6 +652,7 @@ describe("TcnScrapeForm — épreuve déjà en cours d'import (#2000)", () => {
     rerenderForm();
 
     expect(screen.getByText("Import déjà en cours")).toBeInTheDocument();
+    await waitFor(() => expect(toast.warning).toHaveBeenCalledWith("Import déjà en cours", expect.anything()));
     expect(screen.queryByRole("button", { name: "Saisir à la main" })).not.toBeInTheDocument();
     expect(screen.queryByText("Saisie manuelle de votre participation")).not.toBeInTheDocument();
     expect(apiClient.reportPendingProvider).not.toHaveBeenCalled();
