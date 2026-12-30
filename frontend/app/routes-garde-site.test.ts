@@ -53,15 +53,23 @@ describe("Placement des routes vis-à-vis de la garde d'accès au site (#509)", 
 });
 
 // #1915 : le layout ne retient pas la page dans le flux RSC, chacune se garde.
-describe("Chaque page serveur du groupe gardé attend le contrôle d'accès (#1915)", () => {
-  const pages = readdirSync(GROUPE_RESTREINT, { recursive: true, encoding: "utf8" }).filter((f) =>
-    /(^|\/)page\.tsx$/.test(f),
+describe("Server pages and nested layouts of the guarded group wait for the access check (#1915)", () => {
+  const files = readdirSync(GROUPE_RESTREINT, { recursive: true, encoding: "utf8" }).filter((f) =>
+    /(^|\/)(page|layout)\.tsx$/.test(f),
   );
+  // Le layout racine du groupe porte la garde ; celui de `carte` ne lit rien.
+  const unguarded = ["layout.tsx", "carte/layout.tsx"];
+  const read = (file: string) => readFileSync(join(GROUPE_RESTREINT, file), "utf8");
 
-  it.each(pages)("%s", (page) => {
-    const source = readFileSync(join(GROUPE_RESTREINT, page), "utf8");
-    // Une page client ne sérialise que sa référence : ses données passent par l'API gardée.
+  it.each(files.filter((f) => !unguarded.includes(f)))("%s is guarded", (file) => {
+    const source = read(file);
+    // Un fichier client ne sérialise que sa référence : ses données passent par l'API gardée.
     if (source.startsWith('"use client"')) return;
-    expect(source).toMatch(/^export default gardePage\(/m);
+    expect(source).toMatch(/^export default guardPage\(/m);
+  });
+
+  // `generateMetadata` s'exécute hors de la garde : ses lectures partiraient sans contrôle.
+  it.each(files)("%s exports no generateMetadata", (file) => {
+    expect(read(file)).not.toMatch(/^export\s.*\bgenerateMetadata\b/m);
   });
 });

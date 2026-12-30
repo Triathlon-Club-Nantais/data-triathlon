@@ -1,6 +1,6 @@
 import { Suspense, type ReactNode } from "react";
 import { PageShell } from "@/components/layout/PageShell";
-import { GardeAcces } from "@/components/site-access/garde-acces";
+import { SiteAccessGuard } from "@/components/site-access/site-access-guard";
 import { Skeleton } from "@/components/ui/skeleton";
 
 /**
@@ -22,20 +22,27 @@ import { Skeleton } from "@/components/ui/skeleton";
 export default function ProtegeLayout({ children }: { children: ReactNode }) {
   // La frontière vit ici : un `loading.tsx` ne couvre pas le layout de son propre segment (#1915).
   return (
-    <Suspense fallback={<Attente />}>
-      <GardeAcces>{children}</GardeAcces>
+    <Suspense fallback={<PendingShell />}>
+      <SiteAccessGuard>{children}</SiteAccessGuard>
     </Suspense>
   );
 }
 
-function Attente() {
+function PendingShell() {
   return (
-    <PageShell>
-      <div className="space-y-6" role="status" aria-label="Chargement">
-        <Skeleton className="h-10 w-48" />
-        <Skeleton className="h-12 w-full rounded-lg" />
-        <Skeleton className="h-96 w-full rounded-lg" />
+    <>
+      {/* Place de la ligne « Guide » de `SiteAccessGuard` : le contenu ne descend pas à l'arrivée. */}
+      <div className="pt-4 print:hidden" aria-hidden data-testid="guide-row">
+        <div className="h-5 max-md:h-11" />
       </div>
-    </PageShell>
+      <PageShell>
+        <div className="space-y-6" role="status">
+          <span className="sr-only">Chargement</span>
+          <Skeleton className="h-10 w-48" />
+          <Skeleton className="h-12 w-full rounded-lg" />
+          <Skeleton className="h-96 w-full rounded-lg" />
+        </div>
+      </PageShell>
+    </>
   );
 }

@@ -51,10 +51,12 @@ redondance étant le but : le back-office suppose une session, la CLI non.
 
 **La garde est à deux étages** (#1915). Next rend la page en même temps que ses
 layouts et la met dans le flux RSC même quand le layout ne l'affiche pas. Toute
-page serveur du groupe s'exporte donc par `gardePage`
-(`components/site-access/garde-acces.tsx`), qui attend le contrôle avant de
+page serveur du groupe s'exporte donc par `guardPage`
+(`components/site-access/site-access-guard.tsx`), qui attend le contrôle avant de
 l'exécuter et rend le formulaire sur un refus, navigation côté client comprise.
-`app/routes-garde-site.test.ts` l'exige de toute nouvelle page. Le layout, lui,
+`app/routes-garde-site.test.ts` l'exige de toute nouvelle page et de tout
+layout imbriqué (hors `carte/layout.tsx`, qui ne lit rien), et refuse
+`generateMetadata` dans le groupe, qui s'exécuterait hors de la garde. Le layout, lui,
 montre la navigation et un squelette pendant l'attente (`Suspense`). Un contrôle
 hors délai mène à l'écran d'erreur ; les autres pannes (5xx, réseau) laissent
 passer, l'API gardant les données.
