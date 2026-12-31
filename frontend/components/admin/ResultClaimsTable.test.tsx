@@ -69,6 +69,15 @@ describe("ResultClaimsTable (#1637)", () => {
     expect(ligne).toHaveTextContent("Licencié 2026 : Léa MARTIN");
   });
 
+  it("turns into cards on its container width", async () => {
+    getResultClaims.mockResolvedValue([RECLAMATION]);
+    afficher();
+
+    const table = await screen.findByRole("table");
+    expect(table).toHaveClass("@max-[44rem]:block");
+    expect(table.closest('[class~="@container"]')).not.toBeNull();
+  });
+
   it("moves the result or refuses", async () => {
     getResultClaims.mockResolvedValue([RECLAMATION]);
     approveResultClaim.mockResolvedValue(null);

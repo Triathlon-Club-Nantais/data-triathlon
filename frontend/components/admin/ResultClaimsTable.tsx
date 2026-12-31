@@ -10,7 +10,7 @@ import { ClaimKind } from "@/components/admin/ClaimKind";
 import { useDangerConfirm } from "@/components/admin/DangerConfirm";
 import { nomComplet } from "@/components/layout/AthletePicker";
 import { useDecideResultClaim, useResultClaims } from "@/lib/queries/admin/claims";
-import { QUEUE_CARDS, QUEUE_FOCUS, useQueueFocus } from "@/components/admin/queue-cards";
+import { QUEUE_CARDS_BELOW_44REM, QUEUE_FOCUS, useQueueFocus } from "@/components/admin/queue-cards";
 import { messageDeRefus } from "@/lib/api/refus";
 import { formatDate } from "@/lib/utils/date";
 import type { ResultClaimReview } from "@/lib/types";
@@ -79,8 +79,8 @@ function ResultClaims({ onDecided }: { onDecided: () => void }) {
   }
 
   return (
-    <Card className="p-0">
-      <Table role="table" className={QUEUE_CARDS}>
+    <Card className="@container p-0">
+      <Table role="table" className={QUEUE_CARDS_BELOW_44REM}>
         <TableHeader role="rowgroup">
           <TableRow role="row">
             <TableHead role="columnheader">Sorte</TableHead>
@@ -103,11 +103,11 @@ function ResultClaims({ onDecided }: { onDecided: () => void }) {
                 <TableCell role="cell">
                   <ClaimKind kind="result" />
                 </TableCell>
-                <TableCell role="cell">
+                <TableCell role="cell" className="whitespace-normal wrap-anywhere @min-[44rem]:min-w-44">
                   {r.user.display_name && <div className="font-semibold">{r.user.display_name}</div>}
                   <div className="text-sm text-muted-foreground">{r.user.email}</div>
                 </TableCell>
-                <TableCell role="cell">
+                <TableCell role="cell" className="whitespace-normal">
                   <Link href={`/courses/${p.course_id}/participations/${p.id}`} className="underline underline-offset-2">
                     {p.course_name}
                   </Link>

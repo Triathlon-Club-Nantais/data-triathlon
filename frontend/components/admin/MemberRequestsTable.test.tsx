@@ -106,18 +106,20 @@ describe("MemberRequestsTable (#1785)", () => {
   });
 });
 
-describe("MemberRequestsTable on a phone", () => {
+describe("MemberRequestsTable in a narrow container", () => {
   it("keeps the table semantics of the card layout and labels each value", async () => {
     getMemberRequests.mockResolvedValue([DEMANDE]);
     afficher();
 
     const table = await screen.findByRole("table");
-    expect(table).toHaveClass("max-sm:block");
+    expect(table).toHaveClass("@max-[52rem]:block");
+    expect(table.closest('[class~="@container"]')).not.toBeNull();
     expect(table).toHaveAttribute("role", "table");
     const ligne = screen.getByText("Léa Martin").closest("tr") as HTMLElement;
     expect(ligne).toHaveAttribute("role", "row");
     expect(ligne).toHaveTextContent("Date de naissance : 05/03/1990");
     expect(ligne).toHaveTextContent("Téléphone : 0601020304");
     expect(ligne.querySelector(".sticky")).toBeNull();
+    expect(screen.getByText("Demandée le", { selector: "span" })).toHaveClass("@min-[52rem]:hidden");
   });
 });
