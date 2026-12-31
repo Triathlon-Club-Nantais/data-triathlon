@@ -2022,3 +2022,36 @@ def test_log_entry_idempotency_key_upgrade_and_downgrade_keep_the_journal(db_url
     command.downgrade(cfg, "b1898c4d2a7f")
     assert "idempotency_key" not in _columns(db_url, "profile_log_entries")
     assert len(_lignes(db_url, "SELECT id FROM profile_log_entries")) == 2
+
+
+@pytest.mark.migration_data
+def test_athlete_name_trigram_index_serves_the_name_filter(db_url):
+    """#2268: the planner only picks an expression index when the query writes the
+    very same expression; SQLite has no such index and must filter the same."""
+    from sqlalchemy.orm import Session
+
+    from app.models.athlete import Athlete
+    from app.repositories import athlete_repository
+
+    cfg = _alembic_config()
+    command.upgrade(cfg, "head")
+
+    engine = sa.create_engine(db_url)
+    try:
+        with Session(engine) as session:
+            session.add_all([Athlete(nom="LEMÉE", prenom="Éloïse"), Athlete(nom="DUPONT", prenom="Jean")])
+            session.commit()
+            matching = sa.select(Athlete.nom).where(athlete_repository.name_filter("lemee eloi"))
+            assert session.scalars(matching).all() == ["LEMÉE"]
+            # Two letters hold no trigram: the plain expression keeps the index out.
+            assert "f_unaccent" not in str(athlete_repository.name_filter("le"))
+            if engine.dialect.name == "postgresql":
+                session.execute(sa.text("SET enable_seqscan = off"))
+                sql = matching.compile(engine, compile_kwargs={"literal_binds": True})
+                plan = session.connection().exec_driver_sql(f"EXPLAIN {sql}").scalars().all()
+                assert any("ix_athletes_name_trgm" in line for line in plan), plan
+    finally:
+        engine.dispose()
+
+    command.downgrade(cfg, "9a41d0c7be52")
+    command.upgrade(cfg, "head")
