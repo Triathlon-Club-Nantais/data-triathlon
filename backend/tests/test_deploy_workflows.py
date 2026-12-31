@@ -129,3 +129,11 @@ def test_frontend_is_built_before_the_backend_switches(job):
         < scripts.index("wait-render-deploy.sh")
         < scripts.index("vercel deploy --prebuilt")
     )
+
+
+def test_pages_write_and_oidc_belong_to_the_pages_deploy_job_only():
+    workflow = _workflow("pages.yml")
+
+    assert workflow["permissions"] == {"contents": "read"}
+    assert workflow["jobs"]["build"]["permissions"] == {"contents": "read", "pages": "read"}
+    assert workflow["jobs"]["deploy"]["permissions"] == {"pages": "write", "id-token": "write"}
