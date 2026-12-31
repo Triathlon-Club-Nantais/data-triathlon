@@ -233,30 +233,33 @@ export function AthleteSeasonList({
           <SexeToggle />
         </div>
         {singleSeason && (
-          <div role="radiogroup" aria-label="Statut de validation" style={{ display: "inline-flex", flexWrap: "wrap", gap: 8 }}>
-            {(
-              [
-                ["tous", "Tous"],
-                ["valides", "Validées"],
-                ["non_valides", "Non validées"],
-                ["quota_met_unvalidated", "Quota atteint, à valider"],
-              ] as [FiltreValidation, string][]
-            ).map(([valeur, libelle]) => (
-              <label
-                key={valeur}
-                className="tcn-cible-tactile"
-                style={{ display: "inline-flex", alignItems: "center", gap: 4, fontSize: 13 }}
-              >
-                <input
-                  type="radio"
-                  name="filtre-validation"
-                  value={valeur}
-                  checked={filtreValidation === valeur}
-                  onChange={() => setFiltreValidation(valeur)}
-                />
-                {libelle}
-              </label>
-            ))}
+          <div>
+            <FieldLabel>Validation</FieldLabel>
+            <div role="radiogroup" aria-label="Validation" style={{ display: "inline-flex", flexWrap: "wrap", gap: 8 }}>
+              {(
+                [
+                  ["tous", "Toutes"],
+                  ["valides", "Saison validée"],
+                  ["non_valides", "Saison non validée"],
+                  ["quota_met_unvalidated", "Quota atteint, à valider"],
+                ] as [FiltreValidation, string][]
+              ).map(([valeur, libelle]) => (
+                <label
+                  key={valeur}
+                  className="tcn-cible-tactile"
+                  style={{ display: "inline-flex", alignItems: "center", gap: 4, fontSize: 13 }}
+                >
+                  <input
+                    type="radio"
+                    name="filtre-validation"
+                    value={valeur}
+                    checked={filtreValidation === valeur}
+                    onChange={() => setFiltreValidation(valeur)}
+                  />
+                  {libelle}
+                </label>
+              ))}
+            </div>
           </div>
         )}
       </div>
@@ -430,7 +433,7 @@ export function AthleteSeasonList({
                       data-testid="athlete-row-detail"
                       style={{ fontSize: 12, color: "var(--tcn-text-faint)" }}
                     >
-                      dont {motCompte(a.validated_count, "validée")} ·{" "}
+                      dont {motCompte(a.validated_count, "résultat")} {plural(a.validated_count, "vérifié")} ·{" "}
                       {motCompte(a.club_affiliated_count, "affiliée")} club
                     </div>
                   )}

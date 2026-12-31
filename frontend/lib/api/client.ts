@@ -320,7 +320,9 @@ export const apiClient = {
 
   // Liste complète des podiums, chargée au dépliage de `PodiumsList` : `/club`
   // n'en transporte que l'aperçu (#1354).
-  getClubPodiums: (opts: { federal_only?: boolean; seasons?: number[]; gender?: Gender } = {}) =>
+  getClubPodiums: (
+    opts: { federal_only?: boolean; seasons?: number[]; gender?: Gender; rank_type?: keyof ClubPodiums } = {},
+  ) =>
     request<ClubPodiums>(`/club/podiums${toQuery(opts as Record<string, unknown>)}`),
   /** Meilleurs temps du club sur un segment (#1960) ; au total, la page les charge côté serveur. */
   getClubBestTimes: (opts: { segment: "swim" | "bike" | "run"; season?: number; federal_only?: boolean }) =>

@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
-import { act, render, screen } from "@testing-library/react";
+import { act, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { AthleteSeasonActivity } from "@/lib/types";
 import { ApiError } from "@/lib/api/client";
@@ -65,7 +65,7 @@ describe("AthleteSeasonList", () => {
     expect(screen.getByText("MARTIN")).toBeInTheDocument();
   });
 
-  it("#709 : affiche le total réel en compteur principal, distinct des validées/affiliées club", () => {
+  it("#709 : affiche le total réel en compteur principal, distinct des vérifiés/affiliés club", () => {
     render(
       <AthleteSeasonList
         athletes={[
@@ -81,8 +81,17 @@ describe("AthleteSeasonList", () => {
     );
 
     expect(screen.getByTestId("athlete-row-total")).toHaveTextContent("5");
-    expect(screen.getByTestId("athlete-row-detail")).toHaveTextContent(/4 validée/i);
+    expect(screen.getByTestId("athlete-row-detail")).toHaveTextContent(/4 résultats vérifiés/i);
     expect(screen.getByTestId("athlete-row-detail")).toHaveTextContent(/3 affiliée/i);
+  });
+
+  it("#2284 : titre le groupe « Validation » et parle de saisons, pas de résultats", () => {
+    render(<AthleteSeasonList athletes={[athlete({ id: 1, season_validated: false })]} />);
+
+    expect(screen.getByRole("radiogroup", { name: "Validation" })).toHaveTextContent(
+      /Toutes.*Saison validée.*Saison non validée/,
+    );
+    expect(screen.getByText("Validation")).toBeVisible();
   });
 
   it("#709 : n'affiche pas de détail redondant quand les trois compteurs sont identiques", () => {
@@ -104,7 +113,7 @@ describe("AthleteSeasonList", () => {
       />,
     );
 
-    expect(screen.getByText(/saison validée/i)).toBeInTheDocument();
+    expect(within(screen.getByRole("link")).getByText("Saison validée")).toBeInTheDocument();
   });
 
   it("#1402 : le badge « Saison validée » est écrit en orange profond (contraste AA), pas en orange de marque", () => {
@@ -114,7 +123,7 @@ describe("AthleteSeasonList", () => {
       />,
     );
 
-    const badge = screen.getByText(/saison validée/i);
+    const badge = within(screen.getByRole("link")).getByText("Saison validée");
     expect(badge.style.color).toBe("var(--tcn-orange-deeper)");
   });
 
@@ -126,7 +135,7 @@ describe("AthleteSeasonList", () => {
     );
 
     expect(screen.queryByText(/saison validée/i)).not.toBeInTheDocument();
-    expect(screen.queryByRole("radiogroup", { name: /statut de validation/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole("radiogroup", { name: "Validation" })).not.toBeInTheDocument();
   });
 
   it("#709 : filtre par statut de validation quand la saison est unique (FR-014)", async () => {
@@ -139,7 +148,7 @@ describe("AthleteSeasonList", () => {
       />,
     );
 
-    await userEvent.click(screen.getByRole("radio", { name: /^validées$/i }));
+    await userEvent.click(screen.getByRole("radio", { name: "Saison validée" }));
 
     expect(rowNames()).toEqual(["VALIDE"]);
   });
@@ -200,7 +209,7 @@ describe("AthleteSeasonList", () => {
     );
 
     await userEvent.type(screen.getByRole("searchbox", { name: /rechercher un athlète/i }), "Dupont");
-    await userEvent.click(screen.getByRole("radio", { name: /^non validées$/i }));
+    await userEvent.click(screen.getByRole("radio", { name: "Saison non validée" }));
 
     expect(screen.getByText(/aucun athlète ne correspond à ce statut/i)).toBeInTheDocument();
     expect(screen.queryByText(/essayez un autre nom/i)).not.toBeInTheDocument();
@@ -214,7 +223,7 @@ describe("AthleteSeasonList", () => {
       <AthleteSeasonList athletes={[athlete({ id: 1, nom: "DUPONT", season_validated: true, quota_met: true })]} />,
     );
 
-    await userEvent.click(screen.getByRole("radio", { name: /^non validées$/i }));
+    await userEvent.click(screen.getByRole("radio", { name: "Saison non validée" }));
     await userEvent.type(screen.getByRole("searchbox", { name: /rechercher un athlète/i }), "Zorro");
 
     expect(screen.getByText(/essayez un autre nom/i)).toBeInTheDocument();

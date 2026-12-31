@@ -346,3 +346,12 @@ describe("ClubDashboard — smoke", () => {
     );
   });
 });
+
+describe("ClubDashboard — onglets de répartition au doigt (#2281)", () => {
+  it("aligne les onglets à gauche et les hausse sous md, pour atteindre le premier", () => {
+    render(<ClubDashboard stats={STATS} summary={EMPTY_SUMMARY} recent={[]} seasons={[currentSeason()]} />);
+
+    // Centrée, une liste qui déborde perd son début, hors de tout défilement.
+    expect(screen.getByRole("tablist")).toHaveClass("justify-start", "max-md:group-data-horizontal/tabs:h-[52px]");
+  });
+});

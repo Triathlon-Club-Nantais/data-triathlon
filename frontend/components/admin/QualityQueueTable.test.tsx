@@ -674,3 +674,22 @@ describe("QualityQueueTable", () => {
     expect(within(table).getAllByRole("cell")).toHaveLength(10);
   });
 });
+
+describe("QualityQueueTable — labels on phones (#2282)", () => {
+  it.each([
+    ["Marquer douteuse — Triathlon de Vertou", "Marquer douteuse"],
+    ["Revenir à l'avis calculé — Triathlon de Vertou", "Revenir à l'avis calculé"],
+    ["Relire la source de Triathlon de Vertou", "Relire la source"],
+    ["Éditer Triathlon de Vertou", "Éditer"],
+  ])("gives « %s » a visible text that fits", async (name, text) => {
+    getSession.mockResolvedValue({
+      ...AVEC_POUVOIR,
+      permissions: ["quality:override", "courses:sources", "courses:write"],
+    });
+    rendre();
+
+    const button = await screen.findByRole("button", { name });
+    expect(within(button).getByText(text).className).toContain("sm:hidden");
+    expect(button).toHaveClass("max-sm:min-w-fit", "max-sm:px-3");
+  });
+});
