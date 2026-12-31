@@ -78,8 +78,9 @@ tag.
   avait ainsi cassé le rendu Liquid directement sur `main`.
 - **`.github/workflows/scraper-drift.yml`** (#958) : veille des fournisseurs.
   Le lundi à 3h17 UTC (et en `workflow_dispatch`), il lance
-  `uv run pytest -m integration -n 0`, les tests qui appellent les vrais sites
-  de chronométrage. Hors de `ci.yml` à dessein, il ne bloque aucune PR et ne
+  `uv run pytest -m integration -k "not competitor" -n 0`, les tests qui appellent
+  les vrais sites de chronométrage, sauf Competitor, qui refuse les serveurs
+  hébergés (#1878, `docs/scrapers/competitor.md`). Hors de `ci.yml` à dessein, il ne bloque aucune PR et ne
   demande aucun secret applicatif. En échec, il ouvre l'issue « Scraper drift:
   integration tests failing » (labels `scraper`, `quality`), ou la complète d'un
   commentaire si elle est déjà ouverte, avec la liste des tests en échec. Seul
