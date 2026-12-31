@@ -19,7 +19,7 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { useAdminUsers, useGrantRole, useRevokeRole } from "@/lib/queries/admin/roles";
 import { useSession } from "@/lib/queries/auth";
 import { useRolesAttribuables } from "@/lib/roles";
-import { QUEUE_CARDS, QUEUE_FOCUS, useQueueFocus } from "@/components/admin/queue-cards";
+import { QUEUE_CARDS_BELOW_44REM, QUEUE_FOCUS, useQueueFocus } from "@/components/admin/queue-cards";
 import { AddFromList } from "@/components/admin/AddFromList";
 import { useDangerConfirm } from "@/components/admin/DangerConfirm";
 import { messageDeRefus } from "@/lib/api/refus";
@@ -136,8 +136,8 @@ export function UserRolesTable() {
         aria-label="Rôles des utilisateurs"
         className={QUEUE_FOCUS}
       >
-        <Card className="p-0">
-          <Table role="table" className={QUEUE_CARDS}>
+        <Card className="@container p-0">
+          <Table role="table" className={QUEUE_CARDS_BELOW_44REM}>
             <TableHeader role="rowgroup">
               <TableRow role="row">
                 <TableHead role="columnheader">Utilisateur</TableHead>
@@ -166,8 +166,8 @@ export function UserRolesTable() {
                 return (
                   <TableRow role="row" key={utilisateur.id}>
                     {/* Les cellules `ui/table` ne passent pas à la ligne : une longue adresse poussait « Attribuer » hors écran. */}
-                    <TableCell role="cell" className="whitespace-normal wrap-anywhere sm:min-w-44">
-                      <div className="flex items-center gap-2 max-sm:flex-wrap">
+                    <TableCell role="cell" className="whitespace-normal wrap-anywhere @min-[44rem]:min-w-44">
+                      <div className="flex items-center gap-2 @max-[44rem]:flex-wrap">
                         <div>
                           <div className="font-medium">{utilisateur.display_name}</div>
                           <div className="text-[var(--tcn-text-faint)] text-xs">
@@ -185,7 +185,7 @@ export function UserRolesTable() {
                       </div>
                     </TableCell>
                     <TableCell role="cell" className="whitespace-normal">
-                      <span className="text-[var(--tcn-text-faint)] block text-xs sm:hidden">Rôles</span>
+                      <span className="text-[var(--tcn-text-faint)] block text-xs @min-[44rem]:hidden">Rôles</span>
                       {utilisateur.roles.length === 0 ? (
                         <span className="text-[var(--tcn-text-faint)]">—</span>
                       ) : (
@@ -197,8 +197,8 @@ export function UserRolesTable() {
                             <Badge
                               key={role.id}
                               variant="secondary"
-                              // Au téléphone, la croix prend 44 px et le libellé passe à la ligne.
-                              className="h-auto min-h-7 max-w-full shrink gap-1 pr-1 whitespace-normal max-sm:min-h-11 max-sm:pr-0"
+                              // En cartes, la croix prend 44 px et le libellé passe à la ligne.
+                              className="h-auto min-h-7 max-w-full shrink gap-1 pr-1 whitespace-normal @max-[44rem]:min-h-11 @max-[44rem]:pr-0"
                             >
                               {role.name}
                               {peutAttribuer && (
@@ -212,7 +212,7 @@ export function UserRolesTable() {
                                   // badges par ligne. En rouge permanent, plus
                                   // rien ne ressort du tableau ; là, le rouge
                                   // arrive au moment où l'on vise.
-                                  className="rounded-full p-0 text-xs max-sm:w-11 max-sm:min-w-11 hover:bg-destructive/10 hover:text-destructive focus-visible:bg-destructive/10 focus-visible:text-destructive"
+                                  className="rounded-full p-0 text-xs @max-[44rem]:w-11 @max-[44rem]:min-w-11 hover:bg-destructive/10 hover:text-destructive focus-visible:bg-destructive/10 focus-visible:text-destructive"
                                   aria-label={`Retirer le rôle ${role.name} de ${utilisateur.display_name}`}
                                   onClick={() => oter(utilisateur, role)}
                                 >
@@ -227,7 +227,7 @@ export function UserRolesTable() {
                     {peutAttribuer && (
                       // « Attribuer » garde sa largeur : la liste prend le reste et montre le rôle choisi.
                       // Liste bornée : sinon le plus long nom de rôle élargit tout le tableau.
-                      <TableCell role="cell" className="max-sm:[&_button]:flex-none! [&_select]:w-48">
+                      <TableCell role="cell" className="@max-[44rem]:[&_button]:flex-none! [&_select]:w-48">
                         {utilisateur.is_system_account ? (
                           // Le serveur refuse tout rôle à ce compte (#1112) : le
                           // dire avant le clic plutôt que de proposer un geste en 409.
@@ -255,7 +255,7 @@ export function UserRolesTable() {
                       </TableCell>
                     )}
                     <TableCell role="cell">
-                      <span className="sm:hidden">Inscrit le </span>
+                      <span className="@min-[44rem]:hidden">Inscrit le </span>
                       {formatDate(utilisateur.created_at)}
                     </TableCell>
                   </TableRow>

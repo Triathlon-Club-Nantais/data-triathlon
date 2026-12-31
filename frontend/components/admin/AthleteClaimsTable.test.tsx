@@ -101,6 +101,8 @@ describe("AthleteClaimsTable (#1325)", () => {
     afficher();
 
     const table = await screen.findByRole("table");
+    expect(table).toHaveClass("@max-[52rem]:block");
+    expect(table.closest('[class~="@container"]')).not.toBeNull();
     expect(table).toHaveAttribute("role", "table");
     for (const cell of table.querySelectorAll("td")) expect(cell).toHaveAttribute("role", "cell");
   });

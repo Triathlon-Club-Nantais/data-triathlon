@@ -9,7 +9,7 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { ClaimKind } from "@/components/admin/ClaimKind";
 import { nomComplet } from "@/components/layout/AthletePicker";
 import { useAthleteClaims, useDecideAthleteClaim } from "@/lib/queries/admin/claims";
-import { QUEUE_CARDS, QUEUE_FOCUS, useQueueFocus } from "@/components/admin/queue-cards";
+import { QUEUE_CARDS_BELOW_52REM, QUEUE_FOCUS, useQueueFocus } from "@/components/admin/queue-cards";
 import { messageDeRefus } from "@/lib/api/refus";
 import { formatDate } from "@/lib/utils/date";
 import { motCompte, plural } from "@/lib/utils/format";
@@ -60,8 +60,8 @@ function AthleteClaims({ onDecided }: { onDecided: () => void }) {
   }
 
   return (
-    <Card className="p-0">
-      <Table role="table" className={QUEUE_CARDS}>
+    <Card className="@container p-0">
+      <Table role="table" className={QUEUE_CARDS_BELOW_52REM}>
         <TableHeader role="rowgroup">
           <TableRow role="row">
             <TableHead role="columnheader">Sorte</TableHead>
@@ -82,11 +82,11 @@ function AthleteClaims({ onDecided }: { onDecided: () => void }) {
                 <TableCell role="cell">
                   <ClaimKind kind="record" />
                 </TableCell>
-                <TableCell role="cell">
+                <TableCell role="cell" className="whitespace-normal wrap-anywhere @min-[52rem]:min-w-44">
                   {demande.user.display_name && <div className="font-semibold">{demande.user.display_name}</div>}
                   <div className="text-sm text-muted-foreground">{demande.user.email}</div>
                 </TableCell>
-                <TableCell role="cell">
+                <TableCell role="cell" className="whitespace-normal">
                   <Link href={`/athletes/${demande.athlete.id}`} className="underline underline-offset-2">
                     {nomComplet(demande.athlete)}
                   </Link>
@@ -94,7 +94,7 @@ function AthleteClaims({ onDecided }: { onDecided: () => void }) {
                     <div className="text-sm text-muted-foreground">{demande.athlete.club}</div>
                   )}
                 </TableCell>
-                <TableCell role="cell">
+                <TableCell role="cell" className="whitespace-normal">
                   <ul className="space-y-1 text-sm">
                     <li>
                       {demande.licensee
@@ -115,7 +115,7 @@ function AthleteClaims({ onDecided }: { onDecided: () => void }) {
                   </ul>
                 </TableCell>
                 <TableCell role="cell">
-                  <span className="sm:hidden">Demandée le </span>
+                  <span className="@min-[52rem]:hidden">Demandée le </span>
                   {formatDate(demande.created_at)}
                 </TableCell>
                 <TableCell role="cell">
