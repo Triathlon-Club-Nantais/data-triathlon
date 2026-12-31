@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useRef, type Ref } from "react";
+import { useEffect, useRef, type ElementType, type Ref } from "react";
 import Link from "next/link";
 import dynamic from "next/dynamic";
 import { usePathname, useRouter } from "next/navigation";
@@ -147,7 +147,7 @@ export function UserMenu({
       <div ref={tiroir} style={{ display: "flex", flexDirection: "column", gap: 10, width: "100%" }}>
         <div style={{ display: "flex", alignItems: "center", gap: 10, minWidth: 0 }}>
           <Avatar name={nom} size={34} />
-          <Identite session={session} />
+          <Identite session={session} onNavigate={onNavigate} />
         </div>
         <Link href="/mon-compte" className="tcn-btn tcn-btn--md tcn-btn--secondary" onClick={onNavigate}>
           Mon compte
@@ -167,7 +167,7 @@ export function UserMenu({
         onDeconnexion={seDeconnecter}
         triggerRef={triggerRef}
       >
-        <Identite session={session} />
+        {(Item) => <Identite session={session} Item={Item} />}
       </UserMenuDropdown>
   );
 }
@@ -200,7 +200,7 @@ export function SessionEnLecture() {
  * l'identité, et nulle part près d'un rôle : un groupe n'accorde rien, et
  * l'écrire à côté des droits le laisserait croire.
  */
-function Identite({ session }: { session: SessionUser }) {
+function Identite({ session, ...lien }: { session: SessionUser } & LienFiche) {
   const tronque = {
     whiteSpace: "nowrap",
     overflow: "hidden",
@@ -216,7 +216,7 @@ function Identite({ session }: { session: SessionUser }) {
       <div style={{ fontSize: 13, color: "var(--tcn-text-muted)", ...tronque }}>
         {session.email}
       </div>
-      <EtatFiche session={session} />
+      <EtatFiche session={session} {...lien} />
       {session.groups.length > 0 && (
         <div style={{ fontSize: 12, color: "var(--tcn-text-muted)", marginTop: 4 }}>
           Membre de {session.groups.map((groupe) => groupe.name).join(" · ")}
@@ -226,12 +226,33 @@ function Identite({ session }: { session: SessionUser }) {
   );
 }
 
-/** Fiche rattachée ou demande en cours (#1325), sous l'adresse. */
-function EtatFiche({ session }: { session: SessionUser }) {
+/** `Item` : l'entrée du menu du rail, sans laquelle les flèches sauteraient le lien. */
+type LienFiche = { Item?: ElementType; onNavigate?: () => void };
+
+/** Fiche rattachée, demande en cours (#1325) ou fiche à trouver (#2298), sous l'adresse. */
+function EtatFiche({ session, Item, onNavigate }: { session: SessionUser } & LienFiche) {
   const style = { fontSize: 12, color: "var(--tcn-text-muted)", marginTop: 4 } as const;
   if (session.athlete) return <div style={style}>Fiche : {nomComplet(session.athlete)}</div>;
   const demande = session.athlete_claim;
-  if (!demande) return null;
-  const etat = demande.status === "pending" ? "Demande en attente" : "Demande refusée";
-  return <div style={style}>{etat} : {nomComplet(demande.athlete)}</div>;
+  const aTrouver = session.is_member && demande?.status !== "pending";
+  if (!demande && !aTrouver) return null;
+  const etat = demande
+    ? `${demande.status === "pending" ? "Demande en attente" : "Demande refusée"} : ${nomComplet(demande.athlete)}`
+    : "Aucune fiche rattachée";
+  const classes = "tcn-cible-tactile inline-flex items-center text-[13px] font-semibold underline underline-offset-2";
+  return (
+    <>
+      <div style={style}>{etat}</div>
+      {aTrouver &&
+        (Item ? (
+          <Item render={<Link href="/mon-espace" />} className={`${classes} -mx-2 px-2`}>
+            Trouver ma fiche
+          </Item>
+        ) : (
+          <Link href="/mon-espace" className={classes} onClick={onNavigate}>
+            Trouver ma fiche
+          </Link>
+        ))}
+    </>
+  );
 }

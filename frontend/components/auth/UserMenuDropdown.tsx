@@ -24,7 +24,8 @@ export function UserMenuDropdown({
   deconnexionEnCours: boolean;
   onDeconnexion: () => void;
   triggerRef?: Ref<HTMLButtonElement>;
-  children: ReactNode;
+  /** Identité en tête de menu ; reçoit l'entrée de menu pour ses liens (#2298). */
+  children: (Item: typeof DropdownMenuItem) => ReactNode;
 }) {
   return (
     <DropdownMenu>
@@ -43,7 +44,7 @@ export function UserMenuDropdown({
         <Avatar name={nom} size={34} />
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="w-auto min-w-60 p-1.5">
-        <div style={{ padding: "6px 8px 10px", minWidth: 0 }}>{children}</div>
+        <div style={{ padding: "6px 8px 10px", minWidth: 0 }}>{children(DropdownMenuItem)}</div>
         <DropdownMenuSeparator />
         {/* Entrée « Administration » retirée (revue humaine PR #214) : la
             catégorie Administration de la nav la porte déjà, et un doublon

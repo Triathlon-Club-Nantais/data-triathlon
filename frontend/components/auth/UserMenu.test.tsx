@@ -406,3 +406,59 @@ describe("UserMenu: athlete record (#1325)", () => {
     expect(screen.queryByRole("button", { name: "Me détacher de ma fiche" })).not.toBeInTheDocument();
   });
 });
+
+describe("UserMenu: missing athlete record (#2298)", () => {
+  const MEMBRE: SessionUser = { ...SESSION, is_member: true };
+  const JEAN = { id: 12, prenom: "Jean", nom: "Dupont" };
+  const claim = (status: "pending" | "rejected") => ({ id: 3, athlete: JEAN, status, created_at: "2026-10-17T10:00:00Z" });
+  const LIEN = { name: "Trouver ma fiche" };
+
+  it("tells a member without record or claim, with a keyboard link that closes the menu", async () => {
+    afficher(MEMBRE);
+    const { menu } = await ouvrirLeMenu();
+
+    expect(menu).toHaveTextContent("Aucune fiche rattachée");
+    const lien = screen.getByRole("menuitem", LIEN);
+    expect(lien).toHaveAttribute("href", "/mon-espace");
+    expect(lien).toHaveClass("tcn-cible-tactile");
+
+    lien.focus();
+    await userEvent.keyboard("{Enter}");
+    await waitFor(() => expect(screen.queryByRole("menu")).not.toBeInTheDocument());
+  });
+
+  it("follows a rejected claim with the same link", async () => {
+    afficher({ ...MEMBRE, athlete_claim: claim("rejected") });
+    const { menu } = await ouvrirLeMenu();
+
+    expect(menu).toHaveTextContent("Demande refusée : Jean Dupont");
+    expect(menu).not.toHaveTextContent("Aucune fiche rattachée");
+    expect(screen.getByRole("menuitem", LIEN)).toBeInTheDocument();
+  });
+
+  it.each([
+    ["a linked record", { ...MEMBRE, athlete: JEAN }],
+    ["a pending claim", { ...MEMBRE, athlete_claim: claim("pending") }],
+    ["a non-member", SESSION],
+    ["an administrator who is not a member", { ...SESSION, can_administer: true }],
+    ["a non-member with a rejected claim", { ...SESSION, athlete_claim: claim("rejected") }],
+  ])("adds nothing for %s", async (_cas, session) => {
+    afficher(session);
+    const { menu } = await ouvrirLeMenu();
+
+    expect(menu).not.toHaveTextContent("Aucune fiche rattachée");
+    expect(screen.queryByRole("menuitem", LIEN)).not.toBeInTheDocument();
+  });
+
+  it("offers the link in the mobile drawer and closes it on click", async () => {
+    const onNavigate = vi.fn();
+    afficher(MEMBRE, { pleineLargeur: true, onNavigate });
+
+    const lien = await screen.findByRole("link", LIEN);
+    expect(lien).toHaveAttribute("href", "/mon-espace");
+    expect(lien).toHaveClass("tcn-cible-tactile");
+    expect(screen.getByText("Aucune fiche rattachée")).toBeInTheDocument();
+    await userEvent.click(lien);
+    expect(onNavigate).toHaveBeenCalled();
+  });
+});
