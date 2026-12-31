@@ -10,7 +10,7 @@ Renvoyé depuis `backend/app/api/AGENTS.md`.
 | `summary_rows_for_course` | `participation_repository.py` | synthèse d'épreuve |
 | `list_ranking_for_course` | `participation_repository.py` | `stats` de `GET /participations/{id}` (#938) ; une participation en attente n'en reçoit pas, `stats` vaut `null` (#1281) |
 | `finishers_count_by_group` | `participation_repository.py` | `course_finishers` de la fiche athlète |
-| `distinct_seasons` | `participation_repository.py` | `stats_service.list_seasons` → sélecteur de saisons |
+| `distinct_seasons` | `participation_repository.py` | `stats_service.list_seasons` → sélecteur de saisons ; lit `participation_count`/`tcn_count` de `courses`, qui l'appliquent (#2265) |
 | `_filtered` (branche `club_only`) | `course_repository.py` | `GET /courses?scope=club` et `GET /courses/count?scope=club` |
 | `list_with_season_participation_count` | `athlete_repository.py` | `GET /athletes/season-activity` — page coureurs (#274, #382) |
 | `search_by_relevance` | `athlete_repository.py` | `GET /athletes/search` — `participation_count` de la palette ⌘K (#484) |
