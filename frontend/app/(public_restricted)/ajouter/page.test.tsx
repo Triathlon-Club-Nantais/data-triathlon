@@ -18,6 +18,10 @@ vi.mock("@/components/scrape/TcnScrapeForm", () => ({
   TcnScrapeForm: () => null,
 }));
 
+vi.mock("@/components/calendar/RecentRaces", () => ({
+  RecentRaces: () => <p>bloc calendrier</p>,
+}));
+
 import AjouterPage from "./page";
 
 beforeEach(() => {
@@ -65,6 +69,14 @@ describe("AjouterPage", () => {
     expect(screen.queryByText("Aucun résultat enregistré pour l'instant")).not.toBeInTheDocument();
     // Rien à sélectionner : l'invitation disparaît avec la liste.
     expect(screen.queryByText(/sélectionnez une épreuve/i)).not.toBeInTheDocument();
+  });
+
+  it("places the calendar block after the form and before the recent list", async () => {
+    render(await AjouterPage());
+
+    const block = screen.getByText("bloc calendrier");
+    const list = screen.getByRole("heading", { level: 2, name: "Derniers résultats enregistrés" });
+    expect(block.compareDocumentPosition(list) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
   // ── Structure de tableau (#481, A11Y-3) ────────────────────────────────────

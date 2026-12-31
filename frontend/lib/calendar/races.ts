@@ -147,6 +147,22 @@ export function upcomingRaces(races: Race[], today: string): Race[] {
   return races.filter((r) => r.date >= today).sort((a, b) => a.date.localeCompare(b.date) || a.name.localeCompare(b.name, "fr"));
 }
 
+/** `YYYY-MM-DD` moved by whole days. */
+export function shiftDay(day: string, days: number): string {
+  const date = new Date(`${day}T00:00:00Z`);
+  date.setUTCDate(date.getUTCDate() + days);
+  return date.toISOString().slice(0, 10);
+}
+
+/** Races of the last two weeks, newest first: six at most. */
+export function recentRaces(races: Race[], today: string): Race[] {
+  const from = shiftDay(today, -14);
+  return races
+    .filter((r) => r.date >= from && r.date < today && r.status !== "annule")
+    .sort((a, b) => b.date.localeCompare(a.date) || a.name.localeCompare(b.name, "fr"))
+    .slice(0, 6);
+}
+
 /** An empty string means « no filter ». */
 export const NO_FILTERS = { query: "", department: "", kind: "", status: "" };
 export type RaceFilters = typeof NO_FILTERS;
@@ -215,14 +231,12 @@ const icsDate = (day: string) => day.replace(/-/g, "");
 export function buildIcs(races: Race[], stamp: Date): string {
   const dtstamp = stamp.toISOString().replace(/[-:]|\.\d{3}/g, "");
   const events = races.flatMap((race) => {
-    const next = new Date(`${race.date}T00:00:00Z`);
-    next.setUTCDate(next.getUTCDate() + 1);
     return [
       "BEGIN:VEVENT",
       `UID:${escapeText(race.id)}@tcn-calendrier-2027`,
       `DTSTAMP:${dtstamp}`,
       `DTSTART;VALUE=DATE:${icsDate(race.date)}`,
-      `DTEND;VALUE=DATE:${icsDate(next.toISOString().slice(0, 10))}`,
+      `DTEND;VALUE=DATE:${icsDate(shiftDay(race.date, 1))}`,
       `SUMMARY:${escapeText(race.name)}`,
       ...(race.town ? [`LOCATION:${escapeText(race.town)}`] : []),
       `DESCRIPTION:${escapeText(`${race.formats}\nDate à confirmer auprès de l’organisateur.\n${race.pageUrl}`)}`,
