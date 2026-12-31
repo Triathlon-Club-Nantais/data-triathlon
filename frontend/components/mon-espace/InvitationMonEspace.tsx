@@ -51,9 +51,9 @@ export function InvitationMonEspace({
             {demande?.status === "rejected" && (
               <p style={{ margin: "0 0 8px", color: "var(--tcn-text-muted)" }}>Votre précédente demande a été refusée.</p>
             )}
-            {retenu && (
+            {retenu && retenu.id !== demande?.athlete.id && (
               <p style={{ margin: "0 0 8px" }}>
-                <Link href={`/athletes/${retenu.id}`} className="tcn-cible-tactile inline-flex items-center font-semibold underline underline-offset-2">
+                <Link href={`/athletes/${retenu.id}`} className="ph-no-capture tcn-cible-tactile inline-flex items-center font-semibold underline underline-offset-2">
                   Continuer avec la fiche de {nomComplet(retenu)}
                 </Link>
               </p>

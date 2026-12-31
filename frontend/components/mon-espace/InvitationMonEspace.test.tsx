@@ -66,8 +66,17 @@ describe("InvitationMonEspace: opening the record search (#2297)", () => {
 
     const lien = screen.getByRole("link", { name: "Continuer avec la fiche de Jean Dupont" });
     expect(lien).toHaveAttribute("href", "/athletes/12");
+    expect(lien).toHaveClass("ph-no-capture");
     const bouton = screen.getByRole("button", BOUTON);
     expect(lien.compareDocumentPosition(bouton) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(ouverture).not.toHaveBeenCalled();
+  });
+
+  it("does not offer again the record the club has just refused", () => {
+    window.localStorage.setItem("tcn-athlete", JSON.stringify({ id: 12, prenom: "Jean", nom: "Dupont" }));
+    const athlete_claim = { status: "rejected", athlete: { id: 12, prenom: "Jean", nom: "Dupont" } } as SessionUser["athlete_claim"];
+    render(<InvitationMonEspace session={{ ...MEMBRE, athlete_claim }} />);
+
+    expect(screen.queryByRole("link", { name: /Continuer avec la fiche/ })).not.toBeInTheDocument();
   });
 });
