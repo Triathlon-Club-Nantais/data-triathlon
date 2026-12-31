@@ -95,7 +95,7 @@ export function ClubDashboard({
           <CardContent>
             <BreakdownTabs hasComposition={!gender}>
               <div className="overflow-x-auto overflow-y-hidden">
-                <TabsList className="w-full">
+                <TabsList className="w-full justify-start max-md:group-data-horizontal/tabs:h-[52px]">
                   <TabsTrigger value="type">Par discipline</TabsTrigger>
                   <TabsTrigger value="performance">Performance</TabsTrigger>
                   <TabsTrigger value="month">Par mois</TabsTrigger>
