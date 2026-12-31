@@ -86,7 +86,7 @@ export const GUIDE_MEMBRE: GuideSection[] = [
   {
     id: "benevolat",
     titre: "Bénévolat",
-    casUsage: "Créditer un athlète du club pour une activité de bénévolat, comptée dans son quota de saison.",
+    casUsage: "Déclarer une action de bénévolat, pour vous ou un autre athlète : une fois vérifiée, elle compte dans le quota de la saison.",
     etapes: [
       "Ouvrir « Bénévolat » depuis la navigation (section « Club »), avec un compte rattaché à votre fiche.",
       "Rechercher l'athlète concerné, puis renseigner le titre et la description de l'activité, tous deux obligatoires.",
