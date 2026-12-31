@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from "vitest";
-import { render, screen, waitFor } from "@testing-library/react";
+import { act, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { ClubPodiumEntry, ClubPodiums } from "@/lib/types";
 
@@ -247,7 +247,7 @@ describe("PodiumsList — aperçu servi seul, liste chargée au dépliage (#1354
     await user.click(screen.getByRole("button", { name: "Voir les 3 autres podiums" }));
 
     expect(await screen.findAllByRole("listitem")).toHaveLength(9);
-    expect(getClubPodiums).toHaveBeenCalledWith({ federal_only: true, seasons: [currentSeason()] });
+    expect(getClubPodiums).toHaveBeenCalledWith({ federal_only: true, seasons: [currentSeason()], rank_type: "scratch" });
   });
 
   it("charge la liste complète sur les saisons de l'URL", async () => {
@@ -259,7 +259,7 @@ describe("PodiumsList — aperçu servi seul, liste chargée au dépliage (#1354
     await user.click(screen.getByRole("button", { name: "Voir les 3 autres podiums" }));
 
     await screen.findAllByRole("listitem");
-    expect(getClubPodiums).toHaveBeenCalledWith({ federal_only: true, seasons: [2024, 2025] });
+    expect(getClubPodiums).toHaveBeenCalledWith({ federal_only: true, seasons: [2024, 2025], rank_type: "scratch" });
   });
 
   it("oublie la liste chargée quand le filtre de disciplines change", async () => {
@@ -303,6 +303,97 @@ describe("PodiumsList — aperçu servi seul, liste chargée au dépliage (#1354
     await user.click(screen.getByRole("button", { name: "Voir les 3 autres podiums" }));
 
     await screen.findAllByRole("listitem");
-    expect(getClubPodiums).toHaveBeenCalledWith({ federal_only: true, seasons: [currentSeason()], gender: "F" });
+    expect(getClubPodiums).toHaveBeenCalledWith({
+      federal_only: true,
+      seasons: [currentSeason()],
+      gender: "F",
+      rank_type: "scratch",
+    });
+  });
+});
+
+describe("PodiumsList — une carte chargée à la fois (#2272)", () => {
+  const liste = (scope: "overall" | "category", depuis: number) =>
+    Array.from({ length: 9 }, (_, i) => entry({ participation_id: depuis + i, scope, rank: 1 }));
+  const SCRATCH = liste("overall", 1);
+  const CATEGORIE = liste("category", 101);
+  const APERCU: ClubPodiums = {
+    ...EMPTY,
+    scratch: SCRATCH.slice(0, APERCU_PODIUMS),
+    category: CATEGORIE.slice(0, APERCU_PODIUMS),
+  };
+  const TOTAUX = { scratch: 9, category: 9, gender: 0, all: 9 };
+  const deplier = () => screen.getByRole("button", { name: "Voir les 3 autres podiums" });
+  const vue = () => <PodiumsList podiums={APERCU} totals={TOTAUX} />;
+
+  it("demande chaque carte à son dépliage et garde l'état de chacune", async () => {
+    searchParams = new URLSearchParams();
+    getClubPodiums.mockClear();
+    getClubPodiums.mockImplementation(async ({ rank_type }) => ({
+      ...EMPTY,
+      [rank_type]: rank_type === "scratch" ? SCRATCH : CATEGORIE,
+    }));
+    const user = userEvent.setup();
+    const { rerender } = render(vue());
+    await user.click(deplier());
+    expect(await screen.findAllByRole("listitem")).toHaveLength(9);
+
+    searchParams = new URLSearchParams("rank=category");
+    rerender(vue());
+    expect(screen.getAllByRole("listitem")).toHaveLength(APERCU_PODIUMS);
+    await user.click(deplier());
+    expect(await screen.findByText("Course 109")).toBeInTheDocument();
+    expect(getClubPodiums.mock.calls.map(([o]) => o.rank_type)).toEqual(["scratch", "category"]);
+
+    await user.click(screen.getByRole("button", { name: "Réduire la liste" }));
+    searchParams = new URLSearchParams();
+    rerender(vue());
+    expect(screen.getAllByRole("listitem")).toHaveLength(9);
+
+    searchParams = new URLSearchParams("rank=category");
+    rerender(vue());
+    await user.click(deplier());
+    expect(screen.getAllByRole("listitem")).toHaveLength(9);
+    expect(getClubPodiums).toHaveBeenCalledTimes(2);
+  });
+
+  it("range chaque réponse dans sa carte, même arrivée après un changement de mode", async () => {
+    searchParams = new URLSearchParams();
+    const attentes: Record<string, (v: ClubPodiums) => void> = {};
+    getClubPodiums.mockImplementation(
+      ({ rank_type }) => new Promise<ClubPodiums>((r) => (attentes[rank_type] = r)),
+    );
+    const user = userEvent.setup();
+    const { rerender } = render(vue());
+    await user.click(deplier());
+
+    searchParams = new URLSearchParams("rank=category");
+    rerender(vue());
+    await user.click(deplier());
+    await act(async () => attentes.category({ ...EMPTY, category: CATEGORIE }));
+    await act(async () => attentes.scratch({ ...EMPTY, scratch: SCRATCH }));
+
+    expect(screen.getAllByRole("listitem")).toHaveLength(9);
+    expect(screen.getByText("Course 109")).toBeInTheDocument();
+    searchParams = new URLSearchParams();
+    rerender(vue());
+    expect(screen.getByText("Course 9")).toBeInTheDocument();
+    expect(screen.queryByText("Course 109")).not.toBeInTheDocument();
+  });
+
+  it("ignore la réponse d'une saison quittée", async () => {
+    searchParams = new URLSearchParams();
+    let resoudre: (v: ClubPodiums) => void = () => {};
+    getClubPodiums.mockReturnValue(new Promise<ClubPodiums>((r) => (resoudre = r)));
+    const user = userEvent.setup();
+    const { rerender } = render(vue());
+    await user.click(deplier());
+
+    searchParams = new URLSearchParams("seasons=2024");
+    rerender(vue());
+    await act(async () => resoudre({ ...EMPTY, scratch: SCRATCH }));
+
+    expect(screen.getAllByRole("listitem")).toHaveLength(APERCU_PODIUMS);
+    expect(deplier()).toHaveAttribute("aria-expanded", "false");
   });
 });
