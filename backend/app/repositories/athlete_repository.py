@@ -624,21 +624,32 @@ def search_admin(
     return [(athlete, participation_count) for athlete, participation_count in rows]
 
 
-def credits():
+def credits(*criteria: ColumnElement[bool], athlete_ids: Collection[int] | None = None):
     """Couples `(participation_id, athlete_id)` : chaque athlète à qui un résultat revient.
 
     Le porteur (`Participation.athlete_id`) d'un résultat sans équipiers, ou
     chacun des équipiers d'un relais attribué (#894), porteur compris : aucun
     couple n'est donc compté deux fois.
+
+    `criteria` (sur `Participation`) et `athlete_ids` filtrent **dans chaque
+    branche** : PostgreSQL ne descend pas ces filtres de la requête englobante à
+    travers l'anti-jointure, et lirait toute la table (#2270).
     """
     without_teammates = select(
         Participation.id.label("participation_id"),
         Participation.athlete_id.label("athlete_id"),
-    ).where(~_has_teammates(Participation.id))
+    ).where(~_has_teammates(Participation.id), *criteria)
     teammates = select(
         ParticipationTeammate.participation_id.label("participation_id"),
         ParticipationTeammate.athlete_id.label("athlete_id"),
     )
+    if criteria:
+        teammates = teammates.join(
+            Participation, Participation.id == ParticipationTeammate.participation_id
+        ).where(*criteria)
+    if athlete_ids is not None:
+        without_teammates = without_teammates.where(Participation.athlete_id.in_(athlete_ids))
+        teammates = teammates.where(ParticipationTeammate.athlete_id.in_(athlete_ids))
     return union_all(without_teammates, teammates).subquery("credits")
 
 
@@ -957,7 +968,9 @@ def list_with_season_participation_count(
     federal_validated_count = func.sum(
         case((and_(is_validated, federal_clause(Course.event_type)), 1), else_=0)
     )
-    credit_rows = credits()
+    # Ids lus d'abord : en sous-requête, le test du club serait rejoué sur chaque participation.
+    club_ids = db.scalars(select(Athlete.id).where(_club_record(seasons))).all() if club_only else None
+    credit_rows = credits(athlete_ids=club_ids)
     query = (
         db.query(Athlete, total, validated_count, club_affiliated_count, federal_validated_count)
         .join(credit_rows, credit_rows.c.athlete_id == Athlete.id)
@@ -965,8 +978,6 @@ def list_with_season_participation_count(
         .join(Course, Participation.course_id == Course.id)
         .group_by(Athlete.id)
     )
-    if club_only:
-        query = query.filter(_club_record(seasons))
     if q and q.strip():
         query = query.filter(name_filter(q))
     if seasons:
@@ -1118,14 +1129,13 @@ def _club_roster_query(
     podiums_gender = func.sum(case((cond_gender, 1), else_=0))
     podiums_category = func.sum(case((cond_category, 1), else_=0))
 
-    credit_rows = credits()
+    credit_rows = credits(Participation.counts_for_tcn.is_(True))
     query = (
         db.query(Athlete, total, podiums, podiums_overall, podiums_gender, podiums_category)
         .join(credit_rows, credit_rows.c.athlete_id == Athlete.id)
         .join(Participation, Participation.id == credit_rows.c.participation_id)
         .join(Course, Participation.course_id == Course.id)
         .filter(validated_clause(Participation.is_pending_validation))
-        .filter(Participation.counts_for_tcn.is_(True))
         .group_by(Athlete.id)
     )
     if federal_only:
@@ -1202,7 +1212,7 @@ def club_composition(
         )
         .label("rang_recence")
     )
-    credit_rows = credits()
+    credit_rows = credits(Participation.counts_for_tcn.is_(True))
     ranked = (
         db.query(
             Athlete.gender.label("gender"),
@@ -1213,7 +1223,6 @@ def club_composition(
         .join(Participation, Participation.id == credit_rows.c.participation_id)
         .join(Course, Participation.course_id == Course.id)
         .filter(validated_clause(Participation.is_pending_validation))
-        .filter(Participation.counts_for_tcn.is_(True))
     )
     if federal_only:
         ranked = ranked.filter(federal_clause(Course.event_type))

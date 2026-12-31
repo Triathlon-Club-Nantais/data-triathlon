@@ -112,3 +112,7 @@ def test_generate_password_is_a_fresh_18_byte_urlsafe_token():
     assert premier != shared_password.generate_password()
     assert len(premier) == 24
     assert set(premier) <= _URLSAFE_ALPHABET
+
+
+def test_une_signature_non_ascii_est_refusee_sans_exception():
+    assert shared_password.verify_cookie("1700000000.é", "secret") is False

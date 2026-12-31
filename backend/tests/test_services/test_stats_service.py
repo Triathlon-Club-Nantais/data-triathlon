@@ -230,7 +230,8 @@ def test_list_seasons_force_saison_courante_et_tri_decroissant(db_session, monke
     )
     participation_repository.create(db_session, athlete_id=a1.id, course_id=c_2023.id, bib_number="1", club="TCN")
     participation_repository.create(db_session, athlete_id=a1.id, course_id=c_2022.id, bib_number="2", club="TCN")
-    db_session.flush()
+    course_repository.recount(db_session, c_2023)
+    course_repository.recount(db_session, c_2022)
 
     seasons = stats_service.list_seasons(db_session)
     years = [s["start_year"] for s in seasons]
@@ -582,8 +583,8 @@ def test_course_summary_ne_charge_que_les_colonnes_utiles(db_session):
     Sans ce garde, un `joinedload` réintroduit un jour ferait retomber la
     synthèse dans le coût que la feature #163 supprime, sans rien signaler.
     Depuis #635, `course_summary` porte une deuxième requête bornée — la carte
-    des alias de club, chargée une fois pour l'appel entier — d'où deux
-    requêtes au total et non plus une seule.
+    des alias de club, chargée une fois pour l'appel entier. Depuis #2271, une
+    troisième relit l'épreuve par sa clé avant de garder la synthèse.
     """
     from sqlalchemy import event
 
@@ -610,7 +611,7 @@ def test_course_summary_ne_charge_que_les_colonnes_utiles(db_session):
         stats_service.course_summary(db_session, course.id)
     finally:
         event.remove(engine, "before_cursor_execute", _mouchard)
-    assert len(requetes) == 2, requetes
+    assert len(requetes) == 3, requetes
 
 
 def test_course_summary_histogramme_meme_decoupage_que_le_front(db_session):

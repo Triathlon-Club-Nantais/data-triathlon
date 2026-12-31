@@ -177,6 +177,16 @@ def test_club_podiums_rend_la_liste_complete(client, db_session):
     assert len(resp.json()["scratch"]) == 8
 
 
+def test_club_podiums_rank_type_fills_only_that_mode(client, db_session):
+    _huit_podiums_scratch(db_session)
+
+    full = client.get("/api/v1/club/podiums").json()
+    one = client.get("/api/v1/club/podiums", params={"rank_type": "all"}).json()
+
+    assert one == {"scratch": [], "category": [], "gender": [], "all": full["all"]}
+    assert client.get("/api/v1/club/podiums", params={"rank_type": "overall"}).status_code == 422
+
+
 def test_club_summary_counts_the_current_season_licensees_who_raced(client, db_session, monkeypatch):
     monkeypatch.setattr(season, "utcnow", lambda: datetime(2026, 10, 15, 12, 0, 0))
     raced = athlete_repository.get_or_create(db_session, nom="A", prenom="Alice")

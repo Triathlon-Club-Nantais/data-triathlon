@@ -1333,36 +1333,26 @@ def distinct_seasons(
 ) -> list[dict]:
     """Saisons présentes (≥ 1 participation sur une épreuve datée), repliées en Python.
 
-    Repli Python plutôt que SQL pour rester portable SQLite/Postgres sans
-    fonctions de date spécifiques. Volume de données modeste.
+    Lit les compteurs de `Course` (#2265), jamais `participations` : ils excluent
+    déjà les résultats en attente (#270, #562) et `tcn_count` porte le verdict du
+    club. Tout chemin d'écriture doit donc recompter.
 
-    `validated_clause` exclut systématiquement les résultats en attente de
-    validation (#270, #562) : sans elle, une saison entière pouvait n'exister
-    dans le sélecteur que par une saisie jamais vérifiée.
+    Repli Python plutôt que SQL pour rester portable SQLite/Postgres sans
+    fonctions de date spécifiques.
     """
-    q = (
-        db.query(
-            Course.event_date.label("event_date"),
-            func.count(Participation.id).label("part_count"),
-        )
-        .join(Participation, Participation.course_id == Course.id)
-        .filter(Course.event_date.isnot(None))
-        .filter(validated_clause(Participation.is_pending_validation))
-    )
-    if club_only:
-        q = q.filter(Participation.counts_for_tcn.is_(True))
+    counter = Course.tcn_count if club_only else Course.participation_count
+    q = db.query(Course.event_date, counter).filter(Course.event_date.isnot(None), counter > 0)
     if federal_only:
         q = q.filter(federal_clause(Course.event_type))
-    rows = q.group_by(Course.id, Course.event_date).all()
 
     agg: dict[int, dict] = {}
-    for event_date, part_count in rows:
+    for event_date, part_count in q.all():
         year = season_of(event_date)
         entry = agg.setdefault(
             year, {"start_year": year, "event_count": 0, "participation_count": 0}
         )
         entry["event_count"] += 1
-        entry["participation_count"] += int(part_count or 0)
+        entry["participation_count"] += part_count
     return list(agg.values())
 
 

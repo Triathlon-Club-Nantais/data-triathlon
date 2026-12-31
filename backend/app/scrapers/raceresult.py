@@ -2005,12 +2005,9 @@ def _run_pipeline(
                     if previous is not None and _identities_conflict(r, previous):
                         logger.warning(
                             "RaceResult %s : dossard %s en collision sous le "
-                            "qualifiant %r — deux identités distinctes "
-                            "(%s %s / %s %s), une sera écrasée sans trace "
-                            "(cf. #65 §13.19)",
+                            "qualifiant %r — deux identités distinctes, "
+                            "une sera écrasée sans trace (cf. #65 §13.19)",
                             event_id, r.bib_number, label or "(aucun)",
-                            previous.athlete_name, previous.athlete_firstname,
-                            r.athlete_name, r.athlete_firstname,
                         )
                     if previous is None:
                         merged[merge_key] = r

@@ -1,12 +1,9 @@
 import type { Metadata } from "next";
 import { apiServer, SHORT_REVALIDATE_SECONDS } from "@/lib/api/server";
 import { SCOPE_CLUB, federalOnlyFromParam } from "@/lib/scope";
-import { DisciplineToggle } from "@/components/layout/DisciplineToggle";
-import { SeasonSelector, SeasonTags } from "@/components/dashboard/SeasonSelector";
-import { currentSeason, parseSeasonsParam, seasonSelectionLabel } from "@/lib/utils/season";
-import { Eyebrow } from "@/components/tcn";
-import { FieldLabel } from "@/components/layout/FieldLabel";
+import { currentSeason, parseSeasonsParam } from "@/lib/utils/season";
 import { PageShell } from "@/components/layout/PageShell";
+import { EnTeteMonEspace } from "@/components/mon-espace/EnTeteMonEspace";
 import { MonEspace } from "@/components/mon-espace/MonEspace";
 import { guardPage } from "@/components/site-access/site-access-guard";
 
@@ -34,34 +31,7 @@ async function DashboardPage({
 
   return (
     <PageShell>
-      {/* En-tête en colonne : titre + barre d'outils sur une ligne, tags sur la
-          suivante (#445). L'empilement est déclaré au palier `lg` plutôt que
-          laissé à un `flex-wrap` : la barre basculait alors sous le titre à une
-          largeur qui dépendait du `max-content` de la description, donc à un
-          point que rien ne pouvait suivre — et les tags, eux, restaient à
-          droite. Même palier ici et sur `SeasonTags`, les deux bougent
-          ensemble. */}
-      <div className="space-y-3" style={{ marginBottom: 26 }}>
-        <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
-          <div>
-            <Eyebrow>Mon espace</Eyebrow>
-            <h1 style={{ fontFamily: "var(--tcn-font-display)", fontSize: "clamp(28px, 5vw, 40px)", fontWeight: 400, color: "var(--tcn-ink)", lineHeight: 1, margin: 0, marginTop: 6 }}>{seasonSelectionLabel(selected)}</h1>
-          </div>
-          <div data-testid="dashboard-toolbar" style={{ display: "flex", alignItems: "flex-end", gap: 12, flexWrap: "wrap" }}>
-            <div>
-              <FieldLabel>Disciplines</FieldLabel>
-              <DisciplineToggle />
-            </div>
-            <div>
-              <FieldLabel>Saisons</FieldLabel>
-              <SeasonSelector seasons={seasons} />
-            </div>
-          </div>
-        </div>
-        {/* Hors de la barre d'outils, à dessein (#445) : les tags y élargissaient
-            la barre jusqu'à la faire basculer sous le titre, tout à gauche. */}
-        <SeasonTags seasons={seasons} className="justify-start lg:justify-end" />
-      </div>
+      <EnTeteMonEspace seasons={seasons} selected={selected} />
 
       <MonEspace seasons={selected} federalOnly={federal_only ?? false} />
     </PageShell>

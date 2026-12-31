@@ -73,7 +73,7 @@ export function AllowedEmailsTable() {
       setSaisie("");
       setRole("");
       setRoleTouche(false);
-      toast.success("Adresse autorisée.");
+      toast.success("Adresse ajoutée.");
     } catch (e) {
       toast.error((e as Error).message);
     }
@@ -125,7 +125,7 @@ export function AllowedEmailsTable() {
       <div className="@container">
         <form onSubmit={soumettre} className="flex flex-col gap-3 @xl:flex-row @xl:items-end">
           <div className="flex-1 space-y-1.5">
-            <Label htmlFor="adresse-autorisee">Adresse à autoriser</Label>
+            <Label htmlFor="adresse-autorisee">Adresse à ajouter</Label>
             <Input
               id="adresse-autorisee"
               type="email"
@@ -175,8 +175,8 @@ export function AllowedEmailsTable() {
         <EmptyState {...messageDeRefus(error, REFUS)} />
       ) : !data || data.length === 0 ? (
         <EmptyState
-          title="Aucune adresse autorisée"
-          description="Tant que cette liste est vide, personne ne peut ouvrir de session."
+          title="Aucune adresse dans la liste."
+          description="Toute adresse vérifiée peut se connecter, sans rôle."
         />
       ) : (
         <Card className="p-0">

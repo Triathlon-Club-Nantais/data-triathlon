@@ -30,4 +30,13 @@ describe("BenevolatPage — une seule section depuis le retrait de l'auto-décla
 
     expect(screen.queryByRole("button", { name: /se connecter/i })).not.toBeInTheDocument();
   });
+
+  it("is titled after the link that leads to it (#2287)", () => {
+    render(<BenevolatPage />);
+
+    expect(screen.getByRole("heading", { level: 1, name: "Déclarer une action de bénévolat" })).toBeInTheDocument();
+    expect(
+      screen.getByText("Pour vous ou un autre athlète. Un administrateur la vérifie avant qu'elle compte dans le quota de la saison."),
+    ).toBeInTheDocument();
+  });
 });

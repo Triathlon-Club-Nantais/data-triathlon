@@ -441,3 +441,22 @@ describe("CoursesAdminTable: folded filters on a phone", () => {
     expect(await screen.findByRole("button", { name: "Plus de filtres" })).toBeInTheDocument();
   });
 });
+
+describe("CoursesAdminTable — cartes au téléphone (#2279)", () => {
+  it("shows rows as cards, keeps table roles and sets delete apart", async () => {
+    listCourses.mockResolvedValue([EPREUVE]);
+    countCourses.mockResolvedValue({ total: 1 });
+    getSession.mockResolvedValue(session(["courses:write", "courses:delete"]));
+    afficher();
+
+    const supprimer = await screen.findByRole("button", { name: /^Supprimer/ });
+    const table = screen.getByRole("table");
+    expect(table).toHaveAttribute("role", "table");
+    expect(table.className).toContain("max-sm:block");
+    expect(table.querySelectorAll('thead[role="rowgroup"], tbody[role="rowgroup"]')).toHaveLength(2);
+    expect(table.querySelectorAll('tr:not([role="row"]), th:not([role="columnheader"]), td:not([role="cell"])')).toHaveLength(0);
+    expect(screen.getByRole("columnheader", { name: "Actions" })).toBeInTheDocument();
+    expect(supprimer).toHaveClass("max-sm:ml-6");
+    expect(screen.getByRole("link", { name: /^Page publique/ })).toHaveClass("max-sm:h-11", "max-sm:flex-1");
+  });
+});

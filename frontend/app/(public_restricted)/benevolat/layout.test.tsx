@@ -41,7 +41,7 @@ describe("BenevolatLayout", () => {
 
     expect(screen.queryByText("formulaire")).not.toBeInTheDocument();
     expect(
-      screen.getByRole("heading", { level: 1, name: "Créditer un athlète pour le quota de saison" }),
+      screen.getByRole("heading", { level: 1, name: "Déclarer une action de bénévolat" }),
     ).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Se connecter" })).toHaveAttribute("href", "/login");
   });

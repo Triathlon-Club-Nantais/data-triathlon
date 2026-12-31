@@ -20518,6 +20518,30 @@
               "description": "Sexe de l'athlète ; absent, les deux sexes (et les athlètes sans sexe connu).",
               "title": "Gender"
             }
+          },
+          {
+            "description": "Ne remplir que ce mode de rang, les autres listes restant vides ; absent, les quatre.",
+            "in": "query",
+            "name": "rank_type",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "scratch",
+                    "category",
+                    "gender",
+                    "all"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Ne remplir que ce mode de rang, les autres listes restant vides ; absent, les quatre.",
+              "title": "Rank Type"
+            }
           }
         ],
         "responses": {

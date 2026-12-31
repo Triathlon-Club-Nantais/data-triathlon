@@ -169,11 +169,24 @@ describe("GoalRaceStatus before the race (#2173)", () => {
 });
 
 describe("GoalRaceStatus after the race (#2173)", () => {
-  it("offers to add the race without claiming the results are missing", () => {
-    show({ outcome: "awaiting_results", calendar_race_id: null });
+  it("offers to look up the races of the date, then to add it, without claiming the results are missing", () => {
+    show({ outcome: "awaiting_results", calendar_race_id: null, race_date: "2026-10-12" });
 
+    expect(screen.getByRole("link", { name: "les épreuves du 12/10/2026" })).toHaveAttribute(
+      "href", "/resultats?date_from=2026-10-12&date_to=2026-10-12&seasons=2026",
+    );
     expect(screen.getByRole("link", { name: "l'ajouter" })).toHaveAttribute("href", "/ajouter");
-    expect(document.body).toHaveTextContent("Si l'épreuve n'est pas encore sur le site");
+    expect(document.body).toHaveTextContent(
+      "Cherchez-la parmi les épreuves du 12/10/2026. Si elle n'y est pas, vous pouvez l'ajouter.",
+    );
+  });
+
+  it("looks up a date of a past season in its own season (#2259)", () => {
+    show({ outcome: "awaiting_results", calendar_race_id: null, race_date: "2026-08-31" });
+
+    expect(screen.getByRole("link", { name: "les épreuves du 31/08/2026" })).toHaveAttribute(
+      "href", "/resultats?date_from=2026-08-31&date_to=2026-08-31&seasons=2025",
+    );
   });
 
   describe("when the calendar knows the race", () => {
@@ -207,6 +220,15 @@ describe("GoalRaceStatus after the race (#2173)", () => {
       await new Promise((r) => setTimeout(r, 0));
       expect(screen.getByRole("link", { name: "l'ajouter" })).toBeInTheDocument();
       expect(screen.queryByText("Inscriptions ouvertes")).toBeNull();
+    });
+
+    it("looks up the date a postponed race really took place (#2259)", async () => {
+      calendar({ date: "2026-12-08" });
+      show(PAST);
+
+      expect(await screen.findByRole("link", { name: "les épreuves du 08/12/2026" })).toHaveAttribute(
+        "href", "/resultats?date_from=2026-12-08&date_to=2026-12-08&seasons=2026",
+      );
     });
   });
 

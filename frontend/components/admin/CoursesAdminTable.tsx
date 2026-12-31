@@ -39,6 +39,7 @@ import { formatDate } from "@/lib/utils/date";
 import { motCompte, plural } from "@/lib/utils/format";
 import type { CourseBrief } from "@/lib/types";
 import { Champ } from "./AdminFilterField";
+import { QUEUE_CARDS } from "./queue-cards";
 import { DeleteCourseDialog } from "./DeleteCourseDialog";
 import { CourseParticipationsDialog } from "./CourseParticipationsDialog";
 import { EditCourseDialog } from "./EditCourseDialog";
@@ -180,20 +181,22 @@ export function CoursesAdminTable({
     <div className="space-y-4">
       {barre}
       <Card className="p-0">
-        <Table>
-          <TableHeader>
-            <TableRow>
-              <TableHead>Épreuve</TableHead>
-              <TableHead>Date</TableHead>
-              <TableHead>Type</TableHead>
-              <TableHead>Source</TableHead>
-              <TableHead></TableHead>
+        <Table role="table" className={QUEUE_CARDS}>
+          <TableHeader role="rowgroup">
+            <TableRow role="row">
+              <TableHead role="columnheader">Épreuve</TableHead>
+              <TableHead role="columnheader">Date</TableHead>
+              <TableHead role="columnheader">Type</TableHead>
+              <TableHead role="columnheader">Source</TableHead>
+              <TableHead role="columnheader">
+                <span className="sr-only">Actions</span>
+              </TableHead>
             </TableRow>
           </TableHeader>
-          <TableBody>
+          <TableBody role="rowgroup">
             {data.map((course) => (
-              <TableRow key={course.id}>
-                <TableCell className="max-w-xs truncate">
+              <TableRow role="row" key={course.id}>
+                <TableCell role="cell" className="sm:max-w-xs sm:truncate">
                   <span className="tabular-nums text-xs text-muted-foreground">n° {course.id}</span>{" "}
                   {course.name}
                   {course.event_type_origin === "fallback" && (
@@ -202,22 +205,22 @@ export function CoursesAdminTable({
                     </Badge>
                   )}
                 </TableCell>
-                <TableCell>{formatDate(course.event_date)}</TableCell>
+                <TableCell role="cell">{formatDate(course.event_date)}</TableCell>
                 {/* Le slug reste affiché tel quel s'il est inconnu de la table :
                     une administration qui masque « triathlon-xxl » derrière un
                     tiret cache justement l'épreuve à corriger. */}
-                <TableCell>{eventTypeLabel(course.event_type)}</TableCell>
+                <TableCell role="cell">{eventTypeLabel(course.event_type)}</TableCell>
                 {/* La page de chronométrage d'origine : c'est elle qu'on ouvre
                     pour trancher si une donnée douteuse vient du scraper ou de
                     la source. `rel="noreferrer"` parce que la cible est un
                     domaine tiers, jamais le nôtre. */}
-                <TableCell>
+                <TableCell role="cell">
                   {course.source_url ? (
                     <a
                       href={course.source_url}
                       target="_blank"
                       rel="noreferrer"
-                      className="inline-flex items-center gap-1 text-primary hover:underline"
+                      className="inline-flex items-center gap-1 text-primary hover:underline max-sm:min-h-11"
                       title={course.source_url}
                     >
                       {providerLabel(course.provider)}
@@ -227,7 +230,7 @@ export function CoursesAdminTable({
                     <span className="text-[var(--tcn-text-faint)]">—</span>
                   )}
                 </TableCell>
-                <TableCell className="text-right">
+                <TableCell role="cell" className="text-right">
                   {/* Trois pastilles **bordées et colorées au repos** : sans
                       contour un bouton-icône ne se lit pas comme un contrôle,
                       et sans couleur rien ne dit lequel détruit. Le survol
@@ -247,7 +250,7 @@ export function CoursesAdminTable({
                       href={`/courses/${course.id}`}
                       className={cn(
                         buttonVariants({ variant: "outline", size: "icon-sm" }),
-                        "text-muted-foreground hover:bg-muted hover:text-foreground",
+                        "text-muted-foreground hover:bg-muted hover:text-foreground max-sm:h-11 max-sm:flex-1",
                       )}
                       title="Voir la page publique"
                       aria-label={`Page publique — ${course.name}`}
@@ -280,7 +283,7 @@ export function CoursesAdminTable({
                       <Button
                         size="icon-sm"
                         variant="outline"
-                        className="border-destructive/25 text-destructive hover:border-destructive/50 hover:bg-destructive/10 hover:text-destructive"
+                        className="max-sm:ml-6 border-destructive/25 text-destructive hover:border-destructive/50 hover:bg-destructive/10 hover:text-destructive"
                         title="Supprimer l'épreuve"
                         aria-label={`Supprimer — ${course.name}`}
                         onClick={() => setASupprimer(course)}

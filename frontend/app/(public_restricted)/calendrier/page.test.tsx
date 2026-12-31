@@ -36,4 +36,11 @@ describe("CalendrierPage", () => {
     expect(screen.getByRole("heading", { name: "Jour même" })).toBeInTheDocument();
     expect(screen.queryByRole("heading", { name: "Hier" })).not.toBeInTheDocument();
   });
+
+  it("links to the guide section that explains the formats (#2260)", async () => {
+    fetchRaces.mockResolvedValue(null);
+    render(await CalendrierPage());
+
+    expect(screen.getByRole("link", { name: "Que veulent dire XS, S, M et L ?" })).toHaveAttribute("href", "/guide#mots");
+  });
 });

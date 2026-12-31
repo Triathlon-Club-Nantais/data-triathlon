@@ -2309,8 +2309,8 @@ def test_scrape_event_all_collision_didentite_dans_le_repli_alerte(monkeypatch):
     collisions = [rec for rec in logs.records if "collision" in rec.getMessage().lower()]
     assert len(collisions) == 1
     msg = collisions[0].getMessage()
-    assert "7" in msg
-    assert "DUPONT" in msg and "MARTIN" in msg
+    assert "dossard 7" in msg and "(aucun)" in msg
+    assert "DUPONT" not in msg and "MARTIN" not in msg
 
 
 def test_scrape_event_all_fusion_denrichissement_ne_declenche_aucune_alerte(monkeypatch):

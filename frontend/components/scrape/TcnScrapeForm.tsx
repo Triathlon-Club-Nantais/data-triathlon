@@ -14,7 +14,7 @@ import { formatAttente, motCompte, plural } from "@/lib/utils/format";
 import { isHttpUrl } from "@/lib/utils/url";
 import { useSaveParticipation } from "@/lib/queries/participations";
 import { useImportStream, type ImportState } from "@/hooks/useImportStream";
-import { aSignaler, avisSources, echecImport, estDoublon, estIgnore, estPartiel, evenementErreur, motifEchec as motifEchecDe, titreDiffere } from "@/lib/import-outcome";
+import { aSignaler, avisSources, echecImport, estDoublon, estIgnore, estPartiel, estSansResultat, SANS_RESULTAT, evenementErreur, motifEchec as motifEchecDe, titreDiffere } from "@/lib/import-outcome";
 import { ProviderDetector, ID_VERDICT } from "./ProviderDetector";
 import { Skeleton } from "@/components/ui/skeleton";
 import type { ImportedCourse, ParticipationSubmitted, ScrapedPreview } from "@/lib/types";
@@ -115,6 +115,7 @@ export function TcnScrapeForm() {
   const partiel = estPartiel(importStream.state);
   const isDuplicate = estDoublon(importStream.state);
   const ignore = estIgnore(importStream.state);
+  const sansResultat = estSansResultat(importStream.state);
   const avis = avisSources(importStream.state);
   // Un 429 ou un 500 signalés en « fournisseur non supporté » polluaient
   // `pending-providers` de liens parfaitement lisibles : seule la lecture
@@ -435,7 +436,14 @@ export function TcnScrapeForm() {
           </div>
         )}
 
-        {phase === "done" && !isDuplicate && !ignore && (
+        {sansResultat && (
+          <div style={{ marginTop: 14 }}>
+            <Alert status="warning" title={SANS_RESULTAT.titre}>
+              {SANS_RESULTAT.description}
+            </Alert>
+          </div>
+        )}
+        {phase === "done" && !isDuplicate && !ignore && !sansResultat && (
           <div style={{ marginTop: 14 }}>
             <Alert
               status={partiel ? "warning" : "success"}
@@ -493,7 +501,8 @@ export function TcnScrapeForm() {
         {isDuplicate && (
           <div style={{ marginTop: 14 }}>
             <Alert status="success" title="Résultats déjà enregistrés">
-              Ces résultats ont déjà été ajoutés. Les statistiques sont à jour ({skipped} participants en base).
+              Ces résultats ont déjà été ajoutés. Les statistiques sont à jour
+              {skipped > 0 && ` (${motCompte(skipped, "participant")} en base)`}.
               <CourseNavigator courses={courses} importees={false} />
             </Alert>
           </div>
@@ -761,7 +770,8 @@ function PrimaryLink({ href, children }: { href: string; children: React.ReactNo
 /** Point d'entrée vers les résultats d'un import.
  *
  *  - 0 course : rien (import vide ou en erreur).
- *  - 1 course : un unique bouton primary, filant droit vers `/courses/{id}`.
+ *  - 1 course : son nom, puis un bouton primary vers `/courses/{id}`. Le nom
+ *    reste hors du bouton, qui ne passe pas à la ligne (#2277).
  *  - N courses (heats Klikego, Wiclax, RaceResult multi-listes) : un sélecteur
  *    pour choisir la course + un bouton `Voir les résultats` — plus lisible
  *    qu'une grille de N boutons quand N dépasse 3-4.
@@ -785,8 +795,11 @@ function CourseNavigator({ courses, importees = true }: { courses: ImportedCours
     const c = courses[0];
     return (
       <div style={{ marginTop: 12 }}>
+        <div style={{ marginBottom: 8, overflowWrap: "anywhere" }}>
+          {`Épreuve : ${formatEventName(c.name, Boolean(c.is_relay))}`}
+        </div>
         <PrimaryLink href={`/courses/${c.id}`}>
-          Voir les résultats de « {formatEventName(c.name, Boolean(c.is_relay))} » <span aria-hidden="true">→</span>
+          Voir les résultats <span aria-hidden="true">→</span>
         </PrimaryLink>
       </div>
     );

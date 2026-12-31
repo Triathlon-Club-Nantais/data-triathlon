@@ -58,11 +58,14 @@ def get_club_podiums(
     gender: Literal["M", "F"] | None = Query(
         None, description="Sexe de l'athlète ; absent, les deux sexes (et les athlètes sans sexe connu)."
     ),
+    rank_type: Literal["scratch", "category", "gender", "all"] | None = Query(
+        None, description="Ne remplir que ce mode de rang, les autres listes restant vides ; absent, les quatre."
+    ),
     db: Session = Depends(get_db),
 ):
     """Tous les podiums du club, par mode de rang : la liste dépliée de /club (#1354)."""
     return club_service.get_club_podiums(
-        db, federal_only=federal_only, seasons=parse_seasons(seasons), gender=gender
+        db, federal_only=federal_only, seasons=parse_seasons(seasons), gender=gender, rank_type=rank_type
     )
 
 

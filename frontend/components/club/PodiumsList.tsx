@@ -1,18 +1,18 @@
 "use client";
 import Link from "next/link";
 import { useRef, useState } from "react";
-import { useSearchParams } from "next/navigation";
+import { usePathname, useSearchParams } from "next/navigation";
 import { Medal } from "@/components/ui/medal";
 import { AnnonceStatut } from "@/components/tcn";
 import { SportBadge } from "@/components/results/SportBadge";
 import { formatEventName } from "@/lib/utils/event";
-import { RANK_PARAM, rankTypeFromParam } from "@/lib/rank";
+import { RANK_PARAM, rankTypeFromParam, type RankType } from "@/lib/rank";
 import { podiumScopeLabel } from "@/lib/labels";
 import { PODIUM_SCOPE_META } from "@/lib/podium-scope";
 import { SPORTS_PARAM, chezLesSexe, federalOnlyFromParam, type Gender } from "@/lib/scope";
 import { RetirerFiltreSexe } from "@/components/layout/RetirerFiltreSexe";
 import { apiClient } from "@/lib/api/client";
-import type { ClubPodiumTotals, ClubPodiums } from "@/lib/types";
+import type { ClubPodiumEntry, ClubPodiumTotals, ClubPodiums } from "@/lib/types";
 import { currentSeason, selectedSeasonsOrCurrent } from "@/lib/utils/season";
 import { motCompte, plural } from "@/lib/utils/format";
 
@@ -31,7 +31,7 @@ export const APERCU_PODIUMS = 6;
  * participations).
  *
  * `/club` n'en reçoit que l'aperçu et les `totals` (#1354) : la liste complète
- * se charge au premier dépliage, une fois pour les quatre modes. La clé sur
+ * d'un mode se charge à son premier dépliage (#2272). La clé sur
  * `?sports=` remonte la liste quand le filtre change : `router.push` garde le
  * composant monté, et la liste chargée sous l'autre filtre survivrait sinon.
  */
@@ -39,6 +39,9 @@ export function PodiumsList(props: { podiums: ClubPodiums; totals?: ClubPodiumTo
   const sp = useSearchParams();
   return <Podiums key={`${sp.get(SPORTS_PARAM) ?? ""}|${sp.get("seasons") ?? ""}|${props.gender ?? ""}`} {...props} />;
 }
+
+/** État d'une carte : un mode de rang se déplie et se charge seul (#2272). */
+type Carte = { etendu?: boolean; liste?: ClubPodiumEntry[]; chargement?: boolean; echec?: boolean };
 
 function Podiums({
   podiums,
@@ -50,41 +53,44 @@ function Podiums({
   gender?: Gender;
 }) {
   const sp = useSearchParams();
+  const pathname = usePathname();
   const rankType = rankTypeFromParam(sp.get(RANK_PARAM) ?? undefined);
   const selectedSeasons = selectedSeasonsOrCurrent(sp.get("seasons"));
-  const [etendu, setEtendu] = useState(false);
-  const [complet, setComplet] = useState<ClubPodiums | null>(null);
-  const [chargement, setChargement] = useState(false);
-  const [echec, setEchec] = useState(false);
+  const [cartes, setCartes] = useState<Partial<Record<RankType, Carte>>>({});
   // Un double clic arrive avant le rendu qui poserait `chargement`.
-  const enVol = useRef(false);
-  const tous = (complet ?? podiums)[rankType];
-  const total = complet ? tous.length : (totals?.[rankType] ?? tous.length);
+  const enVol = useRef(new Set<RankType>());
+  const { etendu = false, liste, chargement = false, echec = false } = cartes[rankType] ?? {};
+  const tous = liste ?? podiums[rankType];
+  const total = liste ? liste.length : (totals?.[rankType] ?? tous.length);
   const affiches = etendu ? tous : tous.slice(0, APERCU_PODIUMS);
   const restants = total - affiches.length;
 
+  function poser(mode: RankType, carte: Carte) {
+    setCartes((avant) => ({ ...avant, [mode]: { ...avant[mode], ...carte } }));
+  }
+
   async function basculer() {
-    if (enVol.current) return;
-    if (!etendu && !complet && total > tous.length) {
-      enVol.current = true;
-      setChargement(true);
-      setEchec(false);
+    const mode = rankType;
+    if (enVol.current.has(mode)) return;
+    if (!etendu && !liste && total > tous.length) {
+      enVol.current.add(mode);
+      poser(mode, { chargement: true, echec: false });
       try {
-        setComplet(await apiClient.getClubPodiums({
+        const recus = await apiClient.getClubPodiums({
           federal_only: federalOnlyFromParam(sp.get(SPORTS_PARAM)),
           seasons: selectedSeasons,
           gender,
-        }));
-        setEtendu(true);
+          rank_type: mode,
+        });
+        poser(mode, { liste: recus[mode], etendu: true, chargement: false });
       } catch {
-        setEchec(true);
+        poser(mode, { echec: true, chargement: false });
       } finally {
-        enVol.current = false;
-        setChargement(false);
+        enVol.current.delete(mode);
       }
       return;
     }
-    setEtendu((v) => !v);
+    poser(mode, { etendu: !etendu });
   }
 
   // WCAG 4.1.3 (#477) : la bascule recalcule en mémoire (#132), sans
@@ -103,6 +109,26 @@ function Podiums({
   );
 
   if (affiches.length === 0) {
+    // `all` réunit les trois classements : non vide, les podiums sont ailleurs (#2283).
+    if (rankType === "scratch" && (totals?.all ?? podiums.all.length) > 0) {
+      const versTous = new URLSearchParams(sp.toString());
+      versTous.set(RANK_PARAM, "all");
+      return (
+        <>
+          {annonce}
+          <div className="py-6 text-center text-sm text-[var(--tcn-text-faint)]">
+            <p>Pas de podium au classement général.</p>
+            <Link
+              href={`${pathname}?${versTous}`}
+              scroll={false}
+              className="tcn-cible-tactile mt-3 inline-flex items-center text-sm font-semibold text-accent-ink hover:underline"
+            >
+              Voir les podiums de tous les classements
+            </Link>
+          </div>
+        </>
+      );
+    }
     return (
       <>
         {annonce}

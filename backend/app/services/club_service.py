@@ -141,11 +141,23 @@ PODIUMS_PREVIEW = 6
 
 
 def get_club_podiums(
-    db: Session, *, federal_only: bool = False, seasons: list[int] | None = None, gender: str | None = None
+    db: Session,
+    *,
+    federal_only: bool = False,
+    seasons: list[int] | None = None,
+    gender: str | None = None,
+    rank_type: str | None = None,
 ) -> ClubPodiums:
-    """Les podiums complets des quatre modes, chargés au dépliage de la liste (#1354)."""
+    """Les podiums complets, chargés au dépliage de la liste (#1354).
+
+    `rank_type` ne remplit que ce mode : la liste dépliée n'en affiche qu'un (#2272)."""
     rows = club_stats_repository.club_podiums(db, federal_only=federal_only, seasons=seasons, gender=gender)
-    return _bucket_podiums(rows, participation_repository.teammate_names(db, (row[0] for row in rows)))
+    podiums = _bucket_podiums(rows, participation_repository.teammate_names(db, (row[0] for row in rows)))
+    if rank_type is None:
+        return podiums
+    return ClubPodiums(
+        **{mode: getattr(podiums, mode) if mode == rank_type else [] for mode in ClubPodiumTotals.model_fields}
+    )
 
 
 def get_club_summary(

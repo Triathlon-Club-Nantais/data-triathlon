@@ -161,6 +161,15 @@ describe("ImportStreamProvider — l'import survit à la navigation", () => {
     expect(toast.success).not.toHaveBeenCalled();
   });
 
+  it("annonce déjà enregistré un import qui ne change rien, comme l'écran (#2280)", async () => {
+    const { terminer } = await lancerPuisQuitter();
+    await act(async () => terminer({ ...FIN, imported: 0, updated: 0, skipped: 0 } as ImportProgressEvent));
+
+    await waitFor(() => expect(toast.message).toHaveBeenCalledTimes(1));
+    expect(dernier(toast.message)[0]).toBe("Résultats déjà enregistrés");
+    expect(toast.success).not.toHaveBeenCalled();
+  });
+
   it("annonce un import partiel qui reste affiché, et le bilan survit au retour sur l'écran", async () => {
     const { terminer, naviguer } = await lancerPuisQuitter();
     await act(async () => terminer(PARTIEL));
@@ -434,6 +443,23 @@ const NOTICE = {
   course_name: "Triathlon de Nantes",
   message: "Des résultats appartiennent à une épreuve absorbée : ils n'ont pas été enregistrés.",
 };
+
+describe("ImportStreamProvider — un lien qui n'enregistre rien (#2293)", () => {
+  it("toast et écran disent la même chose, sans succès", async () => {
+    const { terminer, naviguer } = await lancerPuisQuitter();
+    await act(async () => terminer({ ...FIN, total: 0, imported: 0, updated: 0, skipped: 0, courses: [] }));
+
+    await waitFor(() => expect(toast.warning).toHaveBeenCalledTimes(1));
+    const [titre, options] = dernier(toast.warning);
+    expect(titre).toBe("Aucun résultat à enregistrer");
+    expect(options.description).toBe("Aucune ligne de ce lien n'a été enregistrée.");
+    expect(toast.success).not.toHaveBeenCalled();
+
+    naviguer(true);
+    expect(screen.getByText("Aucun résultat à enregistrer")).toBeInTheDocument();
+    expect(screen.getByText(options.description)).toBeInTheDocument();
+  });
+});
 
 describe("ImportStreamProvider — import ignoré (#2018)", () => {
   it("toast et écran disent le message du serveur, jamais « déjà enregistrés »", async () => {
