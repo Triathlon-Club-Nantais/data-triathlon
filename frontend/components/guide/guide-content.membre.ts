@@ -221,4 +221,25 @@ export const GUIDE_MEMBRE: GuideSection[] = [
     ],
     captures: [],
   },
+  {
+    id: "mots",
+    titre: "Les mots du triathlon",
+    casUsage:
+      "Comprendre les formats du calendrier et les mots des résultats. Les distances sont usuelles : l'organisateur peut les adapter.",
+    puces: true,
+    etapes: [
+      "XS : environ 400 m de natation, 10 km à vélo et 2,5 km de course à pied.",
+      "S : environ 750 m de natation, 20 km à vélo et 5 km de course à pied.",
+      "M : environ 1,5 km de natation, 40 km à vélo et 10 km de course à pied.",
+      "L : environ 3 km de natation, 80 km à vélo et 20 km de course à pied.",
+      "T1 : la première transition, le temps passé à passer de la natation au vélo.",
+      "T2 : la seconde transition, le temps passé à passer du vélo à la course à pied.",
+      "Scratch : le classement de tous les athlètes ensemble, affiché « Général » dans les filtres.",
+      "Catégorie : le classement entre athlètes du même groupe d'âge et du même sexe.",
+      "DNF : « Abandon », l'athlète a pris le départ sans terminer l'épreuve.",
+      "DNS : « Non partant », l'athlète avait un dossard mais n'a pas pris le départ.",
+      "DSQ : « Disqualifié », le résultat est retiré du classement par l'arbitrage.",
+    ],
+    captures: [],
+  },
 ];

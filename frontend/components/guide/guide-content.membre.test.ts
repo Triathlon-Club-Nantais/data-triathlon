@@ -20,11 +20,11 @@ const IDS_GESTES = [
 const IDS_DANS_L_ORDRE = [
   "dashboard", "club", "resultats", "fiche-athlete", "comparaison", "me-comparer", "ajouter", "benevolat",
   "rattachement", "objectifs", "recap-saison", "carte-resultat", "reclamer-resultat", "fiche-publique",
-  "mes-donnees", "anonymiser", "supprimer-compte", "calendrier",
+  "mes-donnees", "anonymiser", "supprimer-compte", "calendrier", "mots",
 ];
 
 describe("GUIDE_MEMBRE", () => {
-  it("expose exactement les 18 ids attendus, dans l'ordre", () => {
+  it("expose exactement les 19 ids attendus, dans l'ordre", () => {
     expect(GUIDE_MEMBRE.map((section) => section.id)).toEqual(IDS_DANS_L_ORDRE);
   });
 
@@ -117,5 +117,27 @@ describe("GUIDE_MEMBRE account, data and public page (#1934)", () => {
   it("covers the career export and says anonymising is irreversible", () => {
     expect(etapes("mes-donnees").join(" ")).toContain("« Télécharger toute la carrière (CSV) »");
     expect(etapes("anonymiser").join(" ")).toMatch(/définitif/);
+  });
+});
+
+describe("GUIDE_MEMBRE triathlon words (#2260)", () => {
+  const section = GUIDE_MEMBRE.find((s) => s.id === "mots");
+
+  it("defines each word once, with the usual distances", () => {
+    expect(section?.titre).toBe("Les mots du triathlon");
+    expect(section?.casUsage).toMatch(/usuelles.*organisateur/);
+    const [xs, s, m, l, ...rest] = section!.etapes;
+    expect(xs).toMatch(/^XS.*400 m.*10 km.*2,5 km/);
+    expect(s).toMatch(/^S .*750 m.*20 km.*5 km/);
+    expect(m).toMatch(/^M .*1,5 km.*40 km.*10 km/);
+    expect(l).toMatch(/^L .*3 km.*80 km.*20 km/);
+    expect(rest.map((etape) => etape.split(" :")[0].split(" (")[0])).toEqual([
+      "T1", "T2", "Scratch", "Catégorie", "DNF", "DNS", "DSQ",
+    ]);
+  });
+
+  it("uses the words the site displays", () => {
+    const texte = section!.etapes.join(" ");
+    for (const mot of ["« Général »", "« Abandon »", "« Non partant »", "« Disqualifié »"]) expect(texte).toContain(mot);
   });
 });

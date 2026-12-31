@@ -3,6 +3,7 @@ import { Card } from "@/components/tcn";
 import type { GuideSection as GuideSectionData } from "./types";
 
 export function GuideSection({ section }: { section: GuideSectionData }) {
+  const Liste = section.puces ? "ul" : "ol";
   return (
     <Card
       id={section.id}
@@ -17,13 +18,13 @@ export function GuideSection({ section }: { section: GuideSectionData }) {
     >
       <h2 className="font-heading text-xl tracking-tight text-foreground">{section.titre}</h2>
       <p className="text-sm text-[var(--tcn-text-faint)]">{section.casUsage}</p>
-      <ol className="list-decimal space-y-1.5 pl-5 text-sm text-foreground">
+      <Liste className={`${section.puces ? "list-disc" : "list-decimal"} space-y-1.5 pl-5 text-sm text-foreground`}>
         {section.etapes.map((etape, index) => (
           // Les étapes sont un contenu éditorial statique, sans identifiant
           // plus stable que leur position.
           <li key={index}>{etape}</li>
         ))}
-      </ol>
+      </Liste>
       {section.captures.length > 0 && (
         <div className="space-y-3">
           {section.captures.map((capture) => (

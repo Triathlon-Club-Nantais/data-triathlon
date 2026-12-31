@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { RaceCalendar } from "@/components/calendar/RaceCalendar";
 import { PageHeader } from "@/components/layout/PageHeader";
 import { PageShell } from "@/components/layout/PageShell";
@@ -27,6 +28,11 @@ async function CalendrierPage() {
           title="Calendrier"
           description="Les épreuves à venir en Pays de la Loire et l'état de leurs inscriptions."
         />
+        <p className="text-sm">
+          <Link href="/guide#mots" className="tcn-cible-tactile inline-flex items-center font-semibold underline underline-offset-2">
+            Que veulent dire XS, S, M et L ?
+          </Link>
+        </p>
         {races ? (
           <RaceCalendar races={upcomingRaces(races, parisDay(new Date()))} />
         ) : (
