@@ -80,6 +80,7 @@ export const GUIDE_MEMBRE: GuideSection[] = [
       "Ouvrir « Ajouter une épreuve » depuis la navigation principale.",
       "Coller le lien de la page de résultats du chronométreur.",
       "Vérifier le fournisseur détecté, puis cliquer sur « Enregistrer les résultats ».",
+      "Sous le formulaire, « Courues récemment au calendrier » liste, quand il y en a, les épreuves des 14 derniers jours : « Voir si elle est déjà là » ouvre les résultats enregistrés autour de sa date.",
     ],
     captures: [{ src: "/guide/membre/ajouter.jpg", alt: "Formulaire d'ajout d'une épreuve par URL" }],
   },

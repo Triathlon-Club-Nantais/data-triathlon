@@ -8,6 +8,7 @@ import {
   parisDay,
   parseFeed,
   raceEventType,
+  recentRaces,
   statusLabel,
   upcomingRaces,
 } from "./races";
@@ -186,5 +187,28 @@ describe("goalCandidates", () => {
   it("filters by name, accents aside", () => {
     const races = parse(entry({ id: "s", name: "Triathlon de Sablé" }), entry({ id: "a" }));
     expect(found(races, "sable")).toEqual(["s"]);
+  });
+});
+
+describe("recentRaces", () => {
+  const cancelled = { registrationStatus: "annule" };
+  const ids = (today: string, ...entries: unknown[]) => recentRaces(parse(...entries), today).map((r) => r.id);
+
+  it("keeps the fourteen days before today, newest first, without cancelled races", () => {
+    expect(
+      ids(
+        "2027-03-30",
+        entry({ id: "tooOld", date: "2027-03-15" }),
+        entry({ id: "oldest", date: "2027-03-16" }),
+        entry({ id: "yesterday", date: "2027-03-29" }),
+        entry({ id: "today", date: "2027-03-30" }),
+        entry({ id: "cancelled", date: "2027-03-28", ...cancelled }),
+      ),
+    ).toEqual(["yesterday", "oldest"]);
+  });
+
+  it("keeps six races at most", () => {
+    const entries = [1, 2, 3, 4, 5, 6, 7].map((n) => entry({ id: `r${n}`, date: `2027-05-0${n}` }));
+    expect(ids("2027-05-10", ...entries)).toEqual(["r7", "r6", "r5", "r4", "r3", "r2"]);
   });
 });

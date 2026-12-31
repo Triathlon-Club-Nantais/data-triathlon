@@ -22,6 +22,9 @@ Renvoyé depuis `frontend/AGENTS.md`, table « Où lire quoi ».
   état des inscriptions par `statusLabel`, « S'inscrire », date changée. L'objectif ne prend la
   nouvelle date que sur un geste. Lu aussi après la date de l'objectif, pour signaler un report
   ou une annulation plutôt que d'attendre des résultats. Calendrier en panne ou épreuve absente du flux : rien ne s'affiche.
+- `components/calendar/RecentRaces.tsx` (page d'ajout, #2309) : épreuves des 14 jours avant aujourd'hui,
+  lues côté serveur sous `Suspense`, avec un lien vers `/resultats` de la veille au lendemain. Aucun
+  rapprochement avec les épreuves en base. Calendrier en panne ou fenêtre vide : rien ne s'affiche.
 - « En faire mon objectif » (#2174) mène à `/mon-espace?onglet=objectifs&epreuve=<id>`, compte
   rattaché et épreuve de la saison en cours non annulée (`goalCandidates`). `SeasonGoals` relit
   l'épreuve par son identifiant, ouvre le formulaire puis retire le paramètre. Une épreuve déjà visée

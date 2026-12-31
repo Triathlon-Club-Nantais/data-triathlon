@@ -1,10 +1,12 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { Suspense } from "react";
 import { apiServer, SHORT_REVALIDATE_SECONDS } from "@/lib/api/server";
 import { Card, Eyebrow, FormatChip, Badge, LigneCarte } from "@/components/tcn";
 import { PageShell } from "@/components/layout/PageShell";
 import { EmptyState } from "@/components/ui/empty-state";
 import { TcnScrapeForm } from "@/components/scrape/TcnScrapeForm";
+import { RecentRaces } from "@/components/calendar/RecentRaces";
 import { formatToken } from "@/lib/utils/format";
 import { formatDate } from "@/lib/utils/date";
 import { formatEventName, pendingOnlyLabel } from "@/lib/utils/event";
@@ -68,6 +70,11 @@ async function AjouterPage() {
       <h1 style={{ fontFamily: "var(--tcn-font-display)", fontSize: "clamp(30px, 6vw, 44px)", fontWeight: 400, color: "var(--tcn-ink)", lineHeight: 1, margin: 0, marginBottom: 30 }}>Ajouter une épreuve</h1>
 
       <TcnScrapeForm />
+
+      {/* Flux tiers, jusqu'à 5 s : le formulaire et la liste ne l'attendent pas. */}
+      <Suspense fallback={null}>
+        <RecentRaces />
+      </Suspense>
 
       <Card padding={0} style={{ overflow: "hidden" }}>
         <div style={{ padding: "22px 28px 16px", borderBottom: "1px solid var(--tcn-border)", display: "flex", alignItems: "baseline", justifyContent: "space-between", flexWrap: "wrap", gap: 8 }}>
