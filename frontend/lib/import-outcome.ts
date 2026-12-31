@@ -89,6 +89,23 @@ export function estDoublon(
   );
 }
 
+/** Rien d'enregistré et aucune épreuve connue : ni succès ni doublon (#2293). */
+export function estSansResultat(state: Parameters<typeof estDoublon>[0]): boolean {
+  return (
+    state.phase === "done" &&
+    !estPartiel(state) &&
+    !estIgnore(state) &&
+    !estDoublon(state) &&
+    state.imported === 0 &&
+    state.updated === 0
+  );
+}
+
+export const SANS_RESULTAT = {
+  titre: "Aucun résultat à enregistrer",
+  description: "Aucune ligne de ce lien n'a été enregistrée.",
+};
+
 /** « N résultats ajoutés · M mis à jour · K déjà présents », les libellés du bilan à l'écran. */
 export function bilanResultats(imported: number, updated: number, skipped: number): string {
   return `${motCompte(imported, "résultat")} ${plural(imported, "ajouté")} · ${updated} mis à jour · ${skipped} déjà ${plural(skipped, "présent")}`;

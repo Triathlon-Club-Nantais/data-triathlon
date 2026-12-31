@@ -11,7 +11,7 @@ import {
   useImportStreamController,
   type ImportState,
 } from "@/hooks/useImportStream";
-import { aSignaler, avisSources, bilanResultats, echecImport, estDoublon, estIgnore, estPartiel, evenementErreur, motifEchec } from "@/lib/import-outcome";
+import { aSignaler, avisSources, bilanResultats, echecImport, estDoublon, estIgnore, estPartiel, estSansResultat, SANS_RESULTAT, evenementErreur, motifEchec } from "@/lib/import-outcome";
 
 /** Un seul import à la fois, donc un seul toast de bilan : un identifiant fixe. */
 const TOAST_ID = "import-outcome";
@@ -178,6 +178,10 @@ function annoncer(
       description: explications.join(" "),
       action: voirBilan,
     });
+    return;
+  }
+  if (estSansResultat(state)) {
+    toast.warning(SANS_RESULTAT.titre, { ...persistant, description: SANS_RESULTAT.description });
     return;
   }
   const bilan = [bilanResultats(state.imported, state.updated, state.skipped), ...explications].join(" ");

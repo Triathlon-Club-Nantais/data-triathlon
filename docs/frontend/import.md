@@ -86,8 +86,8 @@ une `Error` nue.
   sans style d'erreur (#1927).
 - **Un import qui ne change rien est un doublon** (#2280) : ni ajout, ni mise à
   jour, ni échec, ni source à signaler, et au moins une ligne ignorée ou une
-  épreuve en base. Sans épreuve ni ligne, rien n'est enregistré : pas de
-  « déjà enregistrés ».
+  épreuve en base. Sans épreuve ni ligne, rien n'est enregistré : « Aucun
+  résultat à enregistrer » (`estSansResultat`, #2293), en avertissement.
 - **Un formulaire remonté reprend la portée avec l'adresse** (#1902), tant que
   l'adresse n'est pas retouchée.
 

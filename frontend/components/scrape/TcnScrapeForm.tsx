@@ -14,7 +14,7 @@ import { formatAttente, motCompte, plural } from "@/lib/utils/format";
 import { isHttpUrl } from "@/lib/utils/url";
 import { useSaveParticipation } from "@/lib/queries/participations";
 import { useImportStream, type ImportState } from "@/hooks/useImportStream";
-import { aSignaler, avisSources, echecImport, estDoublon, estIgnore, estPartiel, evenementErreur, motifEchec as motifEchecDe, titreDiffere } from "@/lib/import-outcome";
+import { aSignaler, avisSources, echecImport, estDoublon, estIgnore, estPartiel, estSansResultat, SANS_RESULTAT, evenementErreur, motifEchec as motifEchecDe, titreDiffere } from "@/lib/import-outcome";
 import { ProviderDetector, ID_VERDICT } from "./ProviderDetector";
 import { Skeleton } from "@/components/ui/skeleton";
 import type { ImportedCourse, ParticipationSubmitted, ScrapedPreview } from "@/lib/types";
@@ -115,6 +115,7 @@ export function TcnScrapeForm() {
   const partiel = estPartiel(importStream.state);
   const isDuplicate = estDoublon(importStream.state);
   const ignore = estIgnore(importStream.state);
+  const sansResultat = estSansResultat(importStream.state);
   const avis = avisSources(importStream.state);
   // Un 429 ou un 500 signalés en « fournisseur non supporté » polluaient
   // `pending-providers` de liens parfaitement lisibles : seule la lecture
@@ -435,7 +436,14 @@ export function TcnScrapeForm() {
           </div>
         )}
 
-        {phase === "done" && !isDuplicate && !ignore && (
+        {sansResultat && (
+          <div style={{ marginTop: 14 }}>
+            <Alert status="warning" title={SANS_RESULTAT.titre}>
+              {SANS_RESULTAT.description}
+            </Alert>
+          </div>
+        )}
+        {phase === "done" && !isDuplicate && !ignore && !sansResultat && (
           <div style={{ marginTop: 14 }}>
             <Alert
               status={partiel ? "warning" : "success"}

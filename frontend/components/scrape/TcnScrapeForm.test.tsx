@@ -1112,6 +1112,17 @@ describe("TcnScrapeForm — un import qui ne change rien (#2280)", () => {
   });
 });
 
+describe("TcnScrapeForm — un lien qui n'enregistre rien (#2293)", () => {
+  it("le dit, sans annoncer de succès", () => {
+    importMock.set({ phase: "done" });
+    renderForm();
+
+    expect(screen.getByText("Aucun résultat à enregistrer")).toBeInTheDocument();
+    expect(screen.getByText("Aucune ligne de ce lien n'a été enregistrée.")).toBeInTheDocument();
+    expect(screen.queryByText("Résultats enregistrés avec succès !")).not.toBeInTheDocument();
+  });
+});
+
 describe("TcnScrapeForm — accès à la saisie manuelle", () => {
   it("l'offre au repos et donne le focus au titre du formulaire", async () => {
     renderForm();
