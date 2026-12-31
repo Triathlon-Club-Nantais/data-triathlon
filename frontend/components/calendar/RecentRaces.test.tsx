@@ -29,9 +29,9 @@ describe("RecentRaces", () => {
     expect(screen.getByRole("listitem")).toHaveTextContent("Triathlon d’Angers");
     expect(screen.getByRole("listitem")).toHaveTextContent("Angers");
     expect(
-      screen.getByRole("link", { name: "Voir si elle est déjà là : Triathlon d’Angers" }),
+      screen.getByRole("link", { name: "15/05/2027 Triathlon d’Angers Angers" }),
     ).toHaveAttribute("href", "/resultats?date_from=2027-05-14&date_to=2027-05-16&seasons=2026");
-    expect(container).toHaveTextContent("Si vous y étiez et qu'elle manque, collez le lien des résultats ci-dessus.");
+    expect(container).toHaveTextContent("Si elle manque, collez le lien des résultats ci-dessus.");
   });
 
   it("asks for both seasons when the margin straddles September 1st", async () => {
