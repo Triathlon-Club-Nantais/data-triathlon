@@ -16,6 +16,8 @@ export type GuideSection = {
   titre: string;
   /** Instructions concises, une entrée par étape courte. */
   etapes: string[];
+  /** Des définitions, sans ordre : puces au lieu de numéros. */
+  puces?: boolean;
   /** Ce que l'utilisateur cherche à accomplir. */
   casUsage: string;
   /** Peut être vide (gestes pas encore en production) : aucun bloc de captures n'est alors rendu. */
