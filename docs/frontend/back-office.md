@@ -97,7 +97,7 @@ points qui se re-cassent séparément :
 Rattachements, résultats réclamés, fournisseurs signalés et demandes
 d'adhésion partagent quatre règles. La revalidation qualité, les cas d'identité,
 les rôles et les comptes rattachés suivent les deux premières ; la revalidation, les comptes
-rattachés et les rôles prennent aussi la carte sous `sm` :
+rattachés et les rôles prennent aussi la carte en conteneur étroit :
 
 - **Le focus va à la file après une décision** : la ligne qui le portait
   disparaît. Il n'est repris que s'il est perdu ou resté dans la file, jamais
@@ -110,11 +110,12 @@ rattachés et les rôles prennent aussi la carte sous `sm` :
 - **Le toast nomme ce qui vient d'être décidé**, la ligne n'étant plus là pour
   le dire. Les gestes partagés avec les pages publiques ne le font que dans la
   revue d'identité (`namedToast`).
-- **Sous `sm`, chaque ligne est une carte** (`QUEUE_CARDS`). Un seul arbre, donc
-  des `role` de tableau explicites (`tableaux.md`). Les tableaux plus larges
-  basculent sur la largeur de leur carte, posée en `@container`
-  (`QUEUE_CARDS_BELOW_*REM`, #2303, #2310) : 52rem pour le catalogue d'épreuves
-  et les demandes de rattachement, 44rem pour les rôles des utilisateurs, 30rem
+- **Dans un conteneur étroit, chaque ligne est une carte**
+  (`QUEUE_CARDS_BELOW_*REM`). Un seul arbre, donc des `role` de tableau
+  explicites (`tableaux.md`). La bascule suit la largeur de la carte, posée en
+  `@container`, pas celle de l'écran (#2303, #2310) : 52rem pour le catalogue
+  d'épreuves, les demandes de rattachement et d'adhésion, 44rem pour les rôles
+  des utilisateurs, les résultats réclamés et les chronométreurs signalés, 30rem
   pour les comptes rattachés et la revalidation qualité.
 - **Refuser une adhésion se confirme** : le serveur bloque toute nouvelle
   demande du compte pendant 30 jours. Refuser un rattachement, non : il se

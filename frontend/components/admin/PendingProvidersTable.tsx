@@ -14,7 +14,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { EmptyState } from "@/components/ui/empty-state";
 import { usePendingProviders, useMarkProviderHandled } from "@/lib/queries/admin/providers";
 import { useSession } from "@/lib/queries/auth";
-import { QUEUE_CARDS, QUEUE_FOCUS, useQueueFocus } from "@/components/admin/queue-cards";
+import { QUEUE_CARDS_BELOW_44REM, QUEUE_FOCUS, useQueueFocus } from "@/components/admin/queue-cards";
 import { messageDeRefus } from "@/lib/api/refus";
 import { formatDate } from "@/lib/utils/date";
 import type { PendingProvider } from "@/lib/types";
@@ -81,8 +81,8 @@ function PendingProviders({ onDecided }: { onDecided: () => void }) {
           pouvoir « Instruire les signalements ».
         </p>
       )}
-      <Card className="p-0">
-        <Table role="table" className={QUEUE_CARDS}>
+      <Card className="@container p-0">
+        <Table role="table" className={QUEUE_CARDS_BELOW_44REM}>
           <TableHeader role="rowgroup">
             <TableRow role="row">
               <TableHead role="columnheader">URL</TableHead>
@@ -98,15 +98,15 @@ function PendingProviders({ onDecided }: { onDecided: () => void }) {
           <TableBody role="rowgroup">
             {data.map((p) => (
               <TableRow role="row" key={p.id}>
-                <TableCell role="cell" className="max-w-xs truncate">
+                <TableCell role="cell" className="whitespace-normal wrap-anywhere @min-[44rem]:min-w-44">
                   <span className="tabular-nums text-xs text-muted-foreground">n° {p.id}</span>{" "}
                   <a href={p.url} target="_blank" rel="noopener noreferrer" className="hover:underline">
                     {p.url}
                   </a>
                 </TableCell>
-                <TableCell role="cell">{p.provider_hint}</TableCell>
+                <TableCell role="cell" className="whitespace-normal">{p.provider_hint}</TableCell>
                 <TableCell role="cell">
-                  <span className="sm:hidden">Signalé le </span>
+                  <span className="@min-[44rem]:hidden">Signalé le </span>
                   {formatDate(p.reported_at)}
                 </TableCell>
                 {peutTraiter && (

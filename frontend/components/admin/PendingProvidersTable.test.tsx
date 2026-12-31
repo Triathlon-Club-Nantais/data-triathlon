@@ -96,6 +96,17 @@ describe("PendingProvidersTable", () => {
     expect(screen.getByText("n° 27")).toBeInTheDocument();
   });
 
+  it("turns into cards on its container width", async () => {
+    listPendingProviders.mockResolvedValue([SIGNALEMENT]);
+
+    afficher();
+
+    const table = await screen.findByRole("table");
+    expect(table).toHaveClass("@max-[44rem]:block");
+    expect(table.closest('[class~="@container"]')).not.toBeNull();
+    expect(screen.getByText("Signalé le", { selector: "span" })).toHaveClass("@min-[44rem]:hidden");
+  });
+
   it("affiche les signalements", async () => {
     listPendingProviders.mockResolvedValue([SIGNALEMENT]);
 
