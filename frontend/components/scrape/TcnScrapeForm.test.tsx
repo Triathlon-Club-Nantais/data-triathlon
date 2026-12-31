@@ -160,10 +160,10 @@ describe("TcnScrapeForm — navigation vers les courses importées (#135)", () =
       ],
     });
     renderForm();
-    const link = screen.getByRole("link", {
-      name: /Voir les résultats de « Triathlon de Nantes 2026 »/,
-    });
+    const link = screen.getByRole("link", { name: "Voir les résultats" });
     expect(link.getAttribute("href")).toBe("/courses/42");
+    // #2277 : le nom est dans le bandeau, pas dans le bouton, qui ne se coupe pas.
+    expect(screen.getByText("Épreuve : Triathlon de Nantes 2026")).toBeInTheDocument();
   });
 
   it("multi : rend un sélecteur, avec la 1re course pré-sélectionnée", () => {
@@ -241,10 +241,9 @@ describe("TcnScrapeForm — navigation vers les courses importées (#135)", () =
     // L'alerte doublon (title « Résultats déjà enregistrés ») doit exister ET
     // porter le lien : c'est le point de l'issue #135 pour ce cas.
     expect(screen.getByText(/Résultats déjà enregistrés/)).toBeInTheDocument();
-    const link = screen.getByRole("link", {
-      name: /Voir les résultats de « Duathlon de La Baule 2026 »/,
-    });
+    const link = screen.getByRole("link", { name: "Voir les résultats" });
     expect(link.getAttribute("href")).toBe("/courses/7");
+    expect(screen.getByText("Épreuve : Duathlon de La Baule 2026")).toBeInTheDocument();
   });
 
   it("ne rend rien si le backend n'a remonté aucune course (import vide)", () => {

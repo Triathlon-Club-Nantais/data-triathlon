@@ -761,7 +761,8 @@ function PrimaryLink({ href, children }: { href: string; children: React.ReactNo
 /** Point d'entrée vers les résultats d'un import.
  *
  *  - 0 course : rien (import vide ou en erreur).
- *  - 1 course : un unique bouton primary, filant droit vers `/courses/{id}`.
+ *  - 1 course : son nom, puis un bouton primary vers `/courses/{id}`. Le nom
+ *    reste hors du bouton, qui ne passe pas à la ligne (#2277).
  *  - N courses (heats Klikego, Wiclax, RaceResult multi-listes) : un sélecteur
  *    pour choisir la course + un bouton `Voir les résultats` — plus lisible
  *    qu'une grille de N boutons quand N dépasse 3-4.
@@ -785,8 +786,11 @@ function CourseNavigator({ courses, importees = true }: { courses: ImportedCours
     const c = courses[0];
     return (
       <div style={{ marginTop: 12 }}>
+        <div style={{ marginBottom: 8, overflowWrap: "anywhere" }}>
+          {`Épreuve : ${formatEventName(c.name, Boolean(c.is_relay))}`}
+        </div>
         <PrimaryLink href={`/courses/${c.id}`}>
-          Voir les résultats de « {formatEventName(c.name, Boolean(c.is_relay))} » <span aria-hidden="true">→</span>
+          Voir les résultats <span aria-hidden="true">→</span>
         </PrimaryLink>
       </div>
     );
