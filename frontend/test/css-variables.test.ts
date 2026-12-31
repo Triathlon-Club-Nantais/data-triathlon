@@ -29,7 +29,7 @@ function sources(dossier: string): string[] {
 function declarees(): Set<string> {
   const feuilles = [
     join(racine, "app/globals.css"),
-    join(racine, "node_modules/shadcn/dist/tailwind.css"),
+    join(racine, "vendor/shadcn-tailwind.css"),
   ];
   return new Set(
     feuilles.flatMap((f) => [...readFileSync(f, "utf8").matchAll(/(--[\w-]+)\s*:/g)].map((m) => m[1])),
