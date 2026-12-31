@@ -411,7 +411,7 @@ de dérouler le fichier complet :
   dans `backend/app/core/club.py`.
 - La règle temps : toujours des strings (`"01:23:45"`), normalisées via
   `scrapers/utils.py`.
-- TDD sans réseau (respx). Tests réels derrière le marker `integration`.
+- TDD sans réseau (`httpx.MockTransport` ou faux client). Tests réels derrière le marker `integration`.
 - Métier en français, technique en anglais (Principe I).
 - Pointer 3 fichiers de référence : `AGENTS.md`, `docs/modele-donnees.md`,
   `docs/WORKFLOW-IA.md`.
