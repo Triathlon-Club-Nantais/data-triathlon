@@ -111,7 +111,8 @@ rattachés et les rôles prennent aussi la carte sous `sm` :
   le dire. Les gestes partagés avec les pages publiques ne le font que dans la
   revue d'identité (`namedToast`).
 - **Sous `sm`, chaque ligne est une carte** (`QUEUE_CARDS`). Un seul arbre, donc
-  des `role` de tableau explicites (`tableaux.md`).
+  des `role` de tableau explicites (`tableaux.md`). Le catalogue d'épreuves
+  bascule sur la largeur de sa carte, sous 52rem (`QUEUE_CARDS_CONTAINER`, #2303).
 - **Refuser une adhésion se confirme** : le serveur bloque toute nouvelle
   demande du compte pendant 30 jours. Refuser un rattachement, non : il se
   redemande.

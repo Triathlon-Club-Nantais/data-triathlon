@@ -223,6 +223,9 @@ describe("UserRolesTable", () => {
     afficher();
 
     expect(await screen.findByText(/aucun utilisateur/i)).toBeInTheDocument();
+    expect(
+      screen.getByText("Un compte naît de la première connexion réussie d'une adresse vérifiée."),
+    ).toBeInTheDocument();
   });
 
   it("dit « accès refusé » sur un 403, et non « aucun utilisateur »", async () => {

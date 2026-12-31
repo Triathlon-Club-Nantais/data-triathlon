@@ -178,7 +178,7 @@ export const GUIDE_ADMIN: GuideSection[] = [
     id: "adresses-adherents",
     titre: "Adresses d'adhérents",
     casUsage:
-      "Les demandes d'adhésion, et les adresses e-mail des adhérents saison par saison. Ces adresses reconnaissent un adhérent à la connexion. Distinctes des adresses autorisées au back-office : y figurer ne donne aucun pouvoir d'administration.",
+      "Les demandes d'adhésion, et les adresses e-mail des adhérents saison par saison. Ces adresses reconnaissent un adhérent à la connexion. Distinctes des adresses préinscrites : figurer parmi les adresses d'adhérents ne donne aucun pouvoir d'administration.",
     etapes: [
       "Ouvrir « Adresses d'adhérents » depuis la navigation admin. La pastille compte les demandes d'adhésion en attente.",
       "« Demandes d'adhésion », en tête d'écran : chaque ligne donne le nom, la date de naissance, le téléphone, l'adresse du compte et la date de la demande.",
@@ -253,15 +253,15 @@ export const GUIDE_ADMIN: GuideSection[] = [
     id: "acces-backoffice",
     titre: "Accès et mots de passe",
     casUsage:
-      "Un seul écran pour tout ce qui ouvre ou ferme un accès : adresses autorisées au back-office, code d'accès du site, mot de passe bénévoles, sessions ouvertes.",
+      "Un seul écran pour tout ce qui ouvre ou ferme un accès : adresses préinscrites, code d'accès du site, mot de passe bénévoles, sessions ouvertes.",
     etapes: [
       "Ouvrir « Accès et mots de passe » depuis la navigation admin.",
-      "Adresses autorisées : ajouter ou retirer une adresse. Une adresse retirée perd l'accès immédiatement.",
+      "Adresses préinscrites : ajouter ou retirer une adresse, avec au besoin le rôle donné à sa première connexion. Sans rôle, l'adresse n'ouvre pas l'administration. Une adresse retirée perd l'accès immédiatement.",
       "Code d'accès du site : le remplacer par une saisie ou en générer un. Il n'est plus lisible une fois enregistré, et le changer déconnecte les adhérents, qui devront saisir le nouveau.",
       "Mot de passe bénévoles : même geste, pour la page de vérification des résultats réservée aux bénévoles.",
       "Fermer les sessions : par adresse depuis la liste, ou toutes à la fois en bas de l'écran, vous compris.",
     ],
-    captures: [{ src: "/guide/admin/acces-backoffice.jpg", alt: "Liste des adresses autorisées au back-office" }],
+    captures: [{ src: "/guide/admin/acces-backoffice.jpg", alt: "Liste des adresses préinscrites" }],
   },
   {
     id: "jeunes",

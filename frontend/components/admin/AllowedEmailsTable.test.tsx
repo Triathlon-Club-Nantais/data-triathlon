@@ -151,6 +151,16 @@ describe("AllowedEmailsTable", () => {
     expect(screen.queryByText(/autoris/i)).not.toBeInTheDocument();
   });
 
+  it("nomme la liste comme la navigation et le guide (#2303)", async () => {
+    listAllowedEmails.mockResolvedValue([]);
+
+    afficher();
+
+    expect(
+      await screen.findByRole("heading", { name: "Adresses préinscrites" }),
+    ).toBeInTheDocument();
+  });
+
   it("dit « accès refusé » sur un 403, et non « aucune adresse »", async () => {
     // Même défaut que celui fermé sur PendingProvidersTable : sur un refus,
     // `data` est `undefined`. Ici l'écran mentirait sur *qui a accès* — pire

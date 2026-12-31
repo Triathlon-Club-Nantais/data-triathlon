@@ -125,7 +125,7 @@ class P:
     ALLOWED_EMAILS_MANAGE = Permission(
         "allowed_emails:manage",
         "Gérer les accès",
-        "Consulter, ajouter et retirer les adresses autorisées à ouvrir une session.",
+        "Consulter, ajouter et retirer les adresses préinscrites.",
         FEATURE_ROLES,
     )
     SESSIONS_REVOKE = Permission(

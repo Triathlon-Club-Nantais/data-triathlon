@@ -184,7 +184,7 @@ describe("access-rights gestures (#935)", () => {
 
   it("uses the screens' own words for these gestures", () => {
     expect(actionLabel("pending_provider.handle")).toBe("Traitement d'un chronométreur signalé");
-    expect(actionLabel("allowed_email.add")).toBe("Ajout d'une adresse autorisée");
+    expect(actionLabel("allowed_email.add")).toBe("Ajout d'une adresse préinscrite");
     expect(actionLabel("sessions.revoke")).toBe("Fermeture de sessions");
   });
 

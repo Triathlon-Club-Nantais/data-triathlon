@@ -92,7 +92,7 @@ export function UserRolesTable() {
     return (
       <EmptyState
         title="Aucun utilisateur"
-        description="Un compte naît de la première connexion réussie d'une adresse autorisée."
+        description="Un compte naît de la première connexion réussie d'une adresse vérifiée."
       />
     );
   }

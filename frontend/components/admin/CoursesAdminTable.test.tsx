@@ -442,7 +442,7 @@ describe("CoursesAdminTable: folded filters on a phone", () => {
   });
 });
 
-describe("CoursesAdminTable — cartes au téléphone (#2279)", () => {
+describe("CoursesAdminTable — cartes en place étroite (#2279)", () => {
   it("shows rows as cards, keeps table roles and sets delete apart", async () => {
     listCourses.mockResolvedValue([EPREUVE]);
     countCourses.mockResolvedValue({ total: 1 });
@@ -452,11 +452,33 @@ describe("CoursesAdminTable — cartes au téléphone (#2279)", () => {
     const supprimer = await screen.findByRole("button", { name: /^Supprimer/ });
     const table = screen.getByRole("table");
     expect(table).toHaveAttribute("role", "table");
-    expect(table.className).toContain("max-sm:block");
+    expect(table.className).toContain("@max-[52rem]:block");
     expect(table.querySelectorAll('thead[role="rowgroup"], tbody[role="rowgroup"]')).toHaveLength(2);
     expect(table.querySelectorAll('tr:not([role="row"]), th:not([role="columnheader"]), td:not([role="cell"])')).toHaveLength(0);
     expect(screen.getByRole("columnheader", { name: "Actions" })).toBeInTheDocument();
-    expect(supprimer).toHaveClass("max-sm:ml-6");
-    expect(screen.getByRole("link", { name: /^Page publique/ })).toHaveClass("max-sm:h-11", "max-sm:flex-1");
+    expect(supprimer).toHaveClass("@max-[52rem]:ml-6");
+    expect(screen.getByRole("link", { name: /^Page publique/ })).toHaveClass("@max-[52rem]:h-11", "@max-[52rem]:flex-1");
+  });
+});
+
+describe("Catalogue en cartes (#2303)", () => {
+  beforeEach(() => {
+    listCourses.mockResolvedValue([EPREUVE]);
+    countCourses.mockResolvedValue({ total: 1 });
+    getSession.mockResolvedValue(session(["courses:write", "courses:delete"]));
+  });
+
+  it("écrit le texte de chacune des quatre actions, pas seulement son icône", async () => {
+    afficher();
+
+    await screen.findByRole("button", { name: `Supprimer — ${EPREUVE.name}` });
+    for (const [role, nom, texte] of [
+      ["link", "Page publique", "Page publique"],
+      ["button", "Résultats", "Résultats"],
+      ["button", "Corriger", "Corriger"],
+      ["button", "Supprimer", "Supprimer"],
+    ] as const) {
+      expect(screen.getByRole(role, { name: `${nom} — ${EPREUVE.name}` })).toHaveTextContent(texte);
+    }
   });
 });
