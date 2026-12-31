@@ -1,7 +1,7 @@
 {
   "content": [
     {
-      "name": "Nolan PICARD",
+      "name": "Alpha EXEMPLE",
       "bib": "12",
       "overallPosition": 1,
       "categoryPosition": 1,
@@ -19,7 +19,7 @@
       "activeLocation": {"latitude": 0.0, "longitude": 0.0},
       "tags": [
         {"tag": "12", "tp": "b"},
-        {"tag": "nolan picard", "tp": "n"}
+        {"tag": "alpha exemple", "tp": "n"}
       ],
       "legs": [
         {"sportName": "SWIM", "type": "Swimming", "legDuration": "00:03:12", "totalDuration": "00:03:12", "distanceInMeters": 50, "rank": 1, "participantSplits": []},
@@ -29,7 +29,7 @@
       ]
     },
     {
-      "name": "Lina ROUSSEAU",
+      "name": "Beta EXEMPLE",
       "bib": "27",
       "overallPosition": 2,
       "categoryPosition": 1,
@@ -47,7 +47,7 @@
       "activeLocation": {"latitude": 0.0, "longitude": 0.0},
       "tags": [
         {"tag": "27", "tp": "b"},
-        {"tag": "lina rousseau", "tp": "n"}
+        {"tag": "beta exemple", "tp": "n"}
       ],
       "legs": [
         {"sportName": "SWIM", "type": "Swimming", "legDuration": "00:03:30", "totalDuration": "00:03:30", "distanceInMeters": 50, "rank": 3, "participantSplits": []},
