@@ -5,6 +5,8 @@ l'import de masse.
 """
 import csv
 import io
+import zipfile
+from collections.abc import Iterable, Iterator
 from dataclasses import dataclass
 from urllib.parse import urlparse, urlunparse
 
@@ -19,6 +21,14 @@ DEFAULT_SHEET_URL = (
 )
 LINK_HEADER = "Donne-nous un lien pour accéder aux résultats."
 LINK_COLUMN_FALLBACK_INDEX = 9  # 10e colonne, repli si l'en-tête n'est pas trouvé
+
+# Très au-dessus des fichiers du club (quelques centaines de lignes, quelques
+# dizaines de colonnes) : ces bornes ne protègent que la mémoire du process web.
+MAX_ROWS = 20_000  # en-tête compris
+MAX_COLUMNS = 200
+# Un .xlsx est une archive : la limite du téléversement ne porte que sur sa forme
+# compressée.
+MAX_EXPANDED_BYTES = 20 * 1024 * 1024
 
 
 def normalize_url(url: str) -> str:
@@ -52,6 +62,14 @@ class UnsupportedFileError(DomainError):
 class UnreadableFileError(DomainError):
     status_code = 422
     message = "Fichier illisible. Vérifiez qu'il s'agit bien d'un .csv ou d'un .xlsx."
+
+
+class TableTooLargeError(DomainError):
+    status_code = 413
+    message = (
+        "Fichier trop grand : la limite est de 20 000 lignes, 200 colonnes "
+        "et 20 Mo une fois décompressé."
+    )
 
 
 def read_table(content: bytes, filename: str) -> tuple[list[str], list[list[str]]]:
@@ -111,36 +129,66 @@ def _csv_rows(content: bytes) -> list[list[str]]:
     # Une cellule au-delà de `csv.field_size_limit` (131 072 caractères) n'est
     # pas un lien d'épreuve : refusée comme illisible plutôt qu'en 500 (#1098).
     try:
-        return [
-            [(cell or "").strip() for cell in row]
-            for row in csv.reader(io.StringIO(text))
-        ]
+        return _bounded(
+            [cell.strip() for cell in row] for row in csv.reader(io.StringIO(text))
+        )
     except csv.Error as error:
         raise UnreadableFileError from error
+
+
+def _bounded(rows: Iterable[list[str]]) -> list[list[str]]:
+    """Les lignes, lues une à une, refusées dès qu'elles passent les bornes.
+
+    Les cases vides au-delà de `MAX_COLUMNS` (mise en forme d'un tableur) sont
+    écartées ; une valeur à cet endroit fait refuser le fichier plutôt que de se
+    perdre en silence.
+    """
+    kept: list[list[str]] = []
+    for row in rows:
+        if len(kept) == MAX_ROWS or any(row[MAX_COLUMNS:]):
+            raise TableTooLargeError
+        kept.append(row[:MAX_COLUMNS])
+    return kept
+
+
+def _xlsx_cells(sheet) -> Iterator[list[str]]:
+    # La plage déclarée par le fichier n'est pas fiable, et `openpyxl` complète
+    # chaque ligne jusqu'à elle : on l'oublie.
+    sheet.reset_dimensions()
+    for row in sheet.iter_rows(values_only=True):
+        yield ["" if cell is None else str(cell).strip() for cell in row]
 
 
 def _xlsx_rows(content: bytes) -> list[list[str]]:
     from openpyxl import load_workbook
 
     try:
+        with zipfile.ZipFile(io.BytesIO(content)) as archive:
+            if sum(entry.file_size for entry in archive.infolist()) > MAX_EXPANDED_BYTES:
+                raise TableTooLargeError
         # `read_only` ne charge pas la feuille entière en mémoire ; `data_only`
         # rend la valeur calculée d'une formule plutôt que la formule elle-même
         # — un lien produit par `=CONCATENER(...)` sortirait sinon en texte de
         # formule, et ne compterait pour aucun lien.
         workbook = load_workbook(io.BytesIO(content), read_only=True, data_only=True)
+    except TableTooLargeError:
+        raise
     except Exception as error:
         raise UnreadableFileError from error
     # En `read_only`, la feuille n'est parsée qu'ici : une feuille corrompue
     # lève pendant `iter_rows`, hors du `try` de `load_workbook` (#1098).
     try:
-        return [
-            ["" if cell is None else str(cell).strip() for cell in row]
-            for row in workbook.active.iter_rows(values_only=True)
-        ]
+        rows = _bounded(_xlsx_cells(workbook.active))
+    except TableTooLargeError:
+        raise
     except Exception as error:
         raise UnreadableFileError from error
     finally:
         workbook.close()
+    # Sans plage déclarée, chaque ligne s'arrête à sa dernière case : on les
+    # aligne sur la plus longue, l'en-tête pouvant être plus court que les données.
+    width = max(map(len, rows), default=0)
+    return [row + [""] * (width - len(row)) for row in rows]
 
 
 @dataclass(frozen=True)

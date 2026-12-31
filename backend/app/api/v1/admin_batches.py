@@ -9,6 +9,7 @@ télécharge un artefact de quelques kilo-octets — et aucune n'écrit en base 
 service web ne porte jamais le batch (FR-013).
 """
 from fastapi import APIRouter, Depends, File, Form, Query, UploadFile
+from fastapi.concurrency import run_in_threadpool
 
 from app.api.deps import require_permission
 from app.api.uploads import read_bounded_upload
@@ -116,7 +117,9 @@ async def read_sheet_columns(
     stockage temporaire côté serveur, et la question de sa purge.
     """
     content = await read_bounded_upload(file)
-    headers, rows = sheet_source.read_table(content, file.filename or "")
+    headers, rows = await run_in_threadpool(
+        sheet_source.read_table, content, file.filename or ""
+    )
 
     columns = [
         ColumnPreview(
@@ -163,7 +166,9 @@ async def launch_batch_from_file(
     batch_runs.ensure_idle(settings)
 
     content = await read_bounded_upload(file)
-    headers, rows = sheet_source.read_table(content, file.filename or "")
+    headers, rows = await run_in_threadpool(
+        sheet_source.read_table, content, file.filename or ""
+    )
     if not 0 <= url_column < len(headers):
         raise ColumnOutOfRangeError
 

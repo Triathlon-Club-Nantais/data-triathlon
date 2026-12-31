@@ -4,6 +4,7 @@ Routeur fin : validation et délégation au service, qui recalcule les
 compteurs ; le routeur commite. Chaque route porte sa garde.
 """
 from fastapi import APIRouter, Depends, File, Form, Query, UploadFile
+from fastapi.concurrency import run_in_threadpool
 from sqlalchemy.orm import Session
 
 from app.api.deps import require_permission
@@ -20,7 +21,7 @@ from app.schemas.club_member import (
     MembersSyncReportOut,
 )
 from app.schemas.ids import DbId
-from app.services import club_members_service
+from app.services import club_members_service, sheet_source
 
 router = APIRouter(tags=["admin"])
 
@@ -64,9 +65,9 @@ async def import_club_members(
     actor: User = Depends(require_permission(P.CLUB_MEMBERS_MANAGE)),
 ):
     content = await read_bounded_upload(file)
-    report = club_members_service.import_file(
-        db, season=season, content=content, filename=file.filename or "", user_id=actor.id
-    )
+    # Seule la lecture part en thread : la session reste sur celui de la route.
+    table = await run_in_threadpool(sheet_source.read_table, content, file.filename or "")
+    report = club_members_service.import_table(db, season=season, table=table, user_id=actor.id)
     db.commit()
     return report
 

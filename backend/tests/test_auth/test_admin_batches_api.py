@@ -330,6 +330,15 @@ def test_un_fichier_trop_volumineux_est_refuse(client, ouvrir_session):
     assert client.post(COLONNES_URL, files=_envoi(enorme)).status_code == 413
 
 
+def test_a_table_over_the_row_limit_is_a_413_with_its_reason(client, ouvrir_session):
+    ouvrir_session(P.BATCH_RUN)
+
+    reponse = client.post(COLONNES_URL, files=_envoi(b"h\n" * 20_001))
+
+    assert reponse.status_code == 413
+    assert "20 000 lignes" in reponse.json()["detail"]
+
+
 def test_lancer_depuis_un_fichier_et_une_colonne(client, ouvrir_session, plateforme):
     ouvrir_session(P.BATCH_RUN)
     contenu = _csv(f"Nom,Lien\nA,{LIEN}\nB,{AUTRE}\n")

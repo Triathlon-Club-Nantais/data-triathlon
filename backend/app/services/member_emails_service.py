@@ -108,8 +108,15 @@ def list_season(db: Session, season: int, today: date) -> MemberEmailsSeason:
 def import_file(
     db: Session, *, season: int, content: bytes, filename: str, user_id: int | None
 ) -> MemberEmailsImportReport:
+    table = sheet_source.read_table(content, filename)
+    return import_table(db, season=season, table=table, user_id=user_id)
+
+
+def import_table(
+    db: Session, *, season: int, table: tuple[list[str], list[list[str]]], user_id: int | None
+) -> MemberEmailsImportReport:
     _check_season(season)
-    headers, lines = sheet_source.read_table(content, filename)
+    headers, lines = table
     at = sheet_source.column_index(headers, _EMAIL_HEADERS)
     if at is None:
         raise MissingEmailColumnError
