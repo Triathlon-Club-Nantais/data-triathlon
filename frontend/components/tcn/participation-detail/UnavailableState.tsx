@@ -6,7 +6,7 @@ import { Eyebrow } from "../Eyebrow";
 const VALIDATION_COPY = {
   pending: {
     title: "Comparaison en attente de validation",
-    body: "Ce résultat a été saisi manuellement et n'a pas encore été validé par un bénévole. Son rang et sa comparaison au classement s'afficheront après validation.",
+    body: "Ce résultat a été saisi manuellement et n'a pas encore été vérifié par un bénévole. Son rang et sa comparaison au classement s'afficheront après vérification.",
   },
   rejected: {
     title: "Pas de comparaison pour ce résultat",

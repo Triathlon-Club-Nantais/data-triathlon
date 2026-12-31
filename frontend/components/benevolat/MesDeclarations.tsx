@@ -50,7 +50,7 @@ export function MesDeclarations() {
         />
       ) : n === 0 ? (
         <p style={{ margin: "12px 0 0", color: "var(--tcn-text-faint)" }}>
-          Vous n&apos;avez encore rien déclaré. Remplissez le formulaire ci-dessus pour créditer une action de bénévolat.
+          Vous n&apos;avez encore rien déclaré. Remplissez le formulaire ci-dessus pour déclarer une action de bénévolat.
         </p>
       ) : (
         <ul style={{ listStyle: "none", padding: 0, margin: "12px 0 0" }}>

@@ -1,6 +1,6 @@
 "use client";
 import Link from "next/link";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { usePathname, useSearchParams } from "next/navigation";
 import { Medal } from "@/components/ui/medal";
 import { AnnonceStatut } from "@/components/tcn";
@@ -65,6 +65,15 @@ function Podiums({
   const affiches = etendu ? tous : tous.slice(0, APERCU_PODIUMS);
   const restants = total - affiches.length;
 
+  // Le lien « tous les classements » disparaît au clic : le focus passe à la liste (#2304).
+  const listRef = useRef<HTMLUListElement>(null);
+  const focusList = useRef(false);
+  useEffect(() => {
+    if (!focusList.current || rankType !== "all") return;
+    focusList.current = false;
+    listRef.current?.focus();
+  }, [rankType]);
+
   function poser(mode: RankType, carte: Carte) {
     setCartes((avant) => ({ ...avant, [mode]: { ...avant[mode], ...carte } }));
   }
@@ -121,6 +130,9 @@ function Podiums({
             <Link
               href={`${pathname}?${versTous}`}
               scroll={false}
+              onClick={() => {
+                focusList.current = true;
+              }}
               className="tcn-cible-tactile mt-3 inline-flex items-center text-sm font-semibold text-accent-ink hover:underline"
             >
               Voir les podiums de tous les classements
@@ -148,7 +160,7 @@ function Podiums({
   return (
     <>
       {annonce}
-      <ul className="divide-y">
+      <ul ref={listRef} tabIndex={-1} aria-label="Podiums" className="divide-y">
         {affiches.map((p) => {
           const { Icon, label, title } = PODIUM_SCOPE_META[p.scope];
           return (

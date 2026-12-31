@@ -408,6 +408,26 @@ describe("UserMenu: athlete record (#1325)", () => {
 });
 
 describe("UserMenu: missing athlete record (#2298)", () => {
+  it.each([false, true])("opens the record search from Mon espace with the account name (drawer: %s, #2304)", async (pleineLargeur) => {
+    const demandes: unknown[] = [];
+    const ecouter = (event: Event) => demandes.push((event as CustomEvent).detail);
+    window.addEventListener("tcn-athlete-open-picker", ecouter);
+    const onNavigate = vi.fn();
+    try {
+      afficher({ ...SESSION, is_member: true, display_name: " Lucas  Martin " }, { pleineLargeur, onNavigate });
+      if (pleineLargeur) await userEvent.click(await screen.findByRole("link", { name: "Trouver ma fiche" }));
+      else {
+        await ouvrirLeMenu();
+        await userEvent.click(screen.getByRole("menuitem", { name: "Trouver ma fiche" }));
+        await waitFor(() => expect(screen.queryByRole("menu")).not.toBeInTheDocument());
+      }
+      expect(demandes).toEqual(["Lucas Martin"]);
+      if (pleineLargeur) expect(onNavigate).toHaveBeenCalled();
+    } finally {
+      window.removeEventListener("tcn-athlete-open-picker", ecouter);
+    }
+  });
+
   const MEMBRE: SessionUser = { ...SESSION, is_member: true };
   const JEAN = { id: 12, prenom: "Jean", nom: "Dupont" };
   const claim = (status: "pending" | "rejected") => ({ id: 3, athlete: JEAN, status, created_at: "2026-10-17T10:00:00Z" });

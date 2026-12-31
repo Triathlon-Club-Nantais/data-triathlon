@@ -748,10 +748,12 @@ describe("AthletePicker: starting text (#2297)", () => {
     searchAthletes.mockResolvedValue([]);
     ouvrir("Marie Gaudin");
 
-    expect(await screen.findByText("Aucune fiche à ce nom")).toBeInTheDocument();
+    expect(await screen.findByText("Aucune fiche à ce nom", { ignore: "[role=status]" })).toBeInTheDocument();
     expect(
       screen.getByText("Essayez votre nom de famille seul. Sans résultat publié, votre fiche n'existe pas encore."),
     ).toBeInTheDocument();
+
+    expect(screen.getByRole("status")).toHaveTextContent("Aucune fiche à ce nom");
 
     // A typed text is no longer the starting one: back to the usual message.
     await userEvent.type(screen.getByRole("combobox"), "Gaudin", { initialSelectionStart: 0, initialSelectionEnd: 12 });

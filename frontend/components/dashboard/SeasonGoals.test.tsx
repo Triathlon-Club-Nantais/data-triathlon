@@ -420,8 +420,8 @@ describe("SeasonGoals, épreuve cible (#1694)", () => {
     expect(libelle(course)).toBe("Triathlon de Nantes, 14/06/2026");
     expect(progression(course)).toBe("En attente des résultats");
     expect(progression({ ...course, outcome: "reached", best_time: "2:25:00" })).toBe("Temps : 2:25:00");
-    expect(progression({ ...course, outcome: "reached", best_time: null })).toBe("Résultat validé");
-    expect(progression({ ...course, outcome: "missed", best_time: null })).toBe("Aucun résultat validé");
+    expect(progression({ ...course, outcome: "reached", best_time: null })).toBe("Résultat vérifié");
+    expect(progression({ ...course, outcome: "missed", best_time: null })).toBe("Aucun résultat vérifié");
     expect(progression({ ...course, outcome: "upcoming", race_date: jourDecale(12) })).toBe("Dans 12 jours");
     expect(progression({ ...course, outcome: "upcoming", race_date: jourDecale(0) })).toBe("Aujourd'hui");
   });

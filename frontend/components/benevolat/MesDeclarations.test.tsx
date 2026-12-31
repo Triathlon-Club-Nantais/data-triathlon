@@ -97,7 +97,9 @@ describe("MesDeclarations (#1672)", () => {
     getMyVolunteerDeclarations.mockResolvedValue([]);
     afficher();
 
-    expect(await screen.findByText(/Vous n'avez encore rien déclaré/)).toBeInTheDocument();
+    expect(await screen.findByText(/Vous n'avez encore rien déclaré/)).toHaveTextContent(
+      "pour déclarer une action de bénévolat.",
+    );
   });
 
   it("dit l'échec du chargement et propose de réessayer", async () => {

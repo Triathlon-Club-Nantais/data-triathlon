@@ -121,7 +121,7 @@ export const GUIDE_MEMBRE: GuideSection[] = [
       "Pour une épreuve cible, la rechercher par son nom parmi les épreuves à venir du calendrier et les épreuves importées de la saison, ou utiliser « Saisir l'épreuve à la main » (nom et date). Le temps visé est facultatif.",
       "Cocher « Objectif majeur de la saison » pour l'afficher en tête de « Mon espace », avec le nombre de jours restants avant une épreuve cible à venir.",
       "Pour une épreuve à venir choisie dans le calendrier, l'objectif montre l'état des inscriptions, avec « S'inscrire » quand elles sont ouvertes. Si le calendrier change la date, « Mettre à jour la date » la reprend. Une fois l'épreuve passée, un lien permet de la chercher parmi les épreuves de sa date, et un autre de l'ajouter si elle n'y est pas.",
-      "Cliquer sur « Enregistrer » : la progression se calcule sur vos résultats validés de la saison, et « Atteint » s'affiche une fois l'objectif tenu.",
+      "Cliquer sur « Enregistrer » : la progression se calcule sur vos résultats vérifiés de la saison, et « Atteint » s'affiche une fois l'objectif tenu.",
       "Utiliser « Modifier » ou « Supprimer » sur la ligne d'un objectif : « Supprimer » demande d'abord une confirmation (« Supprimer cet objectif ? »). Les objectifs ne se fixent que sur la saison en cours (les saisons passées sont en lecture seule). Un objectif reste privé, sauf si vous cochez « Afficher sur ma fiche publique » ou, pour une épreuve cible, « Montrer au club que je prépare cette épreuve » : votre nom et l'épreuve s'affichent alors sous « Ils préparent », sur la page Club (adultes seulement).",
     ],
     captures: [],
@@ -133,7 +133,7 @@ export const GUIDE_MEMBRE: GuideSection[] = [
     etapes: [
       "Ouvrir « Mon espace » (compte rattaché à votre fiche), puis cliquer sur « Récap de la saison passée » dans la carte « Mes chiffres ».",
       "Lire les chiffres de la saison, vos meilleurs temps et la liste de vos épreuves.",
-      "Passer d'une année à l'autre avec « Saison précédente » et « Saison suivante ». Seuls vos résultats validés y figurent.",
+      "Passer d'une année à l'autre avec « Saison précédente » et « Saison suivante ». Seuls vos résultats vérifiés y figurent.",
     ],
     captures: [],
   },

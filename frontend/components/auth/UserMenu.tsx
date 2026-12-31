@@ -1,12 +1,12 @@
 "use client";
-import { useEffect, useRef, type ElementType, type Ref } from "react";
+import { useEffect, useRef, type ElementType, type MouseEvent, type Ref } from "react";
 import Link from "next/link";
 import dynamic from "next/dynamic";
 import { usePathname, useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { Avatar, Button } from "@/components/tcn";
 import { RETOUR_CONNEXION_KEY } from "@/lib/constants";
-import { nomComplet } from "@/components/layout/AthletePicker";
+import { nomComplet, openRecordSearch } from "@/components/layout/AthletePicker";
 import { useLogout, useSession } from "@/lib/queries/auth";
 import type { SessionUser } from "@/lib/types";
 
@@ -231,7 +231,16 @@ type LienFiche = { Item?: ElementType; onNavigate?: () => void };
 
 /** Fiche rattachée, demande en cours (#1325) ou fiche à trouver (#2298), sous l'adresse. */
 function EtatFiche({ session, Item, onNavigate }: { session: SessionUser } & LienFiche) {
+  const chemin = usePathname();
   const style = { fontSize: 12, color: "var(--tcn-text-muted)", marginTop: 4 } as const;
+  // Déjà sur Mon espace, le lien ne mènerait nulle part : il ouvre la recherche (#2304).
+  const trouver = (event: MouseEvent) => {
+    if (chemin === "/mon-espace") {
+      event.preventDefault();
+      openRecordSearch(session.display_name);
+    }
+    onNavigate?.();
+  };
   if (session.athlete) return <div style={style}>Fiche : {nomComplet(session.athlete)}</div>;
   const demande = session.athlete_claim;
   const aTrouver = session.is_member && demande?.status !== "pending";
@@ -245,11 +254,11 @@ function EtatFiche({ session, Item, onNavigate }: { session: SessionUser } & Lie
       <div style={style}>{etat}</div>
       {aTrouver &&
         (Item ? (
-          <Item render={<Link href="/mon-espace" />} className={`${classes} -mx-2 px-2`}>
+          <Item render={<Link href="/mon-espace" onClick={trouver} />} className={`${classes} -mx-2 px-2`}>
             Trouver ma fiche
           </Item>
         ) : (
-          <Link href="/mon-espace" className={classes} onClick={onNavigate}>
+          <Link href="/mon-espace" className={classes} onClick={trouver}>
             Trouver ma fiche
           </Link>
         ))}

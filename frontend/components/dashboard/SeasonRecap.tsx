@@ -73,7 +73,7 @@ export function SeasonRecap({ season, lastClosed }: { season: number; lastClosed
       {resultats.length === 0 ? (
         <>
           <Card>
-            <p style={{ margin: 0 }}>Aucun résultat validé sur cette saison.</p>
+            <p style={{ margin: 0 }}>Aucun résultat vérifié sur cette saison.</p>
           </Card>
           <RecapObjectifs season={season} />
         </>

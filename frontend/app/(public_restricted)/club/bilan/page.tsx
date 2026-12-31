@@ -202,7 +202,7 @@ async function SeasonReportPage({
               </p>
             )}
             <p className="pt-8 text-xs text-muted-foreground print:pt-5">
-              Résultats validés portant le nom du club, ou d&apos;un licencié rattaché à sa fiche, même sans le nom du club. Les licenciés ayant couru suivent le même périmètre de disciplines, équipiers de relais compris.
+              Résultats vérifiés portant le nom du club, ou d&apos;un licencié rattaché à sa fiche, même sans le nom du club. Les licenciés ayant couru suivent le même périmètre de disciplines, équipiers de relais compris.
             </p>
           </div>
         </div>
