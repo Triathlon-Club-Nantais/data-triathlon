@@ -158,4 +158,4 @@ angle mort : une écriture d'un autre process (CLI de batch), fausse jusqu'à
 l'expiration. `tests/conftest.py` les vide entre deux tests.
 
 Les médianes de splits du club (`club_service.split_medians_cache`, #1886) y
-passent aussi : la valeur gardée est un dictionnaire par filtre, plafonné.
+passent aussi, comme la synthèse d'une épreuve (`stats_service.course_summary_cache`, #2271) : la valeur gardée est un dictionnaire par filtre ou par épreuve, plafonné.

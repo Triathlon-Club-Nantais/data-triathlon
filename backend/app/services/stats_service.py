@@ -5,6 +5,7 @@ from datetime import timedelta
 from sqlalchemy.orm import Session
 
 from app.core import season as season_module
+from app.core.cached_value import CachedValue
 from app.core.club import TCN_CANONICAL_NAME, broad_club_key, normalize_club
 from app.repositories import (
     club_alias_repository,
@@ -298,7 +299,26 @@ def _histogram(seconds: list[int]) -> dict | None:
     }
 
 
+#: Les visites d'une grande épreuve se suivent juste après son import (#2271). La
+#: valeur gardée est un dictionnaire par épreuve, que tout commit du process abandonne.
+course_summary_cache: CachedValue[dict] = CachedValue(ttl_seconds=300)
+_MAX_CACHED_SUMMARIES = 256
+
+
 def course_summary(db: Session, course_id: int) -> dict:
+    """Synthèse d'une épreuve, gardée en mémoire : elle ne dépend d'aucun visiteur.
+
+    La valeur rendue est partagée entre les requêtes : on la lit, on ne la modifie pas.
+    """
+    cached = course_summary_cache.get(dict)
+    if (summary := cached.get(course_id)) is None:
+        summary = _course_summary(db, course_id)
+        if len(cached) < _MAX_CACHED_SUMMARIES and course_repository.get(db, course_id):
+            cached[course_id] = summary
+    return summary
+
+
+def _course_summary(db: Session, course_id: int) -> dict:
     """Synthèse d'une épreuve **entière**, indépendante de toute sélection.
 
     Ni la recherche ni la portée club n'entrent ici : chercher un nom ne doit
