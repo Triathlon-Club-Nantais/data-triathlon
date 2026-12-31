@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { nomComplet, OPEN_PICKER_EVENT } from "@/components/layout/AthletePicker";
+import { nomComplet, OPEN_PICKER_EVENT, useSelectedAthlete } from "@/components/layout/AthletePicker";
 import { Card } from "@/components/tcn";
 import type { SessionUser } from "@/lib/types";
 
@@ -21,6 +21,10 @@ export function InvitationMonEspace({
   intro?: string;
 }) {
   const demande = session?.athlete_claim ?? null;
+  const retenu = useSelectedAthlete();
+  // Un seul mot est souvent un identifiant (GitHub), qui ne trouverait personne.
+  const mots = session?.display_name?.trim().split(/\s+/) ?? [];
+  const texteDeDepart = mots.length >= 2 ? mots.join(" ") : "";
   return (
     <Card>
       <p style={{ margin: 0 }}>{intro}</p>
@@ -47,13 +51,23 @@ export function InvitationMonEspace({
             {demande?.status === "rejected" && (
               <p style={{ margin: "0 0 8px", color: "var(--tcn-text-muted)" }}>Votre précédente demande a été refusée.</p>
             )}
+            {retenu && (
+              <p style={{ margin: "0 0 8px" }}>
+                <Link href={`/athletes/${retenu.id}`} className="tcn-cible-tactile inline-flex items-center font-semibold underline underline-offset-2">
+                  Continuer avec la fiche de {nomComplet(retenu)}
+                </Link>
+              </p>
+            )}
             <button
               type="button"
-              onClick={() => window.dispatchEvent(new Event(OPEN_PICKER_EVENT))}
+              onClick={() => window.dispatchEvent(new CustomEvent(OPEN_PICKER_EVENT, { detail: texteDeDepart }))}
               className="tcn-cible-tactile inline-flex items-center text-left font-semibold text-accent-ink hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--tcn-orange)]"
             >
               Trouvez votre fiche, puis demandez le rattachement avec « C&apos;est moi » →
             </button>
+            <p style={{ margin: "8px 0 0", fontSize: 13, color: "var(--tcn-text-muted)" }}>
+              Pas encore de résultat publié ? Votre fiche apparaîtra avec le premier.
+            </p>
           </>
         )}
       </div>
