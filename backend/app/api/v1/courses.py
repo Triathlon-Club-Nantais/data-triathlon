@@ -226,8 +226,7 @@ def get_course_summary(
     if not course_repository.get(db, course_id, hide_pending_only=not volunteer):
         raise NotFoundError("Course introuvable")
     summary = stats_service.course_summary(db, course_id)
-    summary["challenges"] = challenge_service.for_course(db, course_id)
-    return summary
+    return {**summary, "challenges": challenge_service.for_course(db, course_id)}
 
 
 @router.get("/courses/{course_id}/sources", response_model=list[CourseSourceOut])
