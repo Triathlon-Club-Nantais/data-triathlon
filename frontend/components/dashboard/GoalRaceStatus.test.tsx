@@ -221,6 +221,15 @@ describe("GoalRaceStatus after the race (#2173)", () => {
       expect(screen.getByRole("link", { name: "l'ajouter" })).toBeInTheDocument();
       expect(screen.queryByText("Inscriptions ouvertes")).toBeNull();
     });
+
+    it("looks up the date a postponed race really took place (#2259)", async () => {
+      calendar({ date: "2026-12-08" });
+      show(PAST);
+
+      expect(await screen.findByRole("link", { name: "les épreuves du 08/12/2026" })).toHaveAttribute(
+        "href", "/resultats?date_from=2026-12-08&date_to=2026-12-08&seasons=2026",
+      );
+    });
   });
 
   it.each([

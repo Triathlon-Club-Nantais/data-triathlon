@@ -38,7 +38,7 @@ function CalendarStatus({ goal }: { goal: SeasonGoal }) {
   const block = useRef<HTMLDivElement>(null);
   if (goal.outcome === "awaiting_results") {
     // Date de l'objectif passée : le calendrier ne compte que si l'épreuve n'a pas eu lieu.
-    if (!race || (race.status !== "annule" && race.date < localToday())) return <AddResults date={goal.race_date!} />;
+    if (!race || (race.status !== "annule" && race.date < localToday())) return <AddResults date={race?.date ?? goal.race_date!} />;
   } else if (!race) return null;
 
   const moved = race.status !== "annule" && race.date !== goal.race_date;
