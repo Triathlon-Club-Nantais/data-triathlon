@@ -88,6 +88,11 @@ une `Error` nue.
   jour, ni échec, ni source à signaler, et au moins une ligne ignorée ou une
   épreuve en base. Sans épreuve ni ligne, rien n'est enregistré : « Aucun
   résultat à enregistrer » (`estSansResultat`, #2293), en avertissement.
+- **L'issue se dit une fois, par le titre affiché** (#2302). Écran attaché : une
+  région `AnnonceStatut` toujours montée dans le formulaire, sans toast (il
+  ferait une double lecture), et le bandeau est amené à l'écran
+  (`block: "nearest"`, sans animation, focus inchangé). Écran démonté : le toast
+  du provider seul.
 - **Un formulaire remonté reprend la portée avec l'adresse** (#1902), tant que
   l'adresse n'est pas retouchée.
 

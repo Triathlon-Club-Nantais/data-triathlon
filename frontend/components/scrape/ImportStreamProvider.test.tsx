@@ -1,7 +1,11 @@
 import { describe, it, expect, vi, beforeAll, beforeEach, afterEach } from "vitest";
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { configure, getConfig } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import type { ImportProgressEvent } from "@/lib/types";
+
+// Le titre d'issue est aussi annoncé (#2302) : les requêtes texte ne visent que l'affiché.
+configure({ defaultIgnore: `${getConfig().defaultIgnore}, [data-testid="issue-import"] p.sr-only` });
 
 const { importEventStream, push, refresh, toast, reportPendingProvider, captureEvent } = vi.hoisted(() => ({
   captureEvent: vi.fn(),
@@ -452,7 +456,7 @@ describe("ImportStreamProvider — un lien qui n'enregistre rien (#2293)", () =>
     await waitFor(() => expect(toast.warning).toHaveBeenCalledTimes(1));
     const [titre, options] = dernier(toast.warning);
     expect(titre).toBe("Aucun résultat à enregistrer");
-    expect(options.description).toBe("Aucune ligne de ce lien n'a été enregistrée.");
+    expect(options.description).toBe("Vérifiez que la page affiche un classement, ou saisissez votre résultat à la main.");
     expect(toast.success).not.toHaveBeenCalled();
 
     naviguer(true);
