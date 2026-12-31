@@ -44,7 +44,7 @@ class _Sentinel(Enum):
 UNCHANGED = _Sentinel.UNCHANGED
 
 #: `EmailStr` s'appuie sur `email-validator`, déjà installé par
-#: `fastapi[standard]`. Employé ici plutôt que sur le DTO : posé sur le champ, il
+#: `fastapi[standard-no-fastapi-cloud-cli]`. Employé ici plutôt que sur le DTO : posé sur le champ, il
 #: fait rendre à FastAPI un 422 dont le `detail` est une liste et le message
 #: anglais — deux contrats rompus d'un coup (FR-010, et la forme
 #: `{"detail": "<chaîne>"}` que le front réaffiche).

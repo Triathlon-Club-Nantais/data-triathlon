@@ -15,7 +15,7 @@ import pytest
 
 # Import direct, et **jamais** `importorskip` : ce module tient un invariant de
 # sécurité, et un test qui se met en « skipped » de lui-même ne protège plus rien
-# tout en restant vert. PyYAML arrive en transitif par `fastapi[standard]` ; s'il
+# tout en restant vert. PyYAML arrive en transitif par `fastapi[standard-no-fastapi-cloud-cli]` ; s'il
 # disparaissait, l'erreur de collecte est le signal voulu — la réponse est alors
 # de le déclarer en dépendance, pas de rendre ce test facultatif.
 import yaml
