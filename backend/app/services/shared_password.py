@@ -53,7 +53,7 @@ def verify_cookie(value: str | None, key: str, *, max_age_seconds: int | None = 
     timestamp, separator, signature = value.partition(".")
     if not separator or not timestamp or not signature:
         return False
-    if not hmac.compare_digest(signature, _hmac(key, timestamp)):
+    if not hmac.compare_digest(signature.encode(), _hmac(key, timestamp).encode()):
         return False
     if max_age_seconds is None:
         return True
