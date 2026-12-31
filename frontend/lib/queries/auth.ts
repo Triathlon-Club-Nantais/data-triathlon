@@ -271,5 +271,5 @@ export function useDeleteAccount() {
 export function useHydratedSession() {
   const session = useSession();
   const hydrate = useHydrated();
-  return hydrate ? session : { ...session, data: undefined };
+  return hydrate ? session : { ...session, data: undefined, errorUpdateCount: 0 };
 }

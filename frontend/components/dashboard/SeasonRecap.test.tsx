@@ -100,7 +100,7 @@ describe("SeasonRecap (#1372)", () => {
     getAthlete.mockResolvedValue(detail([]));
     afficher();
 
-    expect(await screen.findByText(/Aucun résultat validé sur cette saison/)).toBeInTheDocument();
+    expect(await screen.findByText(/Aucun résultat vérifié sur cette saison/)).toBeInTheDocument();
   });
 
   it("still shows the season goals when the season has no result", async () => {
@@ -110,7 +110,7 @@ describe("SeasonRecap (#1372)", () => {
     ]);
     afficher();
 
-    expect(await screen.findByText("Aucun résultat validé sur cette saison.")).toBeInTheDocument();
+    expect(await screen.findByText("Aucun résultat vérifié sur cette saison.")).toBeInTheDocument();
     expect(await screen.findByText("Non atteint")).toBeInTheDocument();
   });
 
@@ -130,7 +130,7 @@ describe("SeasonRecap (#1372)", () => {
     getAthlete.mockResolvedValue(detail([]));
     afficher();
 
-    await screen.findByText(/Aucun résultat validé sur cette saison/);
+    await screen.findByText(/Aucun résultat vérifié sur cette saison/);
     expect(screen.queryByRole("button", { name: "Télécharger l'image" })).not.toBeInTheDocument();
   });
 

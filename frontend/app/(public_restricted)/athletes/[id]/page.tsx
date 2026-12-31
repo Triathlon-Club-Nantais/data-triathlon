@@ -183,7 +183,7 @@ async function AthletePage({
             d'`EventsTable` (ETAT-3) porte déjà le message et le seul CTA. */}
         {resume.regime === "vide" && pendingCount > 0 && (
           <p className="text-sm text-[var(--tcn-text-faint)]">
-            Aucun résultat validé pour l&apos;instant — {pendingCount} en attente de validation.
+            Aucun résultat vérifié pour l&apos;instant, {pendingCount} en attente de validation.
           </p>
         )}
 
@@ -288,7 +288,7 @@ async function AthletePage({
             <AthleteComparisonChart mine={validated} preselect={preselect} />
           ) : (
             preselect !== undefined && (
-              <p className="text-sm text-[var(--tcn-text-faint)]">Vous n&apos;avez pas encore de résultat validé à comparer.</p>
+              <p className="text-sm text-[var(--tcn-text-faint)]">Vous n&apos;avez pas encore de résultat vérifié à comparer.</p>
             )
           ))}
 

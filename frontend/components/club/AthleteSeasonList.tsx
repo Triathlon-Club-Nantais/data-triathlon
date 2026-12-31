@@ -434,7 +434,7 @@ export function AthleteSeasonList({
                       style={{ fontSize: 12, color: "var(--tcn-text-faint)" }}
                     >
                       dont {motCompte(a.validated_count, "résultat")} {plural(a.validated_count, "vérifié")} ·{" "}
-                      {motCompte(a.club_affiliated_count, "affiliée")} club
+                      {motCompte(a.club_affiliated_count, "affilié")} au club
                     </div>
                   )}
                 </div>

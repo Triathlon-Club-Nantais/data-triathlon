@@ -199,7 +199,7 @@ describe("MonEspacePage: filters belong to a linked account (#2285)", () => {
     expect(screen.queryByTestId("season-tags")).toBeNull();
   });
 
-  it("reserves the header's room without exposing the filters while the session is unread or unreadable", async () => {
+  it("reserves the header's room without exposing the filters while the session is unread", async () => {
     session.data = undefined;
     await renderDashboard({});
 

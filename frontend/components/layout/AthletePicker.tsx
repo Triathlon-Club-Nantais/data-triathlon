@@ -43,6 +43,15 @@ export const ATHLETE_CHANGED_EVENT = "tcn-athlete-changed";
  */
 export const OPEN_PICKER_EVENT = "tcn-athlete-open-picker";
 
+/**
+ * Demande la palette pour trouver sa fiche, préremplie du nom du compte (#2297). Un seul mot
+ * est souvent un identifiant (GitHub), qui ne trouverait personne.
+ */
+export function openRecordSearch(displayName: string | null | undefined): void {
+  const words = displayName?.trim().split(/\s+/) ?? [];
+  window.dispatchEvent(new CustomEvent(OPEN_PICKER_EVENT, { detail: words.length >= 2 ? words.join(" ") : "" }));
+}
+
 /** Nom d'usage — `filter` couvre l'athlète dont un des deux champs est vide. */
 export function nomComplet(athlete: { prenom: string; nom: string }): string {
   return [athlete.prenom, athlete.nom].filter(Boolean).join(" ");
@@ -321,8 +330,10 @@ export function AthletePicker({
         : echec
           ? echec.titre
           : visibles.length === 0
-          ? (screensFound ? `${screensFound}aucun athlète` : "Aucun athlète trouvé") +
-            (eventHref ? ", recherche dans les épreuves proposée" : "")
+          ? nothingForInitialQuery
+            ? "Aucune fiche à ce nom"
+            : (screensFound ? `${screensFound}aucun athlète` : "Aucun athlète trouvé") +
+              (eventHref ? ", recherche dans les épreuves proposée" : "")
           : screensFound + (rows.length > PAGE_SIZE
             ? `${screensFound ? "plus" : "Plus"} de ${PAGE_SIZE} athlètes trouvés, précisez la recherche`
             : `${motCompte(visibles.length, "athlète")} ${plural(visibles.length, "trouvé")}`);

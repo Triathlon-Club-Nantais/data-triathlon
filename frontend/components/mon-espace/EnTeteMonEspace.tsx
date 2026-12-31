@@ -10,13 +10,13 @@ import type { Season } from "@/lib/types";
 
 /**
  * En-tête de Mon espace : les filtres n'agissent que sur la fiche rattachée (#2285). Session
- * pas encore lue (ou illisible) : leur place est réservée, masquée, pour que rien ne bouge
- * chez l'adhérent rattaché.
+ * pas encore lue : leur place est réservée, masquée, pour que rien ne bouge chez l'adhérent
+ * rattaché. Lecture en échec : la place est rendue (#2304).
  */
 export function EnTeteMonEspace({ seasons, selected }: { seasons: Season[]; selected: number[] }) {
-  const session = useHydratedSession().data;
+  const { data: session, errorUpdateCount } = useHydratedSession();
   const linked = Boolean(session?.athlete);
-  const filtres = linked || session === undefined;
+  const filtres = linked || (session === undefined && !errorUpdateCount);
   const masque = linked ? undefined : ({ visibility: "hidden" } as const);
   return (
     // En-tête en colonne : titre + barre d'outils sur une ligne, tags sur la

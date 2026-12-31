@@ -82,7 +82,7 @@ describe("AthleteSeasonList", () => {
 
     expect(screen.getByTestId("athlete-row-total")).toHaveTextContent("5");
     expect(screen.getByTestId("athlete-row-detail")).toHaveTextContent(/4 résultats vérifiés/i);
-    expect(screen.getByTestId("athlete-row-detail")).toHaveTextContent(/3 affiliée/i);
+    expect(screen.getByTestId("athlete-row-detail")).toHaveTextContent("3 affiliés au club");
   });
 
   it("#2284 : titre le groupe « Validation » et parle de saisons, pas de résultats", () => {

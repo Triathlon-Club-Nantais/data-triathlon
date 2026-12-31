@@ -272,7 +272,7 @@ describe("EventsTable", () => {
     // Une saisie en attente n'est montrée qu'aux bénévoles (#1519) : sans ce mot,
     // qui vient de saisir croirait sa saisie perdue et la referait.
     expect(
-      screen.getByText("Un résultat que vous venez de saisir apparaîtra ici une fois validé par un bénévole."),
+      screen.getByText("Un résultat que vous venez de saisir apparaîtra ici une fois vérifié par un bénévole."),
     ).toBeInTheDocument();
     expect(screen.queryByRole("combobox")).not.toBeInTheDocument();
     expect(screen.queryByRole("status")).not.toBeInTheDocument();

@@ -131,6 +131,24 @@ describe("PodiumsList — podiums ailleurs qu'au général (#2283)", () => {
     expect(screen.queryByText(/enregistré/)).not.toBeInTheDocument();
   });
 
+  it("garde le focus clavier sur la liste après « tous les classements » (#2304)", async () => {
+    searchParams = new URLSearchParams();
+    const { rerender } = render(<PodiumsList podiums={CATEGORIE} />);
+    await userEvent.click(screen.getByRole("link", { name: "Voir les podiums de tous les classements" }));
+
+    searchParams = new URLSearchParams("rank=all");
+    rerender(<PodiumsList podiums={CATEGORIE} />);
+
+    expect(screen.getByRole("list", { name: "Podiums" })).toHaveFocus();
+  });
+
+  it("ne prend pas le focus quand « Tous » est choisi ailleurs", () => {
+    searchParams = new URLSearchParams("rank=all");
+    render(<PodiumsList podiums={CATEGORIE} />);
+
+    expect(screen.getByRole("list", { name: "Podiums" })).not.toHaveFocus();
+  });
+
   it("ne parle pas du général quand un autre classement est affiché", () => {
     searchParams = new URLSearchParams("rank=gender");
     render(<PodiumsList podiums={CATEGORIE} />);
