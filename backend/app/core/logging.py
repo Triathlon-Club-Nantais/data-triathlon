@@ -61,6 +61,15 @@ class _RedactingFormatter(logging.Formatter):
         return redact(self._inner.format(record) if self._inner else super().format(record))
 
 
+def _drop_query_string(record: logging.LogRecord) -> bool:
+    """La query d'un appel porte les noms cherchés : le journal d'accès garde le chemin seul."""
+    args = record.args
+    # La forme d'uvicorn : (client, méthode, chemin avec query, version HTTP, statut).
+    if isinstance(args, tuple) and len(args) == 5 and isinstance(args[2], str):
+        record.args = (*args[:2], args[2].partition("?")[0], *args[3:])
+    return True
+
+
 def setup_logging(stream: TextIO | None = None) -> None:
     """Configure le root logger selon les réglages (niveau, format).
 
@@ -91,5 +100,6 @@ def setup_logging(stream: TextIO | None = None) -> None:
     # Uvicorn a son propre handler et ne propage pas : une erreur 500 y passe seule.
     for uvicorn_handler in logging.getLogger("uvicorn").handlers:
         uvicorn_handler.setFormatter(_RedactingFormatter(inner=uvicorn_handler.formatter))
+    logging.getLogger("uvicorn.access").addFilter(_drop_query_string)
 
     _state.configured = True

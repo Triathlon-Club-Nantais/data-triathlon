@@ -65,7 +65,7 @@ def revoke_sessions(
     logger.info(
         "Sessions revoked: actor=%s scope=%s sessions=%s accounts=%s",
         actor.id,
-        email or "all",
+        "all" if email is None else "account",
         sessions,
         accounts,
     )
