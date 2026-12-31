@@ -5,9 +5,11 @@ Aucun fichier sur disque : les classeurs sont fabriqués en mémoire par
 côté serveur (FR-011).
 """
 import io
+import zipfile
 
 import pytest
 from openpyxl import Workbook
+from openpyxl.styles import Font
 
 from app.services import sheet_source
 
@@ -111,8 +113,6 @@ def test_a_csv_cell_over_the_csv_field_limit_is_named_unreadable():
 
 def test_an_xlsx_with_a_corrupt_sheet_is_named_unreadable():
     """`read_only` parses the sheet in `iter_rows`, outside the first `try` (#1098)."""
-    import zipfile
-
     source = zipfile.ZipFile(io.BytesIO(_xlsx([["Nom", "Lien"], ["A", LIEN]])))
     sortie = io.BytesIO()
     with zipfile.ZipFile(sortie, "w") as abime:
@@ -134,6 +134,110 @@ def test_un_csv_en_latin1_reste_lisible():
     _, lignes = sheet_source.read_table(contenu, "epreuves.csv")
 
     assert lignes[0][0] == "Course à Nantes"
+
+
+# ── limites de taille ────────────────────────────────────────────────────────
+
+
+def _rewrite(content: bytes, name: str, transform) -> bytes:
+    """The same workbook with one archive entry rewritten."""
+    source = zipfile.ZipFile(io.BytesIO(content))
+    output = io.BytesIO()
+    with zipfile.ZipFile(output, "w", zipfile.ZIP_DEFLATED) as target:
+        for entry in source.infolist():
+            data = source.read(entry.filename)
+            target.writestr(entry.filename, transform(data) if entry.filename == name else data)
+    return output.getvalue()
+
+
+def test_a_declared_dimension_wider_than_the_cells_is_ignored():
+    contenu = _rewrite(
+        _xlsx([["Nom", "Lien"], ["Course A", LIEN]]),
+        "xl/worksheets/sheet1.xml",
+        lambda xml: xml.replace(b'ref="A1:B2"', b'ref="A1:XFD50"'),
+    )
+
+    assert sheet_source.read_table(contenu, "a.xlsx") == (["Nom", "Lien"], [["Course A", LIEN]])
+
+
+def test_cell_positions_and_ragged_rows_of_an_ordinary_xlsx_are_kept():
+    """Header narrower than the data, a gap row, a styled empty trailing cell."""
+    workbook = Workbook()
+    sheet = workbook.active
+    sheet.append(["Nom"])
+    sheet.append(["Course A", LIEN])
+    sheet["A4"] = "Course B"
+    sheet["D4"].font = Font(bold=True)
+    output = io.BytesIO()
+    workbook.save(output)
+
+    assert sheet_source.read_table(output.getvalue(), "a.xlsx") == (
+        ["Nom", "Colonne 2", "Colonne 3", "Colonne 4"],
+        [["Course A", LIEN, "", ""], ["", "", "", ""], ["Course B", "", "", ""]],
+    )
+
+
+def test_a_cell_on_the_last_possible_row_is_refused():
+    workbook = Workbook()
+    workbook.active["A1"] = "Nom"
+    workbook.active["A1048576"] = "x"
+    output = io.BytesIO()
+    workbook.save(output)
+
+    with pytest.raises(sheet_source.TableTooLargeError) as refusal:
+        sheet_source.read_table(output.getvalue(), "a.xlsx")
+    assert refusal.value.status_code == 413
+
+
+@pytest.mark.parametrize("extension", ["csv", "xlsx"])
+@pytest.mark.parametrize(
+    "rows",
+    [
+        [["h"]] * (sheet_source.MAX_ROWS + 1),
+        [["h"] * (sheet_source.MAX_COLUMNS + 1)],
+    ],
+    ids=["rows", "columns"],
+)
+def test_a_table_over_the_row_or_column_limit_is_refused(extension, rows):
+    contenu = (
+        _xlsx(rows) if extension == "xlsx" else _csv("".join(",".join(row) + "\n" for row in rows))
+    )
+
+    with pytest.raises(sheet_source.TableTooLargeError):
+        sheet_source.read_table(contenu, f"a.{extension}")
+
+
+@pytest.mark.parametrize("extension", ["csv", "xlsx"])
+def test_a_table_at_the_limits_is_read(extension):
+    rows = [["h"] * sheet_source.MAX_COLUMNS] + [["v"]] * (sheet_source.MAX_ROWS - 1)
+    contenu = (
+        _xlsx(rows) if extension == "xlsx" else _csv("".join(",".join(row) + "\n" for row in rows))
+    )
+
+    headers, lines = sheet_source.read_table(contenu, f"a.{extension}")
+
+    assert len(headers) == sheet_source.MAX_COLUMNS
+    assert len(lines) == sheet_source.MAX_ROWS - 1
+
+
+def test_empty_csv_columns_beyond_the_limit_are_dropped():
+    contenu = _csv("Nom" + "," * 500 + "\n")
+
+    headers, _ = sheet_source.read_table(contenu, "a.csv")
+
+    assert len(headers) == sheet_source.MAX_COLUMNS
+
+
+def test_an_archive_over_the_expanded_limit_is_refused_before_parsing(monkeypatch):
+    contenu = _rewrite(
+        _xlsx([["Nom"]]),
+        "xl/worksheets/sheet1.xml",
+        lambda xml: xml + b" " * sheet_source.MAX_EXPANDED_BYTES,
+    )
+    monkeypatch.setattr("openpyxl.load_workbook", lambda *args, **kwargs: pytest.fail("parsed"))
+
+    with pytest.raises(sheet_source.TableTooLargeError):
+        sheet_source.read_table(contenu, "a.xlsx")
 
 
 # ── links_in_column ──────────────────────────────────────────────────────────

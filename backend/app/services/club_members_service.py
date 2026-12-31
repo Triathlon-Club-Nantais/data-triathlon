@@ -229,9 +229,16 @@ def sync_from_fftri(db: Session, *, user_id: int | None) -> MembersSyncReport:
 def import_file(
     db: Session, *, season: int, content: bytes, filename: str, user_id: int | None
 ) -> MembersSyncReport:
+    table = sheet_source.read_table(content, filename)
+    return import_table(db, season=season, table=table, user_id=user_id)
+
+
+def import_table(
+    db: Session, *, season: int, table: tuple[list[str], list[list[str]]], user_id: int | None
+) -> MembersSyncReport:
     if not SEASON_MIN <= season <= SEASON_MAX:
         raise SeasonOutOfRangeError
-    headers, lines = sheet_source.read_table(content, filename)
+    headers, lines = table
     last_name_at = sheet_source.column_index(headers, _LAST_NAME_HEADERS)
     first_name_at = sheet_source.column_index(headers, _FIRST_NAME_HEADERS)
     if last_name_at is None or first_name_at is None:
