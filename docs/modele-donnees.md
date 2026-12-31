@@ -213,6 +213,11 @@ Migration `a1b2c3d4e5f6` : extension `pg_trgm` + index GIN trigram
 `ix_courses_name_trgm` sur `courses.name` pour une recherche tolérante aux
 fautes. En SQLite (dev), la recherche retombe sur un `ILIKE` sous-chaîne.
 
+Migration `b2268f4a9c1e` : index GIN trigram `ix_athletes_name_trgm` sur le nom et
+le prénom des athlètes, sans casse ni accents (`f_unaccent(lower(...))`). Il n'est
+pas déclaré au modèle et `alembic check` l'ignore. Une version majeure de
+PostgreSQL qui changerait les règles d'`unaccent` demande un `REINDEX`.
+
 ### Cascade de suppression
 Supprimer un `Athlete` ou une `Course` supprime ses `Participation` associées, et
 une `Course` emporte aussi ses `CourseSource` (`cascade="all, delete-orphan"`

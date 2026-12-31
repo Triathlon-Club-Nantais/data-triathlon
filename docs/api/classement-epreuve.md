@@ -60,9 +60,10 @@ ignore la casse, jamais les accents, sur les **deux** moteurs — mesuré,
 distinctes, ne pas les confondre). D'où `core/text.deaccent`, enregistrée comme
 fonction SQLite `unaccent` à la connexion, et l'extension `unaccent` côté
 PostgreSQL (migration `d5e6f7a8b9c0`, sur le patron de celle de `pg_trgm`) :
-même nom des deux côtés, donc une seule expression dans le repository. Aucun
-index n'est utilisable de ce fait, sans conséquence — le filtre porte toujours
-sur une seule épreuve. **Deux implémentations, une seule testée** : la suite
+même nom des deux côtés, donc une seule expression dans le repository. Pour
+l'athlète, un mot d'au moins 3 caractères passe par `f_unaccent`, l'enveloppe
+IMMUTABLE d'`unaccent` que sert l'index `ix_athletes_name_trgm` (#2268) ; les
+mots plus courts et le nom d'épreuve gardent `unaccent`, sans index. **Deux implémentations, une seule testée** : la suite
 tourne sur SQLite, le chemin PostgreSQL ne l'est par aucun test — et sa
 **vérification en production reste à faire** (`quickstart.md` §10 de la feature,
 reportée sciemment). Si `unaccent` n'est pas résoluble depuis le `search_path`
