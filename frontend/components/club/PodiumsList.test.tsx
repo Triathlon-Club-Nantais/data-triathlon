@@ -112,6 +112,33 @@ describe("PodiumsList — filtrage selon ?rank= (#104, #132, #581)", () => {
   });
 });
 
+describe("PodiumsList — podiums ailleurs qu'au général (#2283)", () => {
+  const CATEGORIE: ClubPodiums = {
+    ...EMPTY,
+    category: PODIUMS.category,
+    all: PODIUMS.category,
+  };
+
+  it("le dit et mène à « Tous », filtres gardés", () => {
+    searchParams = new URLSearchParams("seasons=2025&sexe=F");
+    render(<PodiumsList podiums={CATEGORIE} gender="F" />);
+
+    expect(screen.getByText("Pas de podium au classement général.")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Voir les podiums de tous les classements" })).toHaveAttribute(
+      "href",
+      "/club?seasons=2025&sexe=F&rank=all",
+    );
+    expect(screen.queryByText(/enregistré/)).not.toBeInTheDocument();
+  });
+
+  it("ne parle pas du général quand un autre classement est affiché", () => {
+    searchParams = new URLSearchParams("rank=gender");
+    render(<PodiumsList podiums={CATEGORIE} />);
+
+    expect(screen.queryByText("Pas de podium au classement général.")).not.toBeInTheDocument();
+  });
+});
+
 describe("PodiumsList — icône par scope (#128)", () => {
   it("?rank=all : chaque scope porte une icône avec aria-label distinct", () => {
     searchParams = new URLSearchParams("rank=all");

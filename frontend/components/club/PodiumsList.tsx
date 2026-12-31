@@ -1,7 +1,7 @@
 "use client";
 import Link from "next/link";
 import { useRef, useState } from "react";
-import { useSearchParams } from "next/navigation";
+import { usePathname, useSearchParams } from "next/navigation";
 import { Medal } from "@/components/ui/medal";
 import { AnnonceStatut } from "@/components/tcn";
 import { SportBadge } from "@/components/results/SportBadge";
@@ -50,6 +50,7 @@ function Podiums({
   gender?: Gender;
 }) {
   const sp = useSearchParams();
+  const pathname = usePathname();
   const rankType = rankTypeFromParam(sp.get(RANK_PARAM) ?? undefined);
   const selectedSeasons = selectedSeasonsOrCurrent(sp.get("seasons"));
   const [etendu, setEtendu] = useState(false);
@@ -103,6 +104,26 @@ function Podiums({
   );
 
   if (affiches.length === 0) {
+    // `all` réunit les trois classements : non vide, les podiums sont ailleurs (#2283).
+    if (rankType === "scratch" && (totals?.all ?? podiums.all.length) > 0) {
+      const versTous = new URLSearchParams(sp.toString());
+      versTous.set(RANK_PARAM, "all");
+      return (
+        <>
+          {annonce}
+          <div className="py-6 text-center text-sm text-[var(--tcn-text-faint)]">
+            <p>Pas de podium au classement général.</p>
+            <Link
+              href={`${pathname}?${versTous}`}
+              scroll={false}
+              className="tcn-cible-tactile mt-3 inline-flex items-center text-sm font-semibold text-accent-ink hover:underline"
+            >
+              Voir les podiums de tous les classements
+            </Link>
+          </div>
+        </>
+      );
+    }
     return (
       <>
         {annonce}
