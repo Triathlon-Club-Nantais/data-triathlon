@@ -15,13 +15,17 @@ export function GoalRaceStatus({ goal }: { goal: SeasonGoal }) {
   if (goal.kind !== "race") return null;
   const awaiting = goal.outcome === "awaiting_results" && !goal.course_id && !goal.not_judged;
   if (goal.calendar_race_id && (awaiting || goal.outcome === "upcoming")) return <CalendarStatus goal={goal} />;
-  return awaiting ? <AddResults /> : null;
+  return awaiting ? <AddResults date={goal.race_date!} /> : null;
 }
 
-function AddResults() {
+function AddResults({ date }: { date: string }) {
+  // Sans `scope` : la ligne cherchée peut être hors du club (fiche en double, nom mal orthographié).
+  const races = `/resultats?${new URLSearchParams({ date_from: date, date_to: date, seasons: String(seasonOf(date)) })}`;
   return (
     <p style={{ margin: "4px 0 0", fontSize: 13, color: "var(--tcn-text-muted)" }}>
-      Si l&apos;épreuve n&apos;est pas encore sur le site, vous pouvez{" "}
+      Cherchez-la parmi{" "}
+      <Link href={races} className="text-accent-ink underline underline-offset-2">les épreuves du {formatDate(date)}</Link>.
+      {" "}Si elle n&apos;y est pas, vous pouvez{" "}
       <Link href="/ajouter" className="text-accent-ink underline underline-offset-2">l&apos;ajouter</Link>.
     </p>
   );
@@ -34,7 +38,7 @@ function CalendarStatus({ goal }: { goal: SeasonGoal }) {
   const block = useRef<HTMLDivElement>(null);
   if (goal.outcome === "awaiting_results") {
     // Date de l'objectif passée : le calendrier ne compte que si l'épreuve n'a pas eu lieu.
-    if (!race || (race.status !== "annule" && race.date < localToday())) return <AddResults />;
+    if (!race || (race.status !== "annule" && race.date < localToday())) return <AddResults date={goal.race_date!} />;
   } else if (!race) return null;
 
   const moved = race.status !== "annule" && race.date !== goal.race_date;
