@@ -59,6 +59,9 @@ import { ReliabilityVerdictDialog, type Verdict } from "./ReliabilityVerdictDial
 
 const TOUTES = "all";
 
+// Phone cards: the button takes its text's width, and the row wraps (#2282).
+const ACTION = "min-h-11 min-w-11 max-sm:min-w-fit max-sm:gap-1.5 max-sm:px-3";
+
 const PORTEE_ID = "portee-relecture";
 
 /**
@@ -374,22 +377,24 @@ export function QualityQueueTable({
                                 <Button
                                   size="icon-sm"
                                   variant="outline"
-                                  className="min-h-11 min-w-11"
+                                  className={ACTION}
                                   title="Marquer douteuse"
                                   aria-label={`Marquer douteuse — ${course.name}`}
                                   onClick={() => setATrancher({ course, verdict: "douteuse" })}
                                 >
                                   <ShieldAlert />
+                                  <span className="sm:hidden">Marquer douteuse</span>
                                 </Button>
                                 <Button
                                   size="icon-sm"
                                   variant="ghost"
-                                  className="min-h-11 min-w-11"
+                                  className={ACTION}
                                   title="Revenir à l'avis calculé"
                                   aria-label={`Revenir à l'avis calculé — ${course.name}`}
                                   onClick={() => setATrancher({ course, verdict: "calcule" })}
                                 >
                                   <RotateCcw />
+                                  <span className="sm:hidden">Revenir à l&apos;avis calculé</span>
                                 </Button>
                               </>
                             )}
@@ -399,7 +404,7 @@ export function QualityQueueTable({
                                 <Button
                                   size="icon-sm"
                                   variant="outline"
-                                  className="min-h-11 min-w-11"
+                                  className={ACTION}
                                   // Le hook n'expose qu'un état unique (`activeRef`) : un
                                   // second appel concurrent serait silencieusement
                                   // ignoré plutôt que traité en parallèle. Toutes les
@@ -427,6 +432,9 @@ export function QualityQueueTable({
                                   ) : (
                                     <RefreshCw size={14} aria-hidden="true" />
                                   )}
+                                  <span className="sm:hidden">
+                                    {active ? "Relecture en cours" : "Relire la source"}
+                                  </span>
                                 </Button>
                               );
                             })()}
@@ -434,7 +442,7 @@ export function QualityQueueTable({
                               <Button
                                 size="icon-sm"
                                 variant="outline"
-                                className="min-h-11 min-w-11"
+                                className={ACTION}
                                 title="Corriger l'épreuve"
                                 aria-label={`Éditer ${course.name}`}
                                 onClick={() => setACorriger(course)}
