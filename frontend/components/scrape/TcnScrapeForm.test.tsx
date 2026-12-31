@@ -1,8 +1,12 @@
 import { describe, it, expect, vi, beforeAll, beforeEach } from "vitest";
 import { act, render, screen, waitFor, fireEvent, within } from "@testing-library/react";
+import { configure, getConfig } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import type { HeatFailure, ImportedCourse } from "@/lib/types";
+
+// Le titre d'issue est aussi annoncé (#2302) : les requêtes texte ne visent que l'affiché.
+configure({ defaultIgnore: `${getConfig().defaultIgnore}, [data-testid="issue-import"] p.sr-only` });
 
 // Ces tests contrôlent l'état du hook d'import de bout en bout pour n'observer
 // que le rendu — l'objectif est de câbler la phase `done` sur /courses/{id} (#135)
@@ -84,6 +88,9 @@ vi.mock("@/lib/posthog", () => ({ captureEvent }));
 import { TcnScrapeForm } from "./TcnScrapeForm";
 import { apiClient } from "@/lib/api/client";
 import { toast } from "sonner";
+
+/** La région d'annonce de l'issue d'import (#2302). */
+const annonceIssue = () => screen.getByTestId("issue-import").querySelector('[role="status"]');
 
 /** Le champ URL, désigné par son nom accessible — le placeholder n'en est pas
  *  un, et il disparaît dès que « Coller » remplit le champ. */
@@ -383,7 +390,7 @@ describe("TcnScrapeForm — un seul verdict avant d'essayer (#492, ACT-6)", () =
     renderForm();
     await userEvent.type(champUrl(), "https://chronopuce.test/x");
 
-    const verdict = await screen.findByRole("status");
+    const verdict = await screen.findByText(/Aucun chronométreur ne reconnaît/).then((n) => n.closest<HTMLElement>("[role=status]")!);
     expect(screen.getByRole("button", { name: /Enregistrer les résultats/ })).toHaveAttribute(
       "aria-describedby",
       verdict.id,
@@ -399,7 +406,7 @@ describe("TcnScrapeForm — un seul verdict avant d'essayer (#492, ACT-6)", () =
     renderForm();
     await userEvent.type(champUrl(), "https://chronopuce.test/x");
 
-    await screen.findByRole("status");
+    await screen.findByText(/Aucun chronométreur ne reconnaît/);
     expect(screen.queryByRole("button", { name: "Saisir à la main" })).not.toBeInTheDocument();
   });
 
@@ -616,9 +623,8 @@ describe("TcnScrapeForm — trois échecs, trois écrans (#491, ACT-2)", () => {
     rerenderForm();
 
     expect(screen.getByText("Le service n'a pas répondu")).toBeInTheDocument();
-    // Le toast dit la cause, jamais le texte anglais du navigateur (#1062).
-    await waitFor(() => expect(toast.error).toHaveBeenCalled());
-    expect(JSON.stringify(vi.mocked(toast.error).mock.calls)).not.toMatch(/Failed to fetch/);
+    // L'annonce dit la cause, jamais le texte anglais du navigateur (#1062).
+    expect(annonceIssue()).toHaveTextContent("Le service n'a pas répondu");
     expect(apiClient.reportPendingProvider).not.toHaveBeenCalled();
   });
 });
@@ -635,7 +641,7 @@ describe("TcnScrapeForm — flux coupé après son ouverture (#2230)", () => {
     expect(screen.queryByText("Le service n'a pas répondu")).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Saisir à la main" })).not.toBeInTheDocument();
     expect(apiClient.reportPendingProvider).not.toHaveBeenCalled();
-    await waitFor(() => expect(toast.warning).toHaveBeenCalledWith("Connexion coupée avant la fin", expect.anything()));
+    expect(annonceIssue()).toHaveTextContent("Connexion coupée avant la fin");
 
     await userEvent.click(screen.getByRole("button", { name: "Renvoyer l'adresse" }));
     expect(importMock.start).toHaveBeenCalledWith("https://www.klikego.com/resultats/x", true, null);
@@ -651,7 +657,7 @@ describe("TcnScrapeForm — épreuve déjà en cours d'import (#2000)", () => {
     rerenderForm();
 
     expect(screen.getByText("Import déjà en cours")).toBeInTheDocument();
-    await waitFor(() => expect(toast.warning).toHaveBeenCalledWith("Import déjà en cours", expect.anything()));
+    expect(annonceIssue()).toHaveTextContent("Import déjà en cours");
     expect(screen.queryByRole("button", { name: "Saisir à la main" })).not.toBeInTheDocument();
     expect(screen.queryByText("Saisie manuelle de votre participation")).not.toBeInTheDocument();
     expect(apiClient.reportPendingProvider).not.toHaveBeenCalled();
@@ -917,12 +923,9 @@ describe("TcnScrapeForm — accusé de réception de la saisie manuelle (ACT-1)"
 
     // Le formulaire est démonté au moment où la carte apparaît : sans région
     // live, plus rien n'est annoncé ni focalisé (WCAG 4.1.3, #477). L'écran en
-    // porte deux depuis #492 — le verdict du fournisseur reste sous le champ,
-    // qui n'a pas été vidé.
-    const annonce = (await screen.findAllByRole("status")).find(
-      (n) => n.id !== "scrape-provider-verdict",
-    );
-    expect(annonce).toHaveTextContent(/en attente de validation par un bénévole/i);
+    // porte aussi le verdict du fournisseur (#492) et l'issue d'import (#2302).
+    const annonces = (await screen.findAllByRole("status")).map((n) => n.textContent);
+    expect(annonces).toContainEqual(expect.stringMatching(/en attente de validation par un bénévole/i));
   });
 
   it("offre une sortie pour saisir une seconde participation", async () => {
@@ -1118,7 +1121,7 @@ describe("TcnScrapeForm — un lien qui n'enregistre rien (#2293)", () => {
     renderForm();
 
     expect(screen.getByText("Aucun résultat à enregistrer")).toBeInTheDocument();
-    expect(screen.getByText("Aucune ligne de ce lien n'a été enregistrée.")).toBeInTheDocument();
+    expect(screen.getByText("Vérifiez que la page affiche un classement, ou saisissez votre résultat à la main.")).toBeInTheDocument();
     expect(screen.queryByText("Résultats enregistrés avec succès !")).not.toBeInTheDocument();
   });
 });
@@ -1183,5 +1186,48 @@ describe("TcnScrapeForm — épreuve trop grande pour le site (#2001)", () => {
     expect(captureEvent.mock.calls.map(([nom]) => nom).filter((nom) => nom.startsWith("results_import_"))).toEqual([evenement]);
     expect(screen.queryByText("Saisie manuelle de votre participation")).not.toBeInTheDocument();
     expect(apiClient.reportPendingProvider).not.toHaveBeenCalled();
+  });
+});
+
+describe("TcnScrapeForm — l'issue d'import s'annonce et vient à l'écran (#2302)", () => {
+  const course = { id: 42, name: "Triathlon", event_type: "triathlon-m" } as ImportedCourse;
+  const issues: [string, Parameters<typeof importMock.set>[0]][] = [
+    ["Résultats enregistrés avec succès !", { phase: "done", imported: 3, courses: [course] }],
+    ["Résultats déjà enregistrés", { phase: "done", skipped: 3, courses: [course] }],
+    ["Import partiel : 1 série sur 2 manque", { phase: "done", imported: 3, heatsEnumerated: 2, failures: [{ heat_slug: "s", reason: "timeout" }] as HeatFailure[] }],
+    ["Aucun résultat enregistré", { phase: "done", passiveSources: [{ url: "u", course_name: "c", message: "Déjà suivie." }] }],
+    ["Aucun résultat à enregistrer", { phase: "done" }],
+    ["Impossible d'importer automatiquement", { phase: "error", error: "Page illisible." }],
+  ];
+
+  it.each(issues)("annonce « %s » une fois, avec le titre affiché, sans toast", async (titre, fin) => {
+    const scrollIntoView = vi.fn();
+    const original = Element.prototype.scrollIntoView;
+    Element.prototype.scrollIntoView = scrollIntoView;
+    try {
+      const { rerenderForm } = renderForm();
+      const region = annonceIssue();
+      expect(region).toHaveTextContent("");
+      await userEvent.type(champUrl(), "https://www.klikego.com/resultats/x");
+      importMock.set({ running: true, phase: "saving", progress: 1, total: 3 });
+      rerenderForm();
+      expect(region).toBeEmptyDOMElement();
+      expect(scrollIntoView).not.toHaveBeenCalled();
+      const focus = document.activeElement;
+
+      importMock.set({ running: false, ...fin });
+      rerenderForm();
+
+      expect(annonceIssue()).toBe(region);
+      expect(region?.textContent).toBe(titre);
+      expect(screen.getByText(titre)).toBeVisible();
+      expect(scrollIntoView.mock.contexts).toContain(screen.getByTestId("issue-import"));
+      expect(document.activeElement).toBe(focus);
+      expect(toast.success).not.toHaveBeenCalled();
+      expect(toast.error).not.toHaveBeenCalled();
+      expect(toast.warning).not.toHaveBeenCalled();
+    } finally {
+      Element.prototype.scrollIntoView = original;
+    }
   });
 });

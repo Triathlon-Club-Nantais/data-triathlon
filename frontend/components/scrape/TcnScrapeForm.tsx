@@ -13,8 +13,8 @@ import { formatEventName } from "@/lib/utils/event";
 import { formatAttente, motCompte, plural } from "@/lib/utils/format";
 import { isHttpUrl } from "@/lib/utils/url";
 import { useSaveParticipation } from "@/lib/queries/participations";
-import { useImportStream, type ImportState } from "@/hooks/useImportStream";
-import { aSignaler, avisSources, echecImport, estDoublon, estIgnore, estPartiel, estSansResultat, SANS_RESULTAT, evenementErreur, motifEchec as motifEchecDe, titreDiffere } from "@/lib/import-outcome";
+import { useImportStream } from "@/hooks/useImportStream";
+import { aSignaler, avisSources, echecImport, estDoublon, estIgnore, estPartiel, estSansResultat, SANS_RESULTAT, evenementErreur, motifEchec as motifEchecDe } from "@/lib/import-outcome";
 import { ProviderDetector, ID_VERDICT } from "./ProviderDetector";
 import { Skeleton } from "@/components/ui/skeleton";
 import type { ImportedCourse, ParticipationSubmitted, ScrapedPreview } from "@/lib/types";
@@ -122,6 +122,28 @@ export function TcnScrapeForm() {
   // impossible signale et ouvre la saisie manuelle.
   const motifEchec = motifEchecDe(importStream.state);
 
+  // Un seul titre par issue, affiché et annoncé (#2302).
+  const titreIssue = sansResultat
+    ? SANS_RESULTAT.titre
+    : ignore
+      ? "Aucun résultat enregistré"
+      : isDuplicate
+        ? "Résultats déjà enregistrés"
+        : partiel
+          ? `Import partiel : ${motCompte(failures.length, "série")} sur ${heatsEnumerated} ${plural(failures.length, "manque", "manquent")}`
+          : phase === "done"
+            ? "Résultats enregistrés avec succès !"
+            : (echecImport(importStream.state, 0)?.titre ?? "");
+
+  // La fin vécue à l'écran amène le bandeau sous les yeux, sans déplacer le focus (#2302).
+  const bandeauRef = useRef<HTMLDivElement>(null);
+  const phaseVue = useRef(phase);
+  useEffect(() => {
+    if (phaseVue.current === phase) return;
+    phaseVue.current = phase;
+    if (phase === "done" || phase === "error") bandeauRef.current?.scrollIntoView?.({ block: "nearest" });
+  }, [phase]);
+
   // Défense en profondeur alignée sur le backend (`ScrapeRequest.url: HttpUrl`,
   // 422 dès la porte, cf. `schemas/scrape.py`) : on filtre côté UI pour ne pas
   // envoyer une requête qu'on sait invalide, et pour rendre la contrainte
@@ -182,19 +204,16 @@ export function TcnScrapeForm() {
     const soumise = soumiseRef.current;
     if (motifEchec !== "lecture" || !soumise || reportedRef.current === soumise) return;
     reportedRef.current = soumise;
-    toastEchec(importStream.state);
     if (aSignaler(importStream.state)) apiClient.reportPendingProvider(soumise).catch(() => {});
     setManual(true);
     captureEvent(...evenementErreur(motifEchec));
   }, [motifEchec, importStream.state]);
 
-  // Les autres causes ne se taisent pas pour autant : le toast reste, la
-  // télémétrie aussi, seuls le signalement et la saisie manuelle sautent.
+  // Les autres causes gardent leur télémétrie : seuls le signalement et la saisie manuelle sautent.
   useEffect(() => {
     const soumise = soumiseRef.current;
     if (motifEchec === null || motifEchec === "lecture" || reportedRef.current === soumise) return;
     reportedRef.current = soumise;
-    toastEchec(importStream.state);
     captureEvent(...evenementErreur(motifEchec));
   }, [motifEchec, importStream.state]);
 
@@ -436,158 +455,157 @@ export function TcnScrapeForm() {
           </div>
         )}
 
-        {sansResultat && (
-          <div style={{ marginTop: 14 }}>
-            <Alert status="warning" title={SANS_RESULTAT.titre}>
-              {SANS_RESULTAT.description}
-            </Alert>
-          </div>
-        )}
-        {phase === "done" && !isDuplicate && !ignore && !sansResultat && (
-          <div style={{ marginTop: 14 }}>
-            <Alert
-              status={partiel ? "warning" : "success"}
-              title={
-                partiel
-                  ? `Import partiel : ${motCompte(failures.length, "série")} sur ${heatsEnumerated} ${plural(failures.length, "manque", "manquent")}`
-                  : "Résultats enregistrés avec succès !"
-              }
-              action={
-                partiel ? (
-                  <Button variant="secondary" size="sm" onClick={submit}>
-                    Relancer l&apos;import
-                  </Button>
-                ) : null
-              }
-            >
-              <BilanChiffres
-                imported={imported}
-                updated={updated}
-                skipped={skipped}
-                heatsEnumerated={heatsEnumerated}
-                heatsImported={heatsImported}
-                heatsCached={heatsCached}
-                heatsFailed={heatsFailed}
-              />
-              {failures.length > 0 && (
-                <>
-                  <ul style={{ margin: "8px 0 0", paddingLeft: 18 }}>
-                    {failures.slice(0, MAX_ECHECS_LISTES).map((f, i) => (
-                      <li key={`${f.heat_slug}-${i}`}>
-                        Série « {f.heat_slug} » : {causeSerie(f.reason)}.
-                      </li>
-                    ))}
-                  </ul>
-                  {failures.length > MAX_ECHECS_LISTES && (
-                    <div style={{ marginTop: 4 }}>
-                      … et {failures.length - MAX_ECHECS_LISTES} autres séries.
-                    </div>
-                  )}
-                </>
-              )}
-              <AvisSources avis={avis} />
-              <CourseNavigator courses={courses} />
-            </Alert>
-          </div>
-        )}
-        {ignore && (
-          <div style={{ marginTop: 14 }}>
-            <Alert status="warning" title="Aucun résultat enregistré">
-              <AvisSources avis={avis} />
-              <CourseNavigator courses={courses} importees={false} />
-            </Alert>
-          </div>
-        )}
-        {isDuplicate && (
-          <div style={{ marginTop: 14 }}>
-            <Alert status="success" title="Résultats déjà enregistrés">
-              Ces résultats ont déjà été ajoutés. Les statistiques sont à jour
-              {skipped > 0 && ` (${motCompte(skipped, "participant")} en base)`}.
-              <CourseNavigator courses={courses} importees={false} />
-            </Alert>
-          </div>
-        )}
-        {motifEchec === "plafond" && (
-          <div style={{ marginTop: 14 }}>
-            <Alert status="warning" title="Trop d'imports dans l'heure">
-              {attenteRestante > 0
-                ? `Réessayez dans ${formatAttente(attenteRestante)}.`
-                : "Vous pouvez réessayer maintenant."}{" "}
-              Cette limite protège les sites des chronométreurs ; vos imports précédents sont bien enregistrés.
-            </Alert>
-          </div>
-        )}
-        {motifEchec === "service" && (
-          <div style={{ marginTop: 14 }}>
-            <Alert
-              status="warning"
-              title="Le service n'a pas répondu"
-              action={<Button variant="secondary" size="sm" onClick={submit}>Réessayer</Button>}
-            >
-              L&apos;import n&apos;a pas pu aboutir — connexion interrompue ou service momentanément indisponible.
-              L&apos;adresse que vous avez collée n&apos;est pas en cause.
-            </Alert>
-          </div>
-        )}
-        {motifEchec === "coupure" && (
-          <div style={{ marginTop: 14 }}>
-            <Alert
-              status="warning"
-              title={echecImport(importStream.state, 0)!.titre}
-              action={<Button variant="secondary" size="sm" onClick={submit}>Renvoyer l&apos;adresse</Button>}
-            >
-              {echecImport(importStream.state, 0)!.description}
-            </Alert>
-          </div>
-        )}
-        {motifEchec === "en_cours" && (
-          <div style={{ marginTop: 14 }}>
-            <Alert
-              status="warning"
-              title="Import déjà en cours"
-              action={<Button variant="secondary" size="sm" onClick={submit}>Réessayer</Button>}
-            >
-              {error}
-            </Alert>
-          </div>
-        )}
-        {motifEchec === "differe" && (
-          <div style={{ marginTop: 14 }}>
-            <Alert
-              status="success"
-              title={titreDiffere(importStream.state.errorKind)}
-              action={importStream.state.errorKind === "updating" && (
-                <Link href="/resultats" className="tcn-btn tcn-btn--sm tcn-btn--secondary">Voir les résultats</Link>
-              )}
-            >
-              {error}
-            </Alert>
-          </div>
-        )}
-        {motifEchec === "trop_grande" && (
-          <div style={{ marginTop: 14 }}>
-            <Alert status="warning" title="Épreuve trop grande pour être importée maintenant">
-              {error}
-            </Alert>
-          </div>
-        )}
-        {/* Cette alerte ne dit plus que l'**échec de lecture avéré** : le
-            « fournisseur non reconnu » avant tentative est le verdict de la
-            ligne sous le champ, et il ne se dit qu'une fois (ACT-6).
-            `!saved` : une fois la saisie manuelle enregistrée, réinviter à
-            saisir à la main contredirait l'accusé de réception juste dessous. */}
-        {!saved && motifEchec === "lecture" && (
-          <div style={{ marginTop: 14 }}>
-            <Alert
-              status="warning"
-              title="Impossible d'importer automatiquement"
-              action={<Button variant="secondary" size="sm" onClick={ouvrirSaisie}>Saisir à la main</Button>}
-            >
-              {error ?? "Le lien fourni n'a pas pu être lu."}{" "}
-              Vous pouvez saisir votre participation manuellement.
-            </Alert>
-          </div>
-        )}
+        <div ref={bandeauRef} data-testid="issue-import" style={{ scrollMarginTop: 72 }}>
+          <AnnonceStatut texte={titreIssue} />
+          {sansResultat && (
+            <div style={{ marginTop: 14 }}>
+              <Alert status="warning" title={titreIssue}>
+                {SANS_RESULTAT.description}
+              </Alert>
+            </div>
+          )}
+          {phase === "done" && !isDuplicate && !ignore && !sansResultat && (
+            <div style={{ marginTop: 14 }}>
+              <Alert
+                status={partiel ? "warning" : "success"}
+                title={titreIssue}
+                action={
+                  partiel ? (
+                    <Button variant="secondary" size="sm" onClick={submit}>
+                      Relancer l&apos;import
+                    </Button>
+                  ) : null
+                }
+              >
+                <BilanChiffres
+                  imported={imported}
+                  updated={updated}
+                  skipped={skipped}
+                  heatsEnumerated={heatsEnumerated}
+                  heatsImported={heatsImported}
+                  heatsCached={heatsCached}
+                  heatsFailed={heatsFailed}
+                />
+                {failures.length > 0 && (
+                  <>
+                    <ul style={{ margin: "8px 0 0", paddingLeft: 18 }}>
+                      {failures.slice(0, MAX_ECHECS_LISTES).map((f, i) => (
+                        <li key={`${f.heat_slug}-${i}`}>
+                          Série « {f.heat_slug} » : {causeSerie(f.reason)}.
+                        </li>
+                      ))}
+                    </ul>
+                    {failures.length > MAX_ECHECS_LISTES && (
+                      <div style={{ marginTop: 4 }}>
+                        … et {failures.length - MAX_ECHECS_LISTES} autres séries.
+                      </div>
+                    )}
+                  </>
+                )}
+                <AvisSources avis={avis} />
+                <CourseNavigator courses={courses} />
+              </Alert>
+            </div>
+          )}
+          {ignore && (
+            <div style={{ marginTop: 14 }}>
+              <Alert status="warning" title={titreIssue}>
+                <AvisSources avis={avis} />
+                <CourseNavigator courses={courses} importees={false} />
+              </Alert>
+            </div>
+          )}
+          {isDuplicate && (
+            <div style={{ marginTop: 14 }}>
+              <Alert status="success" title={titreIssue}>
+                Ces résultats ont déjà été ajoutés. Les statistiques sont à jour
+                {skipped > 0 && ` (${motCompte(skipped, "participant")} en base)`}.
+                <CourseNavigator courses={courses} importees={false} />
+              </Alert>
+            </div>
+          )}
+          {motifEchec === "plafond" && (
+            <div style={{ marginTop: 14 }}>
+              <Alert status="warning" title={titreIssue}>
+                {attenteRestante > 0
+                  ? `Réessayez dans ${formatAttente(attenteRestante)}.`
+                  : "Vous pouvez réessayer maintenant."}{" "}
+                Cette limite protège les sites des chronométreurs ; vos imports précédents sont bien enregistrés.
+              </Alert>
+            </div>
+          )}
+          {motifEchec === "service" && (
+            <div style={{ marginTop: 14 }}>
+              <Alert
+                status="warning"
+                title={titreIssue}
+                action={<Button variant="secondary" size="sm" onClick={submit}>Réessayer</Button>}
+              >
+                L&apos;import n&apos;a pas pu aboutir — connexion interrompue ou service momentanément indisponible.
+                L&apos;adresse que vous avez collée n&apos;est pas en cause.
+              </Alert>
+            </div>
+          )}
+          {motifEchec === "coupure" && (
+            <div style={{ marginTop: 14 }}>
+              <Alert
+                status="warning"
+                title={titreIssue}
+                action={<Button variant="secondary" size="sm" onClick={submit}>Renvoyer l&apos;adresse</Button>}
+              >
+                {echecImport(importStream.state, 0)!.description}
+              </Alert>
+            </div>
+          )}
+          {motifEchec === "en_cours" && (
+            <div style={{ marginTop: 14 }}>
+              <Alert
+                status="warning"
+                title={titreIssue}
+                action={<Button variant="secondary" size="sm" onClick={submit}>Réessayer</Button>}
+              >
+                {error}
+              </Alert>
+            </div>
+          )}
+          {motifEchec === "differe" && (
+            <div style={{ marginTop: 14 }}>
+              <Alert
+                status="success"
+                title={titreIssue}
+                action={importStream.state.errorKind === "updating" && (
+                  <Link href="/resultats" className="tcn-btn tcn-btn--sm tcn-btn--secondary">Voir les résultats</Link>
+                )}
+              >
+                {error}
+              </Alert>
+            </div>
+          )}
+          {motifEchec === "trop_grande" && (
+            <div style={{ marginTop: 14 }}>
+              <Alert status="warning" title={titreIssue}>
+                {error}
+              </Alert>
+            </div>
+          )}
+          {/* Cette alerte ne dit plus que l'**échec de lecture avéré** : le
+              « fournisseur non reconnu » avant tentative est le verdict de la
+              ligne sous le champ, et il ne se dit qu'une fois (ACT-6).
+              `!saved` : une fois la saisie manuelle enregistrée, réinviter à
+              saisir à la main contredirait l'accusé de réception juste dessous. */}
+          {!saved && motifEchec === "lecture" && (
+            <div style={{ marginTop: 14 }}>
+              <Alert
+                status="warning"
+                title={titreIssue}
+                action={<Button variant="secondary" size="sm" onClick={ouvrirSaisie}>Saisir à la main</Button>}
+              >
+                {error ?? "Le lien fourni n'a pas pu être lu."}{" "}
+                Vous pouvez saisir votre participation manuellement.
+              </Alert>
+            </div>
+          )}
+        </div>
       </Card>
 
       {manual && (
@@ -1043,15 +1061,4 @@ function ImportBar({
       )}
     </div>
   );
-}
-
-/** Toast d'un échec vécu à l'écran : bâti sur la cause, jamais sur le message
- *  d'exception, qui porte l'anglais du navigateur sur une coupure réseau. */
-function toastEchec(state: ImportState) {
-  const echec = echecImport(state, state.retryAfter ?? 0);
-  if (!echec) return;
-  const motif = motifEchecDe(state);
-  const annonce =
-    motif === "differe" ? toast.success : motif === "coupure" || motif === "en_cours" ? toast.warning : toast.error;
-  annonce(echec.titre, { description: echec.description });
 }

@@ -103,7 +103,7 @@ export function estSansResultat(state: Parameters<typeof estDoublon>[0]): boolea
 
 export const SANS_RESULTAT = {
   titre: "Aucun résultat à enregistrer",
-  description: "Aucune ligne de ce lien n'a été enregistrée.",
+  description: "Vérifiez que la page affiche un classement, ou saisissez votre résultat à la main.",
 };
 
 /** « N résultats ajoutés · M mis à jour · K déjà présents », les libellés du bilan à l'écran. */
