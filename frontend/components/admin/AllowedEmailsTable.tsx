@@ -118,6 +118,7 @@ export function AllowedEmailsTable() {
 
   return (
     <div className="space-y-4">
+      <h2 className="font-semibold">Adresses préinscrites</h2>
       {/* `flex-col`/`@xl:flex-row` : sur 375 px, le champ e-mail était écrasé
           contre un `<select>` en `w-48` fixe (#479, ADM-11). La bascule suit la
           largeur du conteneur, pas de la fenêtre : la barre latérale en mange

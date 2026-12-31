@@ -492,7 +492,7 @@ export const NAV: NavSection[] = [
         id: "u-acces",
         label: "Accès et mots de passe",
         description:
-          "Adresses autorisées au back-office, code d'accès du site, mot de passe bénévoles et fermeture des sessions ouvertes.",
+          "Adresses préinscrites, code d'accès du site, mot de passe bénévoles et fermeture des sessions ouvertes.",
         href: "/admin/acces",
         helpAnchor: "acces-backoffice",
         permission: ["allowed_emails:manage", "site_access:manage", "benevole_access:manage", "sessions:revoke"],

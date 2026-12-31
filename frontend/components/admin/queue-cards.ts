@@ -15,6 +15,17 @@ export const QUEUE_CARDS =
   "max-sm:[&_td]:block max-sm:[&_td]:p-0 max-sm:[&_td]:whitespace-normal max-sm:[&_td]:wrap-anywhere " +
   "max-sm:[&_button]:h-11 max-sm:[&_button]:flex-1";
 
+/**
+ * Mêmes cartes que `QUEUE_CARDS`, mais sur la largeur du `@container` qui
+ * entoure la table : de 640 à 900 px la barre latérale laisse moins que les
+ * ~790 px du catalogue, et les actions sortaient du cadre (#2303).
+ */
+export const QUEUE_CARDS_CONTAINER =
+  "@max-[52rem]:block @max-[52rem]:[&_thead]:sr-only @max-[52rem]:[&_tbody]:block " +
+  "@max-[52rem]:[&_tbody_tr]:grid @max-[52rem]:[&_tbody_tr]:gap-2 @max-[52rem]:[&_tbody_tr]:p-4 " +
+  "@max-[52rem]:[&_td]:block @max-[52rem]:[&_td]:p-0 @max-[52rem]:[&_td]:whitespace-normal @max-[52rem]:[&_td]:wrap-anywhere " +
+  "@max-[52rem]:[&_button]:h-11 @max-[52rem]:[&_button]:flex-1";
+
 /** La file reçoit le focus après une décision : la ligne qui le portait disparaît. */
 export const QUEUE_FOCUS =
   "rounded-xl focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--tcn-orange)]";

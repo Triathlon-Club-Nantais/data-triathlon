@@ -39,10 +39,14 @@ import { formatDate } from "@/lib/utils/date";
 import { motCompte, plural } from "@/lib/utils/format";
 import type { CourseBrief } from "@/lib/types";
 import { Champ } from "./AdminFilterField";
-import { QUEUE_CARDS } from "./queue-cards";
+import { QUEUE_CARDS_CONTAINER } from "./queue-cards";
 import { DeleteCourseDialog } from "./DeleteCourseDialog";
 import { CourseParticipationsDialog } from "./CourseParticipationsDialog";
 import { EditCourseDialog } from "./EditCourseDialog";
+
+// En cartes, chaque action porte son texte et garde au moins sa largeur.
+const ACTION = "@max-[52rem]:min-w-fit @max-[52rem]:gap-1.5 @max-[52rem]:px-3";
+const TEXTE = "@min-[52rem]:hidden";
 
 /**
  * Le catalogue d'épreuves, côté administration (#117).
@@ -180,8 +184,8 @@ export function CoursesAdminTable({
   return (
     <div className="space-y-4">
       {barre}
-      <Card className="p-0">
-        <Table role="table" className={QUEUE_CARDS}>
+      <Card className="@container p-0">
+        <Table role="table" className={QUEUE_CARDS_CONTAINER}>
           <TableHeader role="rowgroup">
             <TableRow role="row">
               <TableHead role="columnheader">Épreuve</TableHead>
@@ -196,7 +200,7 @@ export function CoursesAdminTable({
           <TableBody role="rowgroup">
             {data.map((course) => (
               <TableRow role="row" key={course.id}>
-                <TableCell role="cell" className="sm:max-w-xs sm:truncate">
+                <TableCell role="cell" className="@min-[52rem]:max-w-xs @min-[52rem]:truncate">
                   <span className="tabular-nums text-xs text-muted-foreground">n° {course.id}</span>{" "}
                   {course.name}
                   {course.event_type_origin === "fallback" && (
@@ -220,7 +224,7 @@ export function CoursesAdminTable({
                       href={course.source_url}
                       target="_blank"
                       rel="noreferrer"
-                      className="inline-flex items-center gap-1 text-primary hover:underline max-sm:min-h-11"
+                      className="inline-flex items-center gap-1 text-primary hover:underline @max-[52rem]:min-h-11"
                       title={course.source_url}
                     >
                       {providerLabel(course.provider)}
@@ -239,7 +243,7 @@ export function CoursesAdminTable({
                       indiscernables à la lecture d'écran ; `title` suffit à
                       l'infobulle, plutôt qu'installer @radix-ui/react-tooltip
                       pour trois boutons. */}
-                  <div className="flex justify-end gap-1.5">
+                  <div className="flex flex-wrap justify-end gap-1.5">
                     {/* Un vrai `<Link>` habillé en bouton, et non un `Button`
                         qui se rendrait en lien : celui-ci reste un `<button>`
                         pour Base UI, qui pose alors les sémantiques natives
@@ -250,45 +254,50 @@ export function CoursesAdminTable({
                       href={`/courses/${course.id}`}
                       className={cn(
                         buttonVariants({ variant: "outline", size: "icon-sm" }),
-                        "text-muted-foreground hover:bg-muted hover:text-foreground max-sm:h-11 max-sm:flex-1",
+                        "text-muted-foreground hover:bg-muted hover:text-foreground @max-[52rem]:h-11 @max-[52rem]:flex-1",
+                        ACTION,
                       )}
                       title="Voir la page publique"
                       aria-label={`Page publique — ${course.name}`}
                     >
                       <Eye />
+                      <span className={TEXTE}>Page publique</span>
                     </Link>
                     <Button
                       size="icon-sm"
                       variant="outline"
-                      className="text-muted-foreground hover:bg-muted hover:text-foreground"
+                      className={cn("text-muted-foreground hover:bg-muted hover:text-foreground", ACTION)}
                       title="Voir les résultats"
                       aria-label={`Résultats — ${course.name}`}
                       onClick={() => setADetailler(course)}
                     >
                       <ListOrdered />
+                      <span className={TEXTE}>Résultats</span>
                     </Button>
                     {peutCorriger && (
                       <Button
                         size="icon-sm"
                         variant="outline"
-                        className="border-primary/25 text-primary hover:border-primary/50 hover:bg-primary/10 hover:text-primary"
+                        className={cn("border-primary/25 text-primary hover:border-primary/50 hover:bg-primary/10 hover:text-primary", ACTION)}
                         title="Corriger l'épreuve"
                         aria-label={`Corriger — ${course.name}`}
                         onClick={() => setACorriger(course)}
                       >
                         <Pencil />
+                        <span className={TEXTE}>Corriger</span>
                       </Button>
                     )}
                     {peutSupprimer && (
                       <Button
                         size="icon-sm"
                         variant="outline"
-                        className="max-sm:ml-6 border-destructive/25 text-destructive hover:border-destructive/50 hover:bg-destructive/10 hover:text-destructive"
+                        className={cn("@max-[52rem]:ml-6 border-destructive/25 text-destructive hover:border-destructive/50 hover:bg-destructive/10 hover:text-destructive", ACTION)}
                         title="Supprimer l'épreuve"
                         aria-label={`Supprimer — ${course.name}`}
                         onClick={() => setASupprimer(course)}
                       >
                         <Trash2 />
+                        <span className={TEXTE}>Supprimer</span>
                       </Button>
                     )}
                   </div>
