@@ -7,6 +7,7 @@ import sys
 import pytest
 from sqlalchemy import text
 from sqlalchemy.exc import IntegrityError, OperationalError, SQLAlchemyError
+from uvicorn.logging import AccessFormatter
 
 from app import cli
 from app.core import logging as app_logging
@@ -117,3 +118,29 @@ def test_a_command_that_fails_on_the_database_exits_1_without_the_row(monkeypatc
     assert raised.value.code == 1
     assert capsys.readouterr().out == ""
     assert _NAME not in _RedactingFormatter().format(caplog.records[-1])
+
+
+def test_the_access_log_drops_the_query_string(monkeypatch):
+    stream = io.StringIO()
+    handler = logging.StreamHandler(stream)
+    handler.setFormatter(AccessFormatter('%(client_addr)s "%(request_line)s" %(status_code)s', use_colors=False))
+    access, root = logging.getLogger("uvicorn.access"), logging.getLogger()
+    for name, value in (("handlers", [handler]), ("filters", []), ("propagate", False), ("level", logging.INFO), ("disabled", False)):
+        monkeypatch.setattr(access, name, value)
+    monkeypatch.setattr(root, "handlers", list(root.handlers))
+    monkeypatch.setattr(root, "level", root.level)
+    monkeypatch.setattr(app_logging._state, "configured", False)
+
+    app_logging.setup_logging(stream=io.StringIO())
+    access.info('%s - "%s %s HTTP/%s" %d', "127.0.0.1:1", "GET", "/api/v1/athletes?name=Zorglub", "1.1", 200)
+
+    assert stream.getvalue() == '127.0.0.1:1 "GET /api/v1/athletes HTTP/1.1" 200 OK\n'
+
+
+@pytest.mark.parametrize("args", [(), ("a",), ({"a": 1},), ("a", "b", None, "d", 200)])
+def test_the_access_filter_accepts_any_record_shape(args):
+    record = logging.LogRecord("uvicorn.access", logging.INFO, "", 0, "m", args, None)
+    before = record.args
+
+    assert app_logging._drop_query_string(record) is True
+    assert record.args == before

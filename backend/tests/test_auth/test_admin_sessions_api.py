@@ -59,6 +59,7 @@ def test_le_journal_nomme_l_acteur(client, ouvrir_session, caplog):
 
     trace = "\n".join(enregistrement.getMessage() for enregistrement in caplog.records)
     assert f"actor={acteur.id}" in trace
+    assert "scope=all" in trace
 
 
 def test_une_adresse_ferme_ses_comptes_et_epargne_les_autres(
@@ -119,7 +120,8 @@ def test_le_journal_nomme_la_portee(client, ouvrir_session, caplog):
 
     trace = "\n".join(enregistrement.getMessage() for enregistrement in caplog.records)
     assert f"actor={acteur.id}" in trace
-    assert "fuite@exemple.fr" in trace
+    assert "scope=account" in trace
+    assert "fuite@exemple.fr" not in trace
 
 
 def test_sans_session_c_est_401(client):
