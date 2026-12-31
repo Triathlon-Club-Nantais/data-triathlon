@@ -41,7 +41,7 @@ Deux méritent un flag rouge : **Principe II — couches à sens unique**
 (un router n'ouvre pas de session, un service ne construit pas de SQL, une
 **seule** définition de `is_tcn` / `tcn_clause` dans `app/core/club.py` —
 trois listes divergentes = bug #76) et **Principe III — TDD sans réseau,
-NON-NÉGOCIABLE** (httpx mocké avec **`respx`**, fixtures dans
+NON-NÉGOCIABLE** (httpx simulé par **`httpx.MockTransport`** ou un faux client, fixtures dans
 `backend/tests/fixtures/`, réseau réel isolé derrière le marker
 `integration`). Les quatre autres (langue, contrats API/CLI, neutralité
 des paramètres, YAGNI) se lisent d'une traite.
@@ -182,7 +182,7 @@ Fichier : `backend/tests/`. La structure calque les couches :
 Deux commandes à connaître :
 
 - `uv run pytest -m "not integration"` — défaut CI, tests unitaires, **sans
-  réseau** (respx mocke httpx). C'est ce que tu lances avant chaque commit.
+  réseau** (httpx est simulé par `MockTransport` ou un faux client). C'est ce que tu lances avant chaque commit.
 - `uv run pytest -m integration` — réseau réel, jamais en CI, à lancer
   localement avant de toucher à un scraper.
 
