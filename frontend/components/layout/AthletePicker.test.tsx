@@ -719,3 +719,43 @@ describe("AthletePicker — event search line (#2052)", () => {
     expect(screen.queryByText(NAME)).not.toBeInTheDocument();
   });
 });
+
+describe("AthletePicker: starting text (#2297)", () => {
+  const ouvrir = (initialQuery?: string) =>
+    render(<AthletePicker mode="select" initialQuery={initialQuery} onClose={() => {}} onPick={onPick} />);
+  const onPick = vi.fn();
+
+  beforeEach(() => {
+    searchAthletes.mockReset();
+    onPick.mockReset();
+  });
+
+  it("fills and selects the field, and searches without typing or choosing", async () => {
+    searchAthletes.mockResolvedValue([{ ...ATHLETE, gender: "F", club: "TCN", participation_count: 2 }]);
+    ouvrir("Marie Gaudin");
+
+    const champ = screen.getByRole("combobox") as HTMLInputElement;
+    expect(champ).toHaveValue("Marie Gaudin");
+    expect(champ.selectionStart).toBe(0);
+    expect(champ.selectionEnd).toBe("Marie Gaudin".length);
+    expect(screen.queryByText("Aucune fiche à ce nom")).not.toBeInTheDocument();
+    expect(await screen.findByRole("option")).toBeInTheDocument();
+    expect(searchAthletes).toHaveBeenCalledWith("Marie Gaudin", 13);
+    expect(onPick).not.toHaveBeenCalled();
+  });
+
+  it("suggests the last name alone when the starting text finds nothing", async () => {
+    searchAthletes.mockResolvedValue([]);
+    ouvrir("Marie Gaudin");
+
+    expect(await screen.findByText("Aucune fiche à ce nom")).toBeInTheDocument();
+    expect(
+      screen.getByText("Essayez votre nom de famille seul. Sans résultat publié, votre fiche n'existe pas encore."),
+    ).toBeInTheDocument();
+
+    // A typed text is no longer the starting one: back to the usual message.
+    await userEvent.type(screen.getByRole("combobox"), "Gaudin", { initialSelectionStart: 0, initialSelectionEnd: 12 });
+    expect(await screen.findByText("Votre fiche apparaîtra avec votre premier résultat publié.")).toBeInTheDocument();
+    expect(screen.queryByText("Aucune fiche à ce nom")).not.toBeInTheDocument();
+  });
+});

@@ -387,6 +387,31 @@ describe("AppNav: searching is not choosing (#952)", () => {
     expect(screen.getByRole("dialog", { name: "Rechercher un athlète" })).toBeInTheDocument();
   });
 
+  it("opens the select palette on the starting text of OPEN_PICKER_EVENT, never the search ones (#2297)", async () => {
+    searchAthletes.mockResolvedValue([]);
+    afficher(null);
+    act(() => {
+      window.dispatchEvent(new CustomEvent("tcn-athlete-open-picker", { detail: "Jean Dupont" }));
+    });
+    expect(await screen.findByRole("combobox")).toHaveValue("Jean Dupont");
+
+    await userEvent.keyboard("{Escape}");
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+    await userEvent.keyboard("{Control>}k{/Control}");
+
+    expect(await screen.findByRole("combobox")).toHaveValue("");
+  });
+
+  it("gives a linked account no starting text, which the search mode would put in a URL (#2297)", async () => {
+    afficher({ ...SESSION, athlete: { id: 12, prenom: "Jean", nom: "Dupont" } });
+    await screen.findByRole("button", { name: /^Compte/ });
+    act(() => {
+      window.dispatchEvent(new CustomEvent("tcn-athlete-open-picker", { detail: "Jean Dupont" }));
+    });
+
+    expect(await screen.findByRole("combobox")).toHaveValue("");
+  });
+
   it("navigates without touching the remembered athlete when opened with Ctrl+K", async () => {
     window.localStorage.setItem("tcn-athlete", JSON.stringify({ id: 12, prenom: "Jean", nom: "Dupont" }));
     searchAthletes.mockResolvedValue([COEQUIPIER]);

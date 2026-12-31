@@ -45,7 +45,8 @@ export function AppNav({ initialExpanded = false }: { initialExpanded?: boolean 
   const [drawerOpen, setDrawerOpen] = useState(false);
   // Deux usages, deux modes (#952) : la recherche ne fait que naviguer ; seule
   // la désignation demandée par `OPEN_PICKER_EVENT` retient l'athlète.
-  const [pickerMode, setPickerMode] = useState<PickerMode | null>(null);
+  // Le texte de départ (#2297) vit avec le mode : il part avec la palette qui l'a reçu.
+  const [picker, setPicker] = useState<{ mode: PickerMode; initialQuery?: string } | null>(null);
   // `expanded` vient désormais du cookie lu par `app/layout.tsx` (#482,
   // NAV-3), synchrone dès le premier rendu — plus rien à y lire au montage.
   // Le raccourci clavier reste client-only : `navigator` n'existe pas au rendu
@@ -69,7 +70,7 @@ export function AppNav({ initialExpanded = false }: { initialExpanded?: boolean 
         e.preventDefault();
         // Une palette déjà ouverte garde son mode : la basculer en silence
         // changerait ce qu'écrit le choix en cours (#952).
-        setPickerMode((m) => m ?? "search");
+        setPicker((p) => p ?? { mode: "search" });
       }
     };
     window.addEventListener("keydown", onKey);
@@ -78,14 +79,18 @@ export function AppNav({ initialExpanded = false }: { initialExpanded?: boolean 
 
   // Ouverture de la palette demandée depuis un écran qui n'en porte pas
   // l'état — l'invitation de Mon espace (#502, revue UI/UX item 11).
-  // `AppNav` reste l'unique porteur de `pickerMode` ; l'événement ne fait que
+  // `AppNav` reste l'unique porteur de `picker` ; l'événement ne fait que
   // le lui demander, comme `onOpenPicker` le fait déjà pour le rail et la
   // barre mobile.
   // Un compte rattaché (#1325) ne désigne personne : sa fiche tient lieu de
   // choix, la palette s'ouvre en simple recherche.
   const compteRattache = Boolean(session?.athlete);
   useEffect(() => {
-    const onOpen = () => setPickerMode((m) => m ?? (compteRattache ? "search" : "select"));
+    const onOpen = (e: Event) => {
+      const { detail } = e as CustomEvent<string | undefined>;
+      // Jamais de texte en mode recherche : il y finirait dans l'URL du lien vers les épreuves.
+      setPicker((p) => p ?? (compteRattache ? { mode: "search" } : { mode: "select", initialQuery: detail || undefined }));
+    };
     window.addEventListener(OPEN_PICKER_EVENT, onOpen);
     return () => window.removeEventListener(OPEN_PICKER_EVENT, onOpen);
   }, [compteRattache]);
@@ -224,7 +229,7 @@ export function AppNav({ initialExpanded = false }: { initialExpanded?: boolean 
         rechercheDisponible
           ? () => {
               fermer?.();
-              setPickerMode((m) => m ?? "search");
+              setPicker((p) => p ?? { mode: "search" });
             }
           : undefined
       }
@@ -445,7 +450,7 @@ export function AppNav({ initialExpanded = false }: { initialExpanded?: boolean 
           <img src="/logo-tcn.png" alt={CLUB_NAME} style={{ height: 24, display: "block" }} />
         </Link>
         {rechercheDisponible && (
-          <button type="button" aria-label="Rechercher un athlète" onClick={() => setPickerMode((m) => m ?? "search")} style={carreSecondaire}>
+          <button type="button" aria-label="Rechercher un athlète" onClick={() => setPicker((p) => p ?? { mode: "search" })} style={carreSecondaire}>
             <Search size={18} />
           </button>
         )}
@@ -544,9 +549,10 @@ export function AppNav({ initialExpanded = false }: { initialExpanded?: boolean 
         </SheetContent>
       </Sheet>
 
-      {pickerMode && (
+      {picker && (
         <AthletePicker
-          mode={pickerMode}
+          mode={picker.mode}
+          initialQuery={picker.initialQuery}
           screens={toutesSections
             .flatMap((sec) =>
               sec.items.map((i) => ({
@@ -565,10 +571,10 @@ export function AppNav({ initialExpanded = false }: { initialExpanded?: boolean 
                   ]
                 : [],
             )}
-          onClose={() => setPickerMode(null)}
+          onClose={() => setPicker(null)}
           onPick={(a) => {
-            if (pickerMode === "select") writeAthlete(a);
-            setPickerMode(null);
+            if (picker.mode === "select") writeAthlete(a);
+            setPicker(null);
             router.push(`/athletes/${a.id}`);
           }}
         />

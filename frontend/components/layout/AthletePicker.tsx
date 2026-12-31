@@ -35,9 +35,9 @@ export const ATHLETE_CHANGED_EVENT = "tcn-athlete-changed";
 
 /**
  * Émis sur `window` pour demander l'ouverture de la palette de sélection
- * (#502, revue UI/UX item 11). Même forme que `ATHLETE_CHANGED_EVENT` — pas de
- * payload, l'abonné (`AppNav`, seul à porter l'état `pickerOpen`) réagit en
- * ouvrant sa propre modale. Appelant : l'invitation de Mon espace, qui n'a par elle-même ni route ni état pour ouvrir la
+ * (#502, revue UI/UX item 11). L'abonné (`AppNav`, seul à porter l'état de la
+ * modale) l'ouvre ; un `CustomEvent` peut porter en `detail` le texte de départ
+ * de la recherche (#2297). Appelant : l'invitation de Mon espace, qui n'a par elle-même ni route ni état pour ouvrir la
  * palette quand l'athlète retenu a disparu ; #503 et #504 en auront besoin
  * aussi.
  */
@@ -205,15 +205,19 @@ export function AthletePicker({
   onClose,
   onPick,
   screens = [],
+  initialQuery = "",
 }: {
   mode: PickerMode;
   onClose: () => void;
   onPick: (athlete: PickedAthlete) => void;
   screens?: ScreenLink[];
+  /** Posé sélectionné dans le champ, donc remplacé dès la frappe (#2297). */
+  initialQuery?: string;
 }) {
-  const [query, setQuery] = useState("");
+  const [query, setQuery] = useState(initialQuery);
   const [rows, setRows] = useState<AthleteSearchResult[]>([]);
-  const [loading, setLoading] = useState(false);
+  // Vrai d'emblée avec un texte de départ, sinon « aucun résultat » clignote avant la requête.
+  const [loading, setLoading] = useState(initialQuery.length >= 2);
   const [erreur, setErreur] = useState<unknown>(null);
   const [tentative, setTentative] = useState(0);
   // Un 429 donne son délai : « Réessayer » reste inerte tant qu'il court, le
@@ -286,6 +290,7 @@ export function AthletePicker({
   const choisir = (a: AthleteSearchResult) => onPick({ id: a.id, prenom: a.prenom, nom: a.nom });
 
   const q = query.trim();
+  const nothingForInitialQuery = initialQuery !== "" && query === initialQuery;
   const withScreens = !designation && screens.length > 0;
   const matchedScreens = !withScreens || q.length < 2 ? [] : screens.filter((e) => foldAccents(e.label).includes(foldAccents(q)));
   const eventHref =
@@ -340,6 +345,9 @@ export function AthletePicker({
         icon={<span>⌕</span>}
         value={query}
         autoFocus
+        onFocus={(e) => {
+          if (query === initialQuery) e.target.select();
+        }}
         onChange={(e) => setQuery(e.target.value)}
         role="combobox"
         aria-label={withScreens ? "Rechercher un nom ou un écran" : "Rechercher un athlète"}
@@ -501,8 +509,14 @@ export function AthletePicker({
         {query.trim().length >= 2 && !loading && !echec && rows.length === 0 && matchedScreens.length === 0 && (
           <EmptyState
             bare
-            title="Aucun athlète trouvé"
-            description={designation ? "Votre fiche apparaîtra avec votre premier résultat publié." : undefined}
+            title={nothingForInitialQuery ? "Aucune fiche à ce nom" : "Aucun athlète trouvé"}
+            description={
+              nothingForInitialQuery
+                ? "Essayez votre nom de famille seul. Sans résultat publié, votre fiche n'existe pas encore."
+                : designation
+                  ? "Votre fiche apparaîtra avec votre premier résultat publié."
+                  : undefined
+            }
             action={
               <div style={{ display: "flex", gap: 16, justifyContent: "center", alignItems: "center", flexWrap: "wrap" }}>
                 {designation && (
