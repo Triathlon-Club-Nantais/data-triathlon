@@ -459,7 +459,11 @@ export function TcnScrapeForm() {
           <AnnonceStatut texte={titreIssue} />
           {sansResultat && (
             <div style={{ marginTop: 14 }}>
-              <Alert status="warning" title={titreIssue}>
+              <Alert
+                status="warning"
+                title={titreIssue}
+                action={!saved && <Button variant="secondary" size="sm" onClick={ouvrirSaisie}>Saisir à la main</Button>}
+              >
                 {SANS_RESULTAT.description}
               </Alert>
             </div>

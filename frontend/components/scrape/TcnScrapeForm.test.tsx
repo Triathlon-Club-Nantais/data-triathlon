@@ -1124,6 +1124,15 @@ describe("TcnScrapeForm — un lien qui n'enregistre rien (#2293)", () => {
     expect(screen.getByText("Vérifiez que la page affiche un classement, ou saisissez votre résultat à la main.")).toBeInTheDocument();
     expect(screen.queryByText("Résultats enregistrés avec succès !")).not.toBeInTheDocument();
   });
+
+  it("opens the manual entry it recommends (#2302)", async () => {
+    importMock.set({ phase: "done" });
+    renderForm();
+
+    await userEvent.click(within(screen.getByTestId("issue-import")).getByRole("button", { name: "Saisir à la main" }));
+
+    expect(screen.getByText("Saisie manuelle de votre participation")).toHaveFocus();
+  });
 });
 
 describe("TcnScrapeForm — accès à la saisie manuelle", () => {
