@@ -72,7 +72,7 @@ function ComparisonTable({
 }) {
   return (
     <section className="break-inside-avoid space-y-2">
-      <table className="w-full text-sm tabular-nums">
+      <table className="w-full text-sm tabular-nums max-sm:[&_tr>*+*]:pl-3">
         <caption className="pb-2 text-left text-base font-bold">{caption}</caption>
         <thead>
           <tr className="border-b text-right">
