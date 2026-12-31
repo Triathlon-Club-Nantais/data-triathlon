@@ -76,10 +76,13 @@ describe("MesChiffres", () => {
     expect(screen.getByText("Distance inconnue")).toBeInTheDocument();
   });
 
-  it("keeps 0 km when there is no race", () => {
-    render(<MesChiffres courant={{ ...COURANT, epreuves: 0, podiums: 0, km: 0 }} precedent={null} />);
+  it("keeps only the recap link when the selection has no race (#2288)", () => {
+    render(<MesChiffres courant={{ ...COURANT, epreuves: 0, podiums: 0, km: 0, tempsSecondes: 0, meilleurRatio: null }} precedent={PRECEDENT} />);
 
-    expect(screen.getByText("Kilomètres").nextSibling).toHaveTextContent("0");
+    expect(screen.getByRole("link", { name: "Récap de la saison passée" })).toBeInTheDocument();
+    expect(screen.queryByText("Épreuves")).toBeNull();
+    expect(screen.queryByText("Pas encore de classement")).toBeNull();
+    expect(screen.queryByText(/Écart face à la saison précédente/)).toBeNull();
   });
 
   it("hides the kilometre delta when either total is incomplete", () => {
