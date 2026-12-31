@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { render, screen } from "@testing-library/react";
+import type { SessionUser } from "@/lib/types";
 
 const listSeasons = vi.fn();
 
@@ -21,6 +22,11 @@ vi.mock("next/navigation", () => ({
   usePathname: () => "/mon-espace",
   useSearchParams: () => new URLSearchParams(url.qs),
 }));
+
+// Session read by the header: `undefined` while pending or unreadable.
+const session = vi.hoisted(() => ({ data: undefined as unknown }));
+vi.mock("@/lib/queries/auth", () => ({ useHydratedSession: () => session }));
+const LINKED = { athlete: { id: 42, prenom: "Léa", nom: "Martin" } } as SessionUser;
 
 // `prefetch` ne se reflète sur aucun attribut DOM du <a> réel de next/link
 // (comportement purement interne, piloté par IntersectionObserver) : on ne
@@ -61,6 +67,7 @@ const SEASONS = [
 beforeEach(() => {
   vi.clearAllMocks();
   url.qs = "";
+  session.data = LINKED;
   listSeasons.mockResolvedValue(SEASONS);
 });
 
@@ -174,5 +181,31 @@ describe("MonEspacePage: personal page, the home page leads to the club (#1299, 
     expect(screen.queryByRole("heading", { name: "Le club" })).not.toBeInTheDocument();
     expect(screen.queryByRole("link", { name: /Voir la page Club/ })).toBeNull();
     expect(screen.getByRole("heading", { level: 1 })).toBeInTheDocument();
+  });
+});
+
+describe("MonEspacePage: filters belong to a linked account (#2285)", () => {
+  it.each([
+    ["signed out", null],
+    ["signed in without an athlete", { athlete: null }],
+  ])("shows only the « Mon espace » title when %s", async (_case, data) => {
+    session.data = data;
+    url.qs = "seasons=2026,2025";
+    await renderDashboard({ seasons: "2026,2025" });
+
+    expect(screen.getByRole("heading", { level: 1, name: "Mon espace" })).toBeInTheDocument();
+    expect(screen.getAllByText("Mon espace")).toHaveLength(1);
+    expect(screen.queryByTestId("dashboard-toolbar")).toBeNull();
+    expect(screen.queryByTestId("season-tags")).toBeNull();
+  });
+
+  it("reserves the header's room without exposing the filters while the session is unread or unreadable", async () => {
+    session.data = undefined;
+    await renderDashboard({});
+
+    expect(screen.getByRole("heading", { level: 1, name: "Mon espace" })).toBeInTheDocument();
+    expect(screen.getByTestId("dashboard-toolbar")).not.toBeVisible();
+    expect(screen.queryByRole("button", { name: /choisir les saisons/i })).toBeNull();
+    expect(screen.queryByRole("checkbox")).toBeNull();
   });
 });
