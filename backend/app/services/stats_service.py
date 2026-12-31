@@ -342,9 +342,10 @@ def _course_summary(db: Session, course_id: int) -> dict:
     seconds: list[int] = []
     gaps: list[float | None] = []
 
-    # L'épreuve, lue une fois : le sport et le caractère de relais commandent le
-    # schéma de segments de l'écart, et ne varient pas d'une ligne à l'autre.
-    course = course_repository.get(db, course_id)
+    # L'épreuve, relue en base (la synthèse est gardée, #2271) et une seule fois :
+    # le sport et le caractère de relais commandent le schéma de segments de
+    # l'écart, et ne varient pas d'une ligne à l'autre.
+    course = course_repository.get_fresh(db, course_id)
     # Alias de club déclarés (#635) — chargés une fois, jamais par ligne : une
     # épreuve porte jusqu'à ~1800 participations (#163).
     alias_map = club_alias_repository.canonical_map(db)
