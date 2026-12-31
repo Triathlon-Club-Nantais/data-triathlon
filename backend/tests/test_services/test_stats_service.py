@@ -230,7 +230,8 @@ def test_list_seasons_force_saison_courante_et_tri_decroissant(db_session, monke
     )
     participation_repository.create(db_session, athlete_id=a1.id, course_id=c_2023.id, bib_number="1", club="TCN")
     participation_repository.create(db_session, athlete_id=a1.id, course_id=c_2022.id, bib_number="2", club="TCN")
-    db_session.flush()
+    course_repository.recount(db_session, c_2023)
+    course_repository.recount(db_session, c_2022)
 
     seasons = stats_service.list_seasons(db_session)
     years = [s["start_year"] for s in seasons]
