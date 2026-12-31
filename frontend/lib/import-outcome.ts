@@ -74,13 +74,18 @@ export function estIgnore(
 /** `!partiel` en tête : un import tout en cache **plus** une série perdue ne
  *  doit pas escamoter la liste des manques derrière « déjà enregistrés ». */
 export function estDoublon(
-  state: Pick<ImportState, "phase" | "failures" | "cached" | "imported" | "updated" | "skipped" | "passiveSources">,
+  state: Pick<
+    ImportState,
+    "phase" | "failures" | "cached" | "imported" | "updated" | "skipped" | "passiveSources" | "courses"
+  >,
 ): boolean {
   return (
     state.phase === "done" &&
     !estPartiel(state) &&
     !estIgnore(state) &&
-    (state.cached || (state.imported === 0 && state.updated === 0 && state.skipped > 0))
+    // Sans ligne traitée, seule une épreuve en base permet de dire « déjà enregistrés » (#2280).
+    (state.cached ||
+      (state.imported === 0 && state.updated === 0 && (state.skipped > 0 || state.courses.length > 0)))
   );
 }
 

@@ -161,6 +161,15 @@ describe("ImportStreamProvider — l'import survit à la navigation", () => {
     expect(toast.success).not.toHaveBeenCalled();
   });
 
+  it("annonce déjà enregistré un import qui ne change rien, comme l'écran (#2280)", async () => {
+    const { terminer } = await lancerPuisQuitter();
+    await act(async () => terminer({ ...FIN, imported: 0, updated: 0, skipped: 0 } as ImportProgressEvent));
+
+    await waitFor(() => expect(toast.message).toHaveBeenCalledTimes(1));
+    expect(dernier(toast.message)[0]).toBe("Résultats déjà enregistrés");
+    expect(toast.success).not.toHaveBeenCalled();
+  });
+
   it("annonce un import partiel qui reste affiché, et le bilan survit au retour sur l'écran", async () => {
     const { terminer, naviguer } = await lancerPuisQuitter();
     await act(async () => terminer(PARTIEL));
