@@ -1979,3 +1979,17 @@ def test_athlete_race_results_flags_relays_carried_by_a_teammate(db_session):
             db_session, athlete.id, course_id=None, event_date=course.event_date, event_type="triathlon-m"
         )
         assert (result.total_time, result.is_relay, result.is_reliable) == ("02:00:00", True, True)
+
+
+def test_named_bibs_by_course_skips_nameless_ghosts_and_missing_bibs(db_session):
+    course = course_repository.get_or_create(
+        db_session, name="Duathlon", event_date=date(2025, 5, 4), event_type="duathlon-s"
+    )
+    for nom, bib in (("ALPHA", "1"), ("", "2"), ("BRAVO", None)):
+        athlete = athlete_repository.get_or_create(db_session, nom=nom, prenom="Test")
+        participation_repository.create(
+            db_session, athlete_id=athlete.id, course_id=course.id, bib_number=bib
+        )
+    db_session.flush()
+
+    assert participation_repository.named_bibs_by_course(db_session, [course.id]) == {course.id: {"1"}}
