@@ -39,7 +39,7 @@ import { formatDate } from "@/lib/utils/date";
 import { motCompte, plural } from "@/lib/utils/format";
 import type { CourseBrief } from "@/lib/types";
 import { Champ } from "./AdminFilterField";
-import { QUEUE_CARDS_CONTAINER } from "./queue-cards";
+import { QUEUE_CARDS_BELOW_52REM } from "./queue-cards";
 import { DeleteCourseDialog } from "./DeleteCourseDialog";
 import { CourseParticipationsDialog } from "./CourseParticipationsDialog";
 import { EditCourseDialog } from "./EditCourseDialog";
@@ -185,7 +185,7 @@ export function CoursesAdminTable({
     <div className="space-y-4">
       {barre}
       <Card className="@container p-0">
-        <Table role="table" className={QUEUE_CARDS_CONTAINER}>
+        <Table role="table" className={QUEUE_CARDS_BELOW_52REM}>
           <TableHeader role="rowgroup">
             <TableRow role="row">
               <TableHead role="columnheader">Épreuve</TableHead>

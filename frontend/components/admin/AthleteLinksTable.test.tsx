@@ -75,7 +75,8 @@ describe("AthleteLinksTable (#1633)", () => {
     afficher();
 
     const table = await screen.findByRole("table");
-    expect(table.className).toContain("max-sm:block");
+    expect(table).toHaveClass("@max-[30rem]:block");
+    expect(table.closest('[class~="@container"]')).not.toBeNull();
     expect(table).toHaveAttribute("role", "table");
     expect(within(table).getAllByRole("columnheader")).toHaveLength(4);
     expect(within(table).getAllByRole("cell")).toHaveLength(4);

@@ -214,7 +214,7 @@ describe("QualityQueueTable", () => {
 
     const lien = await screen.findByRole("link", { name: "Triathlon de Vertou" });
     expect(lien).toHaveAttribute("href", "/courses/7");
-    expect(lien).toHaveClass("max-sm:py-1");
+    expect(lien).toHaveClass("@max-[30rem]:py-1");
   });
 
   it("« Marquer fiable » envoie le verdict favorable (AC4)", async () => {
@@ -612,10 +612,10 @@ describe("QualityQueueTable", () => {
     rendre();
 
     const edit = await screen.findByRole("button", { name: "Éditer Triathlon de Vertou" });
-    expect(within(edit).getByText("Éditer").className).toContain("sm:hidden");
+    expect(within(edit).getByText("Éditer")).toHaveClass("@min-[30rem]:hidden");
     await userEvent.click(screen.getByRole("button", { name: /Afficher les sources — Triathlon de Vertou/ }));
     const detail = screen.getAllByRole("cell").find((cell) => cell.getAttribute("colspan") === "5")!;
-    expect(detail.className).toContain("max-sm:wrap-normal!");
+    expect(detail.className).toContain("@max-[30rem]:wrap-normal!");
   });
 
   it("keeps focus in the queue after a verdict empties page 2 (#2048)", async () => {
@@ -668,7 +668,8 @@ describe("QualityQueueTable", () => {
     rendre();
 
     const table = await screen.findByRole("table");
-    expect(table.className).toContain("max-sm:block");
+    expect(table).toHaveClass("@max-[30rem]:block");
+    expect(table.closest('[class~="@container"]')).not.toBeNull();
     expect(table).toHaveAttribute("role", "table");
     expect(within(table).getAllByRole("columnheader")).toHaveLength(5);
     expect(within(table).getAllByRole("cell")).toHaveLength(10);
@@ -689,7 +690,7 @@ describe("QualityQueueTable — labels on phones (#2282)", () => {
     rendre();
 
     const button = await screen.findByRole("button", { name });
-    expect(within(button).getByText(text).className).toContain("sm:hidden");
-    expect(button).toHaveClass("max-sm:min-w-fit", "max-sm:px-3");
+    expect(within(button).getByText(text)).toHaveClass("@min-[30rem]:hidden");
+    expect(button).toHaveClass("@max-[30rem]:min-w-fit", "@max-[30rem]:px-3");
   });
 });

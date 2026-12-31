@@ -8,7 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { EmptyState } from "@/components/ui/empty-state";
-import { QUEUE_CARDS, QUEUE_FOCUS, queueFinalFocus } from "@/components/admin/queue-cards";
+import { QUEUE_CARDS_BELOW_30REM, QUEUE_FOCUS, queueFinalFocus } from "@/components/admin/queue-cards";
 import { nomComplet } from "@/components/layout/AthletePicker";
 import { useAthleteLinks, useDetachAthleteLink } from "@/lib/queries/admin/claims";
 import { messageDeRefus } from "@/lib/api/refus";
@@ -38,13 +38,13 @@ export function AthleteLinksTable() {
         {data.length === 0 ? (
           <EmptyState title="Aucun compte rattaché" description="Une demande validée ci-dessus apparaîtra ici." />
         ) : (
-          <Card className="p-0">
-            <Table role="table" className={QUEUE_CARDS}>
+          <Card className="@container p-0">
+            <Table role="table" className={QUEUE_CARDS_BELOW_30REM}>
               <TableHeader role="rowgroup">
                 <TableRow role="row">
                   <TableHead role="columnheader">Compte</TableHead>
                   <TableHead role="columnheader">Fiche</TableHead>
-                  <TableHead role="columnheader">Adhésion par la licence</TableHead>
+                  <TableHead role="columnheader" className="whitespace-normal">Adhésion par la licence</TableHead>
                   <TableHead role="columnheader">
                     <span className="sr-only">Actions</span>
                   </TableHead>
@@ -53,16 +53,16 @@ export function AthleteLinksTable() {
               <TableBody role="rowgroup">
                 {data.map((link) => (
                   <TableRow role="row" key={link.user.id}>
-                    <TableCell role="cell">
+                    <TableCell role="cell" className="whitespace-normal wrap-anywhere @min-[30rem]:min-w-44">
                       {link.user.display_name && <div className="font-semibold">{link.user.display_name}</div>}
                       <div className="text-sm text-muted-foreground">{link.user.email}</div>
                     </TableCell>
-                    <TableCell role="cell">
+                    <TableCell role="cell" className="whitespace-normal">
                       <Link href={`/athletes/${link.athlete.id}`} className="underline underline-offset-2">
                         {nomComplet(link.athlete)}
                       </Link>
                     </TableCell>
-                    <TableCell role="cell">{link.licensed_this_season ? "Licencié cette saison" : "Pas de licence cette saison"}</TableCell>
+                    <TableCell role="cell" className="whitespace-normal">{link.licensed_this_season ? "Licencié cette saison" : "Pas de licence cette saison"}</TableCell>
                     <TableCell role="cell">
                       <Button
                         size="sm"

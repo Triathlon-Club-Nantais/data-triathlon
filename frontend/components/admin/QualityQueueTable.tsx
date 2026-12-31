@@ -54,13 +54,13 @@ import { messageRescrapePartiel, useRescrapeStream } from "@/hooks/useRescrapeSt
 import type { CourseBrief } from "@/lib/types";
 import { Champ } from "./AdminFilterField";
 import { EditCourseDialog } from "./EditCourseDialog";
-import { QUEUE_CARDS, QUEUE_FOCUS } from "./queue-cards";
+import { QUEUE_CARDS_BELOW_30REM, QUEUE_FOCUS } from "./queue-cards";
 import { ReliabilityVerdictDialog, type Verdict } from "./ReliabilityVerdictDialog";
 
 const TOUTES = "all";
 
 // Phone cards: the button takes its text's width, and the row wraps (#2282).
-const ACTION = "min-h-11 min-w-11 max-sm:min-w-fit max-sm:gap-1.5 max-sm:px-3";
+const ACTION = "min-h-11 min-w-11 @max-[30rem]:min-w-fit @max-[30rem]:gap-1.5 @max-[30rem]:px-3";
 
 const PORTEE_ID = "portee-relecture";
 
@@ -293,8 +293,8 @@ export function QualityQueueTable({
                 description="Le filtre ne s'applique qu'à la page affichée. Changez de page ou choisissez une autre anomalie."
               />
             ) : (
-              <Card className="p-0">
-                <Table role="table" className={QUEUE_CARDS}>
+              <Card className="@container p-0">
+                <Table role="table" className={QUEUE_CARDS_BELOW_30REM}>
                   <TableHeader role="rowgroup">
                     <TableRow role="row">
                       <TableHead role="columnheader" className="w-11">
@@ -318,7 +318,7 @@ export function QualityQueueTable({
                           <Button
                             size="icon-sm"
                             variant="ghost"
-                            className="min-h-11 min-w-11 max-sm:w-full max-sm:justify-start"
+                            className="min-h-11 min-w-11 @max-[30rem]:w-full @max-[30rem]:justify-start"
                             aria-expanded={ouverte}
                             aria-label={
                               ouverte
@@ -332,7 +332,7 @@ export function QualityQueueTable({
                             ) : (
                               <ChevronRight size={14} aria-hidden="true" />
                             )}
-                            <span className="sm:hidden">Sources</span>
+                            <span className="@min-[30rem]:hidden">Sources</span>
                           </Button>
                         </TableCell>
                         <TableCell role="cell" className="whitespace-normal">
@@ -342,7 +342,7 @@ export function QualityQueueTable({
                               page publique » de `CoursesAdminTable`. */}
                           <Link
                             href={`/courses/${course.id}`}
-                            className="font-medium text-primary hover:underline max-sm:py-1"
+                            className="font-medium text-primary hover:underline @max-[30rem]:py-1"
                           >
                             {course.name}
                           </Link>
@@ -383,7 +383,7 @@ export function QualityQueueTable({
                                   onClick={() => setATrancher({ course, verdict: "douteuse" })}
                                 >
                                   <ShieldAlert />
-                                  <span className="sm:hidden">Marquer douteuse</span>
+                                  <span className="@min-[30rem]:hidden">Marquer douteuse</span>
                                 </Button>
                                 <Button
                                   size="icon-sm"
@@ -394,7 +394,7 @@ export function QualityQueueTable({
                                   onClick={() => setATrancher({ course, verdict: "calcule" })}
                                 >
                                   <RotateCcw />
-                                  <span className="sm:hidden">Revenir à l&apos;avis calculé</span>
+                                  <span className="@min-[30rem]:hidden">Revenir à l&apos;avis calculé</span>
                                 </Button>
                               </>
                             )}
@@ -432,7 +432,7 @@ export function QualityQueueTable({
                                   ) : (
                                     <RefreshCw size={14} aria-hidden="true" />
                                   )}
-                                  <span className="sm:hidden">
+                                  <span className="@min-[30rem]:hidden">
                                     {active ? "Relecture en cours" : "Relire la source"}
                                   </span>
                                 </Button>
@@ -448,7 +448,7 @@ export function QualityQueueTable({
                                 onClick={() => setACorriger(course)}
                               >
                                 <Pencil size={14} />
-                                <span className="sm:hidden">Éditer</span>
+                                <span className="@min-[30rem]:hidden">Éditer</span>
                               </Button>
                             )}
                           </div>
@@ -461,7 +461,7 @@ export function QualityQueueTable({
                             colSpan={5}
                             // Les cellules du tableau imbriqué héritent sinon de la coupure
                             // en plein mot des cartes.
-                            className="bg-muted/30 max-sm:wrap-normal! max-sm:[&_td]:wrap-normal!"
+                            className="bg-muted/30 @max-[30rem]:wrap-normal! @max-[30rem]:[&_td]:wrap-normal!"
                           >
                             <SourcesDepliees
                               courseId={course.id}

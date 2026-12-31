@@ -17,10 +17,24 @@ export const QUEUE_CARDS =
 
 /**
  * Mêmes cartes que `QUEUE_CARDS`, mais sur la largeur du `@container` qui
- * entoure la table : de 640 à 900 px la barre latérale laisse moins que les
- * ~790 px du catalogue, et les actions sortaient du cadre (#2303).
+ * entoure la table : de 640 à 900 px la barre latérale laisse moins que le
+ * tableau, et les actions sortaient du cadre (#2303, #2310).
+ *
+ * Un seuil par largeur de tableau, pour ne pas mettre en cartes un tableau qui
+ * tient. Les trois chaînes sont écrites en entier : Tailwind ne génère que les
+ * classes qu'il lit telles quelles.
  */
-export const QUEUE_CARDS_CONTAINER =
+export const QUEUE_CARDS_BELOW_30REM =
+  "@max-[30rem]:block @max-[30rem]:[&_thead]:sr-only @max-[30rem]:[&_tbody]:block " +
+  "@max-[30rem]:[&_tbody_tr]:grid @max-[30rem]:[&_tbody_tr]:gap-2 @max-[30rem]:[&_tbody_tr]:p-4 " +
+  "@max-[30rem]:[&_td]:block @max-[30rem]:[&_td]:p-0 @max-[30rem]:[&_td]:whitespace-normal @max-[30rem]:[&_td]:wrap-anywhere " +
+  "@max-[30rem]:[&_button]:h-11 @max-[30rem]:[&_button]:flex-1";
+export const QUEUE_CARDS_BELOW_44REM =
+  "@max-[44rem]:block @max-[44rem]:[&_thead]:sr-only @max-[44rem]:[&_tbody]:block " +
+  "@max-[44rem]:[&_tbody_tr]:grid @max-[44rem]:[&_tbody_tr]:gap-2 @max-[44rem]:[&_tbody_tr]:p-4 " +
+  "@max-[44rem]:[&_td]:block @max-[44rem]:[&_td]:p-0 @max-[44rem]:[&_td]:whitespace-normal @max-[44rem]:[&_td]:wrap-anywhere " +
+  "@max-[44rem]:[&_button]:h-11 @max-[44rem]:[&_button]:flex-1";
+export const QUEUE_CARDS_BELOW_52REM =
   "@max-[52rem]:block @max-[52rem]:[&_thead]:sr-only @max-[52rem]:[&_tbody]:block " +
   "@max-[52rem]:[&_tbody_tr]:grid @max-[52rem]:[&_tbody_tr]:gap-2 @max-[52rem]:[&_tbody_tr]:p-4 " +
   "@max-[52rem]:[&_td]:block @max-[52rem]:[&_td]:p-0 @max-[52rem]:[&_td]:whitespace-normal @max-[52rem]:[&_td]:wrap-anywhere " +
