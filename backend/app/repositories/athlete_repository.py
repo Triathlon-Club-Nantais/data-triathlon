@@ -69,6 +69,12 @@ def unaccent_like(column, pattern: str):
     return func.unaccent(func.lower(column)).like(pattern, escape="\\")
 
 
+def _indexed_like(column, pattern: str):
+    """`unaccent_like`, écrit comme l'expression de l'index `ix_athletes_name_trgm` :
+    toute autre forme l'ignore (#2268)."""
+    return func.f_unaccent(func.lower(column)).like(pattern, escape="\\")
+
+
 def name_filter(term: str, *, also=None):
     """Filtre nom **ou** prénom d'athlète, mot à mot, sans casse ni accents.
 
@@ -85,22 +91,24 @@ def name_filter(term: str, *, also=None):
     `also(pattern)` ajoute d'autres colonnes où chaque mot peut aussi se trouver
     (nom d'équipe et équipiers d'un relais, #894).
 
-    `unaccent` désigne l'extension PostgreSQL en production et la fonction
-    applicative enregistrée sur la connexion SQLite en développement : même nom,
-    donc une seule expression ici. Aucun index n'est utilisable de ce fait, sans
-    conséquence — le filtre porte sur une seule épreuve ou une page de résultats.
+    `f_unaccent` désigne en PostgreSQL l'enveloppe IMMUTABLE de l'extension
+    `unaccent` (migration b2268f4a9c1e) et en SQLite une fonction applicative
+    enregistrée à la connexion : même nom, donc une seule expression ici.
 
     Un terme sans mot (blancs seuls, ex. `name=%20`) ne matche **rien** : voir
     le commentaire sur le `false()` de retour.
     """
     clauses = []
     for word in deaccent(term).split():
+        # Sous 3 caractères, aucun trigramme : PostgreSQL choisirait quand même
+        # l'index et le lirait en entier, plus lent que la table.
+        like = _indexed_like if len(word) >= 3 else unaccent_like
         word = escape_like(word)
         pattern = f"%{word.lower()}%"
         clauses.append(
             or_(
-                unaccent_like(Athlete.nom, pattern),
-                unaccent_like(Athlete.prenom, pattern),
+                like(Athlete.nom, pattern),
+                like(Athlete.prenom, pattern),
                 *(also(pattern) if also else ()),
             )
         )

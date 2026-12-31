@@ -210,6 +210,11 @@ def _postgres_engine():
     with engine.begin() as connection:
         for extension in ("pg_trgm", "unaccent"):
             connection.exec_driver_sql(f"CREATE EXTENSION IF NOT EXISTS {extension}")
+        # Posée par la migration b2268f4a9c1e, que `create_all` ne joue pas.
+        connection.exec_driver_sql(
+            "CREATE OR REPLACE FUNCTION f_unaccent(text) RETURNS text "
+            "LANGUAGE sql IMMUTABLE STRICT PARALLEL SAFE RETURN unaccent($1)"
+        )
     Base.metadata.drop_all(bind=engine)
     Base.metadata.create_all(bind=engine)
     yield engine

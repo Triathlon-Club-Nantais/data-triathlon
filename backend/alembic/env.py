@@ -35,6 +35,9 @@ _UNCOMPARABLE_EXPRESSION_INDEXES = {
     "ix_participations_club_normalized",
     "ix_athletes_identity_last_first",
     "ix_athletes_identity_first_last",
+    # Créé par la migration b2268f4a9c1e, non déclaré au modèle : PostgreSQL y relit
+    # `lower((nom)::text)`.
+    "ix_athletes_name_trgm",
 }
 # Déclarés au modèle avec `ddl_if(dialect="postgresql")` : absents ailleurs, à dessein.
 _POSTGRESQL_ONLY_INDEXES = {"ix_courses_name_trgm"}
