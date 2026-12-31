@@ -25,7 +25,7 @@ updates:
         update-types:
           - "minor"
           - "patch"
-      # `fastapi[standard]` et `uvicorn[standard]` échappaient au groupe
+      # `fastapi[standard]` (alors déclaré ainsi) et `uvicorn[standard]` échappaient au groupe
       # ci-dessus, une PR isolée chacune par salve (#418, #419) : le parser uv
       # nomme l'entrée du manifeste avec ses extras et celle du lock sans
       # (`uvicorn[standard]` contre `uvicorn`), les deux ne fusionnent jamais,
