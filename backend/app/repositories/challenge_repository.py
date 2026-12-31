@@ -1,6 +1,6 @@
 """Accès aux tables Challenge (#1008)."""
 from collections.abc import Sequence
-from datetime import date, timedelta
+from datetime import date
 
 from sqlalchemy import delete, func, select, update
 from sqlalchemy.orm import Session, selectinload
@@ -50,19 +50,6 @@ def upsert(db: Session, *, name: str, event_date: date, source_url: str) -> Chal
     challenge.scraped_at = utcnow()
     db.flush()
     return challenge
-
-
-def find_named_near(db: Session, *, name: str, event_date: date, days: int) -> Challenge | None:
-    """Un Challenge de ce nom daté à `days` jours au plus de cette date, le plus ancien créé."""
-    return (
-        db.query(Challenge)
-        .filter(
-            Challenge.name == name,
-            Challenge.event_date.between(event_date - timedelta(days=days), event_date + timedelta(days=days)),
-        )
-        .order_by(Challenge.id)
-        .first()
-    )
 
 
 def replace_links(db: Session, challenge: Challenge, course_ids: Sequence[int]) -> None:

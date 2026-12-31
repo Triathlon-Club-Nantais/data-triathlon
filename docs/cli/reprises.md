@@ -34,26 +34,6 @@ bilan partiel (`interrupted`), code `130` ; ce qui est fait reste commité et un
 nouvelle simulation ne le contient plus. Logique :
 `services/athlete_reconciliation.py`. Procédure : `docs/ci-cd.md`.
 
-## `purge-timepulse-duplicates` (#1004)
-
-Nettoyage **ponctuel** : une épreuve timepulse d'avant #674 (nom nu) que son
-premier rescrape a doublée par ses épreuves qualifiées. Sans `--yes`, la
-commande liste et n'écrit rien. Avec `--yes`, elle passe par
-`admin_actions.delete_course`, le geste de l'écran, journalisé au nom du compte
-`--by-email` (le journal exige un auteur). Garde : **chaque** dossard nommé de
-l'épreuve doit être repris par une épreuve de même URL active, même date, dont le
-nom la prolonge par ` - <parcours>` ; un seul dossard orphelin la garde. La
-logique vit dans `services/timepulse_cleanup.py`. Procédure : `docs/ci-cd.md`.
-
-## `purge-relay-twins` (#1195, #1197)
-
-Même patron que `purge-timepulse-duplicates` : une épreuve solo laissée à côté
-de sa jumelle relais (même URL active, même nom, même date) par un rescrape
-d'après #963. Garde : **chaque** dossard nommé de l'épreuve solo doit être repris
-par la jumelle ; une équipe absente du relais la garde, donc rescraper avant de
-purger. Depuis #1204 l'import requalifie en place quand il le peut, la commande
-ne reprend que l'existant. Logique : `services/relay_twin_cleanup.py`.
-
 ## `backfill-genders` (#1201)
 
 Rattrapage **ponctuel** du sexe vide des fiches, prérequis de #990. Sans
@@ -62,17 +42,6 @@ Rattrapage **ponctuel** du sexe vide des fiches, prérequis de #990. Sans
 (`sex`, `sexe`, `gender`, `genre`) sinon la catégorie
 (`utils.gender_from_category`). Une fiche n'est remplie que si **tous** ses
 indices s'accordent. Logique : `services/gender_backfill.py`.
-
-## `requalify-challenges` (#1008)
-
-Reprise **ponctuelle** des classements Challenge importés avant #1008 comme des
-épreuves (Klikego 286 et 287 en production). Sans `--yes`, la commande liste et
-n'écrit rien. Avec `--yes`, elle enregistre le Challenge (`challenge_service.save`)
-**puis** supprime l'épreuve par `admin_actions.delete_course`, journalisé au nom
-du compte `--by-email`. Elle applique le test de l'import : nom passant
-`heat_is_challenge`, et au moins 90 % des athlètes présents sur au moins deux
-autres épreuves du même jour. La logique vit dans
-`services/challenge_requalification.py`. À lancer une fois après le déploiement.
 
 ## `anonymize-youth` (#1906)
 

@@ -28,11 +28,8 @@ from app.cli.commands.grant_role import grant_role
 from app.cli.commands.import_member_emails import import_member_emails
 from app.cli.commands.import_sheet import import_sheet
 from app.cli.commands.purge_orphans import purge_orphans
-from app.cli.commands.purge_relay_twins import purge_relay_twins
 from app.cli.commands.purge_retention import purge_retention
-from app.cli.commands.purge_timepulse_duplicates import purge_timepulse_duplicates
 from app.cli.commands.reconcile_athletes import reconcile_athletes
-from app.cli.commands.requalify_challenges import requalify_challenges
 from app.cli.commands.rescrape_db import rescrape_db
 from app.cli.commands.revoke_sessions import revoke_sessions
 from app.cli.commands.set_site_code import set_site_code
@@ -56,10 +53,7 @@ app.command("import-member-emails")(import_member_emails)
 app.command("import-sheet")(import_sheet)
 app.command("purge-orphans")(purge_orphans)
 app.command("purge-retention")(purge_retention)
-app.command("purge-relay-twins")(purge_relay_twins)
-app.command("purge-timepulse-duplicates")(purge_timepulse_duplicates)
 app.command("reconcile-athletes")(reconcile_athletes)
-app.command("requalify-challenges")(requalify_challenges)
 app.command("rescrape-db")(rescrape_db)
 app.command("revoke-sessions")(revoke_sessions)
 app.command("set-site-code")(set_site_code)

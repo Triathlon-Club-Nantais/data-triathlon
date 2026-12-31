@@ -10,7 +10,6 @@ from app.core.config import get_settings
 from app.repositories import (
     athlete_repository,
     club_stats_repository,
-    course_repository,
     participation_repository,
     tcn_count_repository,
 )
@@ -151,19 +150,6 @@ def test_result_stats_read_the_ranking_once_and_parse_each_time_once(
     assert len([s for s in seen if "participation_teammates" in s]) == 1
     assert len(seen) == 4
     assert len(parsed) == len(set(parsed))
-
-
-def test_courses_named_like_come_with_raw_data(db_session, patch_scraper):
-    patch_scraper(_scraped(3))
-    import_service.import_event(db_session, URL, get_settings())
-    db_session.expunge_all()
-    courses = course_repository.list_named_like(db_session, "nantes")
-
-    with _statements(db_session) as seen:
-        lines = [p.raw_data["line"] for course in courses for p in course.participations]
-
-    assert sorted(lines) == [1, 2, 3]
-    assert not seen
 
 
 def test_split_medians_cache_keeps_the_federal_filter_apart(db_session, patch_scraper):

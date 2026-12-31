@@ -10,7 +10,7 @@ Une ligne n'est jamais créatrice d'athlète : sans appariement unique, elle est
 l'empreinte de son nom est testée à l'enregistrement.
 """
 from collections import Counter
-from collections.abc import Iterable, Set
+from collections.abc import Iterable
 from dataclasses import dataclass, field
 from datetime import date
 from typing import Literal
@@ -21,7 +21,6 @@ from app.core.athlete_identity import athlete_identity_keys
 from app.core.gender import gender_places
 from app.core.identity import identity_hashes
 from app.models.challenge import Challenge
-from app.models.participation import Participation
 from app.repositories import challenge_repository, opposition_repository
 from app.scrapers.base import ScrapedResult
 from app.scrapers.utils import heat_is_challenge
@@ -54,16 +53,6 @@ class ChallengeRow:
             raw_data=scraped.raw_data or None,
         )
 
-    @classmethod
-    def from_participation(cls, participation: Participation) -> "ChallengeRow":
-        return cls(
-            nom=participation.athlete.nom, prenom=participation.athlete.prenom,
-            bib_number=participation.bib_number, rank_overall=participation.rank_overall,
-            rank_gender=participation.rank_gender, rank_category=participation.rank_category,
-            total_time=participation.total_time, status=participation.status,
-            raw_data=participation.raw_data,
-        )
-
 
 @dataclass(frozen=True)
 class ChallengeMatch:
@@ -83,7 +72,6 @@ def match(
     rows: list[ChallengeRow],
     *,
     event_date: date | None,
-    exclude_course_ids: Set[int] = frozenset(),
     masked: Iterable[tuple[int, str | None, int]] = (),
 ) -> ChallengeMatch | None:
     """`masked` : (fiche, clé publiée, épreuve) des lignes que ce lot a anonymisées (#1906), que
@@ -96,7 +84,7 @@ def match(
     for athlete_id, source_key, last_name_key, first_name_key, course_id, course_name in (
         challenge_repository.athletes_on_date(db, event_date)
     ):
-        if course_id in exclude_course_ids or heat_is_challenge(course_name):
+        if heat_is_challenge(course_name):
             continue
         record_key = None if last_name_key is None else f"{last_name_key}|{first_name_key}"
         for key in {source_key, record_key} - {None}:
