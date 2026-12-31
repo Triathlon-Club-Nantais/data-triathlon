@@ -21,7 +21,10 @@ sauts, page → uuid → JSON. Trois particularités structurantes :
   source pagine alors par 500, contre 2000 en juillet ;
 - **403 dès la première page sur le runner GitHub du 21/12/2026** (#1878), alors
   que les passes des 07/12 et 14/12 y réussissaient et qu'elle répondait hors CI
-  le 23/12. Cause non établie : à re-sonder, pas à tenir pour normal ;
+  le 23/12. Même refus depuis la preview le 23/12 et sur le runner le 28/12.
+  Cause non établie, et le refus ne se contourne pas : le test réel est sorti de
+  la veille hebdomadaire, à lancer à la main
+  (`uv run pytest -m integration -k competitor -n 0`) ;
 - **la source ne publie aucun club** : une participation Competitor sort avec
   `club = ""` et n'est donc jamais marquée TCN. Limite assumée, pas un bug.
 

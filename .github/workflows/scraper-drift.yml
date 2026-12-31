@@ -35,10 +35,12 @@ jobs:
 
       # `-n 0` : séquentiel, pour ne pas quadrupler le débit sortant vers les
       # fournisseurs (#508). `-rf` liste les échecs en fin de sortie.
+      # Competitor (IRONMAN) refuse les serveurs hébergés (403, #1878) : son test
+      # se lance à la main, sinon la veille reste rouge et masque les autres.
       - name: Tests d'intégration des scrapers
         run: |
           set -o pipefail
-          uv run pytest -m integration -n 0 -rf -q 2>&1 | tee integration-report.txt
+          uv run pytest -m integration -k "not competitor" -n 0 -rf -q 2>&1 | tee integration-report.txt
 
       - name: Signaler la dérive
         if: failure()
