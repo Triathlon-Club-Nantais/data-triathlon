@@ -493,7 +493,8 @@ export function TcnScrapeForm() {
         {isDuplicate && (
           <div style={{ marginTop: 14 }}>
             <Alert status="success" title="Résultats déjà enregistrés">
-              Ces résultats ont déjà été ajoutés. Les statistiques sont à jour ({skipped} participants en base).
+              Ces résultats ont déjà été ajoutés. Les statistiques sont à jour
+              {skipped > 0 && ` (${motCompte(skipped, "participant")} en base)`}.
               <CourseNavigator courses={courses} importees={false} />
             </Alert>
           </div>

@@ -84,6 +84,10 @@ une `Error` nue.
   message s'ajoute au bilan. L'écran en liste cinq au plus, comme les séries
   perdues ; le toast, au-delà d'un, n'en donne que le compte et mène au bilan. Un doublon, lui, est une bonne nouvelle : alerte
   sans style d'erreur (#1927).
+- **Un import qui ne change rien est un doublon** (#2280) : ni ajout, ni mise à
+  jour, ni échec, ni source à signaler, et au moins une ligne ignorée ou une
+  épreuve en base. Sans épreuve ni ligne, rien n'est enregistré : pas de
+  « déjà enregistrés ».
 - **Un formulaire remonté reprend la portée avec l'adresse** (#1902), tant que
   l'adresse n'est pas retouchée.
 

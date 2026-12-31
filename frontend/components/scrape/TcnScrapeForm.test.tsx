@@ -1095,6 +1095,23 @@ describe("TcnScrapeForm — après un import", () => {
   });
 });
 
+describe("TcnScrapeForm — un import qui ne change rien (#2280)", () => {
+  it("s'annonce déjà enregistré, sans « 0 participants en base »", () => {
+    importMock.set({
+      phase: "done",
+      heatsEnumerated: 6,
+      heatsImported: 2,
+      heatsCached: 4,
+      courses: [{ id: 42, name: "Triathlon", event_type: "triathlon-m" }],
+    });
+    renderForm();
+
+    expect(screen.getByText("Résultats déjà enregistrés")).toBeInTheDocument();
+    expect(screen.queryByText("Résultats enregistrés avec succès !")).not.toBeInTheDocument();
+    expect(screen.queryByText(/participants? en base/)).not.toBeInTheDocument();
+  });
+});
+
 describe("TcnScrapeForm — accès à la saisie manuelle", () => {
   it("l'offre au repos et donne le focus au titre du formulaire", async () => {
     renderForm();
