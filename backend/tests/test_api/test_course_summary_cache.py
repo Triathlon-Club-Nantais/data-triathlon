@@ -2,6 +2,7 @@
 from datetime import date
 
 import pytest
+from sqlalchemy import update
 
 from app.models.athlete import Athlete
 from app.models.course import Course
@@ -72,3 +73,14 @@ def test_hidden_course_stays_hidden_once_cached(client, db_session):
     course = _race(db_session, "A", pending=True)
     stats_service.course_summary(db_session, course.id)
     assert client.get(f"/api/v1/courses/{course.id}/summary").status_code == 404
+
+
+def test_summary_reads_the_course_afresh_before_caching_it(db_session):
+    """Une correction validée entre le contrôle 404 et le calcul entre dans la valeur gardée."""
+    course = _race(db_session, "A")
+    assert course.ranked_by_laps is False
+    db_session.execute(
+        update(Course).where(Course.id == course.id).values(ranked_by_laps=True),
+        execution_options={"synchronize_session": False},
+    )
+    assert stats_service.course_summary(db_session, course.id)["histogram"] is None
