@@ -1,6 +1,7 @@
 from datetime import date, datetime
 
 import pytest
+from sqlalchemy import event
 
 from app.models.athlete import Athlete
 from app.models.course import Course
@@ -560,13 +561,42 @@ def test_distinct_seasons_compte_et_exclut_epreuves_sans_date(db_session):
     participation_repository.create(
         db_session, athlete_id=athlete.id, course_id=c_sans_date.id, bib_number="3", club="TCN"
     )
-    db_session.flush()
+    for course in (course_2025, c_2023, c_sans_date):
+        course_repository.recount(db_session, course)
 
     rows = participation_repository.distinct_seasons(db_session)
     by_year = {r["start_year"]: r for r in rows}
     assert set(by_year) == {2025, 2023}  # épreuve sans date exclue
     assert by_year[2025]["event_count"] == 1
     assert by_year[2025]["participation_count"] == 1
+
+
+def test_distinct_seasons_lit_les_compteurs_sans_lire_les_participations(db_session):
+    """#2265 : la liste des saisons ne parcourt plus `participations`."""
+    _athlete, course = _setup(db_session)
+    course.participation_count, course.tcn_count = 3, 2
+    autre = course_repository.get_or_create(
+        db_session, name="Tri sans club", event_date=date(2023, 10, 1), event_type="triathlon-s"
+    )
+    autre.participation_count = 5
+    db_session.flush()
+
+    statements = []
+
+    def record(_conn, _cursor, statement, *_args):
+        statements.append(statement)
+
+    engine = db_session.get_bind()
+    event.listen(engine, "before_cursor_execute", record)
+    try:
+        tous = participation_repository.distinct_seasons(db_session)
+        club = participation_repository.distinct_seasons(db_session, club_only=True)
+    finally:
+        event.remove(engine, "before_cursor_execute", record)
+
+    assert not [s for s in statements if "participations" in s]
+    assert sorted((r["start_year"], r["participation_count"]) for r in tous) == [(2023, 5), (2025, 3)]
+    assert club == [{"start_year": 2025, "event_count": 1, "participation_count": 2}]
 
 
 def _athlete_course(db):
