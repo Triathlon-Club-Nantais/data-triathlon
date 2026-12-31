@@ -16,12 +16,9 @@ uv run python -m app.cli rescrape-db --urls-from echecs.txt     # ou « - » pou
 uv run python -m app.cli import-sheet --json | jq -r '.failures[].url' \
   | uv run python -m app.cli rescrape-db --urls-from -
 uv run python -m app.cli club-labels --like nant   # libellés club vus en base, marqués TCN ou non
-uv run python -m app.cli purge-timepulse-duplicates   # épreuves timepulse d'avant #674 en double (--yes --by-email pour supprimer, #1004)
-uv run python -m app.cli purge-relay-twins            # épreuves solo doublées par leur relais (--yes --by-email pour supprimer, #1195)
 uv run python -m app.cli backfill-genders --json      # sexe vide des fiches, déduit de leurs résultats (--yes pour écrire, #1201)
 uv run python -m app.cli reconcile-athletes --json > simulation.json   # doublons d'athlètes existants, simulés (#906)
 uv run python -m app.cli reconcile-athletes --yes --by-email <adresse> --plan-from simulation.json   # applique le plan relu
-uv run python -m app.cli requalify-challenges         # épreuves qui sont des classements Challenge (--yes --by-email pour convertir, #1008)
 uv run python -m app.cli geocode-courses --limit 300 --json   # coordonnées des épreuves sans géocodage (carte, #975)
 uv run python -m app.cli geocode-courses --course 249 --course 250   # reprend une épreuve mal placée, même déjà géocodée (#1256)
 uv run python -m app.cli weather-courses --limit 500 --json   # météo du jour de course (Open-Meteo, ~600 appels/min gratuits) des épreuves géocodées, idempotente (#1370)

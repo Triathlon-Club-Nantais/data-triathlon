@@ -6,7 +6,7 @@ from datetime import date, datetime, timedelta
 
 from sqlalchemy import case, func, or_, select, update
 from sqlalchemy.exc import IntegrityError
-from sqlalchemy.orm import Session, selectinload, undefer
+from sqlalchemy.orm import Session, selectinload
 from sqlalchemy.sql.elements import ColumnElement
 
 from app.core.text import deaccent
@@ -908,21 +908,6 @@ def update_identity(db: Session, course: Course, **fields) -> Course:
         setattr(course, field_name, value)
     db.flush()
     return course
-
-
-def list_named_like(db: Session, fragment: str) -> list[Course]:
-    """Épreuves dont le nom contient `fragment`, casse ignorée, résultats et athlètes chargés."""
-    return (
-        db.query(Course)
-        .options(
-            selectinload(Course.participations).options(
-                selectinload(Participation.athlete), undefer(Participation.raw_data)
-            )
-        )
-        .filter(func.lower(Course.name).contains(fragment.lower()))
-        .order_by(Course.id)
-        .all()
-    )
 
 
 def list_named_with_source(db: Session, name: str, urls: Iterable[str]) -> list[Course]:

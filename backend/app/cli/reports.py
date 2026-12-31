@@ -246,22 +246,6 @@ def render_orphans_report(removed: int) -> str:
     ])
 
 
-def render_timepulse_duplicates_report(rows: list[dict], *, deleted: bool) -> str:
-    """Épreuves timepulse remplacées par leurs parcours qualifiés (#1004)."""
-    lines = ["=== ÉPREUVES TIMEPULSE REMPLACÉES ==="]
-    if not rows:
-        lines.append("Aucune épreuve à supprimer.")
-        return "\n".join(lines)
-    for row in rows:
-        replacements = ", ".join(str(i) for i in row["covered_by"])
-        lines.append(f"{row['course_id']}  {row['name']}  →  {replacements}")
-    lines.append(
-        f"{len(rows)} épreuve(s) supprimée(s)." if deleted
-        else f"{len(rows)} épreuve(s) à supprimer : relancer avec --yes --by-email <adresse>."
-    )
-    return "\n".join(lines)
-
-
 def render_gender_backfill_report(rows: list[dict], *, applied: bool) -> str:
     """Fiches dont le sexe vide est rattrapé (#1201)."""
     women = sum(1 for row in rows if row["gender"] == "F")
@@ -269,21 +253,6 @@ def render_gender_backfill_report(rows: list[dict], *, applied: bool) -> str:
     lines.append(f"{len(rows)} fiche(s) {'remplie(s)' if applied else 'à remplir'} : {len(rows) - women} M, {women} F.")
     if not applied and rows:
         lines.append("Relancer avec --yes pour écrire.")
-    return "\n".join(lines)
-
-
-def render_relay_twins_report(rows: list[dict], *, deleted: bool) -> str:
-    """Épreuves solo remplacées par leur jumelle relais (#1195, #1197)."""
-    lines = ["=== ÉPREUVES SOLO DOUBLÉES PAR LEUR RELAIS ==="]
-    if not rows:
-        lines.append("Aucune épreuve à supprimer.")
-        return "\n".join(lines)
-    for row in rows:
-        lines.append(f"{row['course_id']}  {row['name']}  →  {row['covered_by']}")
-    lines.append(
-        f"{len(rows)} épreuve(s) supprimée(s)." if deleted
-        else f"{len(rows)} épreuve(s) à supprimer : relancer avec --yes --by-email <adresse>."
-    )
     return "\n".join(lines)
 
 
@@ -308,22 +277,6 @@ def render_reconciliation_report(report: dict) -> str:
             if operations else "Rien à faire."
         )
     lines.append(f"{len(report.get('review', []))} cas laissé(s) en revue (/admin/identites).")
-    return "\n".join(lines)
-
-
-def render_challenge_requalification_report(rows: list[dict], *, converted: bool) -> str:
-    """Épreuves requalifiées en classements Challenge (#1008)."""
-    lines = ["=== CLASSEMENTS CHALLENGE ==="]
-    if not rows:
-        lines.append("Aucune épreuve à requalifier.")
-        return "\n".join(lines)
-    for row in rows:
-        linked = ", ".join(str(i) for i in row["linked_course_ids"])
-        lines.append(f"{row['course_id']}  {row['name']}  ({row['rows']} lignes)  →  {linked}")
-    lines.append(
-        f"{len(rows)} épreuve(s) requalifiée(s)." if converted
-        else f"{len(rows)} épreuve(s) à requalifier : relancer avec --yes --by-email <adresse>."
-    )
     return "\n".join(lines)
 
 
