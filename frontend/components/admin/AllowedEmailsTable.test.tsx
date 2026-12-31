@@ -108,7 +108,7 @@ describe("AllowedEmailsTable", () => {
       ["allowed-emails"],
     );
 
-    expect(screen.queryByText(/aucune adresse autorisée/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/aucune adresse dans la liste/i)).not.toBeInTheDocument();
   });
 
   beforeEach(() => {
@@ -125,7 +125,7 @@ describe("AllowedEmailsTable", () => {
     listAllowedEmails.mockResolvedValue([]);
     afficher();
 
-    const formulaire = screen.getByLabelText("Adresse à autoriser").closest("form");
+    const formulaire = screen.getByLabelText("Adresse à ajouter").closest("form");
     expect(formulaire?.parentElement).toHaveClass("@container");
     expect(formulaire?.className).not.toContain("sm:");
   });
@@ -139,12 +139,16 @@ describe("AllowedEmailsTable", () => {
     expect(screen.getByText(/camille durand/i)).toBeInTheDocument();
   });
 
-  it("dit « aucune adresse autorisée » sur une liste vide", async () => {
+  it("dit sur une liste vide que la connexion reste ouverte, sans rôle (#2286)", async () => {
     listAllowedEmails.mockResolvedValue([]);
 
     afficher();
 
-    expect(await screen.findByText(/aucune adresse autorisée/i)).toBeInTheDocument();
+    expect(await screen.findByText("Aucune adresse dans la liste.")).toBeInTheDocument();
+    expect(
+      screen.getByText("Toute adresse vérifiée peut se connecter, sans rôle."),
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/autoris/i)).not.toBeInTheDocument();
   });
 
   it("dit « accès refusé » sur un 403, et non « aucune adresse »", async () => {
@@ -156,7 +160,7 @@ describe("AllowedEmailsTable", () => {
     afficher();
 
     expect(await screen.findByText(/accès refusé/i)).toBeInTheDocument();
-    expect(screen.queryByText(/aucune adresse autorisée/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/aucune adresse dans la liste/i)).not.toBeInTheDocument();
   });
 
   it("distingue la session expirée du refus de droit", async () => {
@@ -173,7 +177,7 @@ describe("AllowedEmailsTable", () => {
     addAllowedEmail.mockResolvedValue(ADRESSE);
 
     afficher();
-    await screen.findByText(/aucune adresse autorisée/i);
+    await screen.findByText(/aucune adresse dans la liste/i);
     await userEvent.type(
       screen.getByLabelText(/adresse/i),
       "contributeur@exemple.fr",
@@ -197,7 +201,7 @@ describe("AllowedEmailsTable", () => {
     addAllowedEmail.mockResolvedValue(ADRESSE);
 
     afficher();
-    await screen.findByText(/aucune adresse autorisée/i);
+    await screen.findByText(/aucune adresse dans la liste/i);
     await userEvent.type(
       screen.getByLabelText(/adresse/i),
       "contributeur@exemple.fr",
@@ -220,7 +224,7 @@ describe("AllowedEmailsTable", () => {
     addAllowedEmail.mockResolvedValue({ ...ADRESSE, role: BENEVOLE });
 
     afficher();
-    await screen.findByText(/aucune adresse autorisée/i);
+    await screen.findByText(/aucune adresse dans la liste/i);
     await userEvent.type(
       screen.getByLabelText(/adresse/i),
       "contributeur@exemple.fr",
@@ -246,7 +250,7 @@ describe("AllowedEmailsTable", () => {
     addAllowedEmail.mockRejectedValue(new ApiError(409, message));
 
     afficher();
-    await screen.findByText(/aucune adresse autorisée/i);
+    await screen.findByText(/aucune adresse dans la liste/i);
     await userEvent.type(screen.getByLabelText(/adresse/i), "adherent@exemple.fr");
     await userEvent.selectOptions(
       await screen.findByLabelText(/rôle à l'inscription/i),
@@ -269,7 +273,7 @@ describe("AllowedEmailsTable", () => {
     addAllowedEmail.mockResolvedValue(ADRESSE);
 
     afficher();
-    await screen.findByText(/aucune adresse autorisée/i);
+    await screen.findByText(/aucune adresse dans la liste/i);
     await userEvent.type(
       screen.getByLabelText(/adresse/i),
       "contributeur@exemple.fr",
@@ -397,8 +401,8 @@ describe("AllowedEmailsTable", () => {
     listAllowedEmails.mockResolvedValue([]);
 
     afficher();
-    await screen.findByText(/aucune adresse autorisée/i);
-    const formulaire = screen.getByLabelText(/adresse à autoriser/i).closest("form");
+    await screen.findByText(/aucune adresse dans la liste/i);
+    const formulaire = screen.getByLabelText(/adresse à ajouter/i).closest("form");
 
     expect(formulaire?.className).toMatch(/(^|\s)flex-col(\s|$)/);
     expect(formulaire?.className).toMatch(/(^|\s)@xl:flex-row(\s|$)/);
@@ -419,7 +423,7 @@ describe("AllowedEmailsTable", () => {
     listAllowedEmails.mockResolvedValue([]);
 
     afficher();
-    await screen.findByText(/aucune adresse autorisée/i);
+    await screen.findByText(/aucune adresse dans la liste/i);
     await userEvent.click(screen.getByRole("button", { name: /ajouter/i }));
 
     expect(addAllowedEmail).not.toHaveBeenCalled();
