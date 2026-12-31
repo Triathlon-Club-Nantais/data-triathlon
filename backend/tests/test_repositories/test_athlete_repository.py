@@ -4,6 +4,7 @@ import pytest
 
 from app.models.athlete import Athlete
 from app.models.club_member import ClubMember
+from app.models.participation import ParticipationTeammate
 from app.repositories import athlete_repository, course_repository, participation_repository
 from app.services.opposition_service import anonymous_name
 
@@ -789,6 +790,102 @@ def test_search_by_relevance_respecte_la_limite(db_session):
     resultats = athlete_repository.search_by_relevance(db_session, term="herr", limit=2, hide_pending_only=False)
 
     assert len(resultats) == 2
+
+
+def _relevance_data(db_session):
+    """Every visibility rule of the palette at once (#2266)."""
+
+    def athlete(nom, prenom, **kwargs):
+        record = Athlete(nom=nom, prenom=prenom, **kwargs)
+        db_session.add(record)
+        db_session.flush()
+        return record
+
+    courses = [_epreuve(db_session, f"R{i}") for i in range(4)]
+
+    def results(record, count, **kwargs):
+        return [
+            _part(db_session, record, courses[i], f"{record.id}-{i}", **kwargs)
+            for i in range(count)
+        ]
+
+    results(athlete("MARTIN", "Paul"), 1)
+    results(athlete("MARTIN", "Paul", homonym_rank=1), 3)
+    results(athlete("MARTIN", "Jean"), 1)
+    results(athlete("MARTEL", "Zoé"), 1)
+    athlete("MARIN", "Sans Résultat")
+    results(athlete("MARPENDING", "Seule"), 2, is_pending_validation=True)
+    mixed = athlete("MARMIXTE", "Lou")
+    results(mixed, 1)
+    _part(db_session, mixed, courses[1], "mixed-pending", is_pending_validation=True)
+    opposed = athlete(anonymous_name(999, "1", 999), "")
+    results(opposed, 2)
+    results(athlete("LEMÉE", "Éloïse"), 2)
+    results(athlete("LE-MARCHAND", "Jean"), 4)
+
+    # Team results: the carrier listed among the teammates counts once, a carrier
+    # left out of them still counts, a pending team result counts for nobody.
+    carrier = athlete("MARCARRIER", "Ana")
+    mate = athlete("MARMATE", "Bob")
+    outsider = athlete("MAROUTSIDER", "Cyd")
+    teams = [
+        (carrier, (carrier, mate), courses[0], False),
+        (outsider, (mate,), courses[1], False),
+        (carrier, (carrier, mate), courses[2], True),
+    ]
+    for number, (holder, members, course, pending) in enumerate(teams):
+        result = _part(
+            db_session, holder, course, f"team-{number}",
+            is_relay=True, is_pending_validation=pending,
+        )
+        db_session.add_all(
+            ParticipationTeammate(participation_id=result.id, athlete_id=m.id, position=i)
+            for i, m in enumerate(members)
+        )
+    db_session.commit()
+
+
+_ALL_MAR = [
+    ("MARTIN Paul", 3),
+    ("LE-MARCHAND Jean", 4),
+    ("MARMATE Bob", 2),
+    ("MARCARRIER Ana", 1),
+    ("MARMIXTE Lou", 1),
+    ("MAROUTSIDER Cyd", 1),
+    ("MARTEL Zoé", 1),
+    ("MARTIN Jean", 1),
+    ("MARTIN Paul", 1),
+    ("MARIN Sans Résultat", 0),
+]
+
+
+@pytest.mark.parametrize(
+    ("term", "hide_pending_only", "expected"),
+    [
+        # Word start (LE-MARCHAND) comes after every prefix, whatever its volume.
+        ("mar", True, [_ALL_MAR[0], *_ALL_MAR[2:], _ALL_MAR[1]]),
+        (
+            "mar",
+            False,
+            [_ALL_MAR[0], *_ALL_MAR[2:-1], _ALL_MAR[-1], ("MARPENDING Seule", 0), _ALL_MAR[1]],
+        ),
+        ("jean mar", True, [("LE-MARCHAND Jean", 4), ("MARTIN Jean", 1)]),
+        ("LEMEE eloise", True, [("LEMÉE Éloïse", 2)]),
+        ("lemée", True, [("LEMÉE Éloïse", 2)]),
+        ("marpending", True, []),
+        ("marpending", False, [("MARPENDING Seule", 0)]),
+        ("anonyme", False, []),
+        ("introuvable", False, []),
+    ],
+)
+def test_search_by_relevance_results_and_order(db_session, term, hide_pending_only, expected):
+    _relevance_data(db_session)
+
+    found = athlete_repository.search_by_relevance(
+        db_session, term=term, hide_pending_only=hide_pending_only, limit=50
+    )
+
+    assert [(f"{a.nom} {a.prenom}", n) for a, n in found] == expected
 
 
 # ── club_roster (issue #581) ───────────────────────────────────────────────
