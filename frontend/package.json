@@ -26,7 +26,7 @@
     "leaflet": "^1.9.4",
     "lucide-react": "^1.96.0",
     "next": "16.5.3",
-    "posthog-js": "^1.467.13",
+    "posthog-js": "^1.467.14",
     "react": "19.3.1",
     "react-dom": "19.3.1",
     "react-hook-form": "^7.94.0",
