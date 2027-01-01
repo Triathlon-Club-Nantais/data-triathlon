@@ -54,7 +54,7 @@
     "@vitest/coverage-v8": "5.1.2",
     "eslint": "^9",
     "eslint-config-next": "16.5.3",
-    "jsdom": "^30.1.1",
+    "jsdom": "^31.3.0",
     "tailwindcss": "^4",
     "tinyglobby": "^0.2.17",
     "typescript": "^6",
